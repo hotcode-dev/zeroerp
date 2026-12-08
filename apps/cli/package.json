@@ -1,0 +1,20 @@
+{
+  "name": "zeroerp",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "zeroerp": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@zeroerp/contracts": "workspace:*",
+    "@zeroerp/db": "workspace:*",
+    "@zeroerp/ledger": "workspace:*",
+    "@zeroerp/mcp": "workspace:*",
+    "@zeroerp/pack-th": "workspace:*",
+    "@zeroerp/runtime": "workspace:*",
+    "citty": "^0.1.6"
+  }
+}

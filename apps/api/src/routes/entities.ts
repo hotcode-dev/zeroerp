@@ -1,0 +1,201 @@
+import { OpenAPIHono, z } from "@hono/zod-openapi";
+import {
+  CurrencyCodeSchema,
+  FiscalDateSchema,
+  TaxRegimeSchema,
+  newUuidV7,
+} from "@zeroerp/contracts";
+import { TaxRegistrationOverlapError } from "@zeroerp/core";
+import { runInOrgTx } from "@zeroerp/db";
+import type { ZeroErpRuntime } from "@zeroerp/runtime";
+import {
+  type ApiEnv,
+  getEntityId,
+  getPrincipal,
+  requireEntity,
+  requireHuman,
+} from "../middleware/auth.ts";
+
+export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
+  const app = new OpenAPIHono<ApiEnv>();
+  if (!runtime) return app;
+  const db = runtime.db.db;
+
+  app.get("/", requireHuman("member"), async (c) => {
+    const p = getPrincipal(c);
+    const rows = await runInOrgTx(db, p.orgId, (tx) =>
+      tx.selectFrom("sys.entities").selectAll().orderBy("created_at", "asc").execute(),
+    );
+    return c.json({ items: rows });
+  });
+
+  app.post("/", requireHuman("admin"), async (c) => {
+    const p = getPrincipal(c);
+    const body = z
+      .object({
+        legalName: z.string().min(1),
+        legalNameLocal: z.string().optional(),
+        legalType: z.enum(["sole_proprietor", "thai_co_ltd", "other_corporate"]),
+        timezone: z.string().default("Asia/Bangkok"),
+        functionalCurrency: CurrencyCodeSchema.default("THB"),
+        functionalCurrencyScale: z.number().int().min(0).max(4).default(2),
+        activePackId: z.string().default("pack.th"),
+        taxId: z.string().optional(),
+        branchCode: z.string().default("00000"),
+        isVatRegistered: z.boolean().default(false),
+      })
+      .parse(await c.req.json());
+
+    const entityId = newUuidV7();
+    const pack = runtime.moduleRegistry.getLocalizationPack(body.activePackId);
+
+    await runInOrgTx(db, p.orgId, async (tx) => {
+      await tx
+        .insertInto("sys.entities")
+        .values({
+          id: entityId,
+          org_id: p.orgId,
+          legal_name: body.legalName,
+          legal_name_local: body.legalNameLocal ?? null,
+          legal_type: body.legalType,
+          timezone: body.timezone,
+          functional_currency: body.functionalCurrency,
+          functional_currency_scale: body.functionalCurrencyScale,
+          active_pack_id: body.activePackId,
+          tax_id: body.taxId ?? null,
+          branch_code: body.branchCode,
+        })
+        .execute();
+
+      await runtime.accounts.seedCoa(tx, {
+        orgId: p.orgId,
+        entityId,
+        plan: pack.coaTemplate(),
+        isVatRegistered: body.isVatRegistered,
+      });
+
+      const today = new Date().toISOString().slice(0, 10);
+      await runtime.taxRegistrations.addRegistration(tx, {
+        orgId: p.orgId,
+        entityId,
+        taxRegime: body.isVatRegistered ? "vat_registered" : "non_vat",
+        effectiveFrom: today,
+        ...(body.taxId ? { registrationNumber: body.taxId } : {}),
+        branchCode: body.branchCode,
+      });
+    });
+
+    return c.json({ id: entityId, ...body }, 201);
+  });
+
+  // Milestone 1B.1: Pre-Incorporation -> Thai Co., Ltd. cutover
+  app.post("/cutover/incorporation", requireHuman("admin"), requireEntity(db), async (c) => {
+    const p = getPrincipal(c);
+    const sourceEntityId = getEntityId(c);
+    const body = z
+      .object({
+        legalName: z.string().min(1),
+        legalNameLocal: z.string().optional(),
+        legalType: z.enum(["thai_co_ltd", "other_corporate"]).default("thai_co_ltd"),
+        taxId: z.string().min(1),
+        branchCode: z.string().default("00000"),
+        incorporationDate: FiscalDateSchema,
+        initialTaxRegime: TaxRegimeSchema.default("non_vat"),
+        activePackId: z.string().default("pack.th"),
+        cloneContactIds: z.array(z.string().uuid()).optional(),
+        cloneItemIds: z.array(z.string().uuid()).optional(),
+      })
+      .parse(await c.req.json());
+
+    const pack = runtime.moduleRegistry.getLocalizationPack(body.activePackId);
+    const res = await runInOrgTx(db, p.orgId, async (tx) => {
+      const cut = await runtime.cutover.incorporateEntity(tx, {
+        orgId: p.orgId,
+        sourceEntityId,
+        legalName: body.legalName,
+        ...(body.legalNameLocal ? { legalNameLocal: body.legalNameLocal } : {}),
+        legalType: body.legalType,
+        taxId: body.taxId,
+        branchCode: body.branchCode,
+        incorporationDate: body.incorporationDate,
+        initialTaxRegime: body.initialTaxRegime,
+        activePackId: body.activePackId,
+        ...(body.cloneContactIds ? { cloneContactIds: body.cloneContactIds } : {}),
+        ...(body.cloneItemIds ? { cloneItemIds: body.cloneItemIds } : {}),
+      });
+
+      await runtime.accounts.seedCoa(tx, {
+        orgId: p.orgId,
+        entityId: cut.newEntityId,
+        plan: pack.coaTemplate(),
+        isVatRegistered: body.initialTaxRegime === "vat_registered",
+      });
+
+      return cut;
+    });
+
+    return c.json(res, 201);
+  });
+
+  // Milestone 1B.1: Effective-dated Tax Registrations (Non-VAT -> VAT 7% mid-year cutover)
+  app.get("/tax-registrations", requireHuman("member"), requireEntity(db), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const items = await runInOrgTx(db, p.orgId, (tx) =>
+      tx
+        .selectFrom("ops.entity_tax_registrations")
+        .selectAll()
+        .where("entity_id", "=", entityId)
+        .orderBy("effective_from", "asc")
+        .execute(),
+    );
+    return c.json({ items });
+  });
+
+  app.post("/tax-registrations", requireHuman("admin"), requireEntity(db), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = z
+      .object({
+        taxRegime: TaxRegimeSchema,
+        effectiveFrom: FiscalDateSchema,
+        effectiveTo: FiscalDateSchema.optional(),
+        registrationNumber: z.string().optional(),
+        branchCode: z.string().default("00000"),
+        closePriorOpenEnded: z.boolean().default(true),
+      })
+      .parse(await c.req.json());
+
+    try {
+      const created = await runInOrgTx(db, p.orgId, async (tx) => {
+        const reg = await runtime.cutover.registerTaxRegimeTransition(tx, {
+          orgId: p.orgId,
+          entityId,
+          taxRegime: body.taxRegime,
+          effectiveFrom: body.effectiveFrom,
+          ...(body.effectiveTo ? { effectiveTo: body.effectiveTo } : {}),
+          ...(body.registrationNumber ? { registrationNumber: body.registrationNumber } : {}),
+          branchCode: body.branchCode,
+          closePriorOpenEnded: body.closePriorOpenEnded,
+        });
+        if (body.taxRegime === "vat_registered") {
+          await runtime.accounts.activateSystemAccounts(tx, entityId, [
+            "VAT_INPUT",
+            "VAT_INPUT_DEFERRED",
+            "VAT_OUTPUT",
+            "VAT_OUTPUT_DEFERRED",
+          ]);
+        }
+        return reg;
+      });
+      return c.json(created, 201);
+    } catch (err) {
+      if (err instanceof TaxRegistrationOverlapError) {
+        return c.json({ code: err.code, message: err.message }, 409);
+      }
+      throw err;
+    }
+  });
+
+  return app;
+}

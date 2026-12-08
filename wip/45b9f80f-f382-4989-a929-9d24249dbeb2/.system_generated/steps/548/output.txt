@@ -1,0 +1,183 @@
+Duration: 29s
+Command exited with code 1.
+
+Command output:
+Checked 82 files in 235ms. No fixes applied.
+$ bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts
+Checked 82 files in 132ms. No fixes applied.
+check-spa-purity: apps/app/src not present yet (skipping)
+check-financial-math: OK (9 files checked)
+$ bun x depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)
+
+✔ no dependency violations found (93 modules, 278 dependencies cruised)
+
+$ bun --workspaces --if-present run typecheck
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.66 s
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.66 s
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.73 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.66 s
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.99 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.73 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.66 s
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.99 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.09 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.73 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.66 s
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.99 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.09 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.73 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.66 s
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.99 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.09 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.70 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.73 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.66 s
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.99 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.09 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.70 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.73 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.63 s
+$ bun test packages/contracts packages/ledger packages/core packages/pack-th packages/runtime packages/mcp
+bun test v1.3.14 (0d9b296a)
+
+packages/core/test/settlements-and-sequences.test.ts:
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > 20-way concurrent sequence allocation with 5 forced rollbacks yields gapless 0001..0015 [127.72ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > monotonic date check rejects regressed tax_invoice but permits backdated vendor bills [23.39ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > multi-currency partial settlements ($1,000 @ 35.00 -> $400 @ 34.50 + $600 @ 35.80) settle AR to exact 0.00 [81.13ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > Month 3 Credit Note inherits Month 2 parent invoice 0% Non-VAT regime after VAT registration cutover [18.19ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > ModuleStoragePort enforces module scoping and runs schema_version upcasters [20.26ms]
+
+packages/ledger/test/ledger.test.ts:
+✓ @zeroerp/ledger posting, rounding variance, control guards, and Trial Balance > posts balanced entry, auto-balances <= 0.01 rounding residual, and rejects > 0.01 imbalance [27.82ms]
+✓ @zeroerp/ledger posting, rounding variance, control guards, and Trial Balance > blocks direct manual reversals touching subledger control accounts, allows orchestratorAuthorized [12.69ms]
+✓ @zeroerp/ledger posting, rounding variance, control guards, and Trial Balance > property-based fuzz: random balanced multi-currency plans keep Trial Balance net = 0.00 [92.28ms]
+
+packages/contracts/test/contracts.test.ts:
+✓ @zeroerp/contracts root (browser-safe) schemas > validates DecimalString, CurrencyCode, FiscalDate and UUIDv7 [0.77ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > enforces URL-safe single-segment ModuleSlug (rejects scoped npm slash) [0.16ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > uses country-agnostic FxRateType and canonical ActorType [0.06ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > contains all 21 SystemAccountRoles, 11 OpsEventTypes, and extensible DraftKind [0.16ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > root entrypoint exports zero server-only symbols [0.04ms]
+
+packages/mcp/test/mcp-security.test.ts:
+✓ @zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards > never exposes approve/post/period-lock tools and returns plain Markdown + approval link [8.35ms]
+✓ @zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards > rejects disallowed Host or Origin headers with 403 on Streamable HTTP /mcp [2.32ms]
+
+packages/pack-th/test/pack-th-unit.test.ts:
+✓ @zeroerp/pack-th unit suite > validates 13-digit Thai Tax ID Mod-11 checksum and 5-digit branch code [0.25ms]
+✓ @zeroerp/pack-th unit suite > parses BOT EMVCo PromptPay Mini-QR TLV tags and verifies leading-zero CRC-16 [0.56ms]
+✓ @zeroerp/pack-th unit suite > formats Buddhist Era date, Thai bahttext, and Head Office branch code [0.57ms]
+✓ @zeroerp/pack-th unit suite > computes Thai WHT payee, payer_one_time (309.00), payer_recurring (309.28), threshold & continuous contract [0.91ms]
+✓ @zeroerp/pack-th unit suite > CUJ 4 exact settlement #2 balances to 19,915.00 DR = 19,915.00 CR with payment-date BOT buy rate VAT [1.90ms]
+✓ @zeroerp/pack-th unit suite > parses BOT daily CSV rates and computes Non-VAT 0% taxes [0.57ms]
+
+packages/runtime/test/module-registry.test.ts:
+✓ ModuleRegistry chained dependencies, locks, per-org proxy & draft disablement > detects cycles, missing dependencies, and semver range mismatches at startup [7.32ms]
+✓ ModuleRegistry chained dependencies, locks, per-org proxy & draft disablement > enforces builtin lock, active-entity pack lock, atomic enableWithDependencies, cascadeDisable & scoped getService [100.85ms]
+
+packages/runtime/test/posting-orchestrator.test.ts:
+274 | 
+275 |       // Validate deferred balance trigger inside postEntry if requested by caller via SET CONSTRAINTS.
+276 |       await sql`SET CONSTRAINTS ledger.trg_journal_entries_balanced IMMEDIATE`.execute(tx);
+277 |     } catch (err) {
+278 |       if (err instanceof LedgerDomainError) throw err;
+279 |       throw new LedgerDomainError(mapPgErrorToStructured(err));
+                  ^
+LedgerDomainError: LEDGER_UNBALANCED_ENTRY: Debits and credits do not balance.
+ structured: {
+  code: "LEDGER_UNBALANCED_ENTRY",
+  userMessage: "Debits and credits do not balance.",
+  recoveryHint: "Verify line amounts and exchange rates in the draft.",
+  fixTarget: "draft_editor",
+  technicalDetail: "LEDGER_UNBALANCED_ENTRY: journal entry 01a25612-9b86-7ba2-bbab-c9582224edd1 must have at least 2 lines (found 0)",
+},
+
+      at postEntry (/home/ntsd/git/hotcode-dev/zeroerp/packages/ledger/src/posting.service.ts:279:13)
+      at async <anonymous> (/home/ntsd/git/hotcode-dev/zeroerp/packages/runtime/src/posting.orchestrator.ts:735:32)
+✗ PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcpGateway & Watchdog > concurrent approve yields 1 success + 1 DraftConflictError, same Idempotency-Key replays cached 200 [168.97ms]
+✓ PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcpGateway & Watchdog > bulkApproveDrafts rejects needs_attention drafts server-side and DbMcpGateway masks PII [34.88ms]
+
+packages/runtime/test/upcasters.test.ts:
+✓ UpcasterRegistry > migrates v1 -> v2 -> v3 payloads and returns re_extract_required on missing step [0.31ms]
+
+1 tests failed:
+✗ PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcpGateway & Watchdog > concurrent approve yields 1 success + 1 DraftConflictError, same Idempotency-Key replays cached 200 [168.97ms]
+
+ 25 pass
+ 1 fail
+ 122 expect() calls
+Ran 26 tests across 8 files. [1.95s]
+error: script "test" exited with code 1

@@ -1,0 +1,323 @@
+Duration: 40s
+Command exited with code 2.
+
+Command output:
+[0.06ms] ".env"
+bun install v1.3.14 (0d9b296a)
+  📦 Installing [403/404]   🔒 Saving lockfile... 
+34 packages installed [1230.00ms]
+Checked 115 files in 373ms. Fixed 1 file.
+Exported OpenAPI 3.1 spec to /home/ntsd/git/hotcode-dev/zeroerp/apps/api/openapi.json
+$ bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts
+Checked 115 files in 251ms. No fixes applied.
+check-spa-purity: apps/app/src not present yet (skipping)
+check-financial-math: OK (9 files checked)
+$ bun x depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)
+
+✔ no dependency violations found (134 modules, 431 dependencies cruised)
+
+$ bun --workspaces --if-present run typecheck
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 8 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 7 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.89 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 6 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.89 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.89 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.23 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 4 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.32 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.89 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.23 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.03 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.32 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.89 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.23 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.03 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.32 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.89 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.12 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.23 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.03 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.32 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.89 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.12 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.23 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.41 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.03 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.32 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.89 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.12 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.23 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.41 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [3 lines elided]
+│       Type 'PoolClient' is not assignable to type '{ query(sqlText: string): Promise<unknown>; on(event: "notification", listener: (msg: { payload?: string; }) => void): void; release(): void; }'.
+│         Types of property 'on' are incompatible.
+│           Type '<E extends "connect" | "drain" | "error" | "notice" | "notification" | "end">(event: E, listener: E extends "connect" | "drain" | "end" ? () => void : E extends "error" ? (err: Error) => void : E extends "notice" ? (notice: NoticeMessage) => void : (message: Notification) => void) => PoolClient' is not assignable to type '(event: "notification", listener: (msg: { payload?: string; }) => void) => void'.
+│             Types of parameters 'listener' and 'listener' are incompatible.
+│               Type '(msg: { payload?: string; }) => void' is not assignable to type '(message: Notification) => void'.
+│                 Types of parameters 'msg' and 'message' are incompatible.
+│                   Type 'Notification' is not assignable to type '{ payload?: string; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+│                     Types of property 'payload' are incompatible.
+│                       Type 'string | undefined' is not assignable to type 'string'.
+│                         Type 'undefined' is not assignable to type 'string'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.03 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.32 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.89 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.12 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.23 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.41 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [4 lines elided]
+│         Types of property 'on' are incompatible.
+│           Type '<E extends "connect" | "drain" | "error" | "notice" | "notification" | "end">(event: E, listener: E extends "connect" | "drain" | "end" ? () => void : E extends "error" ? (err: Error) => void : E extends "notice" ? (notice: NoticeMessage) => void : (message: Notification) => void) => PoolClient' is not assignable to type '(event: "notification", listener: (msg: { payload?: string; }) => void) => void'.
+│             Types of parameters 'listener' and 'listener' are incompatible.
+│               Type '(msg: { payload?: string; }) => void' is not assignable to type '(message: Notification) => void'.
+│                 Types of parameters 'msg' and 'message' are incompatible.
+│                   Type 'Notification' is not assignable to type '{ payload?: string; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+│                     Types of property 'payload' are incompatible.
+│                       Type 'string | undefined' is not assignable to type 'string'.
+│                         Type 'undefined' is not assignable to type 'string'.
+│ src/routes/ledger.ts(156,11): error TS2322: Type '"OpeningBalancePosted"' is not assignable to type '"SalesInvoicePosted" | "PurchaseBillPosted" | "SettlementPosted" | "AdvanceReceived" | "AdvanceApplied" | "CreditNotePosted" | "DebitNotePosted" | "TaxInvoiceAttached" | "ManualJournalPosted" | "EntryReversed" | "PeriodFXRevaluationPosted"'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.03 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.32 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.89 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.12 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.23 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.41 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [18 lines elided]
+│       Type 'PoolClient' is not assignable to type '{ query(sqlText: string): Promise<unknown>; on(event: "notification", listener: (msg: { payload?: string; }) => void): void; release(): void; }'.
+│         Types of property 'on' are incompatible.
+│           Type '<E extends "connect" | "drain" | "error" | "notice" | "notification" | "end">(event: E, listener: E extends "connect" | "drain" | "end" ? () => void : E extends "error" ? (err: Error) => void : E extends "notice" ? (notice: NoticeMessage) => void : (message: Notification) => void) => PoolClient' is not assignable to type '(event: "notification", listener: (msg: { payload?: string; }) => void) => void'.
+│             Types of parameters 'listener' and 'listener' are incompatible.
+│               Type '(msg: { payload?: string; }) => void' is not assignable to type '(message: Notification) => void'.
+│                 Types of parameters 'msg' and 'message' are incompatible.
+│                   Type 'Notification' is not assignable to type '{ payload?: string; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+│                     Types of property 'payload' are incompatible.
+│                       Type 'string | undefined' is not assignable to type 'string'.
+│                         Type 'undefined' is not assignable to type 'string'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.03 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.62 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.35 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.32 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.89 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.12 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.23 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.41 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [18 lines elided]
+│       Type 'PoolClient' is not assignable to type '{ query(sqlText: string): Promise<unknown>; on(event: "notification", listener: (msg: { payload?: string; }) => void): void; release(): void; }'.
+│         Types of property 'on' are incompatible.
+│           Type '<E extends "connect" | "drain" | "error" | "notice" | "notification" | "end">(event: E, listener: E extends "connect" | "drain" | "end" ? () => void : E extends "error" ? (err: Error) => void : E extends "notice" ? (notice: NoticeMessage) => void : (message: Notification) => void) => PoolClient' is not assignable to type '(event: "notification", listener: (msg: { payload?: string; }) => void) => void'.
+│             Types of parameters 'listener' and 'listener' are incompatible.
+│               Type '(msg: { payload?: string; }) => void' is not assignable to type '(message: Notification) => void'.
+│                 Types of parameters 'msg' and 'message' are incompatible.
+│                   Type 'Notification' is not assignable to type '{ payload?: string; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+│                     Types of property 'payload' are incompatible.
+│                       Type 'string | undefined' is not assignable to type 'string'.
+│                         Type 'undefined' is not assignable to type 'string'.
+└─ Exited with code 2

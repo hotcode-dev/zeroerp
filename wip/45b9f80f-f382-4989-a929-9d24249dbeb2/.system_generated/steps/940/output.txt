@@ -1,0 +1,7 @@
+Command exited with code 0.
+
+Command output:
+total 188K
+-rw-r--r-- 1 ntsd ntsd 4.3K Dec  8 22:04 OFL.txt
+-rw-r--r-- 1 ntsd ntsd  88K Dec  8 22:04 Sarabun-Bold.ttf
+-rw-r--r-- 1 ntsd ntsd  89K Dec  8 22:04 Sarabun-Regular.ttf

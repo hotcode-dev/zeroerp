@@ -1,0 +1,10 @@
+{
+  "scenario": "pack-upgrade-reproducibility",
+  "description": "Historical posted documents persist pack_id, pack_version, and ops.document_tax_lines snapshots so CPA statutory previews remain identical after a localization pack upgrade",
+  "originalPackId": "pack.th",
+  "originalPackVersion": "0.1.0",
+  "taxMonth": "2027-08",
+  "invoiceAmountTx": "20000.00",
+  "expectedPersistedOutputVatBase": "1400.00",
+  "expectedPostUpgradeOutputVatBase": "1400.00"
+}

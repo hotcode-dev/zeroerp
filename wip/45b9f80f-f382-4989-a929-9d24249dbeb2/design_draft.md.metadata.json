@@ -1,0 +1,5 @@
+{
+  "summary":  "Finalized ZeroERP design_draft.md after Step 6.1 reconciliation: locked pg (node-postgres) shared pool and Phase 1A CSV Stripe/Wise import into ops.external_events, retired Open Questions 1 & 2, and set Status to Proposed.",
+  "updatedAt":  "2026-12-07T19:17:33.081636898Z",
+  "userFacing":  true
+}

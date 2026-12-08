@@ -1,0 +1,1 @@
+Applied 3 edits (3 replacements) in /home/ntsd/git/hotcode-dev/zeroerp/apps/app/src/routes/+layout.svelte (+3/-2 lines).

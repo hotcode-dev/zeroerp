@@ -1,0 +1,24 @@
+Created At: 2026-12-04T03:05:02+07:00
+Completed At: 2026-12-04T03:05:04+07:00
+Command exited with code 0.
+
+Command output:
+ntsd
+total 128
+drwxr-xr-x  4 ntsd ntsd  4096 Nov  4 19:50 .
+drwxr-xr-x 20 ntsd ntsd  4096 Nov  4 19:50 ..
+drwxr-xr-x  2 ntsd ntsd  4096 Nov  4 19:50 assets
+-rw-r--r--  1 ntsd ntsd 10489 Nov  4 19:50 claude.md
+-rw-r--r--  1 ntsd ntsd  6812 Nov  4 19:50 codex.md
+-rw-r--r--  1 ntsd ntsd 10430 Nov  4 19:50 copilot.md
+-rw-r--r--  1 ntsd ntsd 11004 Nov  4 19:50 cursor.md
+drwxr-xr-x  2 ntsd ntsd  4096 Nov  4 19:50 designs
+-rw-r--r--  1 ntsd ntsd  1710 Nov  4 19:50 directory.md
+-rw-r--r--  1 ntsd ntsd  2755 Nov  4 19:50 faq.md
+-rw-r--r--  1 ntsd ntsd  6849 Nov  4 19:50 getting_started.md
+-rw-r--r--  1 ntsd ntsd 12850 Nov  4 19:50 harnesses.md
+-rw-r--r--  1 ntsd ntsd  5259 Nov  4 19:50 index.md
+-rw-r--r--  1 ntsd ntsd  5925 Nov  4 19:50 muse.md
+-rw-r--r--  1 ntsd ntsd 11545 Nov  4 19:50 opencode.md
+-rw-r--r--  1 ntsd ntsd  2188 Nov  4 19:50 privacy.md
+-rw-r--r--  1 ntsd ntsd  3676 Nov  4 19:50 releases.md

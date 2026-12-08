@@ -1,0 +1,28 @@
+{
+  "name": "@zeroerp/api",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "worker": "bun src/worker.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@hono/otel": "^0.3.0",
+    "@hono/zod-openapi": "^1.1.0",
+    "@zeroerp/ai": "workspace:*",
+    "@zeroerp/channels": "workspace:*",
+    "@zeroerp/contracts": "workspace:*",
+    "@zeroerp/core": "workspace:*",
+    "@zeroerp/db": "workspace:*",
+    "@zeroerp/ledger": "workspace:*",
+    "@zeroerp/mcp": "workspace:*",
+    "@zeroerp/pack-th": "workspace:*",
+    "@zeroerp/runtime": "workspace:*",
+    "decimal.js": "^10.4.3",
+    "hono": "^4.7.0",
+    "jose": "^6.0.0",
+    "pino": "^9.6.0",
+    "zod": "^4.0.0"
+  }
+}

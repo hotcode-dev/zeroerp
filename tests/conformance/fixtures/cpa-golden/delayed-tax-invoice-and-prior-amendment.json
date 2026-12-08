@@ -1,0 +1,20 @@
+{
+  "scenario": "delayed-tax-invoice-and-prior-amendment",
+  "description": "Vendor bill booked in Month 1 with VAT_INPUT_DEFERRED; vendor Tax Invoice received in Month 2 reclassifies VAT_INPUT_DEFERRED -> VAT_INPUT; locked Month 1 correction tags prior_period_amendment in Month 2",
+  "month1Bill": {
+    "taxDate": "2027-01-20",
+    "amountTx": "5000.00",
+    "expectedDeferredInputVatBase": "350.00"
+  },
+  "month2TaxInvoiceAttach": {
+    "claimDate": "2027-02-05",
+    "vendorTaxInvoiceNo": "V-TIV-202702-0088",
+    "expectedClaimMonth": "2027-02",
+    "expectedReclassifiedInputVatBase": "350.00"
+  },
+  "lockedMonth1EditCorrect": {
+    "correctedAmountTx": "4000.00",
+    "expectedEffectiveDate": "2027-02-01",
+    "expectedTaxReportingAction": "prior_period_amendment"
+  }
+}

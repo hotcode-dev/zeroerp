@@ -1,0 +1,50 @@
+Duration: 1m17s
+Command exited with code 0.
+
+Command output:
+[0.04ms] ".env"
+  ⚙️  canvas...   ⚙️  canvas...   📦 Installing [663/662]   🔒 Saving lockfile... Checked 149 files in 504ms. No fixes applied.
+$ bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts
+Checked 149 files in 309ms. No fixes applied.
+check-spa-purity: OK
+check-financial-math: OK (9 files checked)
+$ bun x depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)
+
+✔ no dependency violations found (340 modules, 987 dependencies cruised)
+
+@zeroerp/contracts typecheck: Exited with code 0
+@zeroerp/ai typecheck: Exited with code 0
+@zeroerp/channels typecheck: Exited with code 0
+@zeroerp/mcp typecheck: Exited with code 0
+@zeroerp/db typecheck: Exited with code 0
+@zeroerp/pack-th typecheck: Exited with code 0
+@zeroerp/app typecheck: Exited with code 0
+@zeroerp/ledger typecheck: Exited with code 0
+@zeroerp/core typecheck: Exited with code 0
+@zeroerp/runtime typecheck: Exited with code 0
+zeroerp typecheck: Exited with code 0
+@zeroerp/api typecheck: Exited with code 0
+$ bun run --cwd apps/app build
+$ vite build
+BUILD_OK
+packages/runtime/test/module-registry.test.ts:
+(pass) ModuleRegistry chained dependencies, locks, per-org proxy & draft disablement > detects cycles, missing dependencies, and semver range mismatches at startup [2.48ms]
+(pass) ModuleRegistry chained dependencies, locks, per-org proxy & draft disablement > enforces builtin lock, active-entity pack lock, atomic enableWithDependencies, cascadeDisable & scoped getService [130.68ms]
+
+packages/runtime/test/posting-orchestrator.test.ts:
+(pass) PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcpGateway & Watchdog > concurrent approve yields 1 success + 1 DraftConflictError, same Idempotency-Key replays cached 200 [172.70ms]
+(pass) PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcpGateway & Watchdog > bulkApproveDrafts rejects needs_attention drafts server-side and DbMcpGateway masks PII [22.55ms]
+
+packages/runtime/test/upcasters.test.ts:
+(pass) UpcasterRegistry > migrates v1 -> v2 -> v3 payloads and returns re_extract_required on missing step [2.28ms]
+
+ 46 pass
+ 0 fail
+ 375 expect() calls
+Ran 46 tests across 13 files. [9.19s]
+      Tests  3 passed (3)
+
+ 9 pass
+ 0 fail
+ 46 expect() calls
+Ran 9 tests across 2 files. [969.00ms]

@@ -1,0 +1,27 @@
+Command exited with code 1.
+
+Command output:
+bun test v1.3.14 (0d9b296a)
+
+apps/api/test/api-e2e.test.ts:
+✓ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > Meta compatibility, runtime-config, 426 client version guard, Cookie CSRF & JWT refresh rotation [418.83ms]
+✓ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > CUJ 2 & 3: USD invoice -> approve -> settlement with realized FX -> CSV import idempotency -> Module locks [459.68ms]
+431 |           chat: { id: 777001 },
+432 |           text: `/pair ${token}`,
+433 |         },
+434 |       }),
+435 |     });
+436 |     expect(pairWh.status).toBe(200);
+                                ^
+error: expect(received).toBe(expected)
+
+Expected: 200
+Received: 500
+
+      at <anonymous> (/home/ntsd/git/hotcode-dev/zeroerp/apps/api/test/api-e2e.test.ts:436:27)
+✗ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > CUJ 1 & 7: Telegram webhook security + sync approve, MCP PAT 403 on approve & /mcp Host guard [185.64ms]
+
+ 2 pass
+ 1 fail
+ 32 expect() calls
+Ran 3 tests across 1 file. [2.17s]

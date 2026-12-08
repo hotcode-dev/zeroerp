@@ -1,0 +1,548 @@
+Duration: 40s
+Command exited with code 2.
+
+Command output:
+Exported OpenAPI 3.1 spec to /home/ntsd/git/hotcode-dev/zeroerp/apps/api/openapi.json
+Checked 115 files in 279ms. No fixes applied.
+$ bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts
+Checked 115 files in 156ms. No fixes applied.
+check-spa-purity: apps/app/src not present yet (skipping)
+check-financial-math: OK (9 files checked)
+$ bun x depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)
+
+✔ no dependency violations found (135 modules, 431 dependencies cruised)
+
+$ bun --workspaces --if-present run typecheck
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 8 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 7 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 6 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 4 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ src/app.ts(274,47): error TS2339: Property 'isEnabled' does not exist on type 'ModuleRegistry'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ src/app.ts(274,47): error TS2339: Property 'isEnabled' does not exist on type 'ModuleRegistry'.
+│ src/app.ts(341,62): error TS2339: Property 'listModulesForOrg' does not exist on type 'ModuleRegistry'.
+│ src/app.ts(359,9): error TS2353: Object literal may only specify known properties, and 'appBaseUrl' does not exist in type 'CreateMcpServerInput'.
+│ src/index.ts(31,51): error TS2339: Property 'startInvalidationListener' does not exist on type 'ModuleRegistry'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ src/app.ts(274,47): error TS2339: Property 'isEnabled' does not exist on type 'ModuleRegistry'.
+│ src/app.ts(341,62): error TS2339: Property 'listModulesForOrg' does not exist on type 'ModuleRegistry'.
+│ src/app.ts(359,9): error TS2353: Object literal may only specify known properties, and 'appBaseUrl' does not exist in type 'CreateMcpServerInput'.
+│ src/index.ts(31,51): error TS2339: Property 'startInvalidationListener' does not exist on type 'ModuleRegistry'.
+│ src/middleware/auth.ts(6,20): error TS7016: Could not find a declaration file for module 'semver'. '/home/ntsd/git/hotcode-dev/zeroerp/node_modules/.bun/semver@7.8.6/node_modules/semver/index.js' implicitly has an 'any' type.
+│   If the 'semver' package actually exposes this module, consider sending a pull request to amend 'https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/semver'
+│ src/middleware/auth.ts(233,5): error TS2367: This comparison appears to be unintentional because the types '"web_cookie" | "chat_paired" | "mcp_token"' and '"telegram_chat"' have no overlap.
+│ src/middleware/auth.ts(234,5): error TS2367: This comparison appears to be unintentional because the types '"web_cookie" | "chat_paired" | "mcp_token"' and '"line_chat"' have no overlap.
+│ src/routes/documents.ts(117,46): error TS2339: Property 'voidDocument' does not exist on type 'PostingOrchestrator'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [1 lines elided]
+│ src/app.ts(341,62): error TS2339: Property 'listModulesForOrg' does not exist on type 'ModuleRegistry'.
+│ src/app.ts(359,9): error TS2353: Object literal may only specify known properties, and 'appBaseUrl' does not exist in type 'CreateMcpServerInput'.
+│ src/index.ts(31,51): error TS2339: Property 'startInvalidationListener' does not exist on type 'ModuleRegistry'.
+│ src/middleware/auth.ts(6,20): error TS7016: Could not find a declaration file for module 'semver'. '/home/ntsd/git/hotcode-dev/zeroerp/node_modules/.bun/semver@7.8.6/node_modules/semver/index.js' implicitly has an 'any' type.
+│   If the 'semver' package actually exposes this module, consider sending a pull request to amend 'https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/semver'
+│ src/middleware/auth.ts(233,5): error TS2367: This comparison appears to be unintentional because the types '"web_cookie" | "chat_paired" | "mcp_token"' and '"telegram_chat"' have no overlap.
+│ src/middleware/auth.ts(234,5): error TS2367: This comparison appears to be unintentional because the types '"web_cookie" | "chat_paired" | "mcp_token"' and '"line_chat"' have no overlap.
+│ src/routes/documents.ts(117,46): error TS2339: Property 'voidDocument' does not exist on type 'PostingOrchestrator'.
+│ src/routes/drafts.ts(206,9): error TS2322: Type '{ draftId: string; expectedVersion: number; contentSha256OrPrefix: string; }[]' is not assignable to type 'readonly BulkApproveItem[]'.
+│   Property 'contentSha256' is missing in type '{ draftId: string; expectedVersion: number; contentSha256OrPrefix: string; }' but required in type 'BulkApproveItem'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [5 lines elided]
+│   If the 'semver' package actually exposes this module, consider sending a pull request to amend 'https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/semver'
+│ src/middleware/auth.ts(233,5): error TS2367: This comparison appears to be unintentional because the types '"web_cookie" | "chat_paired" | "mcp_token"' and '"telegram_chat"' have no overlap.
+│ src/middleware/auth.ts(234,5): error TS2367: This comparison appears to be unintentional because the types '"web_cookie" | "chat_paired" | "mcp_token"' and '"line_chat"' have no overlap.
+│ src/routes/documents.ts(117,46): error TS2339: Property 'voidDocument' does not exist on type 'PostingOrchestrator'.
+│ src/routes/drafts.ts(206,9): error TS2322: Type '{ draftId: string; expectedVersion: number; contentSha256OrPrefix: string; }[]' is not assignable to type 'readonly BulkApproveItem[]'.
+│   Property 'contentSha256' is missing in type '{ draftId: string; expectedVersion: number; contentSha256OrPrefix: string; }' but required in type 'BulkApproveItem'.
+│ src/routes/ledger.ts(149,45): error TS2345: Argument of type '{ entryId: string; orgId: string; entityId: string; entryDate: string; entryType: "standard" | "opening_balance" | "fx_revaluation" | "closing"; sourceModule: string; sourceType: "ManualJournalPosted"; ... 4 more ...; lines: { ...; }[]; }' is not assignable to parameter of type '{ entryId: string; orgId: string; entityId: string; entryDate: string; entryType: "standard" | "reversal" | "opening_balance" | "fx_revaluation" | "closing"; sourceModule: string; sourceType: "SalesInvoicePosted" | ... 9 more ... | "PeriodFXRevaluationPosted"; ... 7 more ...; attachmentSha256?: string | undefined; }'.
+│   Property 'orchestratorAuthorized' is missing in type '{ entryId: string; orgId: string; entityId: string; entryDate: string; entryType: "standard" | "opening_balance" | "fx_revaluation" | "closing"; sourceModule: string; sourceType: "ManualJournalPosted"; ... 4 more ...; lines: { ...; }[]; }' but required in type '{ entryId: string; orgId: string; entityId: string; entryDate: string; entryType: "standard" | "reversal" | "opening_balance" | "fx_revaluation" | "closing"; sourceModule: string; sourceType: "SalesInvoicePosted" | ... 9 more ... | "PeriodFXRevaluationPosted"; ... 7 more ...; attachmentSha256?: string | undefined; }'.
+│ src/routes/ledger.ts(304,34): error TS2339: Property 'getBalanceSheet' does not exist on type 'LedgerQueryService'.
+│ src/routes/modules.ts(8,10): error TS2678: Type '"MODULE_INVALID_SLUG"' is not comparable to type 'ModuleRegistryErrorCode'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [10 lines elided]
+│   Property 'contentSha256' is missing in type '{ draftId: string; expectedVersion: number; contentSha256OrPrefix: string; }' but required in type 'BulkApproveItem'.
+│ src/routes/ledger.ts(149,45): error TS2345: Argument of type '{ entryId: string; orgId: string; entityId: string; entryDate: string; entryType: "standard" | "opening_balance" | "fx_revaluation" | "closing"; sourceModule: string; sourceType: "ManualJournalPosted"; ... 4 more ...; lines: { ...; }[]; }' is not assignable to parameter of type '{ entryId: string; orgId: string; entityId: string; entryDate: string; entryType: "standard" | "reversal" | "opening_balance" | "fx_revaluation" | "closing"; sourceModule: string; sourceType: "SalesInvoicePosted" | ... 9 more ... | "PeriodFXRevaluationPosted"; ... 7 more ...; attachmentSha256?: string | undefined; }'.
+│   Property 'orchestratorAuthorized' is missing in type '{ entryId: string; orgId: string; entityId: string; entryDate: string; entryType: "standard" | "opening_balance" | "fx_revaluation" | "closing"; sourceModule: string; sourceType: "ManualJournalPosted"; ... 4 more ...; lines: { ...; }[]; }' but required in type '{ entryId: string; orgId: string; entityId: string; entryDate: string; entryType: "standard" | "reversal" | "opening_balance" | "fx_revaluation" | "closing"; sourceModule: string; sourceType: "SalesInvoicePosted" | ... 9 more ... | "PeriodFXRevaluationPosted"; ... 7 more ...; attachmentSha256?: string | undefined; }'.
+│ src/routes/ledger.ts(304,34): error TS2339: Property 'getBalanceSheet' does not exist on type 'LedgerQueryService'.
+│ src/routes/modules.ts(8,10): error TS2678: Type '"MODULE_INVALID_SLUG"' is not comparable to type 'ModuleRegistryErrorCode'.
+│ src/routes/modules.ts(28,48): error TS2339: Property 'listModulesForOrg' does not exist on type 'ModuleRegistry'.
+│ src/routes/modules.ts(45,51): error TS2339: Property 'toggleModule' does not exist on type 'ModuleRegistry'.
+│ src/routes/settlements.ts(134,15): error TS2322: Type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; }[]' is not assignable to type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; settlementFxRate: string; settledFunctionalCcy: string; realizedFxGainLoss: string; taxDocumentId?: string | undefined; taxDocumentNumber?: string | undefined; deferredVatClearedBase?: string | undefined; outputVatDueBase?: string | undefined; vat...'.
+│   Type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; }' is missing the following properties from type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; settlementFxRate: string; settledFunctionalCcy: string; realizedFxGainLoss: string; taxDocumentId?: string | undefined; taxDocumentNumber?: string | undefined; deferredVatClearedBase?: string | undefined; outputVatDueBase?: string | undefined; vat...': settlementFxRate, settledFunctionalCcy, realizedFxGainLoss
+│ src/routes/settlements.ts(174,42): error TS2339: Property 'realizedFxTotalBase' does not exist on type '{ paymentId: string; allocations: ComputedAllocation[]; }'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [16 lines elided]
+│ src/routes/modules.ts(45,51): error TS2339: Property 'toggleModule' does not exist on type 'ModuleRegistry'.
+│ src/routes/settlements.ts(134,15): error TS2322: Type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; }[]' is not assignable to type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; settlementFxRate: string; settledFunctionalCcy: string; realizedFxGainLoss: string; taxDocumentId?: string | undefined; taxDocumentNumber?: string | undefined; deferredVatClearedBase?: string | undefined; outputVatDueBase?: string | undefined; vat...'.
+│   Type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; }' is missing the following properties from type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; settlementFxRate: string; settledFunctionalCcy: string; realizedFxGainLoss: string; taxDocumentId?: string | undefined; taxDocumentNumber?: string | undefined; deferredVatClearedBase?: string | undefined; outputVatDueBase?: string | undefined; vat...': settlementFxRate, settledFunctionalCcy, realizedFxGainLoss
+│ src/routes/settlements.ts(174,42): error TS2339: Property 'realizedFxTotalBase' does not exist on type '{ paymentId: string; allocations: ComputedAllocation[]; }'.
+│ src/routes/webhooks.ts(99,56): error TS2322: Type '"telegram_chat"' is not assignable to type '"web_cookie" | "jwt_bearer" | "chat_paired"'.
+│ src/services/auth.service.ts(232,9): error TS2322: Type '"agent_mcp" | "service"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│   Type '"service"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│ src/services/auth.service.ts(233,9): error TS2322: Type '"api_key_mcp"' is not assignable to type '"web_cookie" | "jwt_bearer" | "chat_paired" | "mcp_token"'.
+│ src/worker.ts(7,21): error TS2307: Cannot find module 'grammy' or its corresponding type declarations.
+│ src/worker.ts(34,51): error TS2339: Property 'startInvalidationListener' does not exist on type 'ModuleRegistry'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [17 lines elided]
+│ src/routes/settlements.ts(134,15): error TS2322: Type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; }[]' is not assignable to type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; settlementFxRate: string; settledFunctionalCcy: string; realizedFxGainLoss: string; taxDocumentId?: string | undefined; taxDocumentNumber?: string | undefined; deferredVatClearedBase?: string | undefined; outputVatDueBase?: string | undefined; vat...'.
+│   Type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; }' is missing the following properties from type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; settlementFxRate: string; settledFunctionalCcy: string; realizedFxGainLoss: string; taxDocumentId?: string | undefined; taxDocumentNumber?: string | undefined; deferredVatClearedBase?: string | undefined; outputVatDueBase?: string | undefined; vat...': settlementFxRate, settledFunctionalCcy, realizedFxGainLoss
+│ src/routes/settlements.ts(174,42): error TS2339: Property 'realizedFxTotalBase' does not exist on type '{ paymentId: string; allocations: ComputedAllocation[]; }'.
+│ src/routes/webhooks.ts(99,56): error TS2322: Type '"telegram_chat"' is not assignable to type '"web_cookie" | "jwt_bearer" | "chat_paired"'.
+│ src/services/auth.service.ts(232,9): error TS2322: Type '"agent_mcp" | "service"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│   Type '"service"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│ src/services/auth.service.ts(233,9): error TS2322: Type '"api_key_mcp"' is not assignable to type '"web_cookie" | "jwt_bearer" | "chat_paired" | "mcp_token"'.
+│ src/worker.ts(7,21): error TS2307: Cannot find module 'grammy' or its corresponding type declarations.
+│ src/worker.ts(34,51): error TS2339: Property 'startInvalidationListener' does not exist on type 'ModuleRegistry'.
+│ src/worker.ts(116,7): error TS2322: Type '"ai_extractor"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [18 lines elided]
+│   Type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; }' is missing the following properties from type '{ documentId: string; allocatedDocCcy: string; bookingFxRate: string; settlementFxRate: string; settledFunctionalCcy: string; realizedFxGainLoss: string; taxDocumentId?: string | undefined; taxDocumentNumber?: string | undefined; deferredVatClearedBase?: string | undefined; outputVatDueBase?: string | undefined; vat...': settlementFxRate, settledFunctionalCcy, realizedFxGainLoss
+│ src/routes/settlements.ts(174,42): error TS2339: Property 'realizedFxTotalBase' does not exist on type '{ paymentId: string; allocations: ComputedAllocation[]; }'.
+│ src/routes/webhooks.ts(99,56): error TS2322: Type '"telegram_chat"' is not assignable to type '"web_cookie" | "jwt_bearer" | "chat_paired"'.
+│ src/services/auth.service.ts(232,9): error TS2322: Type '"agent_mcp" | "service"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│   Type '"service"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│ src/services/auth.service.ts(233,9): error TS2322: Type '"api_key_mcp"' is not assignable to type '"web_cookie" | "jwt_bearer" | "chat_paired" | "mcp_token"'.
+│ src/worker.ts(7,21): error TS2307: Cannot find module 'grammy' or its corresponding type declarations.
+│ src/worker.ts(34,51): error TS2339: Property 'startInvalidationListener' does not exist on type 'ModuleRegistry'.
+│ src/worker.ts(116,7): error TS2322: Type '"ai_extractor"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│ src/worker.ts(184,35): error TS7006: Parameter 'ctx' implicitly has an 'any' type.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [19 lines elided]
+│ src/routes/settlements.ts(174,42): error TS2339: Property 'realizedFxTotalBase' does not exist on type '{ paymentId: string; allocations: ComputedAllocation[]; }'.
+│ src/routes/webhooks.ts(99,56): error TS2322: Type '"telegram_chat"' is not assignable to type '"web_cookie" | "jwt_bearer" | "chat_paired"'.
+│ src/services/auth.service.ts(232,9): error TS2322: Type '"agent_mcp" | "service"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│   Type '"service"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│ src/services/auth.service.ts(233,9): error TS2322: Type '"api_key_mcp"' is not assignable to type '"web_cookie" | "jwt_bearer" | "chat_paired" | "mcp_token"'.
+│ src/worker.ts(7,21): error TS2307: Cannot find module 'grammy' or its corresponding type declarations.
+│ src/worker.ts(34,51): error TS2339: Property 'startInvalidationListener' does not exist on type 'ModuleRegistry'.
+│ src/worker.ts(116,7): error TS2322: Type '"ai_extractor"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│ src/worker.ts(184,35): error TS7006: Parameter 'ctx' implicitly has an 'any' type.
+│ test/api-e2e.test.ts(81,34): error TS2339: Property 'syncBuiltinOrgModules' does not exist on type 'ModuleRegistry'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [23 lines elided]
+│ src/services/auth.service.ts(233,9): error TS2322: Type '"api_key_mcp"' is not assignable to type '"web_cookie" | "jwt_bearer" | "chat_paired" | "mcp_token"'.
+│ src/worker.ts(7,21): error TS2307: Cannot find module 'grammy' or its corresponding type declarations.
+│ src/worker.ts(34,51): error TS2339: Property 'startInvalidationListener' does not exist on type 'ModuleRegistry'.
+│ src/worker.ts(116,7): error TS2322: Type '"ai_extractor"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│ src/worker.ts(184,35): error TS7006: Parameter 'ctx' implicitly has an 'any' type.
+│ test/api-e2e.test.ts(81,34): error TS2339: Property 'syncBuiltinOrgModules' does not exist on type 'ModuleRegistry'.
+│ test/api-e2e.test.ts(82,34): error TS2339: Property 'toggleModule' does not exist on type 'ModuleRegistry'.
+│ test/api-e2e.test.ts(156,12): error TS2571: Object is of type 'unknown'.
+│ test/api-e2e.test.ts(476,12): error TS2571: Object is of type 'unknown'.
+│ test/api-e2e.test.ts(498,12): error TS2571: Object is of type 'unknown'.
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.21 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.75 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.17 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.30 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.81 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.08 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.50 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 11.56 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.64 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+│ [23 lines elided]
+│ src/services/auth.service.ts(233,9): error TS2322: Type '"api_key_mcp"' is not assignable to type '"web_cookie" | "jwt_bearer" | "chat_paired" | "mcp_token"'.
+│ src/worker.ts(7,21): error TS2307: Cannot find module 'grammy' or its corresponding type declarations.
+│ src/worker.ts(34,51): error TS2339: Property 'startInvalidationListener' does not exist on type 'ModuleRegistry'.
+│ src/worker.ts(116,7): error TS2322: Type '"ai_extractor"' is not assignable to type '"human" | "agent_mcp" | "system_worker"'.
+│ src/worker.ts(184,35): error TS7006: Parameter 'ctx' implicitly has an 'any' type.
+│ test/api-e2e.test.ts(81,34): error TS2339: Property 'syncBuiltinOrgModules' does not exist on type 'ModuleRegistry'.
+│ test/api-e2e.test.ts(82,34): error TS2339: Property 'toggleModule' does not exist on type 'ModuleRegistry'.
+│ test/api-e2e.test.ts(156,12): error TS2571: Object is of type 'unknown'.
+│ test/api-e2e.test.ts(476,12): error TS2571: Object is of type 'unknown'.
+│ test/api-e2e.test.ts(498,12): error TS2571: Object is of type 'unknown'.
+└─ Exited with code 2

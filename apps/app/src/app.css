@@ -1,0 +1,25 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+body {
+  background: var(--zero-bg);
+  color: var(--zero-ink);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+@media print {
+  .no-print,
+  nav,
+  aside {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .print-invoice {
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}

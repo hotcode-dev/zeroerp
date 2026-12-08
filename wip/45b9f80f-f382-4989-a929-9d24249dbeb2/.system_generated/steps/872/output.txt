@@ -1,0 +1,31 @@
+Task: 45b9f80f-f382-4989-a929-9d24249dbeb2/task-868
+Status: RUNNING
+Log: file:///home/ntsd/.gemini/antigravity/brain/45b9f80f-f382-4989-a929-9d24249dbeb2/.system_generated/tasks/task-868.log
+Log output:
+<truncated 65 lines>
+noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.94 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 8 other script(s)
+
+Last progress: 5s ago

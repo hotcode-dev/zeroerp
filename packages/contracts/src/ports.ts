@@ -1,0 +1,291 @@
+import type { DraftEnvelope, DraftWarning } from "./drafts.ts";
+import type {
+  CurrencyCode,
+  DecimalString,
+  FiscalDate,
+  FiscalPeriodStatus,
+  FxRateType,
+  ModuleSlug,
+  RbacRole,
+  SystemAccountRole,
+  UUIDv7,
+} from "./primitives.ts";
+
+// 1. Read-only Ledger query port (mutations live in Ledger Accounts/Posting/Periods services).
+export interface TrialBalanceRow {
+  accountId: UUIDv7;
+  code: string;
+  nameEn: string;
+  nameLocal?: string;
+  accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
+  openingDebit: DecimalString;
+  openingCredit: DecimalString;
+  periodDebit: DecimalString;
+  periodCredit: DecimalString;
+  closingDebit: DecimalString;
+  closingCredit: DecimalString;
+}
+
+export interface LedgerQueryPort {
+  getSystemAccounts(entityId: UUIDv7): Promise<Record<SystemAccountRole, UUIDv7>>;
+  getTrialBalance(
+    entityId: UUIDv7,
+    fromDate: FiscalDate,
+    toDate: FiscalDate,
+  ): Promise<{ rows: TrialBalanceRow[]; sha256Digest: string }>;
+  getPeriodForDate(
+    entityId: UUIDv7,
+    date: FiscalDate,
+  ): Promise<{
+    id: UUIDv7;
+    status: FiscalPeriodStatus;
+    startDate: FiscalDate;
+    endDate: FiscalDate;
+  } | null>;
+  getEffectiveFxRate(
+    entityId: UUIDv7,
+    baseCurrency: CurrencyCode,
+    quoteCurrency: CurrencyCode,
+    asOfDate: FiscalDate,
+    rateType: Exclude<FxRateType, "identity">,
+  ): Promise<{ rate: DecimalString; rateDate: FiscalDate; source: string } | null>;
+}
+
+// 2. Scoped storage port for optional ZeroErpModule records (never exposes raw DbTx).
+export interface ModuleRecord {
+  id: UUIDv7;
+  moduleId: ModuleSlug;
+  recordType: string;
+  schemaVersion: number;
+  uniqueKey?: string;
+  sortKey?: string;
+  data: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ModuleStoragePort {
+  put(input: {
+    recordType: string;
+    recordId?: UUIDv7;
+    schemaVersion: number;
+    uniqueKey?: string;
+    sortKey?: string;
+    data: Record<string, unknown>;
+  }): Promise<ModuleRecord>;
+  get(recordType: string, recordId: UUIDv7): Promise<ModuleRecord | null>;
+  list(input: {
+    recordType: string;
+    limit: number;
+    afterSortKey?: string;
+  }): Promise<ModuleRecord[]>;
+  delete(recordType: string, recordId: UUIDv7): Promise<boolean>;
+}
+
+// 3. Tenant-namespaced content-addressed BlobStore (<orgId>/<entityId>/<sha256>).
+export interface BlobPutResult {
+  blobKey: string;
+  sha256: string;
+  byteSize: number;
+}
+
+export interface BlobStore {
+  put(orgId: UUIDv7, entityId: UUIDv7, bytes: Uint8Array, mimeType: string): Promise<BlobPutResult>;
+  getStream(blobKey: string): Promise<ReadableStream<Uint8Array> | null>;
+  exists(blobKey: string): Promise<boolean>;
+  presign?(blobKey: string, ttlSec: number): Promise<string>;
+}
+
+// 4. Tiered AI extraction port.
+export interface ExtractedDraftCandidate {
+  vendorName?: string;
+  vendorTaxId?: string;
+  docDate?: FiscalDate;
+  docNumber?: string;
+  currency: CurrencyCode;
+  amount: DecimalString;
+  confidence: number;
+  warnings: DraftWarning[];
+  rawFields: Record<string, unknown>;
+  matchedOpenDocumentId?: UUIDv7;
+}
+
+export interface DocumentExtractorPort {
+  extract(input: {
+    orgId: UUIDv7;
+    entityId: UUIDv7;
+    bytes: Uint8Array;
+    mimeType: string;
+    filename?: string;
+    sha256: string;
+  }): Promise<ExtractedDraftCandidate>;
+}
+
+// 5. Pure country-pack payment proof extractor (e.g. PromptPay Mini-QR).
+export interface PaymentProofExtraction {
+  proofKind: string;
+  externalRef: string;
+  rawPayload: Record<string, unknown>;
+}
+
+export interface PaymentProofExtractorPort {
+  extract(bytes: Uint8Array, mimeType: string): Promise<PaymentProofExtraction | null>;
+}
+
+// 6. Optional external payment proof verifier (e.g. bank Open API / EasySlip / SlipOK).
+export interface PaymentProofVerificationResult {
+  status: "verified" | "unverified_qr_fallback" | "failed";
+  verifiedAmount?: DecimalString;
+  verifiedDate?: FiscalDate;
+  receiverAccount?: string;
+  raw?: Record<string, unknown>;
+}
+
+export interface PaymentProofVerifierPort {
+  verify(proof: PaymentProofExtraction): Promise<PaymentProofVerificationResult>;
+}
+
+// 7. Sandboxed Typst PDF renderer port.
+export interface PdfRendererPort {
+  render(input: {
+    templatePath: string;
+    rootDir: string;
+    fontDirs: readonly string[];
+    data: Record<string, unknown>;
+    pdfStandard?: "a-3b";
+  }): Promise<Uint8Array>;
+}
+
+// 8. Messaging channel adapter port (Telegram / LINE).
+export interface ChannelAdapter {
+  readonly channel: "telegram" | "line";
+  verifyWebhook(req: Request, rawBody: ArrayBuffer): Promise<boolean>;
+  sendDraftCard(input: {
+    externalChatId: string;
+    draft: DraftEnvelope;
+    editUrl: string;
+  }): Promise<void>;
+}
+
+// 9. Read+Draft-Only MCP gateway backed strictly by zeroerp_mcp_ro_draft pool + PII masking.
+export interface McpGatewayPort {
+  readonly orgId: UUIDv7;
+  readonly entityId: UUIDv7;
+  getTrialBalance(fromDate: FiscalDate, toDate: FiscalDate): Promise<TrialBalanceRow[]>;
+  listDocuments(input: { docType?: string; status?: string; limit: number }): Promise<
+    Record<string, unknown>[]
+  >;
+  listPendingDrafts(input: { limit: number }): Promise<DraftEnvelope[]>;
+  searchContacts(input: { query: string; limit: number }): Promise<Record<string, unknown>[]>;
+  stageDraft(input: {
+    moduleId: ModuleSlug;
+    kind: string;
+    payload: Record<string, unknown>;
+    idempotencyKey?: string;
+  }): Promise<DraftEnvelope>;
+  updateDraft(input: {
+    draftId: UUIDv7;
+    expectedVersion: number;
+    payload: Record<string, unknown>;
+  }): Promise<DraftEnvelope>;
+}
+
+// 10. Per-org monthly BYOK Vision usage quota port.
+export interface UsageQuotaPort {
+  checkAndConsume(input: {
+    orgId: UUIDv7;
+    entityId: UUIDv7;
+    metric: "vision_extract" | "vision_escalate" | "pdf_render";
+    units: number;
+    inputTokens?: number;
+    outputTokens?: number;
+  }): Promise<{ allowed: boolean; remaining: number }>;
+}
+
+// 11. Open bill/invoice matcher port for payment slips.
+export interface OpenDocumentMatchPort {
+  findCandidateMatches(input: {
+    orgId: UUIDv7;
+    entityId: UUIDv7;
+    amount: DecimalString;
+    currency: CurrencyCode;
+    slipDate: FiscalDate;
+  }): Promise<
+    Array<{
+      documentId: UUIDv7;
+      docNumber: string;
+      openBalanceTx: DecimalString;
+      issueDate: FiscalDate;
+    }>
+  >;
+}
+
+// 12. Attachment & payment proof deduplication port.
+export interface AttachmentDedupePort {
+  hasAttachmentSha256(orgId: UUIDv7, entityId: UUIDv7, sha256: string): Promise<boolean>;
+  recordPaymentProof(input: {
+    orgId: UUIDv7;
+    entityId: UUIDv7;
+    proofKind: string;
+    externalRef: string;
+    verificationStatus: "verified" | "unverified_qr_fallback" | "failed";
+    attachmentSha256: string;
+    rawPayload: Record<string, unknown>;
+  }): Promise<{ duplicate: boolean }>;
+}
+
+// 13. Chat user pairing & per-sender RBAC lookup port.
+export interface ChatBindingRbacPort {
+  resolveSender(
+    channel: "telegram" | "line",
+    externalUserId: string,
+  ): Promise<{
+    orgId: UUIDv7;
+    entityId: UUIDv7;
+    userId: UUIDv7;
+    role: RbacRole;
+    chatBindingId: UUIDv7;
+    allowAccountantApprove: boolean;
+  } | null>;
+}
+
+// 14. Read-only persisted tax snapshot query port (passed to pure LocalizationPack formatters/tools).
+export interface PersistedTaxLineSnapshot {
+  documentId: UUIDv7;
+  docNumber: string;
+  taxDocumentNo?: string;
+  taxDocumentStatus?: "issued" | "cancelled";
+  taxType: string;
+  taxRate: DecimalString;
+  taxableBaseBaseCcy: DecimalString;
+  taxAmountBaseCcy: DecimalString;
+  taxPointDate: FiscalDate;
+  taxMonth: string;
+  taxReportingAction: "normal" | "prior_period_amendment";
+  whtIncomeType?: string;
+  pndForm?: "pnd3" | "pnd53" | "pnd54";
+  counterpartyTaxId?: string;
+  counterpartyBranch?: string;
+  counterpartyName: string;
+}
+
+export interface TaxSnapshotQueryPort {
+  listTaxLinesByMonth(input: {
+    entityId: UUIDv7;
+    taxMonth: string;
+    taxTypes?: readonly string[];
+    includeAmendments?: boolean;
+  }): Promise<PersistedTaxLineSnapshot[]>;
+}
+
+// 15. Optional central-bank FX rate importer port (implemented by packs such as pack-th).
+export interface FxRateProviderPort {
+  parseRatesCsv(csvText: string): Array<{
+    baseCurrency: CurrencyCode;
+    quoteCurrency: CurrencyCode;
+    rateDate: FiscalDate;
+    rateType: "central_bank_buy" | "central_bank_sell" | "mid";
+    rate: DecimalString;
+    source: string;
+  }>;
+}

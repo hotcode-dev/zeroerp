@@ -1,0 +1,4 @@
+[test]
+coverage = false
+coverageThreshold = { line = 0.80, function = 0.80 }
+coverageSkipTestFiles = true

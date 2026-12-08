@@ -1,0 +1,26 @@
+Command exited with code 0.
+
+Command output:
+/home/ntsd/.gemini/config/plugins/egm/agents/:
+total 64
+drwxr-xr-x  2 ntsd ntsd 4096 Nov  4 19:50 .
+drwxr-xr-x 20 ntsd ntsd 4096 Nov  4 19:50 ..
+-rw-r--r--  1 ntsd ntsd 1706 Nov  4 19:50 bootstrap_orchestrator.md
+-rw-r--r--  1 ntsd ntsd 4683 Nov  4 19:50 codebase_details.md
+-rw-r--r--  1 ntsd ntsd 4748 Nov  4 19:50 comprehension.md
+-rw-r--r--  1 ntsd ntsd 3843 Nov  4 19:50 design_critic.md
+-rw-r--r--  1 ntsd ntsd 3929 Nov  4 19:50 implementation_readiness.md
+-rw-r--r--  1 ntsd ntsd 3954 Nov  4 19:50 structural.md
+-rw-r--r--  1 ntsd ntsd 4879 Nov  4 19:50 style.md
+-rw-r--r--  1 ntsd ntsd 4450 Nov  4 19:50 synthesizer.md
+-rw-r--r--  1 ntsd ntsd 4903 Nov  4 19:50 zoom_out.md
+
+/home/ntsd/.gemini/config/plugins/egm/resources/document_standards/:
+total 28
+drwxr-xr-x 2 ntsd ntsd 4096 Nov  4 19:50 .
+drwxr-xr-x 3 ntsd ntsd 4096 Nov  4 19:50 ..
+-rw-r--r-- 1 ntsd ntsd 1659 Nov  4 19:50 feature-spec-standard.md
+-rw-r--r-- 1 ntsd ntsd 1155 Nov  4 19:50 heilmeier-standard.md
+-rw-r--r-- 1 ntsd ntsd 1654 Nov  4 19:50 implementation-readiness-standard.md
+-rw-r--r-- 1 ntsd ntsd 1535 Nov  4 19:50 re-implementation-standard.md
+-rw-r--r-- 1 ntsd ntsd 2884 Nov  4 19:50 zoom-out-standard.md

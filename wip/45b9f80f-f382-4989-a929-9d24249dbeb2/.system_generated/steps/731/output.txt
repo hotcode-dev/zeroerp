@@ -1,0 +1,295 @@
+Duration: 41s
+Command exited with code 1.
+
+Command output:
+$ bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts
+Checked 115 files in 189ms. No fixes applied.
+check-spa-purity: apps/app/src not present yet (skipping)
+check-financial-math: OK (9 files checked)
+$ bun x depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)
+
+✔ no dependency violations found (134 modules, 431 dependencies cruised)
+
+$ bun --workspaces --if-present run typecheck
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.52 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 8 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.52 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.36 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 7 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.52 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.36 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.32 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 6 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.52 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.36 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.01 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.32 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.52 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.36 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.01 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.32 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.07 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 4 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.52 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.36 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.01 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.40 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.32 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.07 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 5.90 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.52 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.36 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.01 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.40 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.32 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.07 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 5.90 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.52 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.36 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.01 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.40 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.32 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.12 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.07 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 5.90 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.52 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.36 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.01 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.40 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.32 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.12 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.07 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.35 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 5.90 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.52 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.36 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.01 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.40 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 9.32 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 6.12 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.07 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.35 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.80 s
+$ bun test packages/contracts packages/ledger packages/core packages/pack-th packages/runtime packages/mcp packages/ai packages/channels apps/api/test
+bun test v1.3.14 (0d9b296a)
+
+apps/api/test/api-e2e.test.ts:
+✓ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > Meta compatibility, runtime-config, 426 client version guard, Cookie CSRF & JWT refresh rotation [391.24ms]
+✓ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > CUJ 2 & 3: USD invoice -> approve -> settlement with realized FX -> CSV import idempotency -> Module locks [455.95ms]
+531 |           capabilities: {},
+532 |           clientInfo: { name: "test-client", version: "1.0.0" },
+533 |         },
+534 |       }),
+535 |     });
+536 |     expect(goodMcp.status).toBe(200);
+                                 ^
+error: expect(received).toBe(expected)
+
+Expected: 200
+Received: 403
+
+      at <anonymous> (/home/ntsd/git/hotcode-dev/zeroerp/apps/api/test/api-e2e.test.ts:536:28)
+✗ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > CUJ 1 & 7: Telegram webhook security + sync approve, MCP PAT 403 on approve & /mcp Host guard [331.51ms]
+
+packages/core/test/settlements-and-sequences.test.ts:
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > 20-way concurrent sequence allocation with 5 forced rollbacks yields gapless 0001..0015 [110.81ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > monotonic date check rejects regressed tax_invoice but permits backdated vendor bills [18.66ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > multi-currency partial settlements ($1,000 @ 35.00 -> $400 @ 34.50 + $600 @ 35.80) settle AR to exact 0.00 [62.41ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > Month 3 Credit Note inherits Month 2 parent invoice 0% Non-VAT regime after VAT registration cutover [18.84ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > ModuleStoragePort enforces module scoping and runs schema_version upcasters [16.46ms]
+
+packages/ledger/test/ledger.test.ts:
+✓ @zeroerp/ledger posting, rounding variance, control guards, and Trial Balance > posts balanced entry, auto-balances <= 0.01 rounding residual, and rejects > 0.01 imbalance [16.91ms]
+✓ @zeroerp/ledger posting, rounding variance, control guards, and Trial Balance > blocks direct manual reversals touching subledger control accounts, allows orchestratorAuthorized [10.76ms]
+✓ @zeroerp/ledger posting, rounding variance, control guards, and Trial Balance > property-based fuzz: random balanced multi-currency plans keep Trial Balance net = 0.00 [97.42ms]
+
+packages/ai/test/extractor.test.ts:
+✓ @zeroerp/ai tiered extraction > MockDocumentExtractor produces deterministic fixture and flags blurry receipts [1.02ms]
+✓ @zeroerp/ai tiered extraction > Tier 1 digital PDF parser extracts structured fields at $0 cost [4.33ms]
+✓ @zeroerp/ai tiered extraction > Tier 0/1/2/3 runs dedupe, unverified Mini-QR fallback, Flash -> Pro escalation, and open bill match [1.64ms]
+✓ @zeroerp/ai tiered extraction > QUOTA_EXCEEDED gracefully falls back to manual entry without crashing [0.30ms]
+
+packages/channels/test/channels.test.ts:
+✓ @zeroerp/channels Telegram adapter > callback_data encodes within 64 bytes (~40 bytes) and round-trips UUID + version + hash prefix [0.23ms]
+✓ @zeroerp/channels Telegram adapter > suppresses inline Approve button on needs_attention or UNVERIFIED_QR_FALLBACK drafts [0.97ms]
+✓ @zeroerp/channels Telegram adapter > verifies Telegram webhook secret in constant time, enforces 5-min HMAC pairing & sender RBAC [0.73ms]
+
+packages/contracts/test/contracts.test.ts:
+✓ @zeroerp/contracts root (browser-safe) schemas > validates DecimalString, CurrencyCode, FiscalDate and UUIDv7 [2.29ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > enforces URL-safe single-segment ModuleSlug (rejects scoped npm slash) [0.11ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > uses country-agnostic FxRateType and canonical ActorType [0.06ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > contains all 21 SystemAccountRoles, 11 OpsEventTypes, and extensible DraftKind [0.13ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > root entrypoint exports zero server-only symbols [0.03ms]
+
+packages/mcp/test/mcp-security.test.ts:
+✓ @zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards > never exposes approve/post/period-lock tools and returns plain Markdown + approval link [4.98ms]
+✓ @zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards > rejects disallowed Host or Origin headers with 403 on Streamable HTTP /mcp [0.38ms]
+
+packages/pack-th/test/pack-th-unit.test.ts:
+✓ @zeroerp/pack-th unit suite > validates 13-digit Thai Tax ID Mod-11 checksum and 5-digit branch code [0.34ms]
+✓ @zeroerp/pack-th unit suite > parses BOT EMVCo PromptPay Mini-QR TLV tags and verifies leading-zero CRC-16 [0.61ms]
+✓ @zeroerp/pack-th unit suite > formats Buddhist Era date, Thai bahttext, and Head Office branch code [0.59ms]
+✓ @zeroerp/pack-th unit suite > computes Thai WHT payee, payer_one_time (309.00), payer_recurring (309.28), threshold & continuous contract [0.69ms]
+✓ @zeroerp/pack-th unit suite > CUJ 4 exact settlement #2 balances to 19,915.00 DR = 19,915.00 CR with payment-date BOT buy rate VAT [0.75ms]
+✓ @zeroerp/pack-th unit suite > parses BOT daily CSV rates and computes Non-VAT 0% taxes [0.51ms]
+
+packages/runtime/test/module-registry.test.ts:
+✓ ModuleRegistry chained dependencies, locks, per-org proxy & draft disablement > detects cycles, missing dependencies, and semver range mismatches at startup [1.76ms]
+✓ ModuleRegistry chained dependencies, locks, per-org proxy & draft disablement > enforces builtin lock, active-entity pack lock, atomic enableWithDependencies, cascadeDisable & scoped getService [110.75ms]
+
+packages/runtime/test/posting-orchestrator.test.ts:
+✓ PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcpGateway & Watchdog > concurrent approve yields 1 success + 1 DraftConflictError, same Idempotency-Key replays cached 200 [124.15ms]
+✓ PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcpGateway & Watchdog > bulkApproveDrafts rejects needs_attention drafts server-side and DbMcpGateway masks PII [26.44ms]
+
+packages/runtime/test/upcasters.test.ts:
+✓ UpcasterRegistry > migrates v1 -> v2 -> v3 payloads and returns re_extract_required on missing step [0.37ms]
+
+1 tests failed:
+✗ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > CUJ 1 & 7: Telegram webhook security + sync approve, MCP PAT 403 on approve & /mcp Host guard [331.51ms]
+
+ 35 pass
+ 1 fail
+ 205 expect() calls
+Ran 36 tests across 11 files. [3.77s]
+error: script "test" exited with code 1

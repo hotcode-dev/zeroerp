@@ -1,0 +1,20 @@
+Task: 45b9f80f-f382-4989-a929-9d24249dbeb2/task-868
+Status: RUNNING
+Log: file:///home/ntsd/.gemini/antigravity/brain/45b9f80f-f382-4989-a929-9d24249dbeb2/.system_generated/tasks/task-868.log
+Log output:
+<truncated 246 lines>
+onfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 16.01 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+│ test/inbox.test.ts(70,11): error TS2741: Property 'technicalDetail' is missing in type '{ code: "LEDGER_PERIOD_LOCKED"; userMessage: string; recoveryHint: string; fixTarget: "open_period_picker"; }' but required in type '{ code: "LEDGER_IMMUTABLE_ENTRY" | "LEDGER_POST_COMMIT_APPEND" | "LEDGER_UNBALANCED_ENTRY" | "LEDGER_PERIOD_NOT_FOUND" | "LEDGER_PERIOD_LOCKED" | "LEDGER_PERIOD_SOFT_CLOSED" | ... 9 more ... | "DOUBLE_REVERSAL_CONFLICT"; ... 4 more ...; context?: Record<...> | undefined; }'.
+└─ Exited with code 2
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+
+Last progress: 3s ago

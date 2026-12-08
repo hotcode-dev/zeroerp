@@ -1,0 +1,4 @@
+Command exited with code 0.
+
+Command output:
+-rw-r--r-- 1 ntsd ntsd 103K Dec  8 02:21 /home/ntsd/git/hotcode-dev/zeroerp/docs/designs/zeroerp_v1_architecture.md

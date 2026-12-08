@@ -1,0 +1,42 @@
+Command exited with code 1.
+
+Command output:
+bun test v1.3.14 (0d9b296a)
+
+apps/api/test/api-e2e.test.ts:
+689 |         result = new this._Promise((resolve, reject) => {
+690 |           query.callback = (err, res) => (err ? reject(err) : resolve(res))
+691 |         }).catch((err) => {
+692 |           // replace the stack trace that leads to `TCP.onStreamRead` with one that leads back to the
+693 |           // application that created the query
+694 |           Error.captureStackTrace(err)
+                      ^
+error: duplicate key value violates unique constraint "orgs_slug_key"
+     length: 195,
+   severity: "ERROR",
+     detail: "Key (slug)=(e2e-01a25620) already exists.",
+       hint: undefined,
+   position: undefined,
+ internalPosition: undefined,
+ internalQuery: undefined,
+      where: undefined,
+     schema: "sys",
+      table: "orgs",
+   dataType: undefined,
+ constraint: "orgs_slug_key",
+       file: "nbtinsert.c",
+    routine: "_bt_check_unique",
+       code: "23505"
+
+      at /home/ntsd/git/hotcode-dev/zeroerp/node_modules/.bun/pg@8.23.1+5e0609b09ae208c8/node_modules/pg/lib/client.js:694:17
+      at processTicksAndRejections (native:7:39)
+      at executeQuery (/home/ntsd/git/hotcode-dev/zeroerp/node_modules/.bun/kysely@0.27.6/node_modules/kysely/dist/esm/dialect/postgres/postgres-driver.js:109:23)
+      at /home/ntsd/git/hotcode-dev/zeroerp/node_modules/.bun/kysely@0.27.6/node_modules/kysely/dist/esm/query-executor/query-executor-base.js:48:49
+      at provideConnection (/home/ntsd/git/hotcode-dev/zeroerp/node_modules/.bun/kysely@0.27.6/node_modules/kysely/dist/esm/driver/default-connection-provider.js:12:9)
+      at executeQuery (/home/ntsd/git/hotcode-dev/zeroerp/node_modules/.bun/kysely@0.27.6/node_modules/kysely/dist/esm/query-executor/query-executor-base.js:46:29)
+      at processTicksAndRejections (native:7:39)
+✗ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > (unnamed) [278.68ms]
+
+ 0 pass
+ 1 fail
+Ran 1 test across 1 file. [876.00ms]

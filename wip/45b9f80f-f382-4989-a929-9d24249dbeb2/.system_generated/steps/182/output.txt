@@ -1,0 +1,1 @@
+Applied 3 edits (3 replacements) in /home/ntsd/git/hotcode-dev/zeroerp/docs/designs/zeroerp_v1_architecture.md (+3/-3 lines).

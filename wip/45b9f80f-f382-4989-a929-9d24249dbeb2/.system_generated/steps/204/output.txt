@@ -1,0 +1,5 @@
+Command exited with code 0.
+
+Command output:
+885 /home/ntsd/git/hotcode-dev/zeroerp/docs/designs/zeroerp_v1_architecture.md
+603:## Detailed Implementation Plan

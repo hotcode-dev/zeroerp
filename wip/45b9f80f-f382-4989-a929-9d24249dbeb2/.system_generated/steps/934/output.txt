@@ -1,0 +1,314 @@
+Duration: 1m1s
+Command exited with code 0.
+
+Command output:
+Checked 143 files in 446ms. No fixes applied.
+bun test v1.3.14 (0d9b296a)
+
+tests/conformance/dual-pack-conformance.test.ts:
+✓ Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures > Dual-pack conformance (pack.th): CoA seed, Non-VAT -> VAT cutover, draft approve & 0.00 Watchdog variance [359.84ms]
+✓ Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures > Dual-pack conformance (pack.minimal): CoA seed, Non-VAT -> VAT cutover, draft approve & 0.00 Watchdog variance [178.15ms]
+✓ Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures > CPA Golden Fixtures 1 & 3 & 4: Pre-Inc Non-VAT FX, CUJ 4 USD Service WHT/FX, WHT Gross-Ups & Non-Deductible VAT [3.90ms]
+✓ Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures > CPA Golden Fixtures 2, 5 & 6: Incorporation cutover, Mid-year VAT Credit Note inheritance, Delayed Tax Invoice, Locked Amendment & Pack Upgrade Reproducibility + Thai MCP Tools [311.74ms]
+
+ 4 pass
+ 0 fail
+ 60 expect() calls
+Ran 4 tests across 1 file. [1465.00ms]
+$ bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts
+Checked 143 files in 332ms. No fixes applied.
+check-spa-purity: OK
+check-financial-math: OK (9 files checked)
+$ bun x depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)
+
+✔ no dependency violations found (331 modules, 957 dependencies cruised)
+
+$ bun --workspaces --if-present run typecheck
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 8 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 7 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 15.72 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 6 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 15.72 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 4 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.50 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 15.72 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 4 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.50 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 15.72 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.74 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.50 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 15.72 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.74 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 21.21 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.23 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.50 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 15.72 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.74 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 21.21 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.23 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.50 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 15.72 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.76 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.74 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 21.21 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.23 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.50 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 15.72 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.76 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.74 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 5.51 s
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 21.21 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.23 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.50 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 15.72 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.76 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.74 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 5.51 s
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 21.21 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 12.50 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.23 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.87 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.41 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.04 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.50 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 15.72 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 8.76 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 17.74 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 5.51 s
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 21.21 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 12.50 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 15.22 s

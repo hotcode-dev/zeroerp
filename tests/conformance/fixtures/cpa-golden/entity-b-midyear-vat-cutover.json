@@ -1,0 +1,24 @@
+{
+  "scenario": "entity-b-midyear-vat-cutover",
+  "description": "Thai Co., Ltd. starts Non-VAT Jan-Jun, registers VAT 7% on Jul 1; Credit Note on Jun invoice inherits Non-VAT 0% while Jul invoice charges 7% VAT",
+  "cutoverDate": "2027-07-01",
+  "preVatInvoice": {
+    "taxDate": "2027-06-15",
+    "amountTx": "10000.00",
+    "expectedTaxRegime": "non_vat",
+    "expectedVatTx": "0.00"
+  },
+  "postCutoverCreditNoteOnPreVatInvoice": {
+    "issueDate": "2027-07-10",
+    "amountTx": "2000.00",
+    "expectedInheritedTaxRegime": "non_vat",
+    "expectedVatTx": "0.00"
+  },
+  "postVatInvoice": {
+    "taxDate": "2027-07-05",
+    "amountTx": "10000.00",
+    "expectedTaxRegime": "vat_registered",
+    "expectedVatTx": "700.00",
+    "expectedGrandTotalTx": "10700.00"
+  }
+}

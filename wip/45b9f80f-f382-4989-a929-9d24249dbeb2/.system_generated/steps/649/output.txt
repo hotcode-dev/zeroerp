@@ -1,0 +1,13 @@
+Command exited with code 1.
+
+Command output:
+[0.05ms] ".env"
+bun install v1.3.14 (0d9b296a)
+  🔍 Resolving [1/25]   🔍 @aws-sdk/client-s3 [120/141]   🚚 @img/sharp-linuxmusl-arm64 [122/142]   🔍 ansi-colors [135/156]   🚚 pino-std-serializers [154/171]   🔍 @hono/zod-openapi [168/177]   🔍 protobufjs [178/199]   🚚 protobufjs [217/249]   🔍 @redocly/openapi-core [242/274]   🔍 openapi3-ts [259/285]   🔍 p-retry [277/315]   🔍 buffer-equal-constant-time [339/369]   🔍 js-levenshtein [353/378]   🚚 yaml-ast-parser [362/386]   🔍 @protobufjs/codegen [365/387]   🚚 gcp-metadata [420/441]   🚚 @protobufjs/aspromise [441/455]   🚚 @redocly/ajv [454/464]   🔍 color-support [461/470]   🚚 wide-align [479/484]   🚚 bignumber.js [488/492]   🚚 @hono/zod-validator [495/496]   🚚 @asteasolutions/zod-to-openapi [498/497]   📦 Installing [405/406]   🔒 Saving lockfile... 
++ openapi-typescript@7.13.0
+
+267 packages installed [6.19s]
+Checked 115 files in 323ms. Fixed 15 files.
+SyntaxError: Export named 'MAX_ATTACHMENT_BYTES' not found in module '/home/ntsd/git/hotcode-dev/zeroerp/packages/core/src/index.ts'.
+
+Bun v1.3.14 (Linux arm64)

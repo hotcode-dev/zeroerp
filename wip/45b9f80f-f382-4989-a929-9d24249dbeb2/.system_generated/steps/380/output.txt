@@ -1,0 +1,314 @@
+Command exited with code 1.
+
+Command output:
+$ bun packages/db/src/seed.ts
+Seeded demo workspace: org=01a25602-a022-73f6-8f7a-36a4f3fd2ed5 entity=01a25602-a13c-73d3-a6a8-00ec070d8d79 login=founder@zeroerp.local / zeroerp-demo-password
+$ bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts
+./package.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+     5  5 │     "license": "Apache-2.0",
+     6  6 │     "type": "module",
+     7    │ - ··"workspaces":·[
+     8    │ - ····"packages/*",
+     9    │ - ····"apps/*"
+    10    │ - ··],
+        7 │ + ··"workspaces":·["packages/*",·"apps/*"],
+    11  8 │     "scripts": {
+    12  9 │       "dev": "bun --filter '@zeroerp/*' dev",
+  
+
+./scripts/check-spa-purity.ts organizeImports ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Import statements could be sorted:
+  
+     1    │ - import·{·Glob·}·from·"bun";
+     2    │ - import·{·existsSync·}·from·"node:fs";
+        1 │ + import·{·existsSync·}·from·"node:fs";
+        2 │ + import·{·Glob·}·from·"bun";
+     3  3 │   
+     4  4 │   const APP_SRC = "apps/app/src";
+  
+
+./scripts/check-financial-math.ts organizeImports ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Import statements could be sorted:
+  
+     1    │ - import·{·Glob·}·from·"bun";
+     2    │ - import·{·existsSync·}·from·"node:fs";
+        1 │ + import·{·existsSync·}·from·"node:fs";
+        2 │ + import·{·Glob·}·from·"bun";
+     3  3 │   import ts from "typescript";
+     4  4 │   
+  
+
+./packages/contracts/src/events.ts:2:8 lint/style/useImportType  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some named imports are only used as types.
+  
+     1 │ import { z } from "zod";
+   > 2 │ import {
+       │        ^
+   > 3 │   CurrencyCodeSchema,
+   > 4 │   DecimalStringSchema,
+        ...
+  > 14 │   UuidSchema,
+  > 15 │ } from "./primitives.ts";
+       │ ^^^^^^^^^^^^^^^^^^^^^^^^
+    16 │ 
+    17 │ export const OpsEventTypeSchema = z
+  
+  i This import is only used as a type.
+  
+    5 │   FiscalDateSchema,
+    6 │   FxRateTypeSchema,
+  > 7 │   HumanPostingActorSchema,
+      │   ^^^^^^^^^^^^^^^^^^^^^^^
+    8 │   JournalEntryTypeSchema,
+    9 │   TaxBorneBySchema,
+  
+  i Importing the types with import type ensures that they are removed by the compilers and avoids loading unnecessary modules.
+  
+  i Safe fix: Add inline type keywords.
+  
+    7 │ ··type·HumanPostingActorSchema,
+      │   +++++                        
+
+./packages/contracts/src/localization.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+    110 110 │     readonly functionalCurrency: CurrencyCode;
+    111 111 │     readonly functionalScale: number;
+    112     │ - ··readonly·rates:·Readonly<Record<string,·{·rate:·DecimalString;·source:·string;·date:·FiscalDate·}>>;
+        112 │ + ··readonly·rates:·Readonly<
+        113 │ + ····Record<string,·{·rate:·DecimalString;·source:·string;·date:·FiscalDate·}>
+        114 │ + ··>;
+    113 115 │   }
+    114 116 │   
+  
+
+./packages/contracts/src/ports.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+     37  37 │       entityId: UUIDv7,
+     38  38 │       date: FiscalDate,
+     39     │ - ··):·Promise<{·id:·UUIDv7;·status:·FiscalPeriodStatus;·startDate:·FiscalDate;·endDate:·FiscalDate·}·|·null>;
+         39 │ + ··):·Promise<{
+         40 │ + ····id:·UUIDv7;
+         41 │ + ····status:·FiscalPeriodStatus;
+         42 │ + ····startDate:·FiscalDate;
+         43 │ + ····endDate:·FiscalDate;
+         44 │ + ··}·|·null>;
+     40  45 │     getEffectiveFxRate(
+     41  46 │       entityId: UUIDv7,
+    ······· │ 
+    156 161 │     readonly channel: "telegram" | "line";
+    157 162 │     verifyWebhook(req: Request, rawBody: ArrayBuffer): Promise<boolean>;
+    158     │ - ··sendDraftCard(input:·{·externalChatId:·string;·draft:·DraftEnvelope;·editUrl:·string·}):·Promise<void>;
+        163 │ + ··sendDraftCard(input:·{
+        164 │ + ····externalChatId:·string;
+        165 │ + ····draft:·DraftEnvelope;
+        166 │ + ····editUrl:·string;
+        167 │ + ··}):·Promise<void>;
+    159 168 │   }
+    160 169 │   
+    ······· │ 
+    164 173 │     readonly entityId: UUIDv7;
+    165 174 │     getTrialBalance(fromDate: FiscalDate, toDate: FiscalDate): Promise<TrialBalanceRow[]>;
+    166     │ - ··listDocuments(input:·{·docType?:·string;·status?:·string;·limit:·number·}):·Promise<Record<string,·unknown>[]>;
+        175 │ + ··listDocuments(input:·{·docType?:·string;·status?:·string;·limit:·number·}):·Promise<
+        176 │ + ····Record<string,·unknown>[]
+        177 │ + ··>;
+    167 178 │     listPendingDrafts(input: { limit: number }): Promise<DraftEnvelope[]>;
+    168 179 │     searchContacts(input: { query: string; limit: number }): Promise<Record<string, unknown>[]>;
+    ······· │ 
+    200 211 │       currency: CurrencyCode;
+    201 212 │       slipDate: FiscalDate;
+    202     │ - ··}):·Promise<Array<{·documentId:·UUIDv7;·docNumber:·string;·openBalanceTx:·DecimalString;·issueDate:·FiscalDate·}>>;
+        213 │ + ··}):·Promise<
+        214 │ + ····Array<{
+        215 │ + ······documentId:·UUIDv7;
+        216 │ + ······docNumber:·string;
+        217 │ + ······openBalanceTx:·DecimalString;
+        218 │ + ······issueDate:·FiscalDate;
+        219 │ + ····}>
+        220 │ + ··>;
+    203 221 │   }
+    204 222 │   
+  
+
+./packages/db/test/rls-and-immutability.test.ts organizeImports ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Import statements could be sorted:
+  
+      4   4 │   import { sql } from "kysely";
+      5   5 │   import pg from "pg";
+      6     │ - import·{·createZeroErpDb,·type·ZeroErpDb·}·from·"../src/client.ts";
+          6 │ + import·{·type·ZeroErpDb,·createZeroErpDb·}·from·"../src/client.ts";
+      7   7 │   import { runMigrations } from "../src/migrator.ts";
+      8   8 │   import { runInOrgTx, withLedgerWriterRole } from "../src/tx.ts";
+  
+
+./packages/db/src/migrator.ts organizeImports ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Import statements could be sorted:
+  
+      1   1 │   import { createHash } from "node:crypto";
+      2     │ - import·{·readdir,·readFile·}·from·"node:fs/promises";
+          2 │ + import·{·readFile,·readdir·}·from·"node:fs/promises";
+      3   3 │   import { dirname, join } from "node:path";
+      4   4 │   import { fileURLToPath } from "node:url";
+  
+
+./packages/db/src/blob-store.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+    130 130 │   
+    131 131 │     async presign(blobKey: string, ttlSec: number): Promise<string> {
+    132     │ - ····return·getSignedUrl(
+    133     │ - ······this.client,
+    134     │ - ······new·GetObjectCommand({·Bucket:·this.bucket,·Key:·blobKey·}),
+    135     │ - ······{·expiresIn:·ttlSec·},
+    136     │ - ····);
+        132 │ + ····return·getSignedUrl(this.client,·new·GetObjectCommand({·Bucket:·this.bucket,·Key:·blobKey·}),·{
+        133 │ + ······expiresIn:·ttlSec,
+        134 │ + ····});
+    137 135 │     }
+    138 136 │   }
+    139 137 │   
+    140     │ - export·function·createBlobStoreFromEnv(env:·Record<string,·string·|·undefined>·=·process.env):·BlobStore·{
+        138 │ + export·function·createBlobStoreFromEnv(
+        139 │ + ··env:·Record<string,·string·|·undefined>·=·process.env,
+        140 │ + ):·BlobStore·{
+    141 141 │     if (env.ZEROERP_BLOB_BACKEND === "s3") {
+    142 142 │       const bucket = env.ZEROERP_S3_BUCKET;
+    ······· │ 
+    144 144 │       const secretAccessKey = env.ZEROERP_S3_SECRET_ACCESS_KEY;
+    145 145 │       if (!bucket || !accessKeyId || !secretAccessKey) {
+    146     │ - ······throw·new·Error("ZEROERP_S3_BUCKET,·ACCESS_KEY_ID,·and·SECRET_ACCESS_KEY·are·required·for·s3·backend");
+        146 │ + ······throw·new·Error(
+        147 │ + ········"ZEROERP_S3_BUCKET,·ACCESS_KEY_ID,·and·SECRET_ACCESS_KEY·are·required·for·s3·backend",
+        148 │ + ······);
+    147 149 │       }
+    148 150 │       return new S3BlobStore({
+  
+
+./packages/db/src/tx.ts organizeImports ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Import statements could be sorted:
+  
+     1  1 │   import { UuidSchema } from "@zeroerp/contracts";
+     2  2 │   import { type Transaction, sql } from "kysely";
+     3    │ - import·type·{·DB·}·from·"./generated/db.d.ts";
+     4    │ - import·type·{·ZeroErpKysely·}·from·"./client.ts";
+        3 │ + import·type·{·ZeroErpKysely·}·from·"./client.ts";
+        4 │ + import·type·{·DB·}·from·"./generated/db.d.ts";
+     5  5 │   
+     6  6 │   export type DbTx = Transaction<DB>;
+  
+
+./packages/db/src/tx.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+    42 42 │    * restoring the caller role with `RESET ROLE` so subsequent ops/pg-boss writes succeed.
+    43 43 │    */
+    44    │ - export·async·function·withLedgerWriterRole<T>(
+    45    │ - ··tx:·DbTx,
+    46    │ - ··fn:·(tx:·DbTx)·=>·Promise<T>,
+    47    │ - ):·Promise<T>·{
+       44 │ + export·async·function·withLedgerWriterRole<T>(tx:·DbTx,·fn:·(tx:·DbTx)·=>·Promise<T>):·Promise<T>·{
+    48 45 │     await sql`SET LOCAL ROLE zeroerp_ledger_writer`.execute(tx);
+    49 46 │     try {
+  
+
+./packages/db/test/driver-smoke.test.ts organizeImports ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Import statements could be sorted:
+  
+     6  6 │   import { sql } from "kysely";
+     7  7 │   import { LocalFsBlobStore } from "../src/blob-store.ts";
+     8    │ - import·{·createZeroErpDb,·ensurePgBossQueues,·type·ZeroErpDb·}·from·"../src/client.ts";
+        8 │ + import·{·type·ZeroErpDb,·createZeroErpDb,·ensurePgBossQueues·}·from·"../src/client.ts";
+     9  9 │   import { runMigrations } from "../src/migrator.ts";
+    10 10 │   import { runInOrgTx, toPgBossDb } from "../src/tx.ts";
+  
+
+./packages/db/test/rls-and-immutability.test.ts format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+     43  43 │       await migrator.connect();
+     44  44 │   
+     45     │ - ····await·migrator.query("INSERT·INTO·sys.orgs·(id,·slug,·name)·VALUES·($1,·$2,·'Org·A'),·($3,·$4,·'Org·B')",·[
+     46     │ - ······orgA,
+     47     │ - ······`org-a-${orgA.slice(0,·8)}`,
+     48     │ - ······orgB,
+     49     │ - ······`org-b-${orgB.slice(0,·8)}`,
+     50     │ - ····]);
+         45 │ + ····await·migrator.query(
+         46 │ + ······"INSERT·INTO·sys.orgs·(id,·slug,·name)·VALUES·($1,·$2,·'Org·A'),·($3,·$4,·'Org·B')",
+         47 │ + ······[orgA,·`org-a-${orgA.slice(0,·8)}`,·orgB,·`org-b-${orgB.slice(0,·8)}`],
+         48 │ + ····);
+     51  49 │       const email = `owner-${userA.slice(0, 8)}@test.local`;
+     52  50 │       await migrator.query(
+    ······· │ 
+    202 200 │       // 3. Immutability trigger blocks UPDATE and DELETE even as migrator
+    203 201 │       await expect(
+    204     │ - ······migrator.query("UPDATE·ledger.journal_entries·SET·trace_id·=·'tampered'·WHERE·id·=·$1",·[entryId]),
+        202 │ + ······migrator.query("UPDATE·ledger.journal_entries·SET·trace_id·=·'tampered'·WHERE·id·=·$1",·[
+        203 │ + ········entryId,
+        204 │ + ······]),
+    205 205 │       ).rejects.toThrow(/LEDGER_IMMUTABLE_ENTRY/);
+    206 206 │   
+    ······· │ 
+    245 245 │   
+    246 246 │       await postReversal(rev1);
+    247     │ - ····await·expect(postReversal(newUuidV7())).rejects.toThrow(/uq_ledger_journal_entries_reverses|unique/i);
+        247 │ + ····await·expect(postReversal(newUuidV7())).rejects.toThrow(
+        248 │ + ······/uq_ledger_journal_entries_reverses|unique/i,
+        249 │ + ····);
+    248 250 │     });
+    249 251 │   
+    ······· │ 
+    389 391 │       // zeroerp_app CAN update mutable ledger.accounts & fiscal_periods, but CANNOT unlock a locked period
+    390 392 │       await runInOrgTx(zdb.db, orgA, async (tx) => {
+    391     │ - ······await·sql`UPDATE·ledger.accounts·SET·name_en·=·'Cash·Updated'·WHERE·id·=·${acctCashA1}`.execute(tx);
+        393 │ + ······await·sql`UPDATE·ledger.accounts·SET·name_en·=·'Cash·Updated'·WHERE·id·=·${acctCashA1}`.execute(
+        394 │ + ········tx,
+        395 │ + ······);
+    392 396 │       });
+    393 397 │       await expect(
+    394 398 │         runInOrgTx(zdb.db, orgA, async (tx) => {
+    395     │ - ········await·sql`UPDATE·ledger.fiscal_periods·SET·status·=·'open'·WHERE·id·=·${periodLockedA1}`.execute(tx);
+        399 │ + ········await·sql`UPDATE·ledger.fiscal_periods·SET·status·=·'open'·WHERE·id·=·${periodLockedA1}`.execute(
+        400 │ + ··········tx,
+        401 │ + ········);
+    396 402 │         }),
+    397 403 │       ).rejects.toThrow(/LEDGER_PERIOD_LOCKED/);
+    ······· │ 
+    471 477 │           orgA,
+    472 478 │           async (tx) => {
+    473     │ - ··········await·sql`UPDATE·sys.draft_revisions·SET·actor_id·=·'spoof'·WHERE·id·=·${revId}`.execute(tx);
+        479 │ + ··········await·sql`UPDATE·sys.draft_revisions·SET·actor_id·=·'spoof'·WHERE·id·=·${revId}`.execute(
+        480 │ + ············tx,
+        481 │ + ··········);
+    474 482 │           },
+    475 483 │           { entityId: entityA1 },
+  
+
+Skipped 6 suggested fixes.
+If you wish to apply the suggested (unsafe) fixes, use the command biome check --fix --unsafe
+
+Checked 28 files in 45ms. No fixes applied.
+Found 13 errors.
+check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+  
+
+error: script "lint" exited with code 1

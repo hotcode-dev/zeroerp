@@ -1,0 +1,483 @@
+Duration: 1m10s
+Command exited with code 1.
+
+Command output:
+$ bun x kysely-codegen
+• Loaded environment variables from '.env'.
+• Using dialect 'postgres'.
+• Introspecting database...
+✓ Introspected 34 tables and generated ./packages/db/src/generated/db.d.ts in 85ms.
+  
+$ bun apps/api/src/scripts/export-openapi.ts && bun x openapi-typescript apps/api/openapi.json -o apps/app/src/lib/api/schema.d.ts
+Exported OpenAPI 3.1 spec to /home/ntsd/git/hotcode-dev/zeroerp/apps/api/openapi.json
+✨ openapi-typescript 7.13.0
+🚀 apps/api/openapi.json → apps/app/src/lib/api/schema.d.ts [62.6ms]
+$ bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts
+Checked 149 files in 330ms. No fixes applied.
+check-spa-purity: OK
+check-financial-math: OK (9 files checked)
+$ bun x depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)
+
+✔ no dependency violations found (338 modules, 979 dependencies cruised)
+
+$ bun --workspaces --if-present run typecheck
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 8 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.90 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 7 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.90 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.59 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 6 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.90 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.59 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.45 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 4 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 5 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.90 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.63 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.59 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.45 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 4 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.90 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.63 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.87 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.59 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.45 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Running...
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.90 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.63 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.87 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.59 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.45 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 17.31 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 3 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.13 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.90 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.63 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.87 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.59 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.45 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 17.31 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 2 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.13 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.90 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.63 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.87 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.59 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.41 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.45 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 17.31 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Waiting for 1 other script(s)
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.13 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.90 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.63 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.87 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.59 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.41 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.45 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.89 s
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 17.31 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.13 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.90 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.63 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.87 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.59 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.41 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.45 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.89 s
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 17.31 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.16 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Running...
+@zeroerp/ledger typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.13 s
+@zeroerp/contracts typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 1.60 s
+@zeroerp/ai typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.90 s
+@zeroerp/db typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.63 s
+@zeroerp/mcp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.87 s
+@zeroerp/channels typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 13.59 s
+@zeroerp/core typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 7.41 s
+@zeroerp/pack-th typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 14.45 s
+@zeroerp/runtime typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 4.89 s
+@zeroerp/app typecheck $ svelte-kit sync && tsc --noEmit -p tsconfig.json
+└─ Done in 17.31 s
+zeroerp typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 10.16 s
+@zeroerp/api typecheck $ tsc --noEmit -p tsconfig.json
+└─ Done in 12.94 s
+$ bun run --cwd apps/app build
+$ vite build
+vite v6.4.6 building SSR bundle for production...
+transforming (1)  virtual:__sveltekit/envtransforming (14)  virtual:__sveltekit/servertransforming (32) ../../node_modules/.bun/@sveltejs+kit@2.70.4+a1fb172b067f6947transforming (73) ../../node_modules/.bun/esm-env@1.2.2/node_modules/esm-env/fatransforming (113) ../../node_modules/.bun/devalue@5.9.4/node_modules/devalue/stransforming (154) ../../node_modules/.bun/set-cookie-parser@3.2.3/node_modulestransforming (180)  commonjsHelpers.js✓ 187 modules transformed.
+rendering chunks (1)...rendering chunks (2)...rendering chunks (3)...rendering chunks (4)...rendering chunks (5)...rendering chunks (6)...rendering chunks (7)...rendering chunks (8)...rendering chunks (9)...rendering chunks (10)...rendering chunks (11)...rendering chunks (12)...rendering chunks (13)...rendering chunks (14)...rendering chunks (15)...rendering chunks (16)...rendering chunks (17)...rendering chunks (18)...rendering chunks (19)...rendering chunks (20)...rendering chunks (21)...rendering chunks (22)...rendering chunks (23)...rendering chunks (24)...rendering chunks (25)...vite v6.4.6 building for production...
+transforming (1) .svelte-kit/generated/client-optimized/nodes/0.jstransforming (23)  vite/preload-helper.jstransforming (40) ../../node_modules/.bun/@sveltejs+kit@2.70.4+a1fb172b067f6947transforming (140) ../../node_modules/.bun/esm-env@1.2.2/node_modules/esm-env/ttransforming (181) ../../node_modules/.bun/openapi-fetch@0.13.8/node_modules/op✓ 188 modules transformed.
+rendering chunks (1)...rendering chunks (2)...rendering chunks (3)...rendering chunks (4)...rendering chunks (5)...rendering chunks (6)...rendering chunks (7)...rendering chunks (8)...rendering chunks (9)...rendering chunks (10)...rendering chunks (11)...rendering chunks (12)...rendering chunks (13)...rendering chunks (14)...rendering chunks (15)...rendering chunks (16)...rendering chunks (17)...rendering chunks (18)...rendering chunks (19)...rendering chunks (20)...rendering chunks (21)...rendering chunks (22)...rendering chunks (23)...rendering chunks (24)...rendering chunks (25)...rendering chunks (26)...rendering chunks (27)...rendering chunks (28)...computing gzip size (0)...computing gzip size (1)...computing gzip size (2)...computing gzip size (3)...computing gzip size (4)...computing gzip size (5)...computing gzip size (6)...computing gzip size (7)...computing gzip size (8)...computing gzip size (9)...computing gzip size (10)...computing gzip size (11)...computing gzip size (12)...computing gzip size (13)...computing gzip size (14)...computing gzip size (15)...computing gzip size (16)...computing gzip size (17)...computing gzip size (18)...computing gzip size (19)...computing gzip size (20)...computing gzip size (21)...computing gzip size (22)...computing gzip size (23)...computing gzip size (24)...computing gzip size (25)...computing gzip size (26)...computing gzip size (27)...computing gzip size (28)...computing gzip size (29)...computing gzip size (30)...computing gzip size (31)....svelte-kit/output/client/_app/version.json                         0.03 kB │ gzip:   0.05 kB
+.svelte-kit/output/client/.vite/manifest.json                       8.60 kB │ gzip:   1.15 kB
+.svelte-kit/output/client/_app/immutable/assets/0.DpiczDwU.css     15.48 kB │ gzip:   3.83 kB
+.svelte-kit/output/client/_app/immutable/entry/start.DTLBNKBu.js    0.12 kB │ gzip:   0.11 kB
+.svelte-kit/output/client/_app/immutable/chunks/B3tERXZI.js         0.18 kB │ gzip:   0.14 kB
+.svelte-kit/output/client/_app/immutable/nodes/1.CJOhKWsW.js        0.42 kB │ gzip:   0.28 kB
+.svelte-kit/output/client/_app/immutable/chunks/7c046WAS.js         0.83 kB │ gzip:   0.46 kB
+.svelte-kit/output/client/_app/immutable/nodes/2.DIMmi5ZS.js        0.83 kB │ gzip:   0.53 kB
+.svelte-kit/output/client/_app/immutable/chunks/BLT5QHN9.js         1.04 kB │ gzip:   0.62 kB
+.svelte-kit/output/client/_app/immutable/chunks/aFdBWuZP.js         1.22 kB │ gzip:   0.70 kB
+.svelte-kit/output/client/_app/immutable/chunks/Uz8dls3P.js         1.28 kB │ gzip:   0.70 kB
+.svelte-kit/output/client/_app/immutable/chunks/wbPk3Yxo.js         1.37 kB │ gzip:   0.66 kB
+.svelte-kit/output/client/_app/immutable/chunks/BNulNBAm.js         1.73 kB │ gzip:   0.96 kB
+.svelte-kit/output/client/_app/immutable/chunks/FXtwOZF1.js         1.77 kB │ gzip:   0.92 kB
+.svelte-kit/output/client/_app/immutable/nodes/7.CR8Ztg7V.js        2.26 kB │ gzip:   1.12 kB
+.svelte-kit/output/client/_app/immutable/nodes/6.sgxt-myj.js        2.53 kB │ gzip:   1.06 kB
+.svelte-kit/output/client/_app/immutable/chunks/DD8TufSE.js         2.59 kB │ gzip:   1.23 kB
+.svelte-kit/output/client/_app/immutable/chunks/BhdiqJsg.js         2.84 kB │ gzip:   1.35 kB
+.svelte-kit/output/client/_app/immutable/nodes/8.95pTBnxd.js        4.27 kB │ gzip:   1.63 kB
+.svelte-kit/output/client/_app/immutable/chunks/C0j-upms.js         4.59 kB │ gzip:   2.11 kB
+.svelte-kit/output/client/_app/immutable/nodes/9.zTb6yWd_.js        5.17 kB │ gzip:   2.05 kB
+.svelte-kit/output/client/_app/immutable/nodes/3.Ixle0ZRa.js        5.91 kB │ gzip:   2.30 kB
+.svelte-kit/output/client/_app/immutable/nodes/4.DEFRlPBq.js        6.09 kB │ gzip:   2.58 kB
+.svelte-kit/output/client/_app/immutable/entry/app.CMUBleSh.js      6.27 kB │ gzip:   2.62 kB
+.svelte-kit/output/client/_app/immutable/chunks/BHJoJvUR.js         6.87 kB │ gzip:   3.11 kB
+.svelte-kit/output/client/_app/immutable/chunks/DmtH1kyJ.js         6.99 kB │ gzip:   3.23 kB
+.svelte-kit/output/client/_app/immutable/nodes/0.ek8ByjaC.js        8.68 kB │ gzip:   3.72 kB
+.svelte-kit/output/client/_app/immutable/nodes/5.DFJOJIUx.js       10.17 kB │ gzip:   3.72 kB
+.svelte-kit/output/client/_app/immutable/chunks/DvKm2Wtq.js        22.93 kB │ gzip:   8.89 kB
+.svelte-kit/output/client/_app/immutable/chunks/B_7hYpur.js        35.30 kB │ gzip:  13.15 kB
+.svelte-kit/output/client/_app/immutable/chunks/CcZYcL52.js       365.12 kB │ gzip: 107.61 kB
+✓ built in 2.73s
+vite v6.4.6 building for production...
+transforming (1) src/service-worker.ts✓ 2 modules transformed.
+rendering chunks (1)...computing gzip size (0)...computing gzip size (1)....svelte-kit/output/client/service-worker.mjs  1.83 kB │ gzip: 0.73 kB
+✓ built in 29ms
+.svelte-kit/output/server/.vite/manifest.json                           5.84 kB
+.svelte-kit/output/server/_app/immutable/assets/_layout.C5GYZIvU.css   15.34 kB
+.svelte-kit/output/server/entries/pages/_layout.ts.js                   0.08 kB
+.svelte-kit/output/server/env.js                                        0.23 kB
+.svelte-kit/output/server/entries/fallbacks/error.svelte.js             0.33 kB
+.svelte-kit/output/server/internal.js                                   0.35 kB
+.svelte-kit/output/server/entries/pages/_page.svelte.js                 0.44 kB
+.svelte-kit/output/server/chunks/index2.js                              0.49 kB
+.svelte-kit/output/server/entries/pages/drafts/_id_/_page.svelte.js     0.53 kB
+.svelte-kit/output/server/chunks/server.js                              0.62 kB
+.svelte-kit/output/server/chunks/state.svelte.js                        0.63 kB
+.svelte-kit/output/server/chunks/utils.js                               1.09 kB
+.svelte-kit/output/server/entries/pages/login/_page.svelte.js           1.69 kB
+.svelte-kit/output/server/entries/pages/ledger/_page.svelte.js          2.49 kB
+.svelte-kit/output/server/chunks/client.js                              2.69 kB
+.svelte-kit/output/server/chunks/internal.js                            3.36 kB
+.svelte-kit/output/server/entries/pages/settings/_page.svelte.js        3.65 kB
+.svelte-kit/output/server/entries/pages/documents/_page.svelte.js       3.91 kB
+.svelte-kit/output/server/entries/pages/reports/_page.svelte.js         3.98 kB
+.svelte-kit/output/server/chunks/exports.js                             5.54 kB
+.svelte-kit/output/server/entries/pages/_layout.svelte.js               7.51 kB
+.svelte-kit/output/server/entries/pages/inbox/_page.svelte.js          14.29 kB
+.svelte-kit/output/server/remote-entry.js                              37.08 kB
+.svelte-kit/output/server/chunks/index.js                              59.87 kB
+.svelte-kit/output/server/chunks/utils2.js                             79.82 kB
+.svelte-kit/output/server/chunks/root.js                              108.86 kB
+.svelte-kit/output/server/index.js                                    136.54 kB
+✓ built in 7.39s
+
+Run npm run preview to preview your production build locally.
+
+> Using @sveltejs/adapter-static
+  Wrote site to "build"
+  ✔ done
+$ bun test packages/contracts packages/ledger packages/core packages/pack-th packages/runtime packages/mcp packages/ai packages/channels apps/api/test apps/cli/test tests/conformance
+bun test v1.3.14 (0d9b296a)
+
+tests/conformance/dual-pack-conformance.test.ts:
+✓ Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures > Dual-pack conformance (pack.th): CoA seed, Non-VAT -> VAT cutover, draft approve & 0.00 Watchdog variance [447.71ms]
+✓ Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures > Dual-pack conformance (pack.minimal): CoA seed, Non-VAT -> VAT cutover, draft approve & 0.00 Watchdog variance [193.73ms]
+✓ Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures > CPA Golden Fixtures 1 & 3 & 4: Pre-Inc Non-VAT FX, CUJ 4 USD Service WHT/FX, WHT Gross-Ups & Non-Deductible VAT [3.99ms]
+✓ Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures > CPA Golden Fixtures 2, 5 & 6: Incorporation cutover, Mid-year VAT Credit Note inheritance, Delayed Tax Invoice, Locked Amendment & Pack Upgrade Reproducibility + Thai MCP Tools [370.38ms]
+939 |     // Extract PDF text via unpdf and assert Thai 50 Tawi text, Buddhist Era year (2570), and บาทถ้วน
+940 |     const parsed = await extractText(pdfBytes.slice());
+941 |     const fullText = Array.isArray(parsed.text) ? parsed.text.join("\n") : String(parsed.text);
+942 |     expect(fullText).toContain("WHT-2027-0001");
+943 |     expect(fullText).toContain("2570");
+944 |     expect(fullText).toContain("บาทถ้วน");
+                           ^
+error: expect(received).toContain(expected)
+
+Expected to contain: "บาทถ้วน"
+Received: "ห\u0002นัง\u0005สือ\bนับ\bองกา\bหนักภา ษี ณ \u0011ษีที่\u0013จ่าย (มาต\bา 50 \u0011\u001bวิ)\nWithholding Tax Certificate (Section 50 Tawi)\nแบบ\u001b\u001cยื่นภา!ษี: ภ.ง.ด. 53 เลข'ษียื่หนนัง+\u001cอ-นับ-อง: WHT-2027-0001 · เลล่ม'ษียื่ 001\n()ผู้มษีห\u0002ผู้า\u0011ษีที่หนักภา ษี ณ \u0011ษีที่\u0013จ่าย (Payer): บ-ริ!นั' ฮอตโ6ค้ด 9:า;นัด\nเลขป-ะ9:าตนัว?@ค้เ+ษี\u001bภา!ษี: 0105560000026 (+:านนั;งานใหDล่)\n()ผู้1)กหนักภา ษี ณ \u0011ษีที่\u0013จ่าย (Payee): บ-ริ!นั' 'ษียื่ป-รึ;!าไ'\u001b 9:า;นัด\nเลขป-ะ9:าตนัว?@ค้เ+ษี\u001bภา!ษี: 0105560000018 (+:านนั;งานใหDล่)\nป\bะเภ\u0011เงวิ\u0002ไดผู้6พึงป\bะเมวิ\u0002 \u001bนั\u0002 เดสือ\u0002 ปปี \u0011ษีที่\u0013จ่าย \u00139า\u0002\u001b\u0002เงวิ\u0002\u0011ษีที่\u0013จ่าย (บา\u0011) ภา ษี \u0011ษีที่หนักและ\u00029า\u0005จ่งไ\u001bผู้ (บา\u0011)\n6ล่าบ-ริ;า-วริชาชษีพ (3%) 15 +ริงหา6ม 2570 10000.00 300.00\n\b\u001bมเงวิ\u0002ภา ษี \u0011ษีที่หนัก\u00029า\u0005จ่ง (ตนั\u001bอนัก \b): +าม-ค้อ\u001bบา'Nค้วน\n()ผู้\u0013จ่ายเงวิ\u0002: หนั; ณ 'ษียื่9ล่า\u001b\nลงช\u001cยื่อ ………………………………………….. ?@ค้9ล่า\u001bเงริน\nวนัน'ษียื่ออ;หนนัง+\u001cอ-นับ-อง: 15 +ริงหา6ม 2570"
+
+      at <anonymous> (/home/ntsd/git/hotcode-dev/zeroerp/tests/conformance/dual-pack-conformance.test.ts:944:22)
+✗ Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures > Milestone 1B.2: Typst compiles Thai 50 Tawi PDF with embedded Sarabun, Buddhist Era & บาทถ้วน + PP30 cancelled 0.00 Excel/CSV parity [591.75ms]
+
+apps/api/test/api-e2e.test.ts:
+✓ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > Meta compatibility, runtime-config, 426 client version guard, Cookie CSRF & JWT refresh rotation [405.81ms]
+✓ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > CUJ 2 & 3: USD invoice -> approve -> settlement with realized FX -> CSV import idempotency -> Module locks [499.18ms]
+✓ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > CUJ 1 & 7: Telegram webhook security + sync approve, MCP PAT 403 on approve & /mcp Host guard [288.17ms]
+✓ apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases) > Phase 1B.2 E2E: LINE HMAC webhook security, incorporation/VAT cutover HTTP & statutory PP30 export [265.37ms]
+
+apps/cli/test/cli.test.ts:
+✓ apps/cli (zeroerp) doctor, ledger verify & backup verify > zeroerp doctor verifies 5 PG roles, FORCE RLS, and ledger triggers [15.37ms]
+✓ apps/cli (zeroerp) doctor, ledger verify & backup verify > zeroerp ledger verify checks active entities and emits SHA-256 Trial Balance digest [574.80ms]
+✓ apps/cli (zeroerp) doctor, ledger verify & backup verify > zeroerp backup + backup verify round-trips pg_dump -Fc / pg_restore with identical Trial Balance digest [2413.19ms]
+
+packages/core/test/settlements-and-sequences.test.ts:
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > 20-way concurrent sequence allocation with 5 forced rollbacks yields gapless 0001..0015 [83.18ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > monotonic date check rejects regressed tax_invoice but permits backdated vendor bills [22.72ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > multi-currency partial settlements ($1,000 @ 35.00 -> $400 @ 34.50 + $600 @ 35.80) settle AR to exact 0.00 [73.89ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > Month 3 Credit Note inherits Month 2 parent invoice 0% Non-VAT regime after VAT registration cutover [10.59ms]
+✓ @zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort > ModuleStoragePort enforces module scoping and runs schema_version upcasters [13.99ms]
+
+packages/ledger/test/ledger.test.ts:
+✓ @zeroerp/ledger posting, rounding variance, control guards, and Trial Balance > posts balanced entry, auto-balances <= 0.01 rounding residual, and rejects > 0.01 imbalance [18.41ms]
+✓ @zeroerp/ledger posting, rounding variance, control guards, and Trial Balance > blocks direct manual reversals touching subledger control accounts, allows orchestratorAuthorized [14.52ms]
+✓ @zeroerp/ledger posting, rounding variance, control guards, and Trial Balance > property-based fuzz: random balanced multi-currency plans keep Trial Balance net = 0.00 [81.84ms]
+
+packages/ai/test/extractor.test.ts:
+✓ @zeroerp/ai tiered extraction > MockDocumentExtractor produces deterministic fixture and flags blurry receipts [0.85ms]
+✓ @zeroerp/ai tiered extraction > Tier 1 digital PDF parser extracts structured fields at $0 cost [0.75ms]
+✓ @zeroerp/ai tiered extraction > Tier 0/1/2/3 runs dedupe, unverified Mini-QR fallback, Flash -> Pro escalation, and open bill match [1.95ms]
+✓ @zeroerp/ai tiered extraction > QUOTA_EXCEEDED gracefully falls back to manual entry without crashing [0.52ms]
+
+packages/channels/test/channels.test.ts:
+✓ @zeroerp/channels Telegram adapter > callback_data encodes within 64 bytes (~40 bytes) and round-trips UUID + version + hash prefix [0.60ms]
+✓ @zeroerp/channels Telegram adapter > suppresses inline Approve button on needs_attention or UNVERIFIED_QR_FALLBACK drafts [1.84ms]
+✓ @zeroerp/channels Telegram adapter > verifies Telegram webhook secret in constant time, enforces 5-min HMAC pairing & sender RBAC [1.09ms]
+✓ @zeroerp/channels Telegram adapter > LINE adapter verifies raw-body HMAC-SHA256, coalesces Flex Carousels & suppresses high-risk Approve [1.47ms]
+
+packages/contracts/test/contracts.test.ts:
+✓ @zeroerp/contracts root (browser-safe) schemas > validates DecimalString, CurrencyCode, FiscalDate and UUIDv7 [0.79ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > enforces URL-safe single-segment ModuleSlug (rejects scoped npm slash) [0.17ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > uses country-agnostic FxRateType and canonical ActorType [0.09ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > contains all 21 SystemAccountRoles, 11 OpsEventTypes, and extensible DraftKind [0.17ms]
+✓ @zeroerp/contracts root (browser-safe) schemas > root entrypoint exports zero server-only symbols [0.06ms]
+
+packages/mcp/test/mcp-security.test.ts:
+✓ @zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards > never exposes approve/post/period-lock tools and returns plain Markdown + approval link [4.99ms]
+✓ @zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards > rejects disallowed Host or Origin headers with 403 on Streamable HTTP /mcp [0.41ms]
+
+packages/pack-th/test/pack-th-unit.test.ts:
+✓ @zeroerp/pack-th unit suite > validates 13-digit Thai Tax ID Mod-11 checksum and 5-digit branch code [0.42ms]
+✓ @zeroerp/pack-th unit suite > parses BOT EMVCo PromptPay Mini-QR TLV tags and verifies leading-zero CRC-16 [0.69ms]
+✓ @zeroerp/pack-th unit suite > formats Buddhist Era date, Thai bahttext, and Head Office branch code [0.32ms]
+✓ @zeroerp/pack-th unit suite > computes Thai WHT payee, payer_one_time (309.00), payer_recurring (309.28), threshold & continuous contract [0.51ms]
+✓ @zeroerp/pack-th unit suite > CUJ 4 exact settlement #2 balances to 19,915.00 DR = 19,915.00 CR with payment-date BOT buy rate VAT [0.89ms]
+✓ @zeroerp/pack-th unit suite > parses BOT daily CSV rates and computes Non-VAT 0% taxes [0.58ms]
+
+packages/runtime/test/module-registry.test.ts:
+✓ ModuleRegistry chained dependencies, locks, per-org proxy & draft disablement > detects cycles, missing dependencies, and semver range mismatches at startup [2.31ms]
+✓ ModuleRegistry chained dependencies, locks, per-org proxy & draft disablement > enforces builtin lock, active-entity pack lock, atomic enableWithDependencies, cascadeDisable & scoped getService [93.94ms]
+
+packages/runtime/test/posting-orchestrator.test.ts:
+✓ PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcpGateway & Watchdog > concurrent approve yields 1 success + 1 DraftConflictError, same Idempotency-Key replays cached 200 [114.04ms]
+✓ PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcpGateway & Watchdog > bulkApproveDrafts rejects needs_attention drafts server-side and DbMcpGateway masks PII [25.95ms]
+
+packages/runtime/test/upcasters.test.ts:
+✓ UpcasterRegistry > migrates v1 -> v2 -> v3 payloads and returns re_extract_required on missing step [2.54ms]
+
+1 tests failed:
+✗ Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures > Milestone 1B.2: Typst compiles Thai 50 Tawi PDF with embedded Sarabun, Buddhist Era & บาทถ้วน + PP30 cancelled 0.00 Excel/CSV parity [591.75ms]
+
+ 45 pass
+ 1 fail
+ 347 expect() calls
+Ran 46 tests across 13 files. [9.35s]
+error: script "test" exited with code 1

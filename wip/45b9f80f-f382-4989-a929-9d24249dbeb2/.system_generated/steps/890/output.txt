@@ -1,0 +1,19 @@
+Duration: 23s
+Command exited with code 0.
+
+Command output:
+Checked 133 files in 428ms. Fixed 1 file.
+$ svelte-kit sync && tsc --noEmit -p tsconfig.json
+$ tsc --noEmit -p tsconfig.json
+$ bun apps/api/src/scripts/export-openapi.ts && bun x openapi-typescript apps/api/openapi.json -o apps/app/src/lib/api/schema.d.ts
+Exported OpenAPI 3.1 spec to /home/ntsd/git/hotcode-dev/zeroerp/apps/api/openapi.json
+✨ openapi-typescript 7.13.0
+🚀 apps/api/openapi.json → apps/app/src/lib/api/schema.d.ts [65.1ms]
+$ bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts
+Checked 133 files in 224ms. No fixes applied.
+check-spa-purity: OK
+check-financial-math: OK (9 files checked)
+$ bun x depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)
+
+✔ no dependency violations found (329 modules, 945 dependencies cruised)
+
