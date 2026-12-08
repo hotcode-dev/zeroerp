@@ -1,9 +1,9 @@
 <script lang="ts">
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
-import { DraftConflictApiError, StructuredLedgerApiError, apiFetch } from "$lib/api/client.ts";
-import ReceiptViewer from "$lib/components/ReceiptViewer.svelte";
-import StructuredErrorRecovery from "$lib/components/StructuredErrorRecovery.svelte";
+import { DraftConflictApiError, StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+import ReceiptViewer from "#lib/components/ReceiptViewer.svelte";
+import StructuredErrorRecovery from "#lib/components/StructuredErrorRecovery.svelte";
 import type { DraftConflictDiff, DraftEnvelope, StructuredLedgerError } from "@zeroerp/contracts";
 import { onMount } from "svelte";
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { apiFetch } from "$lib/api/client.ts";
+import { apiFetch } from "#lib/api/client.ts";
 import { onMount } from "svelte";
 
 interface AccountRow {

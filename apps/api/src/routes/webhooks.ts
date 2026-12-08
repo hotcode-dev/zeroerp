@@ -1,9 +1,9 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import {
-  LineChannelAdapter,
-  TelegramChannelAdapter,
   decodeTelegramCallback,
   isInlineApproveAllowed,
+  LineChannelAdapter,
+  TelegramChannelAdapter,
   verifyPairingToken,
 } from "@zeroerp/channels";
 import { newUuidV7 } from "@zeroerp/contracts";

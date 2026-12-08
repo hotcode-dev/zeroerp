@@ -1,6 +1,6 @@
 # ZeroERP
 
-Apache 2.0 open-source ERP and PostgreSQL-enforced double-entry accounting ledger built with Bun, TypeScript, PostgreSQL 17, Hono, and SvelteKit (Svelte 5).
+Apache 2.0 open-source ERP and PostgreSQL-enforced double-entry accounting ledger built with Bun, TypeScript, PostgreSQL 19, Hono, and SvelteKit (Svelte 5).
 
 ## Architecture
 

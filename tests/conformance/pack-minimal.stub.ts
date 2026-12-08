@@ -1,8 +1,8 @@
 import {
   type JournalEntryPlan,
   type JournalLinePlan,
-  type OpsDomainEvent,
   newUuidV7,
+  type OpsDomainEvent,
 } from "@zeroerp/contracts";
 import type {
   CoaSeedPlan,

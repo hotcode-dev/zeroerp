@@ -2,8 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { type DraftEnvelope, newUuidV7 } from "@zeroerp/contracts";
 import type { ChatBindingRbacPort } from "@zeroerp/contracts/server";
 import {
-  LineChannelAdapter,
-  TelegramChannelAdapter,
   buildCoalescedLineFlexMessage,
   buildDraftTelegramKeyboard,
   buildLineDraftFlexBubble,
@@ -12,6 +10,8 @@ import {
   encodeTelegramCallback,
   formatDraftCardText,
   isInlineApproveAllowed,
+  LineChannelAdapter,
+  TelegramChannelAdapter,
   verifyLineSignature,
   verifyPairingToken,
 } from "../src/index.ts";

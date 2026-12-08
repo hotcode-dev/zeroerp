@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { ViewMode } from "$lib/i18n/index.ts";
+import type { ViewMode } from "#lib/i18n/index.ts";
 import type { DraftEnvelope } from "@zeroerp/contracts";
 
 interface Props {

@@ -1,4 +1,4 @@
-import { type SystemAccountRole, newUuidV7 } from "@zeroerp/contracts";
+import { newUuidV7, type SystemAccountRole } from "@zeroerp/contracts";
 import type { CoaSeedPlan } from "@zeroerp/contracts/server";
 import type { DbTx } from "@zeroerp/db";
 

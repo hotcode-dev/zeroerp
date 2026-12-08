@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type JournalEntryPlan, newUuidV7 } from "@zeroerp/contracts";
-import { type ZeroErpDb, createZeroErpDb, runInOrgTx, runMigrations, sql } from "@zeroerp/db";
+import { createZeroErpDb, runInOrgTx, runMigrations, sql, type ZeroErpDb } from "@zeroerp/db";
 import Decimal from "decimal.js";
 import fc from "fast-check";
 import { AccountService } from "../src/accounts.service.ts";

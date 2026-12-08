@@ -21,15 +21,15 @@ import {
   SettlementService,
   TaxRegistrationService,
 } from "@zeroerp/core";
-import { type PgBoss, type ZeroErpDb, runInOrgTx, sql } from "@zeroerp/db";
+import { type PgBoss, runInOrgTx, sql, type ZeroErpDb } from "@zeroerp/db";
 import {
   AccountService,
+  coreLedgerModule,
   FiscalPeriodService,
   FxRateService,
   LedgerIntegrityAuditor,
   LedgerPostingService,
   LedgerQueryService,
-  coreLedgerModule,
 } from "@zeroerp/ledger";
 import { DraftService } from "./drafts.service.ts";
 import { IntegrityWatchdogService } from "./integrity-watchdog.service.ts";
@@ -38,14 +38,14 @@ import { ModuleRegistry } from "./module-registry.ts";
 import { PostingOrchestrator } from "./posting.orchestrator.ts";
 import { UpcasterRegistry } from "./upcasters.ts";
 
-export * from "./module-registry.ts";
 export * from "./drafts.service.ts";
-export * from "./upcasters.ts";
-export * from "./posting.orchestrator.ts";
-export * from "./mcp-gateway.ts";
 export * from "./integrity-watchdog.service.ts";
+export * from "./mcp-gateway.ts";
+export * from "./module-registry.ts";
+export * from "./posting.orchestrator.ts";
 export * from "./telemetry.ts";
 export * from "./typst-renderer.ts";
+export * from "./upcasters.ts";
 
 export interface CreateRuntimeInput {
   db: ZeroErpDb;

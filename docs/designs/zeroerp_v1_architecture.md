@@ -283,7 +283,7 @@ Conformance & Golden Test Harness (Outside Layer 2 packages)
 
 #### 3.1 Schema Ownership, 5-Role Privilege Matrix & Fail-Closed RLS
 
-*   **Four schemas in one PostgreSQL 17 database:** `sys.*` (`@zeroerp/db`), `ops.*` (`@zeroerp/core`), `ledger.*` (`@zeroerp/ledger`), and `jobs.*` (`pg-boss`).
+*   **Four schemas in one PostgreSQL 19 database:** `sys.*` (`@zeroerp/db`), `ops.*` (`@zeroerp/core`), `ledger.*` (`@zeroerp/ledger`), and `jobs.*` (`pg-boss`).
 *   **Dual scoping (`org_id` + `entity_id`):** `org_id` is the tenant isolation boundary; `entity_id` is the legal company boundary within an org (supporting Pre-Incorporation Entity A and Thai Co., Ltd. Entity B side by side).
 *   **Bootstrap vs. Migration Separation:** Cluster roles and login credentials are created once outside SQL migrations via `docker/postgres/init-roles.sql` (or hosting provider setup on managed PostgreSQL), so SQL migrations `0001`–`0004` never require cluster `CREATEROLE` privileges.
 *   **PostgreSQL Role & Grant Matrix:**
@@ -714,7 +714,7 @@ This plan enumerates every repository file to create or modify for **v1 (`Phase 
 
 ### Pinned Dependencies, Runtime Tooling & Environment Matrix
 
-*   **Runtime & Infrastructure Pins:** Bun `>= 1.2`, PostgreSQL Docker image `postgres:17-alpine`, Typst `>= 0.13` (installed in `Dockerfile` starting Milestone `1B.2`), Node.js `22 LTS` fallback compatibility.
+*   **Runtime & Infrastructure Pins:** Bun `>= 1.2`, PostgreSQL Docker image `postgres:19-alpine`, Typst `>= 0.13` (installed in `Dockerfile` starting Milestone `1B.2`), Node.js `22 LTS` fallback compatibility.
 *   **Pinned Libraries by Concern:**
     *   *DB & Queue:* `pg@^8.13`, `kysely@^0.27`, `kysely-codegen@^0.18`, `pg-boss@^10.1` (`migrate: false`, `noSupervisor: true` on `apps/api`, `boss.createQueue(...)` at boot).
     *   *API, Validation & OpenAPI:* `hono@^4.7`, `zod@^4.0` (`z.ZodType`, `.meta({ id })`), `@hono/zod-openapi@^1.1.0`, `openapi-typescript@^7`, `openapi-fetch@^0.13`, `@hono/otel`, `@opentelemetry/sdk-node`, `@opentelemetry/exporter-metrics-otlp-http`, `@opentelemetry/exporter-trace-otlp-http`, `pino@^9`.
@@ -876,7 +876,7 @@ This plan enumerates every repository file to create or modify for **v1 (`Phase 
     *   `README.md`
     *   `TRADEMARK.md`
     *   `LICENSE` *(Verify existing Apache 2.0 text)*
-*   **Proposed Changes:** Configure Bun workspaces (`packages/*`, `apps/*`) and root scripts (`dev`, `build`, `typecheck`, `lint`, `lint:deps`, `test`, `test:app`, `test:db`, `openapi:generate`, `db:migrate`, `db:codegen`). Pin `strict`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes` in `tsconfig.base.json`; wire branch-coverage thresholds (`>= 90%` / `>= 80%`) in `bunfig.toml`; configure formatting and standard lint rules in `biome.json`. Configure `.kysely-codegenrc.json` (`dateParser: "string"`, `numericParser: "string"`, `xid8: "string"` override, excluding `jobs.*` and `public._migrations`). Enforce internal `@zeroerp/*` Layer 0–4 DAG rules in `.dependency-cruiser.cjs` (including blocking `apps/app` from `@zeroerp/contracts/server`). Provision `postgres:17-alpine` + `docker/postgres/init-roles.sql` (5 roles + `WITH INHERIT FALSE, SET TRUE`), `apps/api`, and memory-capped `worker.ts` (`512 MB`) in `docker-compose.yml` and `Dockerfile`. Document `<2 min` local quickstart in `README.md` and trademark rules in `TRADEMARK.md`.
+*   **Proposed Changes:** Configure Bun workspaces (`packages/*`, `apps/*`) and root scripts (`dev`, `build`, `typecheck`, `lint`, `lint:deps`, `test`, `test:app`, `test:db`, `openapi:generate`, `db:migrate`, `db:codegen`). Pin `strict`, `noUncheckedIndexedAccess`, and `exactOptionalPropertyTypes` in `tsconfig.base.json`; wire branch-coverage thresholds (`>= 90%` / `>= 80%`) in `bunfig.toml`; configure formatting and standard lint rules in `biome.json`. Configure `.kysely-codegenrc.json` (`dateParser: "string"`, `numericParser: "string"`, `xid8: "string"` override, excluding `jobs.*` and `public._migrations`). Enforce internal `@zeroerp/*` Layer 0–4 DAG rules in `.dependency-cruiser.cjs` (including blocking `apps/app` from `@zeroerp/contracts/server`). Provision `postgres:19-alpine` + `docker/postgres/init-roles.sql` (5 roles + `WITH INHERIT FALSE, SET TRUE`), `apps/api`, and memory-capped `worker.ts` (`512 MB`) in `docker-compose.yml` and `Dockerfile`. Document `<2 min` local quickstart in `README.md` and trademark rules in `TRADEMARK.md`.
 
 ##### 2. Static Architecture Guardrail Scripts (Create — `Milestone 1A.1`)
 *   **Files:**
@@ -1196,7 +1196,7 @@ This plan enumerates every repository file to create or modify for **v1 (`Phase 
 *   **Test Coverage Enforcement (`bunfig.toml` & `.github/workflows/ci.yml`):**
     *   `>= 90%` branch coverage across `packages/ledger/src/`, `packages/pack-th/src/{tax-calculator,posting-rules}.ts`, and `packages/runtime/src/posting.orchestrator.ts`.
     *   `>= 80%` branch coverage across `packages/core/src/`, `packages/mcp/src/`, `packages/ai/src/`, and `packages/channels/src/`.
-*   **Database, Concurrency & Security Integration Tests (`bun run test:db` against `postgres:17-alpine`):**
+*   **Database, Concurrency & Security Integration Tests (`bun run test:db` against `postgres:19-alpine`):**
     *   **DB Immutability, Balance & Scale:** Direct SQL `UPDATE`/`DELETE` on `ledger.journal_entries` / `ledger.journal_lines` throws `P0001`; post-commit `INSERT` into `ledger.journal_lines` with different `xid8` or spoofed `created_xid` throws `P0001`; `COUNT(*) < 2`, unbalanced entries, invalid `fx_revaluation` flags, double-reversals (`23505`), and functional-currency scale mismatches roll back at `COMMIT`.
     *   **Multi-Tenancy, Pre-Auth & Entity Isolation:** Queries without `SELECT set_config('app.current_org_id', ..., true)` return 0 rows (`FORCE ROW LEVEL SECURITY`); cross-org `INSERT` violates `WITH CHECK`; `sys.resolve_*` pre-auth functions resolve valid credentials without exposing other tables; cross-entity references fail composite FKs; overlapping `ops.entity_tax_registrations` fail GiST exclusion.
     *   **Concurrency, Sequences & Idempotency:** 20 parallel posting requests (with 5 forced rollbacks) yield gapless `0001..0015`; monotonic date regression on `tax_invoice` returns `TAX_INVOICE_DATE_REGRESSION` while backdated purchase bills succeed; concurrent period close (`FOR UPDATE`) vs posting (`FOR SHARE`) allows zero entries into `locked` periods, and `soft_closed` blocks operational posts while permitting CPA `ManualJournalPosted`; duplicate concurrent `POST /api/v1/drafts/:id/approve` yields one `200` and one `409` (same `Idempotency-Key` replays cached `200`); duplicate Telegram `external_message_id` and `ops.payment_proof_fingerprints` are blocked.

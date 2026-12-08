@@ -4,9 +4,9 @@ import {
   type DecimalString,
   type FiscalDate,
   type FxRateType,
+  newUuidV7,
   type TaxRegime,
   type TaxReportingAction,
-  newUuidV7,
 } from "@zeroerp/contracts";
 import type { ComputedTaxLine } from "@zeroerp/contracts/server";
 import type { DbTx } from "@zeroerp/db";

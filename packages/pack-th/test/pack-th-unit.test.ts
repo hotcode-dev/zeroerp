@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type OpsDomainEvent, newUuidV7 } from "@zeroerp/contracts";
+import { newUuidV7, type OpsDomainEvent } from "@zeroerp/contracts";
 import type { SystemAccountMap } from "@zeroerp/contracts/server";
 import Decimal from "decimal.js";
 import { botFxRateProvider } from "../src/bot-fx.ts";
@@ -11,7 +11,7 @@ import {
 } from "../src/formatters.ts";
 import { computeEmvCrc16, parseThaiMiniQrPayload } from "../src/mini-qr.ts";
 import { buildThaiPostingPlan } from "../src/posting-rules.ts";
-import { ThaiBranchCodeSchema, isValidThaiTaxId } from "../src/schemas.ts";
+import { isValidThaiTaxId, ThaiBranchCodeSchema } from "../src/schemas.ts";
 import {
   computeThaiDocumentTaxes,
   computeThaiSettlementDeductions,

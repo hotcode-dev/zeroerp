@@ -9,10 +9,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@google/genai": "^1.0.0",
+    "@google/genai": "^3.8.0",
     "@zeroerp/contracts": "workspace:*",
-    "sharp": "^0.33.5",
-    "unpdf": "^0.12.0",
-    "zod": "^4.0.0"
+    "sharp": "^0.35.6",
+    "unpdf": "^3.0.0",
+    "zod": "^4.6.7"
   }
 }

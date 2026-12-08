@@ -5,7 +5,7 @@ import type {
   ZeroErpModule,
 } from "@zeroerp/contracts/server";
 import { ModuleRecordsService } from "@zeroerp/core";
-import { type DbTx, type ZeroErpKysely, runInOrgTx, sql } from "@zeroerp/db";
+import { type DbTx, runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import semver from "semver";
 
 export type ModuleRegistryErrorCode =

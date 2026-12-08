@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { newUuidV7 } from "@zeroerp/contracts";
 import type { ZeroErpModule } from "@zeroerp/contracts/server";
 import { CORE_BUILTIN_MODULES } from "@zeroerp/core";
-import { type ZeroErpDb, createZeroErpDb, runMigrations, sql } from "@zeroerp/db";
+import { createZeroErpDb, runMigrations, sql, type ZeroErpDb } from "@zeroerp/db";
 import { coreLedgerModule } from "@zeroerp/ledger";
 import { DraftService } from "../src/drafts.service.ts";
 import { ModuleRegistry, type ModuleRegistryError } from "../src/module-registry.ts";

@@ -1,13 +1,13 @@
 import { GeminiVisionProvider, MockDocumentExtractor, TieredDocumentExtractor } from "@zeroerp/ai";
 import {
   LineChannelAdapter,
-  TelegramChannelAdapter,
   startTelegramPolling,
+  TelegramChannelAdapter,
 } from "@zeroerp/channels";
 import type { DocumentExtractorPort, StatutoryDocKind } from "@zeroerp/contracts/server";
 import { createBlobStoreFromEnv, createZeroErpDb } from "@zeroerp/db";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
-import { TypstPdfRenderer, createZeroErpRuntime, zeroerpMetrics } from "@zeroerp/runtime";
+import { createZeroErpRuntime, TypstPdfRenderer, zeroerpMetrics } from "@zeroerp/runtime";
 import pino from "pino";
 
 const logger = pino({

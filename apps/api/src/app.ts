@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
-import { otel } from "@hono/otel";
-import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { httpInstrumentationMiddleware } from "@hono/otel";
+import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { newUuidV7 } from "@zeroerp/contracts";
 import { ModuleRecordsService } from "@zeroerp/core";
 import type { PgBoss } from "@zeroerp/db";
@@ -172,7 +172,7 @@ export function createApiApp(deps: {
   });
 
   // Trace ID, OTel, API version header, and client version 426 guard
-  app.use("*", otel());
+  app.use("*", httpInstrumentationMiddleware());
   app.use("*", async (c, next) => {
     const traceId = c.req.header("x-trace-id") ?? newUuidV7();
     c.set("traceId", traceId);

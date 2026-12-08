@@ -1,4 +1,4 @@
-import { type ModuleSlug, type UUIDv7, newUuidV7 } from "@zeroerp/contracts";
+import { type ModuleSlug, newUuidV7, type UUIDv7 } from "@zeroerp/contracts";
 import type {
   ModuleRecord,
   ModuleRecordSchemaSpec,

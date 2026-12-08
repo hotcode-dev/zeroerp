@@ -2,12 +2,12 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   type ActorType,
   type AuthSurface,
+  newUuidV7,
   type RbacRole,
   type UUIDv7,
-  newUuidV7,
 } from "@zeroerp/contracts";
-import { type ZeroErpKysely, runInOrgTx, sql } from "@zeroerp/db";
-import { SignJWT, jwtVerify } from "jose";
+import { runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
+import { jwtVerify, SignJWT } from "jose";
 
 export interface AuthenticatedPrincipal {
   actorType: ActorType;

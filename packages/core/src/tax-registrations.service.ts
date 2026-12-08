@@ -1,4 +1,4 @@
-import { type FiscalDate, type TaxRegime, newUuidV7 } from "@zeroerp/contracts";
+import { type FiscalDate, newUuidV7, type TaxRegime } from "@zeroerp/contracts";
 import type { DbTx } from "@zeroerp/db";
 
 export class TaxRegistrationService {

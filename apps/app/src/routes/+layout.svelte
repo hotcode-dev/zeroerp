@@ -7,8 +7,8 @@ import {
   getActiveEntityId,
   loadRuntimeConfig,
   setActiveEntityId,
-} from "$lib/api/client.ts";
-import { type Locale, type ViewMode, getDictionary } from "$lib/i18n/index.ts";
+} from "#lib/api/client.ts";
+import { type Locale, type ViewMode, getDictionary } from "#lib/i18n/index.ts";
 import { onMount } from "svelte";
 
 const { children } = $props();

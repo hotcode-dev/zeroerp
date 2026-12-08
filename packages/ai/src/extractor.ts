@@ -37,11 +37,11 @@ export function parseDigitalPdfText(text: string): Partial<VisionExtractionResul
   const dateMatch = cleaned.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
   const taxIdMatch = cleaned.match(/\b(\d{13})\b/);
   const totalMatch = cleaned.match(
-    /(?:grand\s*total|total\s*amount|total|amount\s*due|ยอดรวม(?:สุทธิ)?)\s*[:\-]?\s*(?:THB|USD|EUR|SGD|฿|\$)?\s*([\d,]+\.\d{2})/i,
+    /(?:grand\s*total|total\s*amount|total|amount\s*due|ยอดรวม(?:สุทธิ)?)\s*[:-]?\s*(?:THB|USD|EUR|SGD|฿|\$)?\s*([\d,]+\.\d{2})/i,
   );
   const currencyMatch = cleaned.match(/\b(THB|USD|EUR|SGD|GBP|JPY)\b/);
   const docNoMatch = cleaned.match(
-    /(?:invoice|receipt|bill|tax\s*invoice)\s*(?:no\.?|#)\s*[:\-]?\s*([A-Z0-9\-\/]{3,32})/i,
+    /(?:invoice|receipt|bill|tax\s*invoice)\s*(?:no\.?|#)\s*[:-]?\s*([A-Z0-9\-/]{3,32})/i,
   );
   const firstLine = cleaned
     .split("\n")

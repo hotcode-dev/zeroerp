@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { newUuidV7 } from "@zeroerp/contracts";
 import { sql } from "kysely";
 import pg from "pg";
-import { type ZeroErpDb, createZeroErpDb } from "../src/client.ts";
+import { createZeroErpDb, type ZeroErpDb } from "../src/client.ts";
 import { runMigrations } from "../src/migrator.ts";
 import { runInOrgTx, withLedgerWriterRole } from "../src/tx.ts";
 

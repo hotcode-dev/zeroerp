@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ApiClientError, apiFetch } from "$lib/api/client.ts";
+import { ApiClientError, apiFetch } from "#lib/api/client.ts";
 import { onMount } from "svelte";
 
 interface OrgModuleRow {
