@@ -156,7 +156,7 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
     zdb = createZeroErpDb({ appUrl, mcpUrl });
     migratorDb = createZeroErpDb({ appUrl: migratorUrl });
 
-    await sql`INSERT INTO sys.orgs (id, slug, name) VALUES (${orgId}, ${`rt-${orgId.slice(0, 8)}`}, 'Runtime Org')`.execute(
+    await sql`INSERT INTO sys.orgs (id, slug, name) VALUES (${orgId}, ${`rt-${orgId.slice(-12)}`}, 'Runtime Org')`.execute(
       migratorDb.db,
     );
     await sql`

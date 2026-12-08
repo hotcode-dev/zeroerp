@@ -66,7 +66,7 @@ describe("ModuleRegistry chained dependencies, locks, per-org proxy & draft disa
     zdb = createZeroErpDb({ appUrl });
     migratorDb = createZeroErpDb({ appUrl: migratorUrl });
 
-    await sql`INSERT INTO sys.orgs (id, slug, name) VALUES (${orgId}, ${`m-${orgId.slice(0, 8)}`}, 'Mod Org'), (${orgOther}, ${`m2-${orgOther.slice(0, 8)}`}, 'Mod Org 2')`.execute(
+    await sql`INSERT INTO sys.orgs (id, slug, name) VALUES (${orgId}, ${`m-${orgId.slice(-12)}`}, 'Mod Org'), (${orgOther}, ${`m2-${orgOther.slice(-12)}`}, 'Mod Org 2')`.execute(
       migratorDb.db,
     );
     await sql`

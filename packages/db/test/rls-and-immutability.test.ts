@@ -44,9 +44,9 @@ describe("PostgreSQL 5-role security, fail-closed RLS, immutability, and account
 
     await migrator.query(
       "INSERT INTO sys.orgs (id, slug, name) VALUES ($1, $2, 'Org A'), ($3, $4, 'Org B')",
-      [orgA, `org-a-${orgA.slice(0, 8)}`, orgB, `org-b-${orgB.slice(0, 8)}`],
+      [orgA, `org-a-${orgA.slice(-12)}`, orgB, `org-b-${orgB.slice(-12)}`],
     );
-    const email = `owner-${userA.slice(0, 8)}@test.local`;
+    const email = `owner-${userA.slice(-12)}@test.local`;
     await migrator.query(
       `INSERT INTO sys.users (id, email, email_normalized, password_hash, display_name)
        VALUES ($1, $2, $2, 'hash', 'Owner A')`,
