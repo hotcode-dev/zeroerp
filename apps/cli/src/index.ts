@@ -219,11 +219,7 @@ export async function runBackupCreate(outFile: string) {
   return { ok: true, backupFile: absOut, blobsCopiedTo };
 }
 
-export async function runBackupVerify(opts: {
-  file: string;
-  orgId?: string;
-  entityId?: string;
-}) {
+export async function runBackupVerify(opts: { file: string; orgId?: string; entityId?: string }) {
   const migratorUrl = process.env.DATABASE_MIGRATOR_URL;
   const superuserUrl =
     process.env.DATABASE_SUPERUSER_URL ??

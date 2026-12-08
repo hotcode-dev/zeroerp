@@ -1,4 +1,4 @@
-import { type CurrencyCode, type FiscalDate, type TaxRegime, newUuidV7 } from "@zeroerp/contracts";
+import { type CurrencyCode, type FiscalDate, newUuidV7, type TaxRegime } from "@zeroerp/contracts";
 import type { DbTx } from "@zeroerp/db";
 import type { TaxRegistrationService } from "./tax-registrations.service.ts";
 

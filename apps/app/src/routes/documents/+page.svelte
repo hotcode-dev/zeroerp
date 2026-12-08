@@ -1,6 +1,6 @@
 <script lang="ts">
-import { apiFetch } from "$lib/api/client.ts";
-import EditCorrectDialog from "$lib/components/EditCorrectDialog.svelte";
+import { apiFetch } from "#lib/api/client.ts";
+import EditCorrectDialog from "#lib/components/EditCorrectDialog.svelte";
 import { onMount } from "svelte";
 
 interface DocRow {

@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { newUuidV7 } from "@zeroerp/contracts";
 import {
-  type ZeroErpDb,
   createZeroErpDb,
   runInOrgTx,
   runMigrations,
   sql,
   withLedgerWriterRole,
+  type ZeroErpDb,
 } from "@zeroerp/db";
 import Decimal from "decimal.js";
 import { z } from "zod";
@@ -14,7 +14,7 @@ import { ContactService } from "../src/contacts.service.ts";
 import { DocumentService } from "../src/documents.service.ts";
 import { ModuleRecordsService } from "../src/module-records.service.ts";
 import { SequenceDateRegressionError, SequenceService } from "../src/sequences.service.ts";
-import { SettlementService, computeAllocationFx } from "../src/settlements.service.ts";
+import { computeAllocationFx, SettlementService } from "../src/settlements.service.ts";
 import { TaxRegistrationService } from "../src/tax-registrations.service.ts";
 
 const migratorUrl = process.env.DATABASE_MIGRATOR_URL!;

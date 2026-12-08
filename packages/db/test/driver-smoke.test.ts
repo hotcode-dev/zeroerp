@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { newUuidV7 } from "@zeroerp/contracts";
 import { sql } from "kysely";
 import { LocalFsBlobStore } from "../src/blob-store.ts";
-import { type ZeroErpDb, createZeroErpDb } from "../src/client.ts";
+import { createZeroErpDb, type ZeroErpDb } from "../src/client.ts";
 import { runMigrations } from "../src/migrator.ts";
 import { runInOrgTx, toPgBossDb } from "../src/tx.ts";
 

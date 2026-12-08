@@ -1,5 +1,5 @@
 import { UuidSchema } from "@zeroerp/contracts";
-import { type Transaction, sql } from "kysely";
+import { sql, type Transaction } from "kysely";
 import type { ZeroErpKysely } from "./client.ts";
 import type { DB } from "./generated/db.d.ts";
 

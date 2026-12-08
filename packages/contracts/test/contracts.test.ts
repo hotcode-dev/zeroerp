@@ -9,9 +9,9 @@ import {
   FiscalDateSchema,
   FxRateTypeSchema,
   ModuleSlugSchema,
+  newUuidV7,
   OpsEventTypeSchema,
   SystemAccountRoleSchema,
-  newUuidV7,
 } from "../src/index.ts";
 
 describe("@zeroerp/contracts root (browser-safe) schemas", () => {

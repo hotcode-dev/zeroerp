@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { createPairingToken, verifyPairingToken } from "@zeroerp/channels";
 import { newUuidV7 } from "@zeroerp/contracts";
 import { runInOrgTx } from "@zeroerp/db";

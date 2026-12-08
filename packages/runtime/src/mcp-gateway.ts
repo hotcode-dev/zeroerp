@@ -2,17 +2,17 @@ import {
   type DraftEnvelope,
   type FiscalDate,
   type ModuleSlug,
-  type UUIDv7,
   newUuidV7,
+  type UUIDv7,
 } from "@zeroerp/contracts";
 import type { McpGatewayPort, TrialBalanceRow } from "@zeroerp/contracts/server";
-import { type ZeroErpKysely, runInOrgTx } from "@zeroerp/db";
+import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import { LedgerQueryService } from "@zeroerp/ledger";
 import {
-  DraftConflictError,
-  type DraftService,
   computeDraftContentSha256,
   computeFieldDiffs,
+  DraftConflictError,
+  type DraftService,
 } from "./drafts.service.ts";
 
 /**
@@ -107,9 +107,10 @@ export class DbMcpGateway implements McpGatewayPort {
     );
   }
 
-  async searchContacts(input: { query: string; limit: number }): Promise<
-    Record<string, unknown>[]
-  > {
+  async searchContacts(input: {
+    query: string;
+    limit: number;
+  }): Promise<Record<string, unknown>[]> {
     const safeLimit = Math.min(Math.max(input.limit, 1), 100);
     return runInOrgTx(
       this.mcpDb,

@@ -1,6 +1,6 @@
 import { Kysely, PostgresDialect } from "kysely";
 import pg from "pg";
-import PgBoss from "pg-boss";
+import { PgBoss } from "pg-boss";
 import type { DB } from "./generated/db.d.ts";
 
 // Preserve PostgreSQL DATE (OID 1082) as YYYY-MM-DD string and NUMERIC (OID 1700) as string.

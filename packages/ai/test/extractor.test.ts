@@ -8,9 +8,9 @@ import type {
 } from "@zeroerp/contracts/server";
 import {
   MockDocumentExtractor,
+  parseDigitalPdfText,
   TieredDocumentExtractor,
   type VisionProvider,
-  parseDigitalPdfText,
 } from "../src/index.ts";
 
 describe("@zeroerp/ai tiered extraction", () => {

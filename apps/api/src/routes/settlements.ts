@@ -4,8 +4,8 @@ import {
   DecimalStringSchema,
   FiscalDateSchema,
   FxRateTypeSchema,
-  type OpsDomainEvent,
   newUuidV7,
+  type OpsDomainEvent,
 } from "@zeroerp/contracts";
 import { computeAllocationFx } from "@zeroerp/core";
 import { runInOrgTx } from "@zeroerp/db";

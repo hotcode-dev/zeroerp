@@ -1,5 +1,5 @@
--- Bootstrap 5 least-privilege PostgreSQL 17 roles outside SQL migrations.
--- Executed by postgres:17-alpine entrypoint or DBA setup on managed Postgres.
+-- Bootstrap 5 least-privilege PostgreSQL 19 roles outside SQL migrations.
+-- Executed by postgres:19-alpine entrypoint or DBA setup on managed Postgres.
 \set migrator_pw `echo "${ZEROERP_MIGRATOR_PASSWORD:-zeroerp_migrator_dev}"`
 \set app_pw `echo "${ZEROERP_APP_PASSWORD:-zeroerp_app_dev}"`
 \set mcp_pw `echo "${ZEROERP_MCP_PASSWORD:-zeroerp_mcp_dev}"`

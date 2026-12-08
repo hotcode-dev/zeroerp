@@ -1,9 +1,9 @@
 import type { HumanPostingActor, RbacRole, UUIDv7 } from "@zeroerp/contracts";
 import { UuidSchema } from "@zeroerp/contracts";
-import { type ZeroErpKysely, runInOrgTx } from "@zeroerp/db";
+import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import type { Context, MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
-import type { AuthService, AuthenticatedPrincipal } from "../services/auth.service.ts";
+import type { AuthenticatedPrincipal, AuthService } from "../services/auth.service.ts";
 
 function isSemverLt(a: string, b: string): boolean {
   const pa = a.split(".").map((n) => Number.parseInt(n, 10));

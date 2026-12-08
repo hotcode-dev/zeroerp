@@ -1,6 +1,6 @@
 <script lang="ts">
 import { goto } from "$app/navigation";
-import { apiFetch, setActiveEntityId } from "$lib/api/client.ts";
+import { apiFetch, setActiveEntityId } from "#lib/api/client.ts";
 
 let email = $state("founder@zeroerp.local");
 let password = $state("zeroerp-demo-password");

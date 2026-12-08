@@ -4,7 +4,10 @@
   "version": "0.1.0",
   "license": "Apache-2.0",
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "dev": "bun --filter '@zeroerp/*' dev",
     "build": "bun run --cwd apps/app build",
@@ -20,18 +23,18 @@
     "openapi:generate": "bun apps/api/src/scripts/export-openapi.ts && bun x openapi-typescript apps/api/openapi.json -o apps/app/src/lib/api/schema.d.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
-    "@types/bun": "^1.2.0",
+    "@biomejs/biome": "^2.6.10",
+    "@types/bun": "^1.4.5",
     "@zeroerp/contracts": "workspace:*",
     "@zeroerp/core": "workspace:*",
     "@zeroerp/db": "workspace:*",
     "@zeroerp/ledger": "workspace:*",
     "@zeroerp/pack-th": "workspace:*",
     "@zeroerp/runtime": "workspace:*",
-    "decimal.js": "^10.4.3",
-    "dependency-cruiser": "^16.10.0",
-    "kysely-codegen": "^0.18.0",
-    "openapi-typescript": "^7.4.0",
-    "typescript": "^5.8.0"
+    "decimal.js": "^10.6.0",
+    "dependency-cruiser": "^18.9.1",
+    "kysely-codegen": "^0.20.0",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^6.0.3"
   }
 }

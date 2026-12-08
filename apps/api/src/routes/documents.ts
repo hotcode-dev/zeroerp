@@ -5,9 +5,9 @@ import {
   DecimalStringSchema,
   FiscalDateSchema,
   type FxRateType,
+  newUuidV7,
   type OpsDomainEvent,
   type TaxRegime,
-  newUuidV7,
 } from "@zeroerp/contracts";
 import { runInOrgTx } from "@zeroerp/db";
 import { LedgerDomainError, LedgerQueryService } from "@zeroerp/ledger";

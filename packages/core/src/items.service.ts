@@ -1,8 +1,8 @@
 import {
   type CurrencyCode,
   type DecimalString,
-  type TaxPoint,
   newUuidV7,
+  type TaxPoint,
 } from "@zeroerp/contracts";
 import type { DbTx } from "@zeroerp/db";
 

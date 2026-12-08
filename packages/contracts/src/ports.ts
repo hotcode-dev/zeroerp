@@ -172,9 +172,11 @@ export interface McpGatewayPort {
   readonly orgId: UUIDv7;
   readonly entityId: UUIDv7;
   getTrialBalance(fromDate: FiscalDate, toDate: FiscalDate): Promise<TrialBalanceRow[]>;
-  listDocuments(input: { docType?: string; status?: string; limit: number }): Promise<
-    Record<string, unknown>[]
-  >;
+  listDocuments(input: {
+    docType?: string;
+    status?: string;
+    limit: number;
+  }): Promise<Record<string, unknown>[]>;
   listPendingDrafts(input: { limit: number }): Promise<DraftEnvelope[]>;
   searchContacts(input: { query: string; limit: number }): Promise<Record<string, unknown>[]>;
   stageDraft(input: {
