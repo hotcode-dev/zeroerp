@@ -45,6 +45,7 @@ jobs:
       - name: Migrate and verify Kysely & OpenAPI drift
         run: |
           bun run db:migrate
+          touch .env # kysely-codegen requires the envFile to exist; DB URLs come from job env
           bun run db:codegen
           git diff --exit-code packages/db/src/generated/db.d.ts
           bun run openapi:generate
