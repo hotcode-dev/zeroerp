@@ -43,7 +43,7 @@ describe("@zeroerp/core sequences, multi-currency settlements, regime inheritanc
     zdb = createZeroErpDb({ appUrl });
     migratorDb = createZeroErpDb({ appUrl: migratorUrl });
 
-    await sql`INSERT INTO sys.orgs (id, slug, name) VALUES (${orgId}, ${`core-org-${orgId.slice(0, 8)}`}, 'Core Test Org')`.execute(
+    await sql`INSERT INTO sys.orgs (id, slug, name) VALUES (${orgId}, ${`core-org-${orgId.slice(-12)}`}, 'Core Test Org')`.execute(
       migratorDb.db,
     );
     await sql`
