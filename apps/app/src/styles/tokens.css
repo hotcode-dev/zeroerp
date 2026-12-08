@@ -1,0 +1,15 @@
+:root {
+  --zero-bg: #f8fafc;
+  --zero-surface: #ffffff;
+  --zero-border: #e2e8f0;
+  --zero-ink: #0f172a;
+  --zero-muted: #475569;
+  --zero-accent: #1d4ed8;
+  --zero-accent-ink: #ffffff;
+  --zero-success: #15803d;
+  --zero-warn-bg: #fef3c7;
+  --zero-warn-ink: #92400e;
+  --zero-danger-bg: #fee2e2;
+  --zero-danger-ink: #991b1b;
+  --zero-radius: 0.5rem;
+}

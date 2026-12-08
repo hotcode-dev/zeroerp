@@ -1,0 +1,415 @@
+import { existsSync, statSync } from "node:fs";
+import { extname, join, resolve } from "node:path";
+import { otel } from "@hono/otel";
+import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { newUuidV7 } from "@zeroerp/contracts";
+import { ModuleRecordsService } from "@zeroerp/core";
+import type { PgBoss } from "@zeroerp/db";
+import { handleStatelessMcpHttpRequest } from "@zeroerp/mcp";
+import type { ZeroErpRuntime } from "@zeroerp/runtime";
+import pino from "pino";
+import { ZodError } from "zod";
+import {
+  type ApiEnv,
+  clientVersionGuard,
+  csrfOriginGuard,
+  getEntityId,
+  getPrincipal,
+  requireAuth,
+  requireEntity,
+} from "./middleware/auth.ts";
+import { createAttachmentRoutes } from "./routes/attachments.ts";
+import { createAuthRoutes } from "./routes/auth.ts";
+import { createContactRoutes } from "./routes/contacts.ts";
+import { createDocumentRoutes } from "./routes/documents.ts";
+import { createDraftRoutes } from "./routes/drafts.ts";
+import { createEntityRoutes } from "./routes/entities.ts";
+import { createImportRoutes } from "./routes/imports.ts";
+import { createItemRoutes } from "./routes/items.ts";
+import { createLedgerRoutes } from "./routes/ledger.ts";
+import { createModuleRoutes } from "./routes/modules.ts";
+import { createReportRoutes } from "./routes/reports.ts";
+import { createSettlementRoutes } from "./routes/settlements.ts";
+import { createWebhookRoutes } from "./routes/webhooks.ts";
+import { AuthService } from "./services/auth.service.ts";
+
+export interface ApiAppConfig {
+  publicOrigin: string;
+  minWebVersion: string;
+  minNativeVersion: string;
+  serverVersion: string;
+  aiMode: "mock" | "gemini";
+  cookieName: string;
+  cookieSecure: boolean;
+  jwtSecret: string;
+  pairingSecret: string;
+  mcpAllowedHosts: string[];
+  mcpAllowedOrigins: string[];
+  telegramBotToken: string;
+  telegramWebhookSecret: string;
+  lineChannelSecret: string;
+  lineChannelAccessToken: string;
+  staticSpaDir?: string;
+}
+
+export function loadApiConfigFromEnv(): ApiAppConfig {
+  const publicOrigin = process.env.ZEROERP_PUBLIC_ORIGIN ?? "http://localhost:3000";
+  return {
+    publicOrigin,
+    minWebVersion: process.env.ZEROERP_MIN_WEB_VERSION ?? "0.1.0",
+    minNativeVersion: process.env.ZEROERP_MIN_NATIVE_VERSION ?? "0.1.0",
+    serverVersion: "0.1.0",
+    aiMode: process.env.ZEROERP_AI_MODE === "gemini" ? "gemini" : "mock",
+    cookieName: process.env.ZEROERP_COOKIE_NAME ?? "zeroerp_sid",
+    cookieSecure: process.env.ZEROERP_COOKIE_SECURE === "true",
+    jwtSecret: process.env.ZEROERP_JWT_SECRET ?? "dev-only-jwt-secret-change-in-production",
+    pairingSecret:
+      process.env.ZEROERP_PAIRING_SECRET ?? "dev-only-pairing-secret-change-in-production",
+    mcpAllowedHosts: (process.env.ZEROERP_MCP_ALLOWED_HOSTS ?? "localhost,127.0.0.1")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    mcpAllowedOrigins: (process.env.ZEROERP_MCP_ALLOWED_ORIGINS ?? publicOrigin)
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    telegramBotToken: process.env.ZEROERP_TELEGRAM_BOT_TOKEN ?? "",
+    telegramWebhookSecret: process.env.ZEROERP_TELEGRAM_WEBHOOK_SECRET ?? "",
+    lineChannelSecret: process.env.ZEROERP_LINE_CHANNEL_SECRET ?? "",
+    lineChannelAccessToken: process.env.ZEROERP_LINE_CHANNEL_ACCESS_TOKEN ?? "",
+    staticSpaDir: resolve(process.cwd(), "apps/app/build"),
+  };
+}
+
+/**
+ * Allowlist + PII redacting Pino logger (masks Thai 13-digit National IDs, bank accounts, salaries, OCR text).
+ */
+export const apiLogger = pino({
+  level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === "test" ? "silent" : "info"),
+  redact: {
+    paths: [
+      "password",
+      "passwordHash",
+      "token",
+      "accessToken",
+      "refreshToken",
+      "taxId",
+      "tax_id",
+      "bankAccountNo",
+      "bank_account_no",
+      "salary",
+      "rawOcrText",
+      "headers.authorization",
+      "headers.cookie",
+    ],
+    censor: "[REDACTED]",
+  },
+});
+
+const MIME_BY_EXT: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+};
+
+const compatibilityRoute = createRoute({
+  method: "get",
+  path: "/api/v1/meta/compatibility",
+  tags: ["Meta"],
+  responses: {
+    200: {
+      description: "API & client compatibility metadata",
+      content: {
+        "application/json": {
+          schema: z.object({
+            apiVersion: z.literal("1"),
+            minWebVersion: z.string(),
+            minNativeVersion: z.string(),
+            serverVersion: z.string(),
+          }),
+        },
+      },
+    },
+  },
+});
+
+export function createApiApp(deps: {
+  runtime: ZeroErpRuntime | null;
+  config?: Partial<ApiAppConfig>;
+  boss?: PgBoss;
+}) {
+  const config: ApiAppConfig = { ...loadApiConfigFromEnv(), ...(deps.config ?? {}) };
+  const app = new OpenAPIHono<ApiEnv>();
+
+  const authService = deps.runtime
+    ? new AuthService(deps.runtime.db.db, {
+        jwtSecret: config.jwtSecret,
+        cookieName: config.cookieName,
+        cookieSecure: config.cookieSecure,
+      })
+    : null;
+
+  // Global error handler returning structured JSON without stack trace leaks
+  app.onError((err, c) => {
+    if (err instanceof ZodError) {
+      return c.json(
+        {
+          code: "VALIDATION_ERROR",
+          message: "Request validation failed.",
+          issues: err.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        },
+        400,
+      );
+    }
+    apiLogger.error({ traceId: c.get("traceId"), err: err.message }, "Unhandled API error");
+    return c.json({ code: "INTERNAL_ERROR", message: "Internal server error." }, 500);
+  });
+
+  // Trace ID, OTel, API version header, and client version 426 guard
+  app.use("*", otel());
+  app.use("*", async (c, next) => {
+    const traceId = c.req.header("x-trace-id") ?? newUuidV7();
+    c.set("traceId", traceId);
+    c.header("X-ZeroERP-API-Version", "1");
+    c.header("X-Trace-Id", traceId);
+    await next();
+  });
+  app.use(
+    "/api/*",
+    clientVersionGuard({
+      minWebVersion: config.minWebVersion,
+      minNativeVersion: config.minNativeVersion,
+    }),
+  );
+
+  // Public runtime-config & meta compatibility endpoints
+  app.get("/runtime-config.json", (c) =>
+    c.json({
+      apiBaseUrl: "/api/v1",
+      publicOrigin: config.publicOrigin,
+      minWebVersion: config.minWebVersion,
+      aiMode: config.aiMode,
+    }),
+  );
+
+  app.openapi(compatibilityRoute, (c) =>
+    c.json(
+      {
+        apiVersion: "1" as const,
+        minWebVersion: config.minWebVersion,
+        minNativeVersion: config.minNativeVersion,
+        serverVersion: config.serverVersion,
+      },
+      200,
+    ),
+  );
+
+  app.get("/api/v1/health", (c) => c.json({ ok: true, version: config.serverVersion }));
+
+  // Public auth + webhook routes
+  app.route(
+    "/api/v1/auth",
+    createAuthRoutes({
+      runtime: deps.runtime,
+      authService,
+      pairingSecret: config.pairingSecret,
+    }),
+  );
+
+  app.route(
+    "/api/v1/webhooks",
+    createWebhookRoutes(
+      deps.runtime,
+      {
+        telegramBotToken: config.telegramBotToken,
+        telegramWebhookSecret: config.telegramWebhookSecret,
+        lineChannelSecret: config.lineChannelSecret,
+        lineChannelAccessToken: config.lineChannelAccessToken,
+        pairingSecret: config.pairingSecret,
+      },
+      deps.boss,
+    ),
+  );
+
+  // Authenticated + CSRF-protected API routes
+  const protectedPaths = [
+    "/api/v1/entities",
+    "/api/v1/modules",
+    "/api/v1/m",
+    "/api/v1/contacts",
+    "/api/v1/items",
+    "/api/v1/attachments",
+    "/api/v1/drafts",
+    "/api/v1/documents",
+    "/api/v1/settlements",
+    "/api/v1/ledger",
+    "/api/v1/imports",
+    "/api/v1/reports",
+    "/api/v1/tax-documents",
+  ];
+  if (authService) {
+    const authMw = requireAuth(authService);
+    const csrfMw = csrfOriginGuard([config.publicOrigin, ...config.mcpAllowedOrigins]);
+    for (const p of protectedPaths) {
+      app.use(`${p}`, authMw, csrfMw);
+      app.use(`${p}/*`, authMw, csrfMw);
+    }
+  }
+
+  app.route("/api/v1/entities", createEntityRoutes(deps.runtime));
+  app.route("/api/v1/modules", createModuleRoutes(deps.runtime));
+  app.route("/api/v1/contacts", createContactRoutes(deps.runtime));
+  app.route("/api/v1/items", createItemRoutes(deps.runtime));
+  app.route("/api/v1/attachments", createAttachmentRoutes(deps.runtime, deps.boss));
+  app.route("/api/v1/drafts", createDraftRoutes(deps.runtime));
+  app.route("/api/v1/documents", createDocumentRoutes(deps.runtime));
+  app.route("/api/v1/settlements", createSettlementRoutes(deps.runtime));
+  app.route("/api/v1/ledger", createLedgerRoutes(deps.runtime));
+  app.route("/api/v1/imports", createImportRoutes(deps.runtime));
+  const reportRoutes = createReportRoutes(deps.runtime);
+  app.route("/api/v1/reports", reportRoutes);
+  app.get("/api/v1/tax-documents/:id/pdf", (c) => {
+    const id = c.req.param("id");
+    const url = new URL(c.req.url);
+    url.pathname = `/tax-documents/${id}/pdf`;
+    return reportRoutes.fetch(new Request(url.toString(), c.req.raw), c.env);
+  });
+
+  // Dynamic optional-module router mount: ALL /api/v1/m/:moduleId/*
+  if (deps.runtime) {
+    const rt = deps.runtime;
+    app.all("/api/v1/m/:moduleId/*", requireEntity(rt.db.db), async (c) => {
+      const p = getPrincipal(c);
+      const entityId = getEntityId(c);
+      const moduleId = c.req.param("moduleId");
+      const enabled = await rt.moduleRegistry.isEnabled(rt.db.db, p.orgId, moduleId);
+      if (!enabled) {
+        return c.json(
+          { code: "MODULE_DISABLED", message: `Module '${moduleId}' is not enabled.` },
+          404,
+        );
+      }
+      const mod = rt.moduleRegistry.getModule(moduleId);
+      if (!mod?.registerRoutes) {
+        return c.json(
+          { code: "MODULE_NO_ROUTES", message: `Module '${moduleId}' exposes no HTTP routes.` },
+          404,
+        );
+      }
+      const accessor = await rt.moduleRegistry.createServiceAccessor(
+        rt.db.db,
+        p.orgId,
+        entityId,
+        moduleId,
+      );
+      const storage = new ModuleRecordsService(
+        rt.db.db,
+        { orgId: p.orgId, entityId, moduleId },
+        mod.recordSchemas,
+      );
+      const handler = mod.registerRoutes({
+        orgId: p.orgId,
+        entityId,
+        userId: p.userId,
+        role: p.role,
+        modules: accessor,
+        storage,
+      });
+      return handler.fetch(c.req.raw);
+    });
+  }
+
+  // Stateless Streamable HTTP MCP endpoint: POST /mcp (agent_mcp PAT + Host/Origin allowlists)
+  app.post("/mcp", async (c) => {
+    if (!authService || !deps.runtime) {
+      return c.json({ code: "UNAVAILABLE" }, 503);
+    }
+    const authHeader = c.req.header("authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return c.json({ code: "UNAUTHORIZED", message: "Bearer agent_mcp API key required." }, 401);
+    }
+    const principal = await authService.resolveBearerToken(authHeader.slice(7).trim());
+    if (
+      !principal ||
+      principal.actorType !== "agent_mcp" ||
+      !principal.boundEntityId ||
+      !principal.apiKeyId
+    ) {
+      return c.json(
+        { code: "FORBIDDEN_MCP_KEY", message: "Valid entity-scoped agent_mcp API key required." },
+        403,
+      );
+    }
+
+    const gateway = deps.runtime.createMcpGateway(
+      principal.orgId,
+      principal.boundEntityId,
+      principal.apiKeyId,
+    );
+    const taxSnapshots = deps.runtime.createTaxSnapshotPort(principal.orgId);
+
+    // Gather MCP tools registered by enabled modules
+    const enabledModules = await deps.runtime.moduleRegistry.listOrgModules(
+      deps.runtime.db.db,
+      principal.orgId,
+    );
+    const extraTools = [];
+    for (const m of enabledModules) {
+      if (!m.enabled) continue;
+      const mod = deps.runtime.moduleRegistry.getModule(m.moduleId);
+      if (mod?.registerMcpTools) {
+        extraTools.push(...mod.registerMcpTools({ gateway, taxSnapshots }));
+      }
+    }
+
+    return handleStatelessMcpHttpRequest(
+      c.req.raw,
+      {
+        gateway,
+        taxSnapshots,
+        publicOrigin: config.publicOrigin,
+        extraTools,
+      },
+      {
+        allowedHosts: config.mcpAllowedHosts,
+        allowedOrigins: config.mcpAllowedOrigins,
+      },
+    );
+  });
+
+  // Same-origin static SvelteKit SPA fallback (skips /api/* and /mcp strictly)
+  app.get("*", async (c) => {
+    const reqPath = c.req.path;
+    if (reqPath.startsWith("/api/") || reqPath === "/mcp" || reqPath.startsWith("/mcp/")) {
+      return c.json({ code: "NOT_FOUND", message: `Route ${reqPath} not found.` }, 404);
+    }
+    const staticDir = config.staticSpaDir;
+    if (!staticDir || !existsSync(staticDir)) {
+      return c.text("ZeroERP API running. Build apps/app to serve static SPA.", 200);
+    }
+
+    const safeRel = reqPath === "/" ? "index.html" : reqPath.replace(/^\/+/, "");
+    const candidate = resolve(staticDir, safeRel);
+    const fileToServe =
+      candidate.startsWith(staticDir) && existsSync(candidate) && statSync(candidate).isFile()
+        ? candidate
+        : join(staticDir, "index.html");
+
+    if (!existsSync(fileToServe)) {
+      return c.text("Not Found", 404);
+    }
+    const mime = MIME_BY_EXT[extname(fileToServe)] ?? "application/octet-stream";
+    return new Response(Bun.file(fileToServe), {
+      status: 200,
+      headers: { "content-type": mime },
+    });
+  });
+
+  return { app, authService, config };
+}

@@ -1,0 +1,211 @@
+import { describe, expect, test } from "bun:test";
+import { type OpsDomainEvent, newUuidV7 } from "@zeroerp/contracts";
+import type { SystemAccountMap } from "@zeroerp/contracts/server";
+import Decimal from "decimal.js";
+import { botFxRateProvider } from "../src/bot-fx.ts";
+import { buildThaiCoaTemplate } from "../src/coa.ts";
+import {
+  formatThaiAmountInWords,
+  formatThaiBranchCode,
+  formatThaiLegalDate,
+} from "../src/formatters.ts";
+import { computeEmvCrc16, parseThaiMiniQrPayload } from "../src/mini-qr.ts";
+import { buildThaiPostingPlan } from "../src/posting-rules.ts";
+import { ThaiBranchCodeSchema, isValidThaiTaxId } from "../src/schemas.ts";
+import {
+  computeThaiDocumentTaxes,
+  computeThaiSettlementDeductions,
+} from "../src/tax-calculator.ts";
+
+describe("@zeroerp/pack-th unit suite", () => {
+  test("validates 13-digit Thai Tax ID Mod-11 checksum and 5-digit branch code", () => {
+    // 0105560000018 -> weighted sum = 0*13+1*12+0*11+5*10+5*9+6*8+0+0+0+0+0+1*2 = 157; 157%11=3; (11-3)%10=8
+    expect(isValidThaiTaxId("0105560000018")).toBe(true);
+    expect(isValidThaiTaxId("0105560000019")).toBe(false);
+    expect(isValidThaiTaxId("12345")).toBe(false);
+    expect(ThaiBranchCodeSchema.safeParse("00000").success).toBe(true);
+    expect(ThaiBranchCodeSchema.safeParse("0001").success).toBe(false);
+  });
+
+  test("parses BOT EMVCo PromptPay Mini-QR TLV tags and verifies leading-zero CRC-16", () => {
+    const inner = "00060000010103004021520261208ABC1234";
+    const body = `00${String(inner.length).padStart(2, "0")}${inner}5102TH6304`;
+    const crc = computeEmvCrc16(body);
+    expect(crc).toHaveLength(4);
+
+    const parsed = parseThaiMiniQrPayload(`${body}${crc}`);
+    expect(parsed).toEqual({
+      sendingBank: "004",
+      transRef: "20261208ABC1234",
+      countryCode: "TH",
+      crcValid: true,
+    });
+
+    // Tampered CRC fails crcValid
+    const tampered = parseThaiMiniQrPayload(`${body}FFFF`);
+    expect(tampered?.crcValid).toBe(false);
+  });
+
+  test("formats Buddhist Era date, Thai bahttext, and Head Office branch code", () => {
+    expect(formatThaiLegalDate("2026-12-08", "th")).toBe("8 ธันวาคม 2569");
+    expect(formatThaiLegalDate("2026-12-08", "en")).toBe("2026-12-08");
+    expect(formatThaiAmountInWords("10309.00", "THB", "th")).toContain("บาทถ้วน");
+    expect(formatThaiBranchCode("00000", "th")).toBe("สำนักงานใหญ่");
+    expect(formatThaiBranchCode("00000", "en")).toBe("Head Office");
+    expect(formatThaiBranchCode("00001", "th")).toBe("สาขาที่ 00001");
+  });
+
+  test("computes Thai WHT payee, payer_one_time (309.00), payer_recurring (309.28), threshold & continuous contract", () => {
+    const baseCtx = {
+      direction: "outbound" as const,
+      taxRegime: "vat_registered" as const,
+      counterpartyLegalType: "corporate" as const,
+      currency: "THB",
+      functionalCurrency: "THB",
+      settlementFxRate: "1",
+      preVatSettledBaseTx: "10000.00",
+      isContinuousContract: false,
+      whtIncomeType: "service_professional",
+    };
+
+    const payee = computeThaiSettlementDeductions(
+      { ...baseCtx, taxBorneBy: "payee" },
+      "2026-12-08",
+    );
+    expect(payee.whtAmountBase).toBe("300.00");
+    expect(payee.whtAbsorbedBase).toBe("0.00");
+    expect(payee.pndForm).toBe("pnd53");
+
+    const oneTime = computeThaiSettlementDeductions(
+      { ...baseCtx, taxBorneBy: "payer_one_time" },
+      "2026-12-08",
+    );
+    expect(oneTime.assessableIncomeBase).toBe("10300.00");
+    expect(oneTime.whtAmountBase).toBe("309.00");
+    expect(oneTime.whtAbsorbedBase).toBe("309.00");
+
+    const recurring = computeThaiSettlementDeductions(
+      { ...baseCtx, taxBorneBy: "payer_recurring" },
+      "2026-12-08",
+    );
+    expect(recurring.assessableIncomeBase).toBe("10309.28");
+    expect(recurring.whtAmountBase).toBe("309.28");
+    expect(recurring.whtAbsorbedBase).toBe("309.28");
+
+    // Below 1,000 THB skipped unless continuous contract
+    const small = computeThaiSettlementDeductions(
+      {
+        ...baseCtx,
+        preVatSettledBaseTx: "690.00",
+        taxBorneBy: "payee",
+        isContinuousContract: false,
+      },
+      "2026-12-08",
+    );
+    expect(small.whtAmountBase).toBe("0.00");
+
+    const smallCont = computeThaiSettlementDeductions(
+      {
+        ...baseCtx,
+        preVatSettledBaseTx: "690.00",
+        taxBorneBy: "payee",
+        isContinuousContract: true,
+      },
+      "2026-12-08",
+    );
+    expect(smallCont.whtAmountBase).toBe("20.70");
+  });
+
+  test("CUJ 4 exact settlement #2 balances to 19,915.00 DR = 19,915.00 CR with payment-date BOT buy rate VAT", () => {
+    const coa = buildThaiCoaTemplate();
+    expect(coa.accounts.length).toBe(25);
+
+    const accounts = {} as Record<string, string>;
+    for (const a of coa.accounts) {
+      if (a.systemRole) accounts[a.systemRole] = newUuidV7();
+    }
+
+    const event: OpsDomainEvent = {
+      eventId: newUuidV7(),
+      eventType: "SettlementPosted",
+      schemaVersion: 1,
+      orgId: newUuidV7(),
+      entityId: newUuidV7(),
+      occurredAt: "2026-12-15T00:00:00Z",
+      accountingDate: "2026-12-15",
+      actor: { type: "human", userId: newUuidV7(), authSurface: "web_cookie" },
+      correlationId: "cuj4",
+      idempotencyKey: "cuj4-settle-2",
+      payload: {
+        paymentId: newUuidV7(),
+        direction: "inbound",
+        contactId: newUuidV7(),
+        paymentDate: "2026-12-15",
+        currency: "USD",
+        grossAmountTx: "535.00",
+        bankFeeTx: "20.00",
+        whtDeductedTx: "15.00",
+        netCashTx: "500.00",
+        settlementFxRate: "34.00",
+        settlementFxType: "central_bank_buy",
+        cashAccountId: accounts.CASH_DEFAULT!,
+        allocations: [
+          {
+            documentId: newUuidV7(),
+            allocatedDocCcy: "535.00",
+            bookingFxRate: "35.00",
+            settlementFxRate: "34.00",
+            settledFunctionalCcy: "18190.00",
+            realizedFxGainLoss: "-535.00",
+            deferredVatClearedBase: "1225.00",
+            outputVatDueBase: "1190.00",
+          },
+        ],
+      },
+    };
+
+    const plan = buildThaiPostingPlan(event, accounts as unknown as SystemAccountMap, {
+      functionalCurrency: "THB",
+      functionalScale: 2,
+      rates: {},
+    });
+
+    const sumDr = plan.lines.reduce((acc, l) => acc.plus(l.baseDebit), new Decimal(0));
+    const sumCr = plan.lines.reduce((acc, l) => acc.plus(l.baseCredit), new Decimal(0));
+    expect(sumDr.toFixed(2)).toBe("19915.00");
+    expect(sumCr.toFixed(2)).toBe("19915.00");
+  });
+
+  test("parses BOT daily CSV rates and computes Non-VAT 0% taxes", () => {
+    const rates = botFxRateProvider.parseRatesCsv(
+      "date,currency,buying_transfer,selling\n2026-12-08,USD,34.1250,34.4850\n",
+    );
+    expect(rates).toHaveLength(2);
+    expect(rates[0]?.rateType).toBe("central_bank_buy");
+
+    const nonVat = computeThaiDocumentTaxes(
+      {
+        docType: "invoice",
+        taxRegime: "non_vat",
+        currency: "USD",
+        functionalCurrency: "THB",
+        fxRate: "35.00",
+        counterpartyLegalType: "corporate",
+        lines: [
+          {
+            lineNo: 1,
+            lineAmountTx: "1000.00",
+            taxPoint: "cash",
+            taxDeductibility: "deductible",
+            isReverseCharge: false,
+            taxBorneBy: "payee",
+            isContinuousContract: false,
+          },
+        ],
+      },
+      "2026-12-08",
+    );
+    expect(nonVat.taxTotalTx).toBe("0.00");
+    expect(nonVat.grandTotalTx).toBe("1000.00");
+  });
+});

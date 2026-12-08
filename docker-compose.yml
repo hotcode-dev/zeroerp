@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-zeroerp}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zeroerp_postgres_dev}
+      ZEROERP_MIGRATOR_PASSWORD: ${ZEROERP_MIGRATOR_PASSWORD:-zeroerp_migrator_dev}
+      ZEROERP_APP_PASSWORD: ${ZEROERP_APP_PASSWORD:-zeroerp_app_dev}
+      ZEROERP_MCP_PASSWORD: ${ZEROERP_MCP_PASSWORD:-zeroerp_mcp_dev}
+      ZEROERP_WORKER_PASSWORD: ${ZEROERP_WORKER_PASSWORD:-zeroerp_worker_dev}
+    ports:
+      - "${ZEROERP_PG_PORT:-5432}:5432"
+    volumes:
+      - zeroerp_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-zeroerp}"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    command: ["bun", "apps/api/src/index.ts"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_MIGRATOR_URL: postgres://zeroerp_migrator:${ZEROERP_MIGRATOR_PASSWORD:-zeroerp_migrator_dev}@postgres:5432/${POSTGRES_DB:-zeroerp}
+      DATABASE_URL: postgres://zeroerp_app:${ZEROERP_APP_PASSWORD:-zeroerp_app_dev}@postgres:5432/${POSTGRES_DB:-zeroerp}
+      DATABASE_MCP_URL: postgres://zeroerp_mcp_ro_draft:${ZEROERP_MCP_PASSWORD:-zeroerp_mcp_dev}@postgres:5432/${POSTGRES_DB:-zeroerp}
+      DATABASE_WORKER_URL: postgres://zeroerp_worker_ro_draft:${ZEROERP_WORKER_PASSWORD:-zeroerp_worker_dev}@postgres:5432/${POSTGRES_DB:-zeroerp}
+      ZEROERP_BLOB_LOCAL_DIR: /data/blobs
+    ports:
+      - "${ZEROERP_PORT:-3000}:3000"
+    volumes:
+      - zeroerp_blobs:/data/blobs
+
+  worker:
+    build: .
+    command: ["bun", "apps/api/src/worker.ts"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 512m
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_WORKER_URL: postgres://zeroerp_worker_ro_draft:${ZEROERP_WORKER_PASSWORD:-zeroerp_worker_dev}@postgres:5432/${POSTGRES_DB:-zeroerp}
+      ZEROERP_BLOB_LOCAL_DIR: /data/blobs
+    volumes:
+      - zeroerp_blobs:/data/blobs
+
+volumes:
+  zeroerp_pgdata:
+  zeroerp_blobs:

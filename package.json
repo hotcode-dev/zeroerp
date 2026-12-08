@@ -1,0 +1,37 @@
+{
+  "name": "zeroerp-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "bun --filter '@zeroerp/*' dev",
+    "build": "bun run --cwd apps/app build",
+    "typecheck": "bun --workspaces --if-present run typecheck",
+    "lint": "bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts",
+    "lint:deps": "bun x depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)",
+    "test": "bun test packages/contracts packages/ledger packages/core packages/pack-th packages/runtime packages/mcp packages/ai packages/channels apps/api/test apps/cli/test tests/conformance",
+    "test:app": "bun run --cwd apps/app test",
+    "test:db": "bun test packages/db/test",
+    "db:migrate": "bun packages/db/src/migrator.ts",
+    "db:seed": "bun packages/db/src/seed.ts",
+    "db:codegen": "bun x kysely-codegen",
+    "openapi:generate": "bun apps/api/src/scripts/export-openapi.ts && bun x openapi-typescript apps/api/openapi.json -o apps/app/src/lib/api/schema.d.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/bun": "^1.2.0",
+    "@zeroerp/contracts": "workspace:*",
+    "@zeroerp/core": "workspace:*",
+    "@zeroerp/db": "workspace:*",
+    "@zeroerp/ledger": "workspace:*",
+    "@zeroerp/pack-th": "workspace:*",
+    "@zeroerp/runtime": "workspace:*",
+    "decimal.js": "^10.4.3",
+    "dependency-cruiser": "^16.10.0",
+    "kysely-codegen": "^0.18.0",
+    "openapi-typescript": "^7.4.0",
+    "typescript": "^5.8.0"
+  }
+}

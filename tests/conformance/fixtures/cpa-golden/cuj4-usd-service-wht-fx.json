@@ -1,0 +1,26 @@
+{
+  "scenario": "cuj4-usd-service-wht-fx",
+  "description": "USD 1,000 service invoice + 7% Undue VAT @ 35.00 BOT buy; Settlement #2 settles USD 535 @ 34.00 BOT buy with $15 WHT and $20 bank fee yielding exact 19,915.00 DR = 19,915.00 CR",
+  "invoice": {
+    "currency": "USD",
+    "netTx": "1000.00",
+    "vatTx": "70.00",
+    "grandTx": "1070.00",
+    "bookingFxRate": "35.0000",
+    "expectedArBase": "37450.00",
+    "expectedDeferredVatBase": "2450.00"
+  },
+  "settlement2": {
+    "allocatedDocCcy": "535.00",
+    "settlementFxRate": "34.0000",
+    "botBuyRate": "34.0000",
+    "bankFeeTx": "20.00",
+    "whtDeductedTx": "15.00",
+    "netCashTx": "500.00",
+    "deferredVatClearedBase": "1225.00",
+    "outputVatDueBase": "1190.00",
+    "expectedTotalDrBase": "19915.00",
+    "expectedTotalCrBase": "19915.00",
+    "expectedRealizedFxLossBase": "500.00"
+  }
+}

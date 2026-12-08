@@ -1,0 +1,19 @@
+{
+  "scenario": "entity-a-preinc-nonvat",
+  "description": "Pre-incorporation Non-VAT sole proprietor USD consulting invoice + THB expense bill",
+  "taxRegime": "non_vat",
+  "invoice": {
+    "currency": "USD",
+    "fxRate": "35.0000",
+    "amountTx": "2000.00",
+    "expectedSubtotalTx": "2000.00",
+    "expectedTaxTotalTx": "0.00",
+    "expectedGrandTotalTx": "2000.00",
+    "expectedBaseThb": "70000.00"
+  },
+  "settlement": {
+    "settlementFxRate": "35.4000",
+    "expectedSettledThb": "70800.00",
+    "expectedRealizedFxGainThb": "800.00"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@zeroerp/channels",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@zeroerp/contracts": "workspace:*",
+    "grammy": "^1.34.0"
+  }
+}

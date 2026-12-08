@@ -1,0 +1,521 @@
+#!/usr/bin/env bun
+import { cpSync, existsSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  createBlobStoreFromEnv,
+  createZeroErpDb,
+  runInOrgTx,
+  runMigrations,
+  seedDemoWorkspace,
+  sql,
+} from "@zeroerp/db";
+import { LedgerQueryService } from "@zeroerp/ledger";
+import { runMcpStdio } from "@zeroerp/mcp";
+import { thaiLocalizationPack } from "@zeroerp/pack-th";
+import { createZeroErpRuntime } from "@zeroerp/runtime";
+import { defineCommand, runMain } from "citty";
+
+function emit(data: unknown, asJson: boolean) {
+  if (asJson) {
+    console.log(JSON.stringify(data, null, 2));
+  } else {
+    console.log(data);
+  }
+}
+
+function withDbName(connUrl: string, dbName: string): string {
+  const u = new URL(connUrl);
+  u.pathname = `/${dbName}`;
+  return u.toString();
+}
+
+export async function runDoctor(): Promise<{
+  ok: boolean;
+  checks: Record<string, { ok: boolean; detail: string }>;
+}> {
+  const checks: Record<string, { ok: boolean; detail: string }> = {};
+  const appUrl = process.env.DATABASE_URL;
+  const migratorUrl = process.env.DATABASE_MIGRATOR_URL ?? appUrl;
+
+  if (!appUrl || !migratorUrl) {
+    checks.database = { ok: false, detail: "DATABASE_URL / DATABASE_MIGRATOR_URL not set" };
+    return { ok: false, checks };
+  }
+
+  const zdb = createZeroErpDb({ appUrl: migratorUrl });
+  try {
+    const rolesRes = await sql<{ rolname: string; rolbypassrls: boolean }>`
+      SELECT rolname, rolbypassrls
+      FROM pg_roles
+      WHERE rolname IN (
+        'zeroerp_migrator', 'zeroerp_app', 'zeroerp_ledger_writer',
+        'zeroerp_mcp_ro_draft', 'zeroerp_worker_ro_draft'
+      )
+      ORDER BY rolname
+    `.execute(zdb.db);
+
+    const foundRoles = rolesRes.rows.map((r) => r.rolname);
+    const nonMigratorBypass = rolesRes.rows.filter(
+      (r) => r.rolname !== "zeroerp_migrator" && r.rolbypassrls,
+    );
+    checks.roles = {
+      ok: foundRoles.length === 5 && nonMigratorBypass.length === 0,
+      detail: `Found ${foundRoles.length}/5 roles; non-migrator BYPASSRLS=${nonMigratorBypass.length}`,
+    };
+
+    const rlsRes = await sql<{ cnt: string }>`
+      SELECT COUNT(*)::text AS cnt
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname IN ('sys', 'ledger', 'ops')
+        AND c.relkind = 'r'
+        AND c.relforcerowsecurity = true
+    `.execute(zdb.db);
+    const forcedCount = Number.parseInt(rlsRes.rows[0]?.cnt ?? "0", 10);
+    checks.rls = {
+      ok: forcedCount >= 30,
+      detail: `${forcedCount} tables with FORCE ROW LEVEL SECURITY`,
+    };
+
+    const trigRes = await sql<{ cnt: string }>`
+      SELECT COUNT(*)::text AS cnt
+      FROM pg_trigger t
+      JOIN pg_class c ON c.oid = t.tgrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'ledger' AND NOT t.tgisinternal
+    `.execute(zdb.db);
+    const trigCount = Number.parseInt(trigRes.rows[0]?.cnt ?? "0", 10);
+    checks.ledgerTriggers = {
+      ok: trigCount >= 4,
+      detail: `${trigCount} ledger immutability/balance/period triggers active`,
+    };
+  } catch (err) {
+    checks.database = { ok: false, detail: err instanceof Error ? err.message : String(err) };
+  } finally {
+    await zdb.close();
+  }
+
+  // Optional Typst check (non-fatal in Phase 1A, required in Phase 1B.2 PDF export)
+  const typstProc = Bun.spawnSync(["which", "typst"]);
+  checks.typst = {
+    ok: true,
+    detail:
+      typstProc.exitCode === 0
+        ? `available at ${typstProc.stdout.toString().trim()}`
+        : "not installed (optional in Phase 1A; required for Phase 1B Typst PDFs)",
+  };
+
+  checks.aiConfig = {
+    ok: true,
+    detail: `mode=${process.env.ZEROERP_AI_MODE ?? "mock"}`,
+  };
+  checks.channels = {
+    ok: true,
+    detail: `telegram=${process.env.ZEROERP_TELEGRAM_MODE ?? "disabled"} line=${process.env.ZEROERP_LINE_CHANNEL_SECRET ? "configured" : "disabled"}`,
+  };
+
+  const ok = Object.values(checks).every((c) => c.ok);
+  return { ok, checks };
+}
+
+export async function runLedgerVerify(opts: { orgId?: string; entityId?: string }) {
+  const appUrl = process.env.DATABASE_URL;
+  const migratorUrl = process.env.DATABASE_MIGRATOR_URL ?? appUrl;
+  if (!appUrl || !migratorUrl) {
+    throw new Error("DATABASE_URL and DATABASE_MIGRATOR_URL are required");
+  }
+
+  const zdb = createZeroErpDb({ appUrl });
+  const mdb = createZeroErpDb({ appUrl: migratorUrl });
+  const blobStore = createBlobStoreFromEnv();
+  const runtime = createZeroErpRuntime({
+    db: zdb,
+    blobStore,
+    modules: [thaiLocalizationPack],
+  });
+
+  try {
+    const targets: Array<{ orgId: string; entityId: string }> = [];
+    if (opts.orgId && opts.entityId) {
+      targets.push({ orgId: opts.orgId, entityId: opts.entityId });
+    } else {
+      const rows = await sql<{ org_id: string; id: string }>`
+        SELECT org_id, id FROM sys.entities WHERE is_active = true ORDER BY created_at ASC
+      `.execute(mdb.db);
+      for (const r of rows.rows) {
+        targets.push({ orgId: r.org_id, entityId: r.id });
+      }
+    }
+
+    const results = [];
+    for (const t of targets) {
+      const report = await runtime.watchdog.verifyEntity(t.orgId, t.entityId);
+      const tb = await runInOrgTx(zdb.db, t.orgId, (tx) =>
+        new LedgerQueryService(tx).getTrialBalance(t.entityId, "1900-01-01", "2099-12-31"),
+      );
+      results.push({
+        orgId: t.orgId,
+        entityId: t.entityId,
+        ok: report.ok,
+        trialBalanceSha256: tb.sha256Digest,
+        arVariance: report.arVariance,
+        apVariance: report.apVariance,
+        missingBlobs: report.missingBlobs,
+      });
+    }
+
+    return { ok: results.every((r) => r.ok), entities: results };
+  } finally {
+    await mdb.close();
+    await zdb.close();
+  }
+}
+
+function toContainerLocalUrl(connUrl: string): string {
+  const u = new URL(connUrl);
+  u.hostname = "127.0.0.1";
+  u.port = "5432";
+  return u.toString();
+}
+
+export async function runBackupCreate(outFile: string) {
+  const migratorUrl = process.env.DATABASE_MIGRATOR_URL;
+  if (!migratorUrl) throw new Error("DATABASE_MIGRATOR_URL is required for backup");
+
+  const absOut = resolve(outFile);
+  mkdirSync(resolve(absOut, ".."), { recursive: true });
+  const proc = Bun.spawnSync(["pg_dump", "-Fc", "-f", absOut, migratorUrl]);
+  if (proc.exitCode !== 0) {
+    const errText = proc.stderr.toString();
+    // Fallback to matching-version pg_dump inside Docker postgres service when host client is older
+    if (errText.includes("server version mismatch") || proc.exitCode === 127) {
+      const dockerProc = Bun.spawnSync([
+        "docker",
+        "compose",
+        "exec",
+        "-T",
+        "postgres",
+        "pg_dump",
+        "-Fc",
+        toContainerLocalUrl(migratorUrl),
+      ]);
+      if (dockerProc.exitCode !== 0) {
+        throw new Error(
+          `pg_dump failed: ${errText} | docker fallback: ${dockerProc.stderr.toString()}`,
+        );
+      }
+      await Bun.write(absOut, dockerProc.stdout);
+    } else {
+      throw new Error(`pg_dump failed: ${errText}`);
+    }
+  }
+
+  const localBlobDir = process.env.ZEROERP_BLOB_LOCAL_DIR;
+  let blobsCopiedTo: string | null = null;
+  if (localBlobDir && existsSync(localBlobDir)) {
+    blobsCopiedTo = `${absOut}.blobs`;
+    cpSync(localBlobDir, blobsCopiedTo, { recursive: true });
+  }
+  return { ok: true, backupFile: absOut, blobsCopiedTo };
+}
+
+export async function runBackupVerify(opts: {
+  file: string;
+  orgId?: string;
+  entityId?: string;
+}) {
+  const migratorUrl = process.env.DATABASE_MIGRATOR_URL;
+  const superuserUrl =
+    process.env.DATABASE_SUPERUSER_URL ??
+    (() => {
+      if (!migratorUrl) return "";
+      const u = new URL(migratorUrl);
+      u.username = process.env.POSTGRES_USER ?? "postgres";
+      u.password = process.env.POSTGRES_PASSWORD ?? "zeroerp_postgres_dev";
+      u.pathname = "/postgres";
+      return u.toString();
+    })();
+  if (!migratorUrl || !superuserUrl) {
+    throw new Error("DATABASE_MIGRATOR_URL is required for backup verify");
+  }
+
+  const absFile = resolve(opts.file);
+  if (!existsSync(absFile)) {
+    throw new Error(`Backup file not found: ${absFile}`);
+  }
+
+  const tempDb = `zeroerp_verify_${Date.now()}`;
+  const adminDb = createZeroErpDb({ appUrl: superuserUrl });
+  const liveDb = createZeroErpDb({ appUrl: migratorUrl });
+
+  try {
+    // 1. Compute live Trial Balance digests per entity
+    const entities = await sql<{ org_id: string; id: string }>`
+      SELECT org_id, id FROM sys.entities WHERE is_active = true ORDER BY id ASC
+    `.execute(liveDb.db);
+    const filtered = entities.rows.filter(
+      (e) => (!opts.orgId || e.org_id === opts.orgId) && (!opts.entityId || e.id === opts.entityId),
+    );
+
+    const liveDigests: Record<string, string> = {};
+    for (const e of filtered) {
+      const tb = await runInOrgTx(liveDb.db, e.org_id, (tx) =>
+        new LedgerQueryService(tx).getTrialBalance(e.id, "1900-01-01", "2099-12-31"),
+      );
+      liveDigests[e.id] = tb.sha256Digest;
+    }
+
+    // 2. Create clean temp database and restore custom-format pg_dump (-Fc)
+    await sql.raw(`CREATE DATABASE "${tempDb}"`).execute(adminDb.db);
+    const tempConnUrl = withDbName(superuserUrl, tempDb);
+    const restore = Bun.spawnSync([
+      "pg_restore",
+      "--no-owner",
+      "--exit-on-error",
+      "-d",
+      tempConnUrl,
+      absFile,
+    ]);
+    if (restore.exitCode !== 0) {
+      const errText = restore.stderr.toString();
+      const dockerRestore = Bun.spawnSync(
+        [
+          "docker",
+          "compose",
+          "exec",
+          "-T",
+          "postgres",
+          "pg_restore",
+          "--no-owner",
+          "--exit-on-error",
+          "-d",
+          toContainerLocalUrl(tempConnUrl),
+        ],
+        { stdin: Bun.file(absFile) },
+      );
+      if (dockerRestore.exitCode !== 0) {
+        throw new Error(
+          `pg_restore failed: ${errText} | docker fallback: ${dockerRestore.stderr.toString()}`,
+        );
+      }
+    }
+
+    // 3. Recompute Trial Balance digests from restored DB and compare
+    const restoredDb = createZeroErpDb({ appUrl: tempConnUrl });
+    const mismatches: Array<{ entityId: string; live: string; restored: string }> = [];
+    try {
+      for (const e of filtered) {
+        const tb = await runInOrgTx(restoredDb.db, e.org_id, (tx) =>
+          new LedgerQueryService(tx).getTrialBalance(e.id, "1900-01-01", "2099-12-31"),
+        );
+        if (tb.sha256Digest !== liveDigests[e.id]) {
+          mismatches.push({
+            entityId: e.id,
+            live: liveDigests[e.id]!,
+            restored: tb.sha256Digest,
+          });
+        }
+      }
+    } finally {
+      await restoredDb.close();
+    }
+
+    return {
+      ok: mismatches.length === 0,
+      verifiedEntities: filtered.length,
+      mismatches,
+    };
+  } finally {
+    await sql
+      .raw(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${tempDb}' AND pid <> pg_backend_pid()`,
+      )
+      .execute(adminDb.db)
+      .catch(() => undefined);
+    await sql
+      .raw(`DROP DATABASE IF EXISTS "${tempDb}"`)
+      .execute(adminDb.db)
+      .catch(() => undefined);
+    await liveDb.close();
+    await adminDb.close();
+  }
+}
+
+const main = defineCommand({
+  meta: {
+    name: "zeroerp",
+    version: "0.1.0",
+    description: "ZeroERP self-hosted operations, MCP stdio, backup verification & dev CLI",
+  },
+  subCommands: {
+    dev: defineCommand({
+      meta: {
+        description: "Start PostgreSQL, run migrations + demo seed, and launch API/worker/SPA",
+      },
+      async run() {
+        if (!process.env.DATABASE_URL) {
+          Bun.spawnSync(["docker", "compose", "up", "-d", "postgres"], {
+            stdout: "inherit",
+            stderr: "inherit",
+          });
+        }
+        const migUrl =
+          process.env.DATABASE_MIGRATOR_URL ??
+          "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5432/zeroerp";
+        await runMigrations(migUrl);
+        await seedDemoWorkspace(migUrl);
+
+        const procs = [
+          Bun.spawn(["bun", "run", "--cwd", "apps/api", "dev"], {
+            stdout: "inherit",
+            stderr: "inherit",
+          }),
+          Bun.spawn(["bun", "run", "--cwd", "apps/api", "worker"], {
+            stdout: "inherit",
+            stderr: "inherit",
+          }),
+          Bun.spawn(["bun", "run", "--cwd", "apps/app", "dev"], {
+            stdout: "inherit",
+            stderr: "inherit",
+          }),
+        ];
+        const stopAll = () => {
+          for (const p of procs) p.kill();
+          process.exit(0);
+        };
+        process.on("SIGINT", stopAll);
+        process.on("SIGTERM", stopAll);
+        await Promise.all(procs.map((p) => p.exited));
+      },
+    }),
+
+    migrate: defineCommand({
+      meta: { description: "Run forward-only PostgreSQL + pg-boss migrations" },
+      args: { json: { type: "boolean", default: false } },
+      async run({ args }) {
+        const url = process.env.DATABASE_MIGRATOR_URL;
+        if (!url) throw new Error("DATABASE_MIGRATOR_URL is required");
+        const applied = await runMigrations(url);
+        emit({ ok: true, applied }, Boolean(args.json));
+      },
+    }),
+
+    seed: defineCommand({
+      meta: { description: "Idempotently seed demo workspace" },
+      args: { json: { type: "boolean", default: false } },
+      async run({ args }) {
+        const url = process.env.DATABASE_MIGRATOR_URL;
+        if (!url) throw new Error("DATABASE_MIGRATOR_URL is required");
+        const res = await seedDemoWorkspace(url);
+        emit({ ok: true, ...res }, Boolean(args.json));
+      },
+    }),
+
+    mcp: defineCommand({
+      meta: { description: "Launch read+draft-only ZeroERP MCP stdio server" },
+      args: {
+        orgId: { type: "string", required: true },
+        entityId: { type: "string", required: true },
+        apiKeyId: { type: "string", default: "cli-stdio" },
+      },
+      async run({ args }) {
+        const appUrl = process.env.DATABASE_URL;
+        const mcpUrl = process.env.DATABASE_MCP_URL;
+        if (!appUrl || !mcpUrl) {
+          throw new Error("DATABASE_URL and DATABASE_MCP_URL are required for MCP stdio");
+        }
+        const orgId = String(args.orgId ?? "");
+        const entityId = String(args.entityId ?? "");
+        const apiKeyId = String(args.apiKeyId ?? "cli-stdio");
+        const zdb = createZeroErpDb({ appUrl, mcpUrl });
+        const runtime = createZeroErpRuntime({
+          db: zdb,
+          blobStore: createBlobStoreFromEnv(),
+          modules: [thaiLocalizationPack],
+        });
+        const gateway = runtime.createMcpGateway(orgId, entityId, apiKeyId);
+        const taxSnapshots = runtime.createTaxSnapshotPort(orgId);
+        await runMcpStdio({
+          gateway,
+          taxSnapshots,
+          publicOrigin: process.env.ZEROERP_PUBLIC_ORIGIN ?? "http://localhost:3000",
+        });
+      },
+    }),
+
+    doctor: defineCommand({
+      meta: { description: "Verify DB roles, FORCE RLS, triggers, and optional adapters" },
+      args: { json: { type: "boolean", default: false } },
+      async run({ args }) {
+        const report = await runDoctor();
+        emit(report, Boolean(args.json));
+        if (!report.ok) process.exit(1);
+      },
+    }),
+
+    ledger: defineCommand({
+      meta: { description: "Ledger integrity verification commands" },
+      subCommands: {
+        verify: defineCommand({
+          meta: {
+            description: "Verify double-entry balance, AR/AP control parity, and blob presence",
+          },
+          args: {
+            orgId: { type: "string" },
+            entityId: { type: "string" },
+            json: { type: "boolean", default: false },
+          },
+          async run({ args }) {
+            const report = await runLedgerVerify({
+              ...(typeof args.orgId === "string" ? { orgId: args.orgId } : {}),
+              ...(typeof args.entityId === "string" ? { entityId: args.entityId } : {}),
+            });
+            emit(report, Boolean(args.json));
+            if (!report.ok) process.exit(1);
+          },
+        }),
+      },
+    }),
+
+    backup: defineCommand({
+      meta: { description: "Create and restore-verify PostgreSQL backups" },
+      args: {
+        out: { type: "string", default: `./zeroerp-backup-${Date.now()}.dump` },
+        json: { type: "boolean", default: false },
+      },
+      subCommands: {
+        verify: defineCommand({
+          meta: {
+            description:
+              "Restore backup into clean temp DB and verify Trial Balance SHA-256 digest",
+          },
+          args: {
+            file: { type: "string", required: true },
+            orgId: { type: "string" },
+            entityId: { type: "string" },
+            json: { type: "boolean", default: false },
+          },
+          async run({ args }) {
+            const report = await runBackupVerify({
+              file: String(args.file ?? ""),
+              ...(typeof args.orgId === "string" ? { orgId: args.orgId } : {}),
+              ...(typeof args.entityId === "string" ? { entityId: args.entityId } : {}),
+            });
+            emit(report, Boolean(args.json));
+            if (!report.ok) process.exit(1);
+          },
+        }),
+      },
+      async run({ args }) {
+        const res = await runBackupCreate(
+          String(args.out ?? `./zeroerp-backup-${Date.now()}.dump`),
+        );
+        emit(res, Boolean(args.json));
+      },
+    }),
+  },
+});
+
+if (import.meta.main) {
+  void runMain(main);
+}

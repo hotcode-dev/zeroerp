@@ -1,0 +1,7 @@
+node_modules/
+.git/
+.env
+.zeroerp-blobs/
+coverage/
+docs/
+*.log

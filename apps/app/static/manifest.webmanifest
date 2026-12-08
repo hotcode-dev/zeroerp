@@ -1,0 +1,10 @@
+{
+  "name": "ZeroERP",
+  "short_name": "ZeroERP",
+  "description": "Zero-friction double-entry accounting and approval inbox",
+  "start_url": "/inbox",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1d4ed8",
+  "icons": []
+}

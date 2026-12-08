@@ -1,0 +1,71 @@
+{
+  "scenario": "wht-grossup-and-non-deductible-vat",
+  "description": "Thai WHT payee vs payer_one_time (309.00) vs payer_recurring (309.28), < 1,000 THB threshold vs continuous contract, non-deductible VAT capitalization, and PP36 foreign SaaS reverse charge",
+  "whtCases": [
+    {
+      "label": "payee_3pct",
+      "baseTx": "10000.00",
+      "whtIncomeType": "service_professional",
+      "counterpartyLegalType": "corporate",
+      "taxBorneBy": "payee",
+      "isContinuousContract": false,
+      "expectedWhtBase": "300.00",
+      "expectedAbsorbedBase": "0.00",
+      "expectedPndForm": "pnd53"
+    },
+    {
+      "label": "payer_one_time_3pct",
+      "baseTx": "10000.00",
+      "whtIncomeType": "service_professional",
+      "counterpartyLegalType": "corporate",
+      "taxBorneBy": "payer_one_time",
+      "isContinuousContract": false,
+      "expectedWhtBase": "309.00",
+      "expectedAbsorbedBase": "309.00",
+      "expectedPndForm": "pnd53"
+    },
+    {
+      "label": "payer_recurring_3pct",
+      "baseTx": "10000.00",
+      "whtIncomeType": "service_professional",
+      "counterpartyLegalType": "individual",
+      "taxBorneBy": "payer_recurring",
+      "isContinuousContract": false,
+      "expectedWhtBase": "309.28",
+      "expectedAbsorbedBase": "309.28",
+      "expectedPndForm": "pnd3"
+    },
+    {
+      "label": "under_1000_exempt",
+      "baseTx": "900.00",
+      "whtIncomeType": "service_professional",
+      "counterpartyLegalType": "corporate",
+      "taxBorneBy": "payee",
+      "isContinuousContract": false,
+      "expectedWhtBase": "0.00",
+      "expectedAbsorbedBase": "0.00"
+    },
+    {
+      "label": "under_1000_continuous_contract",
+      "baseTx": "900.00",
+      "whtIncomeType": "service_professional",
+      "counterpartyLegalType": "corporate",
+      "taxBorneBy": "payee",
+      "isContinuousContract": true,
+      "expectedWhtBase": "27.00",
+      "expectedAbsorbedBase": "0.00",
+      "expectedPndForm": "pnd53"
+    }
+  ],
+  "nonDeductibleBill": {
+    "lineAmountTx": "1000.00",
+    "expectedVatTx": "70.00",
+    "expectedCapitalizedExpenseBase": "1070.00",
+    "expectedApCreditBase": "1070.00"
+  },
+  "reverseChargePp36": {
+    "lineAmountTx": "100.00",
+    "fxRate": "35.0000",
+    "expectedReverseChargeVatBase": "245.00"
+  }
+}

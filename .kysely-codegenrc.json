@@ -1,0 +1,14 @@
+{
+  "dialect": "postgres",
+  "envFile": ".env",
+  "url": "env(DATABASE_MIGRATOR_URL)",
+  "outFile": "packages/db/src/generated/db.d.ts",
+  "dateParser": "string",
+  "numericParser": "string",
+  "excludePattern": "{jobs.*,public._migrations}",
+  "overrides": {
+    "columns": {
+      "ledger.journal_entries.created_xid": "Generated<string>"
+    }
+  }
+}
