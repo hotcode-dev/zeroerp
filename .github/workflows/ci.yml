@@ -33,9 +33,11 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.5"
-      - name: Install Typst v0.15.1 & poppler-utils for Thai statutory PDF verification
+      - name: Install Typst v0.15.1, poppler-utils & PostgreSQL 19 client (pg_dump must match server)
         run: |
-          sudo apt-get update && sudo apt-get install -y poppler-utils
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y poppler-utils postgresql-client-19
+          pg_dump --version
           curl -fsSL https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz | \
             tar -xJ --strip-components=1 -C /usr/local/bin typst-x86_64-unknown-linux-musl/typst
           typst --version
