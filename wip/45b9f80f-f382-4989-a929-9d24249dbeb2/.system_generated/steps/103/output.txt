@@ -1,2 +1,0 @@
-Duration: 56s
-A1: Proceed to egm-draft (Initialize formal design document)

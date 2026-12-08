@@ -1,1 +1,0 @@
-Made 1 replacement in /home/ntsd/git/hotcode-dev/zeroerp/.kysely-codegenrc.json starting at line 9 (+1/-1 lines).

@@ -1,6 +1,0 @@
-Command exited with code 0.
-
-Command output:
-210:| **Elysia + TypeBox + Eden Treaty (for `apps/api` and SPA/OTA)** | Rejected by author | Author selected **Hono on Bun + Zod v4 + OpenAPI 3.1 (`openapi-fetch`)** for Cloud SaaS portability (Node.js LTS escape hatch), official `@hono/mcp` and `@hono/otel` middleware, fast `tsc` across 100+ routes, and decoupled SPA/OTA client versioning. |
-230:| **5** | **HTTP & API Contract** | **Locked: 5A** | **5A. Hono (on Bun) + Zod v4 + OpenAPI 3.1 (`openapi-fetch`) + `@hono/mcp`** | **5B. Elysia (Bun-only) + TypeBox + OpenAPI 3.1 (`openapi-fetch`, no Eden Treaty)** | — | Runtime escape hatch to Node.js LTS, official `@hono/mcp`/`@hono/otel`, fast `tsc`, Zod parity with AI/MCP/Svelte (`5A`) vs. Elysia/TypeBox ergonomics (`5B`) |
-296:| **5B. Elysia + TypeBox + Eden Treaty** | Bun-native performance and TypeBox JSON Schema export | Deep recursive TS route-tree inference slows large monorepo `tsc` builds; Eden Treaty tightly couples client/server types across cached SPA/OTA version skew | Tighter lock-in to Bun runtime; less mature official MCP HTTP middleware |

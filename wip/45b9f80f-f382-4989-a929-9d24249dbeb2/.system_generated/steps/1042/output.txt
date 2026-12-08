@@ -1,1 +1,0 @@
-Made 1 replacement in /home/ntsd/git/hotcode-dev/zeroerp/packages/pack-th/templates/wht-50-tawi.typ starting at line 3 (+1/-1 lines).

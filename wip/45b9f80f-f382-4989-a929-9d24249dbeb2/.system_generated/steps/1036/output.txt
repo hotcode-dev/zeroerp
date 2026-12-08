@@ -1,5 +1,0 @@
-Command exited with code 0.
-
-Command output:
-/usr/bin/pdftotext
-  "tag_name": "v0.15.1",
