@@ -1,171 +1,359 @@
 <script lang="ts">
-import { ApiClientError, apiFetch } from "#lib/api/client.ts";
-import { onMount } from "svelte";
+  import { ApiClientError, apiFetch } from "#lib/api/client.ts";
+  import * as Alert from "$lib/components/ui/alert";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card";
+  import * as Field from "$lib/components/ui/field";
+  import { Input } from "$lib/components/ui/input";
+  import { Separator } from "$lib/components/ui/separator";
+  import { Skeleton } from "$lib/components/ui/skeleton";
+  import { Spinner } from "$lib/components/ui/spinner";
+  import { Switch } from "$lib/components/ui/switch";
+  import * as Tabs from "$lib/components/ui/tabs";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
+  import BlocksIcon from "@lucide/svelte/icons/blocks";
+  import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
+  import CheckIcon from "@lucide/svelte/icons/check";
+  import CopyIcon from "@lucide/svelte/icons/copy";
+  import KeyRoundIcon from "@lucide/svelte/icons/key-round";
+  import LockIcon from "@lucide/svelte/icons/lock";
+  import MessageSquareIcon from "@lucide/svelte/icons/message-square";
+  import ReceiptPercentIcon from "@lucide/svelte/icons/percent";
+  import { onMount } from "svelte";
+  import { toast } from "svelte-sonner";
 
-interface OrgModuleRow {
-  moduleId: string;
-  version: string;
-  kind: string;
-  builtin: boolean;
-  enabled: boolean;
-  requires: Record<string, string>;
-}
+  interface OrgModuleRow {
+    moduleId: string;
+    version: string;
+    kind: string;
+    builtin: boolean;
+    enabled: boolean;
+    requires: Record<string, string>;
+  }
 
-let modules = $state<OrgModuleRow[]>([]);
-let moduleError = $state("");
-let pairingToken = $state("");
-let vatDate = $state(new Date().toISOString().slice(0, 10));
-let vatTaxId = $state("");
-let cutoverMsg = $state("");
+  let modules = $state<OrgModuleRow[]>([]);
+  let loadingModules = $state(true);
+  let moduleError = $state("");
+  let togglingModuleId = $state("");
+  let pairingToken = $state("");
+  let issuingToken = $state(false);
+  let copiedToken = $state(false);
+  let vatDate = $state(new Date().toISOString().slice(0, 10));
+  let vatTaxId = $state("");
+  let cutoverMsg = $state("");
+  let cutoverIsError = $state(false);
+  let submittingVat = $state(false);
 
-async function loadModules() {
-  const res = await apiFetch<{ items: OrgModuleRow[] }>("/api/v1/modules");
-  modules = res.items;
-}
-
-onMount(() => {
-  void loadModules();
-});
-
-async function toggle(m: OrgModuleRow, enableWithDependencies = false, cascadeDisable = false) {
-  moduleError = "";
-  try {
-    await apiFetch(`/api/v1/modules/${m.moduleId}`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        enabled: !m.enabled,
-        enableWithDependencies,
-        cascadeDisable,
-      }),
-    });
-    await loadModules();
-  } catch (err) {
-    if (err instanceof ApiClientError) {
-      moduleError = `${err.code}: ${err.message}`;
+  async function loadModules() {
+    try {
+      const res = await apiFetch<{ items: OrgModuleRow[] }>("/api/v1/modules");
+      modules = res.items;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to load modules.");
+    } finally {
+      loadingModules = false;
     }
   }
-}
 
-async function issuePairingToken() {
-  const res = await apiFetch<{ token: string }>("/api/v1/auth/chat-pairing/token", {
-    method: "POST",
+  onMount(() => {
+    void loadModules();
   });
-  pairingToken = res.token;
-}
 
-async function registerVatCutover(e: SubmitEvent) {
-  e.preventDefault();
-  cutoverMsg = "";
-  try {
-    await apiFetch("/api/v1/entities/tax-registrations", {
-      method: "POST",
-      body: JSON.stringify({
-        taxRegime: "vat_registered",
-        effectiveFrom: vatDate,
-        registrationNumber: vatTaxId || undefined,
-        closePriorOpenEnded: true,
-      }),
-    });
-    cutoverMsg = `Registered VAT 7% effective ${vatDate} and activated VAT accounts.`;
-  } catch (err) {
-    cutoverMsg = err instanceof Error ? err.message : "VAT registration failed";
+  async function toggle(m: OrgModuleRow, enableWithDependencies = false, cascadeDisable = false) {
+    moduleError = "";
+    togglingModuleId = m.moduleId;
+    try {
+      await apiFetch(`/api/v1/modules/${m.moduleId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          enabled: !m.enabled,
+          enableWithDependencies,
+          cascadeDisable,
+        }),
+      });
+      await loadModules();
+      toast.success(`${m.moduleId} ${!m.enabled ? "enabled" : "disabled"}.`);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        moduleError = `${err.code}: ${err.message}`;
+      } else {
+        moduleError = err instanceof Error ? err.message : "Failed to update module.";
+      }
+    } finally {
+      togglingModuleId = "";
+    }
   }
-}
+
+  async function issuePairingToken() {
+    issuingToken = true;
+    try {
+      const res = await apiFetch<{ token: string }>("/api/v1/auth/chat-pairing/token", {
+        method: "POST",
+      });
+      pairingToken = res.token;
+      toast.success("Generated 5-minute chat pairing token.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to generate pairing token.");
+    } finally {
+      issuingToken = false;
+    }
+  }
+
+  async function copyPairingCommand() {
+    if (!pairingToken) return;
+    try {
+      await navigator.clipboard.writeText(`/pair ${pairingToken}`);
+      copiedToken = true;
+      toast.success("Copied pairing command.");
+      setTimeout(() => {
+        copiedToken = false;
+      }, 2000);
+    } catch {
+      toast.error("Unable to copy to clipboard.");
+    }
+  }
+
+  async function registerVatCutover(e: SubmitEvent) {
+    e.preventDefault();
+    cutoverMsg = "";
+    cutoverIsError = false;
+    submittingVat = true;
+    try {
+      await apiFetch("/api/v1/entities/tax-registrations", {
+        method: "POST",
+        body: JSON.stringify({
+          taxRegime: "vat_registered",
+          effectiveFrom: vatDate,
+          registrationNumber: vatTaxId || undefined,
+          closePriorOpenEnded: true,
+        }),
+      });
+      cutoverMsg = `Registered VAT 7% effective ${vatDate} and activated VAT accounts.`;
+      toast.success("Activated VAT 7% cutover.");
+    } catch (err) {
+      cutoverIsError = true;
+      cutoverMsg = err instanceof Error ? err.message : "VAT registration failed";
+    } finally {
+      submittingVat = false;
+    }
+  }
 </script>
 
-<div class="space-y-6">
-  <h1 class="text-2xl font-bold">Workspace Settings</h1>
+<svelte:head>
+  <title>{workspace.t.settings.title} · {workspace.t.appName}</title>
+</svelte:head>
 
-  <section class="rounded-lg border p-4 space-y-3" style="background: var(--zero-surface); border-color: var(--zero-border);">
-    <h2 class="text-base font-semibold">Module Manager</h2>
-    {#if moduleError}
-      <div class="rounded p-2 text-xs" style="background: var(--zero-danger-bg); color: var(--zero-danger-ink);">
-        {moduleError}
-      </div>
-    {/if}
-    <div class="divide-y" style="border-color: var(--zero-border);">
-      {#each modules as m}
-        <div class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-          <div>
-            <span class="font-mono font-semibold">{m.moduleId}</span>
-            <span class="ml-2 text-xs" style="color: var(--zero-muted);">v{m.version} · {m.kind}</span>
-            {#if Object.keys(m.requires).length > 0}
-              <div class="text-xs" style="color: var(--zero-muted);">
-                Requires: {Object.entries(m.requires).map(([k, v]) => `${k}@${v}`).join(", ")}
-              </div>
-            {/if}
-          </div>
-          <div>
-            {#if m.builtin}
-              <span class="rounded px-2 py-1 text-xs" style="background: var(--zero-bg); color: var(--zero-muted);">
-                Built-in (Locked)
-              </span>
-            {:else}
-              <button
-                type="button"
-                class="rounded border px-3 py-1 text-xs cursor-pointer"
-                style="border-color: var(--zero-border);"
-                onclick={() => toggle(m, !m.enabled, m.enabled)}
-              >
-                {m.enabled ? "Disable" : "Enable"}
-              </button>
-            {/if}
-          </div>
-        </div>
-      {/each}
+<div class="flex flex-col gap-6">
+  <div class="flex flex-col gap-1">
+    <h1 class="text-2xl font-semibold tracking-tight">{workspace.t.settings.title}</h1>
+    <p class="text-muted-foreground text-sm">{workspace.t.settings.subtitle}</p>
+  </div>
+
+  <Tabs.Root value="modules" class="flex flex-col gap-4">
+    <div class="max-w-full overflow-x-auto">
+      <Tabs.List class="w-full sm:w-fit">
+        <Tabs.Trigger value="modules" class="px-2 text-xs sm:px-3 sm:text-sm">
+          <BlocksIcon data-icon="inline-start" class="hidden sm:inline" />
+          Modules
+        </Tabs.Trigger>
+        <Tabs.Trigger value="pairing" class="px-2 text-xs sm:px-3 sm:text-sm">
+          <MessageSquareIcon data-icon="inline-start" class="hidden sm:inline" />
+          Chat Pairing
+        </Tabs.Trigger>
+        <Tabs.Trigger value="tax" class="px-2 text-xs sm:px-3 sm:text-sm">
+          <ReceiptPercentIcon data-icon="inline-start" class="hidden sm:inline" />
+          VAT Cutover
+        </Tabs.Trigger>
+      </Tabs.List>
     </div>
-  </section>
 
-  <section class="rounded-lg border p-4 space-y-3" style="background: var(--zero-surface); border-color: var(--zero-border);">
-    <h2 class="text-base font-semibold">Chat Pairing (Telegram / LINE)</h2>
-    <button
-      type="button"
-      class="rounded px-3 py-1.5 text-sm font-medium cursor-pointer"
-      style="background: var(--zero-accent); color: var(--zero-accent-ink);"
-      onclick={issuePairingToken}
-    >
-      Generate 5-Minute Pairing Token
-    </button>
-    {#if pairingToken}
-      <div class="rounded border p-3 font-mono text-xs break-all" style="background: var(--zero-bg);">
-        /pair {pairingToken}
-      </div>
-    {/if}
-  </section>
+    <!-- Module Manager Tab -->
+    <Tabs.Content value="modules">
+      <Card.Root>
+        <Card.Header>
+          <Card.Title class="text-base">{workspace.t.settings.modulesTitle}</Card.Title>
+          <Card.Description>
+            Core accounting modules are permanently locked. Optional modules resolve dependencies
+            atomically.
+          </Card.Description>
+        </Card.Header>
 
-  <section class="rounded-lg border p-4 space-y-3" style="background: var(--zero-surface); border-color: var(--zero-border);">
-    <h2 class="text-base font-semibold">Mid-Year VAT 7% Cutover (Effective-Dated)</h2>
-    <form class="flex flex-wrap items-end gap-3" onsubmit={registerVatCutover}>
-      <label class="text-xs font-medium">
-        Effective Date
-        <input
-          type="date"
-          bind:value={vatDate}
-          required
-          class="mt-1 block rounded border px-2 py-1 font-mono text-sm"
-          style="border-color: var(--zero-border);"
-        />
-      </label>
-      <label class="text-xs font-medium">
-        13-Digit Thai Tax ID
-        <input
-          type="text"
-          bind:value={vatTaxId}
-          placeholder="0105560000018"
-          class="mt-1 block rounded border px-2 py-1 font-mono text-sm"
-          style="border-color: var(--zero-border);"
-        />
-      </label>
-      <button
-        type="submit"
-        class="rounded px-3 py-1.5 text-sm font-medium cursor-pointer"
-        style="background: var(--zero-accent); color: var(--zero-accent-ink);"
-      >
-        Activate VAT 7%
-      </button>
-    </form>
-    {#if cutoverMsg}
-      <p class="text-xs" style="color: var(--zero-muted);">{cutoverMsg}</p>
-    {/if}
-  </section>
+        <Card.Content class="flex flex-col gap-4">
+          {#if moduleError}
+            <Alert.Root variant="destructive">
+              <AlertCircleIcon />
+              <Alert.Title>Module update blocked</Alert.Title>
+              <Alert.Description>{moduleError}</Alert.Description>
+            </Alert.Root>
+          {/if}
+
+          {#if loadingModules}
+            <div class="flex flex-col gap-3">
+              <Skeleton class="h-14 w-full" />
+              <Skeleton class="h-14 w-full" />
+              <Skeleton class="h-14 w-full" />
+            </div>
+          {:else}
+            <div class="flex flex-col rounded-lg border">
+              {#each modules as m, idx (m.moduleId)}
+                {#if idx > 0}
+                  <Separator />
+                {/if}
+                <div class="flex flex-wrap items-center justify-between gap-4 p-4">
+                  <div class="flex flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-numeric text-sm font-semibold">{m.moduleId}</span>
+                      <Badge variant="outline" class="font-numeric text-[11px]">v{m.version}</Badge>
+                      <Badge variant="secondary" class="text-[11px] capitalize">{m.kind}</Badge>
+                    </div>
+                    {#if Object.keys(m.requires).length > 0}
+                      <p class="text-muted-foreground font-numeric text-xs">
+                        Requires: {Object.entries(m.requires)
+                          .map(([k, v]) => `${k}@${v}`)
+                          .join(", ")}
+                      </p>
+                    {/if}
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    {#if m.builtin}
+                      <Badge variant="secondary">
+                        <LockIcon data-icon="inline-start" />
+                        {workspace.t.settings.builtinLocked}
+                      </Badge>
+                    {:else}
+                      <Switch
+                        checked={m.enabled}
+                        disabled={togglingModuleId === m.moduleId}
+                        onCheckedChange={() => toggle(m, !m.enabled, m.enabled)}
+                        aria-label={`Toggle ${m.moduleId}`}
+                      />
+                    {/if}
+                  </div>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </Card.Content>
+      </Card.Root>
+    </Tabs.Content>
+
+    <!-- Chat Pairing Tab -->
+    <Tabs.Content value="pairing">
+      <Card.Root>
+        <Card.Header>
+          <Card.Title class="text-base">{workspace.t.settings.pairingTitle}</Card.Title>
+          <Card.Description>
+            Link your Telegram bot or LINE Official Account to stage receipt photos and bank slips
+            directly into the Approval Inbox.
+          </Card.Description>
+        </Card.Header>
+
+        <Card.Content class="flex flex-col gap-4">
+          <div>
+            <Button onclick={issuePairingToken} disabled={issuingToken}>
+              {#if issuingToken}
+                <Spinner data-icon="inline-start" />
+                Generating…
+              {:else}
+                <KeyRoundIcon data-icon="inline-start" />
+                {workspace.t.settings.generatePairingToken}
+              {/if}
+            </Button>
+          </div>
+
+          {#if pairingToken}
+            <div class="bg-muted/60 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3.5">
+              <code class="font-numeric text-xs break-all">/pair {pairingToken}</code>
+              <Button variant="outline" size="xs" onclick={copyPairingCommand}>
+                {#if copiedToken}
+                  <CheckIcon data-icon="inline-start" />
+                  Copied
+                {:else}
+                  <CopyIcon data-icon="inline-start" />
+                  Copy Command
+                {/if}
+              </Button>
+            </div>
+          {/if}
+        </Card.Content>
+      </Card.Root>
+    </Tabs.Content>
+
+    <!-- Mid-Year VAT Cutover Tab -->
+    <Tabs.Content value="tax">
+      <Card.Root>
+        <Card.Header>
+          <Card.Title class="text-base">Mid-Year VAT 7% Cutover (Effective-Dated)</Card.Title>
+          <Card.Description>
+            Transition this entity from Non-VAT to Thailand VAT 7% without rewriting prior-period
+            postings. Automatically activates Output/Input/Undue VAT accounts from the effective
+            date forward.
+          </Card.Description>
+        </Card.Header>
+
+        <Card.Content class="flex flex-col gap-4">
+          <form class="flex flex-col gap-4" onsubmit={registerVatCutover}>
+            <Field.FieldGroup class="grid gap-4 sm:grid-cols-2">
+              <Field.Field>
+                <Field.FieldLabel for="vat-effective-date">Effective Date</Field.FieldLabel>
+                <Input
+                  id="vat-effective-date"
+                  name="vatDate"
+                  type="date"
+                  class="font-numeric"
+                  bind:value={vatDate}
+                  required
+                />
+              </Field.Field>
+
+              <Field.Field>
+                <Field.FieldLabel for="vat-tax-id">13-Digit Thai Tax ID</Field.FieldLabel>
+                <Input
+                  id="vat-tax-id"
+                  name="vatTaxId"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  spellcheck={false}
+                  class="font-numeric"
+                  bind:value={vatTaxId}
+                  placeholder="0105560000018"
+                  maxlength={13}
+                />
+                <Field.FieldDescription>
+                  Optional for local testing; required for statutory ภ.พ. 30 filings.
+                </Field.FieldDescription>
+              </Field.Field>
+            </Field.FieldGroup>
+
+            <div>
+              <Button type="submit" disabled={submittingVat}>
+                {#if submittingVat}
+                  <Spinner data-icon="inline-start" />
+                  Activating…
+                {:else}
+                  Activate VAT 7%
+                {/if}
+              </Button>
+            </div>
+          </form>
+
+          {#if cutoverMsg}
+            <Alert.Root variant={cutoverIsError ? "destructive" : "success"}>
+              {#if cutoverIsError}
+                <AlertCircleIcon />
+              {:else}
+                <CheckCircle2Icon />
+              {/if}
+              <Alert.Title>{cutoverIsError ? "Cutover failed" : "VAT 7% Activated"}</Alert.Title>
+              <Alert.Description>{cutoverMsg}</Alert.Description>
+            </Alert.Root>
+          {/if}
+        </Card.Content>
+      </Card.Root>
+    </Tabs.Content>
+  </Tabs.Root>
 </div>

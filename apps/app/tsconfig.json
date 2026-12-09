@@ -3,6 +3,10 @@
   "include": ["src", "test", "*"],
   "exclude": ["src/service-worker.ts"],
   "compilerOptions": {
+    "paths": {
+      "$lib": ["./src/lib"],
+      "$lib/*": ["./src/lib/*"]
+    },
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,

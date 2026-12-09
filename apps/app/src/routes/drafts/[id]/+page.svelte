@@ -1,138 +1,263 @@
 <script lang="ts">
-import { goto } from "$app/navigation";
-import { page } from "$app/state";
-import { DraftConflictApiError, StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
-import ReceiptViewer from "#lib/components/ReceiptViewer.svelte";
-import StructuredErrorRecovery from "#lib/components/StructuredErrorRecovery.svelte";
-import type { DraftConflictDiff, DraftEnvelope, StructuredLedgerError } from "@zeroerp/contracts";
-import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { DraftConflictApiError, StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import ReceiptViewer from "$lib/components/ReceiptViewer.svelte";
+  import StructuredErrorRecovery from "$lib/components/StructuredErrorRecovery.svelte";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card";
+  import * as Field from "$lib/components/ui/field";
+  import { Input } from "$lib/components/ui/input";
+  import { Separator } from "$lib/components/ui/separator";
+  import { Skeleton } from "$lib/components/ui/skeleton";
+  import { Spinner } from "$lib/components/ui/spinner";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
+  import CheckIcon from "@lucide/svelte/icons/check";
+  import SaveIcon from "@lucide/svelte/icons/save";
+  import type { DraftConflictDiff, DraftEnvelope, StructuredLedgerError } from "@zeroerp/contracts";
+  import { onMount } from "svelte";
+  import { toast } from "svelte-sonner";
 
-let draft = $state<DraftEnvelope | null>(null);
-let amount = $state("");
-let docDate = $state("");
-let description = $state("");
-let conflict = $state<DraftConflictDiff | null>(null);
-let ledgerError = $state<StructuredLedgerError | null>(null);
+  let draft = $state<DraftEnvelope | null>(null);
+  let loading = $state(true);
+  let saving = $state(false);
+  let approving = $state(false);
+  let amount = $state("");
+  let docDate = $state("");
+  let description = $state("");
+  let conflict = $state<DraftConflictDiff | null>(null);
+  let ledgerError = $state<StructuredLedgerError | null>(null);
 
-async function load() {
-  const id = page.params.id;
-  const d = await apiFetch<DraftEnvelope>(`/api/v1/drafts/${id}`);
-  draft = d;
-  amount = String(d.payload.amount ?? "");
-  docDate = String(d.payload.docDate ?? "");
-  description = String(d.payload.description ?? "");
-}
-
-onMount(() => {
-  void load();
-});
-
-async function saveChanges(e: SubmitEvent) {
-  e.preventDefault();
-  if (!draft) return;
-  conflict = null;
-  try {
-    draft = await apiFetch<DraftEnvelope>(`/api/v1/drafts/${draft.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        expectedVersion: draft.version,
-        payload: { ...draft.payload, amount, docDate, description },
-      }),
-    });
-  } catch (err) {
-    if (err instanceof DraftConflictApiError) conflict = err.conflict;
+  async function load() {
+    loading = true;
+    try {
+      const id = page.params.id;
+      const d = await apiFetch<DraftEnvelope>(`/api/v1/drafts/${id}`);
+      draft = d;
+      amount = String(d.payload.amount ?? "");
+      docDate = String(d.payload.docDate ?? "");
+      description = String(d.payload.description ?? "");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to load draft.");
+    } finally {
+      loading = false;
+    }
   }
-}
 
-async function approve() {
-  if (!draft) return;
-  conflict = null;
-  ledgerError = null;
-  try {
-    await apiFetch(`/api/v1/drafts/${draft.id}/approve`, {
-      method: "POST",
-      idempotencyKey: `detail-approve-${draft.id}-v${draft.version}`,
-      body: JSON.stringify({
-        expectedVersion: draft.version,
-        contentSha256: draft.contentSha256,
-      }),
-    });
-    await goto("/inbox");
-  } catch (err) {
-    if (err instanceof DraftConflictApiError) conflict = err.conflict;
-    if (err instanceof StructuredLedgerApiError) ledgerError = err.structured;
+  onMount(() => {
+    void load();
+  });
+
+  async function saveChanges(e: SubmitEvent) {
+    e.preventDefault();
+    if (!draft) return;
+    conflict = null;
+    saving = true;
+    try {
+      draft = await apiFetch<DraftEnvelope>(`/api/v1/drafts/${draft.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          expectedVersion: draft.version,
+          payload: { ...draft.payload, amount, docDate, description },
+        }),
+      });
+      toast.success(`Saved revision v${draft.version}.`);
+    } catch (err) {
+      if (err instanceof DraftConflictApiError) {
+        conflict = err.conflict;
+        toast.warning("Draft modified concurrently.");
+      } else {
+        toast.error(err instanceof Error ? err.message : "Failed to save revision.");
+      }
+    } finally {
+      saving = false;
+    }
   }
-}
+
+  async function approve() {
+    if (!draft) return;
+    conflict = null;
+    ledgerError = null;
+    approving = true;
+    try {
+      await apiFetch(`/api/v1/drafts/${draft.id}/approve`, {
+        method: "POST",
+        idempotencyKey: `detail-approve-${draft.id}-v${draft.version}`,
+        body: JSON.stringify({
+          expectedVersion: draft.version,
+          contentSha256: draft.contentSha256,
+        }),
+      });
+      toast.success("Draft approved and posted to ledger.");
+      await goto("/inbox");
+    } catch (err) {
+      if (err instanceof DraftConflictApiError) conflict = err.conflict;
+      else if (err instanceof StructuredLedgerApiError) ledgerError = err.structured;
+      else toast.error(err instanceof Error ? err.message : "Approval failed.");
+    } finally {
+      approving = false;
+    }
+  }
 </script>
 
-{#if draft}
-  <div class="space-y-4">
+<svelte:head>
+  <title>Draft Review · {workspace.t.appName}</title>
+</svelte:head>
+
+{#if loading}
+  <div class="flex flex-col gap-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-xl font-bold">Draft Review · {draft.kind} (v{draft.version})</h1>
-      <a href="/inbox" class="text-sm underline">Back to Inbox</a>
+      <Skeleton class="h-8 w-64" />
+      <Skeleton class="h-8 w-28" />
+    </div>
+    <div class="grid gap-6 lg:grid-cols-2">
+      <Skeleton class="h-96 w-full rounded-xl" />
+      <Skeleton class="h-96 w-full rounded-xl" />
+    </div>
+  </div>
+{:else if draft}
+  <div class="flex flex-col gap-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-col gap-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-2xl font-semibold tracking-tight">Draft Review</h1>
+          <Badge variant="outline" class="font-mono text-xs">{draft.kind}</Badge>
+          <Badge variant={draft.riskTier === "routine" ? "success" : "warning"}>
+            {draft.riskTier === "routine" ? "Routine" : "Needs Attention"}
+          </Badge>
+          <Badge variant="secondary" class="font-numeric">v{draft.version}</Badge>
+        </div>
+        <p class="text-muted-foreground font-numeric text-xs">
+          ID: {draft.id} · Channel: {draft.sourceChannel} · Actor: {draft.sourceActor}
+        </p>
+      </div>
+
+      <Button href="/inbox" variant="outline" size="sm">
+        <ArrowLeftIcon data-icon="inline-start" />
+        Back to Inbox
+      </Button>
     </div>
 
-    <StructuredErrorRecovery {ledgerError} {conflict} onReloadDraft={load} />
+    <StructuredErrorRecovery
+      {ledgerError}
+      {conflict}
+      onReloadDraft={load}
+      onAction={(target) => {
+        if (target === "open_period_picker") void goto("/ledger");
+      }}
+    />
 
     <div class="grid gap-6 lg:grid-cols-2">
       <ReceiptViewer
         srcUrl={draft.attachmentSha256 ? `/api/v1/attachments/${draft.attachmentSha256}` : undefined}
       />
 
-      <form
-        class="space-y-4 rounded-lg border p-5"
-        style="background: var(--zero-surface); border-color: var(--zero-border);"
-        onsubmit={saveChanges}
-      >
-        <h2 class="text-base font-semibold">Structured Ledger Fields</h2>
-        <label class="block text-xs font-medium">
-          Document Date
-          <input
-            type="date"
-            bind:value={docDate}
-            class="mt-1 w-full rounded border px-3 py-1.5 font-mono text-sm"
-            style="border-color: var(--zero-border);"
-          />
-        </label>
-        <label class="block text-xs font-medium">
-          Amount ({String(draft.payload.currency ?? "THB")})
-          <input
-            type="text"
-            bind:value={amount}
-            class="mt-1 w-full rounded border px-3 py-1.5 font-mono text-sm"
-            style="border-color: var(--zero-border);"
-          />
-        </label>
-        <label class="block text-xs font-medium">
-          Description
-          <input
-            type="text"
-            bind:value={description}
-            class="mt-1 w-full rounded border px-3 py-1.5 text-sm"
-            style="border-color: var(--zero-border);"
-          />
-        </label>
+      <Card.Root>
+        <Card.Header>
+          <Card.Title>Structured Ledger Fields</Card.Title>
+          <Card.Description>
+            Verify extracted fields before posting an immutable journal entry.
+          </Card.Description>
+        </Card.Header>
 
-        <div class="flex gap-2 pt-2">
-          <button
-            type="submit"
-            class="rounded border px-3 py-1.5 text-sm cursor-pointer"
-            style="border-color: var(--zero-border);"
-          >
-            Save Revision
-          </button>
-          <button
-            type="button"
-            class="rounded px-4 py-1.5 text-sm font-medium cursor-pointer"
-            style="background: var(--zero-accent); color: var(--zero-accent-ink);"
-            onclick={approve}
-          >
-            Approve &amp; Post
-          </button>
-        </div>
-      </form>
+        <Card.Content>
+          <form id="draft-editor-form" class="flex flex-col gap-4" onsubmit={saveChanges}>
+            <Field.FieldGroup>
+              <Field.Field>
+                <Field.FieldLabel for="draft-date">Document Date</Field.FieldLabel>
+                <Input
+                  id="draft-date"
+                  name="docDate"
+                  type="date"
+                  class="font-numeric"
+                  bind:value={docDate}
+                />
+              </Field.Field>
+
+              <Field.Field>
+                <Field.FieldLabel for="draft-amount">
+                  Amount ({String(draft.payload.currency ?? "THB")})
+                </Field.FieldLabel>
+                <Input
+                  id="draft-amount"
+                  name="amount"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  spellcheck={false}
+                  class="font-numeric"
+                  bind:value={amount}
+                />
+              </Field.Field>
+
+              <Field.Field>
+                <Field.FieldLabel for="draft-desc">Description</Field.FieldLabel>
+                <Input
+                  id="draft-desc"
+                  name="description"
+                  type="text"
+                  autocomplete="off"
+                  bind:value={description}
+                  placeholder="Line description or memo…"
+                />
+              </Field.Field>
+            </Field.FieldGroup>
+
+            {#if workspace.viewMode === "cpa"}
+              <Separator />
+              <dl class="bg-muted/40 grid grid-cols-2 gap-3 rounded-lg border p-3 text-xs">
+                <div>
+                  <dt class="text-muted-foreground">Account ID</dt>
+                  <dd class="font-numeric mt-0.5 font-medium">
+                    {String(draft.payload.accountId ?? "Unmapped")}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-muted-foreground">Module</dt>
+                  <dd class="font-numeric mt-0.5 font-medium">{draft.moduleId}</dd>
+                </div>
+                <div class="col-span-2">
+                  <dt class="text-muted-foreground">Content SHA-256</dt>
+                  <dd class="font-numeric mt-0.5 truncate font-medium">{draft.contentSha256}</dd>
+                </div>
+              </dl>
+            {/if}
+          </form>
+        </Card.Content>
+
+        <Card.Footer class="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+          <Button type="submit" form="draft-editor-form" variant="outline" disabled={saving || approving}>
+            {#if saving}
+              <Spinner data-icon="inline-start" />
+              Saving…
+            {:else}
+              <SaveIcon data-icon="inline-start" />
+              Save Revision
+            {/if}
+          </Button>
+          <Button type="button" onclick={approve} disabled={saving || approving}>
+            {#if approving}
+              <Spinner data-icon="inline-start" />
+              Posting…
+            {:else}
+              <CheckIcon data-icon="inline-start" />
+              Approve &amp; Post
+            {/if}
+          </Button>
+        </Card.Footer>
+      </Card.Root>
     </div>
   </div>
 {:else}
-  <p class="text-sm" style="color: var(--zero-muted);">Loading draft…</p>
+  <Card.Root>
+    <Card.Content class="py-10 text-center">
+      <p class="text-muted-foreground text-sm">Draft not found.</p>
+      <Button href="/inbox" variant="outline" size="sm" class="mt-4">
+        <ArrowLeftIcon data-icon="inline-start" />
+        Back to Inbox
+      </Button>
+    </Card.Content>
+  </Card.Root>
 {/if}

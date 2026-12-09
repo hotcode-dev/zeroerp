@@ -1,116 +1,136 @@
 <script lang="ts">
-import type { ViewMode } from "#lib/i18n/index.ts";
-import type { DraftEnvelope } from "@zeroerp/contracts";
+  import type { ViewMode } from "#lib/i18n/index.ts";
+  import * as Alert from "$lib/components/ui/alert";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card";
+  import { Separator } from "$lib/components/ui/separator";
+  import { cn, formatMoneyDisplay } from "$lib/utils.js";
+  import AlertTriangleIcon from "@lucide/svelte/icons/alert-triangle";
+  import CheckIcon from "@lucide/svelte/icons/check";
+  import EyeIcon from "@lucide/svelte/icons/eye";
+  import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert";
+  import XIcon from "@lucide/svelte/icons/x";
+  import type { DraftEnvelope } from "@zeroerp/contracts";
 
-interface Props {
-  draft: DraftEnvelope;
-  viewMode?: ViewMode;
-  onApprove?: (draft: DraftEnvelope) => void;
-  onReject?: (draft: DraftEnvelope) => void;
-  onInspect?: (draft: DraftEnvelope) => void;
-}
+  interface Props {
+    draft: DraftEnvelope;
+    viewMode?: ViewMode;
+    focused?: boolean;
+    onApprove?: (draft: DraftEnvelope) => void;
+    onReject?: (draft: DraftEnvelope) => void;
+    onInspect?: (draft: DraftEnvelope) => void;
+  }
 
-const { draft, viewMode = "founder", onApprove, onReject, onInspect }: Props = $props();
+  const {
+    draft,
+    viewMode = "founder",
+    focused = false,
+    onApprove,
+    onReject,
+    onInspect,
+  }: Props = $props();
 
-const amount = $derived(String(draft.payload.amount ?? draft.payload.grandTotalTx ?? "0.00"));
-const currency = $derived(String(draft.payload.currency ?? "THB"));
-const vendor = $derived(
-  String(
-    draft.payload.vendorName ?? draft.payload.contactName ?? draft.payload.contactId ?? "Unknown",
-  ),
-);
-const docDate = $derived(String(draft.payload.docDate ?? draft.payload.issueDate ?? ""));
-const hasBankWarning = $derived(
-  draft.warnings.some((w) => w.code === "NEW_OR_CHANGED_BANK_ACCOUNT"),
-);
+  const amount = $derived(String(draft.payload.amount ?? draft.payload.grandTotalTx ?? "0.00"));
+  const currency = $derived(String(draft.payload.currency ?? "THB"));
+  const vendor = $derived(
+    String(
+      draft.payload.vendorName ?? draft.payload.contactName ?? draft.payload.contactId ?? "Unknown",
+    ),
+  );
+  const docDate = $derived(String(draft.payload.docDate ?? draft.payload.issueDate ?? ""));
+  const hasBankWarning = $derived(
+    draft.warnings.some((w) => w.code === "NEW_OR_CHANGED_BANK_ACCOUNT"),
+  );
 </script>
 
-<article
-  class="rounded-lg border p-4 shadow-xs"
-  style="background: var(--zero-surface); border-color: var(--zero-border);"
+<Card.Root
+  class={cn(
+    "zero-surface-interactive",
+    focused && "border-primary ring-primary/25 ring-2 transition-none",
+  )}
   data-testid={`draft-card-${draft.id}`}
   data-risk-tier={draft.riskTier}
 >
-  <div class="flex flex-wrap items-start justify-between gap-2">
-    <div>
-      <div class="flex items-center gap-2">
-        <span class="font-semibold text-base">{vendor}</span>
-        <span
-          class="rounded px-2 py-0.5 text-xs font-medium"
-          style={draft.riskTier === "routine"
-            ? "background: #dcfce7; color: #166534;"
-            : "background: var(--zero-warn-bg); color: var(--zero-warn-ink);"}
-        >
-          {draft.riskTier === "routine" ? "Routine" : "Needs Attention"}
-        </span>
-      </div>
-      <p class="mt-1 text-sm" style="color: var(--zero-muted);">
-        {draft.kind} · {docDate || "No date"} · v{draft.version}
-      </p>
-    </div>
-
-    <div class="text-right">
-      <div class="font-mono text-lg font-bold">{currency} {amount}</div>
-      {#if viewMode === "cpa"}
-        <div class="mt-0.5 font-mono text-xs" style="color: var(--zero-muted);">
-          Account: {String(draft.payload.accountId ?? "Unmapped")} · Source: {draft.sourceChannel}
+  <Card.Header class="pb-3">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <Card.Title class="truncate text-base">{vendor}</Card.Title>
+          <Badge variant={draft.riskTier === "routine" ? "success" : "warning"}>
+            {draft.riskTier === "routine" ? "Routine" : "Needs Attention"}
+          </Badge>
         </div>
+        <Card.Description class="font-numeric text-xs">
+          {draft.kind} · {docDate || "No date"} · v{draft.version}
+        </Card.Description>
+      </div>
+
+      <div class="flex flex-col items-end gap-0.5 text-right">
+        <div class="font-numeric text-lg font-semibold tracking-tight">
+          {currency} {formatMoneyDisplay(amount)}
+        </div>
+        {#if viewMode === "cpa"}
+          <div class="font-numeric text-muted-foreground text-xs">
+            Account: {String(draft.payload.accountId ?? "Unmapped")} · Source: {draft.sourceChannel}
+          </div>
+        {/if}
+      </div>
+    </div>
+  </Card.Header>
+
+  {#if hasBankWarning || draft.warnings.length > 0}
+    <Card.Content class="flex flex-col gap-2.5 pt-0 pb-3">
+      {#if hasBankWarning}
+        <Alert.Root variant="destructive">
+          <ShieldAlertIcon />
+          <Alert.Title>Bank account alert</Alert.Title>
+          <Alert.Description>
+            First-time or changed payee bank account detected. Verify before paying.
+          </Alert.Description>
+        </Alert.Root>
+      {/if}
+
+      {#if draft.warnings.length > 0}
+        <ul class="flex flex-col gap-1.5">
+          {#each draft.warnings as w, idx (`${w.code}-${idx}`)}
+            <li
+              class="bg-warning-surface text-warning-ink border-warning/25 flex items-start gap-2 rounded-md border px-3 py-2 text-xs"
+            >
+              <AlertTriangleIcon class="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                <strong class="font-mono font-semibold">{w.code}</strong>: {w.message}
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </Card.Content>
+  {/if}
+
+  <Separator />
+
+  <Card.Footer class="flex flex-wrap items-center justify-between gap-2 pt-3">
+    <div class="flex flex-wrap items-center gap-2">
+      {#if onApprove}
+        <Button size="sm" onclick={() => onApprove(draft)}>
+          <CheckIcon data-icon="inline-start" />
+          Approve &amp; Post
+        </Button>
+      {/if}
+      {#if onInspect}
+        <Button size="sm" variant="outline" onclick={() => onInspect(draft)}>
+          <EyeIcon data-icon="inline-start" />
+          Inspect
+        </Button>
       {/if}
     </div>
-  </div>
 
-  {#if hasBankWarning}
-    <div
-      class="mt-3 rounded border px-3 py-2 text-xs font-medium"
-      style="background: var(--zero-danger-bg); color: var(--zero-danger-ink); border-color: #fca5a5;"
-    >
-      Bank account alert: First-time or changed payee bank account detected. Verify before paying.
-    </div>
-  {/if}
-
-  {#if draft.warnings.length > 0}
-    <ul class="mt-3 space-y-1">
-      {#each draft.warnings as w}
-        <li
-          class="rounded px-2.5 py-1 text-xs"
-          style="background: var(--zero-warn-bg); color: var(--zero-warn-ink);"
-        >
-          <strong>{w.code}</strong>: {w.message}
-        </li>
-      {/each}
-    </ul>
-  {/if}
-
-  <div class="mt-4 flex flex-wrap gap-2">
-    {#if onApprove}
-      <button
-        type="button"
-        class="rounded px-3 py-1.5 text-sm font-medium cursor-pointer"
-        style="background: var(--zero-accent); color: var(--zero-accent-ink);"
-        onclick={() => onApprove(draft)}
-      >
-        Approve &amp; Post
-      </button>
-    {/if}
-    {#if onInspect}
-      <button
-        type="button"
-        class="rounded border px-3 py-1.5 text-sm cursor-pointer"
-        style="border-color: var(--zero-border);"
-        onclick={() => onInspect(draft)}
-      >
-        Inspect
-      </button>
-    {/if}
     {#if onReject}
-      <button
-        type="button"
-        class="rounded border px-3 py-1.5 text-sm cursor-pointer"
-        style="border-color: var(--zero-border); color: var(--zero-danger-ink);"
-        onclick={() => onReject(draft)}
-      >
+      <Button size="sm" variant="ghost" class="text-destructive hover:text-destructive" onclick={() => onReject(draft)}>
+        <XIcon data-icon="inline-start" />
         Reject
-      </button>
+      </Button>
     {/if}
-  </div>
-</article>
+  </Card.Footer>
+</Card.Root>
