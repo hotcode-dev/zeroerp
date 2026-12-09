@@ -1,10 +1,14 @@
 <script lang="ts">
-import { goto } from "$app/navigation";
-import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
+  import { Spinner } from "$lib/components/ui/spinner";
+  import { onMount } from "svelte";
 
-onMount(() => {
-  void goto("/inbox");
-});
+  onMount(() => {
+    void goto("/inbox");
+  });
 </script>
 
-<p class="text-sm" style="color: var(--zero-muted);">Loading ZeroERP workspace…</p>
+<div class="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-center">
+  <Spinner class="text-primary size-5" />
+  <p class="text-muted-foreground text-sm">Loading ZeroERP workspace…</p>
+</div>

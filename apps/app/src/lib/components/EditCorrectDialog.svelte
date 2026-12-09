@@ -1,77 +1,112 @@
 <script lang="ts">
-interface Props {
-  open: boolean;
-  docNumber: string;
-  currentAmount: string;
-  onClose: () => void;
-  onSubmit: (input: { correctedAmountTx: string; reason: string }) => void;
-}
+  import { Button } from "$lib/components/ui/button";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import * as Field from "$lib/components/ui/field";
+  import { Input } from "$lib/components/ui/input";
+  import { Spinner } from "$lib/components/ui/spinner";
+  import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
-const { open, docNumber, currentAmount, onClose, onSubmit }: Props = $props();
-let correctedAmount = $state("");
-let reason = $state("");
-
-$effect(() => {
-  if (open) {
-    correctedAmount = currentAmount;
-    reason = "";
+  interface Props {
+    open: boolean;
+    docNumber: string;
+    currentAmount: string;
+    submitting?: boolean;
+    onClose: () => void;
+    onSubmit: (input: { correctedAmountTx: string; reason: string }) => void | Promise<void>;
   }
-});
 
-function handleSubmit(e: SubmitEvent) {
-  e.preventDefault();
-  if (!correctedAmount.trim() || !reason.trim()) return;
-  onSubmit({ correctedAmountTx: correctedAmount.trim(), reason: reason.trim() });
-}
+  const {
+    open,
+    docNumber,
+    currentAmount,
+    submitting = false,
+    onClose,
+    onSubmit,
+  }: Props = $props();
+
+  let correctedAmount = $state("");
+  let reason = $state("");
+
+  $effect(() => {
+    if (open) {
+      correctedAmount = currentAmount;
+      reason = "";
+    }
+  });
+
+  function handleSubmit(e: SubmitEvent) {
+    e.preventDefault();
+    if (!correctedAmount.trim() || !reason.trim()) return;
+    void onSubmit({ correctedAmountTx: correctedAmount.trim(), reason: reason.trim() });
+  }
 </script>
 
-{#if open}
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-    <form
-      class="w-full max-w-md rounded-lg border p-5 shadow-lg"
-      style="background: var(--zero-surface); border-color: var(--zero-border);"
-      onsubmit={handleSubmit}
-    >
-      <h3 class="text-base font-semibold">Edit &amp; Correct {docNumber}</h3>
-      <p class="mt-1 text-xs" style="color: var(--zero-muted);">
-        Posts an offsetting immutable reversal entry and creates a clean replacement document.
-      </p>
+<Dialog.Root
+  {open}
+  onOpenChange={(next) => {
+    if (!next) onClose();
+  }}
+>
+  <Dialog.Content class="sm:max-w-md">
+    <Dialog.Header>
+      <Dialog.Title>Edit &amp; Correct {docNumber}</Dialog.Title>
+      <Dialog.Description>
+        Posts an offsetting immutable reversal entry and issues a clean replacement document while
+        preserving full audit lineage.
+      </Dialog.Description>
+    </Dialog.Header>
 
-      <label class="mt-4 block text-xs font-medium">
-        Corrected Amount
-        <input
-          type="text"
-          bind:value={correctedAmount}
-          required
-          class="mt-1 w-full rounded border px-3 py-1.5 font-mono text-sm"
-          style="border-color: var(--zero-border);"
-        />
-      </label>
+    <form class="flex flex-col gap-4" onsubmit={handleSubmit}>
+      <Field.FieldGroup>
+        <Field.Field>
+          <Field.FieldLabel for="correct-amount">Corrected Amount</Field.FieldLabel>
+          <Input
+            id="correct-amount"
+            name="correctedAmount"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            spellcheck={false}
+            class="font-numeric"
+            bind:value={correctedAmount}
+            required
+          />
+          <Field.FieldDescription>
+            Previous posted amount: <span class="font-numeric">{currentAmount}</span>
+          </Field.FieldDescription>
+        </Field.Field>
 
-      <label class="mt-3 block text-xs font-medium">
-        Audit Reason
-        <input
-          type="text"
-          bind:value={reason}
-          placeholder="e.g. Miskeyed decimal digit"
-          required
-          class="mt-1 w-full rounded border px-3 py-1.5 text-sm"
-          style="border-color: var(--zero-border);"
-        />
-      </label>
+        <Field.Field>
+          <Field.FieldLabel for="correct-reason">Audit Reason</Field.FieldLabel>
+          <Input
+            id="correct-reason"
+            name="reason"
+            type="text"
+            autocomplete="off"
+            bind:value={reason}
+            placeholder="e.g. Miskeyed decimal digit…"
+            required
+          />
+          <Field.FieldDescription>
+            Recorded permanently on the reversal journal entry.
+          </Field.FieldDescription>
+        </Field.Field>
+      </Field.FieldGroup>
 
-      <div class="mt-4 flex justify-end gap-2">
-        <button type="button" class="rounded border px-3 py-1.5 text-sm" onclick={onClose}>
+      <Dialog.Footer>
+        <Button type="button" variant="outline" onclick={onClose} disabled={submitting}>
           Cancel
-        </button>
-        <button
-          type="submit"
-          class="rounded px-3 py-1.5 text-sm font-medium"
-          style="background: var(--zero-accent); color: var(--zero-accent-ink);"
-        >
-          Reverse &amp; Replace
-        </button>
-      </div>
+        </Button>
+        <Button type="submit" disabled={submitting || !correctedAmount.trim() || !reason.trim()}>
+          {#if submitting}
+            <Spinner data-icon="inline-start" />
+            Reversing…
+          {:else}
+            <RotateCcwIcon data-icon="inline-start" />
+            Reverse &amp; Replace
+          {/if}
+        </Button>
+      </Dialog.Footer>
     </form>
-  </div>
-{/if}
+  </Dialog.Content>
+</Dialog.Root>

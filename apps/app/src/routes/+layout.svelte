@@ -1,151 +1,184 @@
 <script lang="ts">
-import "../app.css";
-import { goto } from "$app/navigation";
-import { page } from "$app/state";
-import {
-  apiFetch,
-  getActiveEntityId,
-  loadRuntimeConfig,
-  setActiveEntityId,
-} from "#lib/api/client.ts";
-import { type Locale, type ViewMode, getDictionary } from "#lib/i18n/index.ts";
-import { onMount } from "svelte";
+  import "../app.css";
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import {
+    ClientUpgradeRequiredError,
+    apiFetch,
+    loadRuntimeConfig,
+  } from "#lib/api/client.ts";
+  import type { Locale, ViewMode } from "#lib/i18n/index.ts";
+  import AppSidebar from "$lib/components/AppSidebar.svelte";
+  import * as Alert from "$lib/components/ui/alert";
+  import * as Breadcrumb from "$lib/components/ui/breadcrumb";
+  import { Button } from "$lib/components/ui/button";
+  import { Separator } from "$lib/components/ui/separator";
+  import * as Sidebar from "$lib/components/ui/sidebar";
+  import { Toaster } from "$lib/components/ui/sonner";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import * as Tooltip from "$lib/components/ui/tooltip";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import AlertTriangleIcon from "@lucide/svelte/icons/alert-triangle";
+  import MoonIcon from "@lucide/svelte/icons/moon";
+  import SunIcon from "@lucide/svelte/icons/sun";
+  import { ModeWatcher, mode, toggleMode } from "mode-watcher";
+  import { onMount } from "svelte";
 
-const { children } = $props();
+  const { children } = $props();
 
-let locale = $state<Locale>("en");
-let viewMode = $state<ViewMode>("founder");
-let entities = $state<Array<{ id: string; legalName: string; functionalCurrency: string }>>([]);
-let selectedEntityId = $state("");
-let userEmail = $state("");
-let upgradeRequired = $state("");
+  const isAuthPage = $derived(page.url.pathname === "/login");
 
-const t = $derived(getDictionary(locale));
+  const currentBreadcrumb = $derived.by(() => {
+    const p = page.url.pathname;
+    if (p === "/inbox") return { parent: null, current: workspace.t.nav.inbox };
+    if (p.startsWith("/drafts/")) return { parent: { href: "/inbox", label: workspace.t.nav.inbox }, current: "Draft Review" };
+    if (p.startsWith("/documents")) return { parent: null, current: workspace.t.nav.documents };
+    if (p.startsWith("/ledger")) return { parent: null, current: workspace.t.nav.ledger };
+    if (p.startsWith("/reports")) return { parent: null, current: workspace.t.nav.reports };
+    if (p.startsWith("/settings")) return { parent: null, current: workspace.t.nav.settings };
+    return { parent: null, current: workspace.t.appName };
+  });
 
-onMount(async () => {
-  await loadRuntimeConfig();
-  try {
-    const me = await apiFetch<{
-      user: { email: string };
-      locale: Locale;
-      defaultView: ViewMode;
-      entities: Array<{ id: string; legalName: string; functionalCurrency: string }>;
-    }>("/api/v1/auth/me");
-    userEmail = me.user.email;
-    locale = me.locale;
-    viewMode = me.defaultView;
-    entities = me.entities;
-    const stored = getActiveEntityId();
-    selectedEntityId = entities.find((e) => e.id === stored)?.id ?? entities[0]?.id ?? "";
-    if (selectedEntityId) setActiveEntityId(selectedEntityId);
-  } catch {
-    if (page.url.pathname !== "/login") {
-      await goto("/login");
+  onMount(async () => {
+    await loadRuntimeConfig();
+    try {
+      const me = await apiFetch<{
+        user: { email: string };
+        locale: Locale;
+        defaultView: ViewMode;
+        entities: Array<{ id: string; legalName: string; functionalCurrency: string }>;
+      }>("/api/v1/auth/me");
+      workspace.hydrate(me);
+      if (typeof document !== "undefined") {
+        document.documentElement.lang = me.locale;
+      }
+    } catch (err) {
+      if (err instanceof ClientUpgradeRequiredError) {
+        workspace.upgradeRequired = err.message;
+        return;
+      }
+      if (page.url.pathname !== "/login") {
+        await goto("/login");
+      }
     }
-  }
-});
-
-function onEntityChange(e: Event) {
-  const val = (e.currentTarget as HTMLSelectElement).value;
-  selectedEntityId = val;
-  setActiveEntityId(val);
-  window.location.reload();
-}
-
-async function toggleViewMode() {
-  viewMode = viewMode === "founder" ? "cpa" : "founder";
-  await apiFetch("/api/v1/auth/preferences", {
-    method: "PATCH",
-    body: JSON.stringify({ defaultView: viewMode }),
-  }).catch(() => undefined);
-}
-
-async function toggleLocale() {
-  locale = locale === "en" ? "th" : "en";
-  await apiFetch("/api/v1/auth/preferences", {
-    method: "PATCH",
-    body: JSON.stringify({ locale }),
-  }).catch(() => undefined);
-}
-
-async function logout() {
-  await apiFetch("/api/v1/auth/logout", { method: "POST" }).catch(() => undefined);
-  await goto("/login");
-}
+  });
 </script>
 
-{#if upgradeRequired}
-  <div class="bg-red-700 p-3 text-center text-sm text-white">
-    {upgradeRequired}
-    <button class="ml-3 underline" onclick={() => window.location.reload()}>Reload</button>
+<ModeWatcher defaultMode="light" />
+<Toaster richColors closeButton position="bottom-right" />
+
+<a
+  href="#main-content"
+  class="bg-primary text-primary-foreground focus:ring-ring sr-only fixed top-3 left-3 z-50 inline-flex min-h-11 items-center rounded-md px-4 py-2 text-sm font-medium focus:not-sr-only focus:ring-3 focus:outline-2 focus:outline-offset-2"
+>
+  Skip to main content
+</a>
+
+{#if workspace.upgradeRequired}
+  <div class="no-print p-3">
+    <Alert.Root variant="destructive" class="mx-auto max-w-5xl">
+      <AlertTriangleIcon />
+      <Alert.Title>Client Upgrade Required</Alert.Title>
+      <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
+        <span>{workspace.upgradeRequired}</span>
+        <Button size="sm" variant="outline" onclick={() => window.location.reload()}>
+          Reload Workspace
+        </Button>
+      </Alert.Description>
+    </Alert.Root>
   </div>
 {/if}
 
-<div class="min-h-screen flex flex-col">
-  {#if page.url.pathname !== "/login"}
-    <nav
-      class="no-print border-b px-4 py-3 flex flex-wrap items-center justify-between gap-3"
-      style="background: var(--zero-surface); border-color: var(--zero-border);"
-    >
-      <div class="flex items-center gap-5">
-        <a href="/inbox" class="font-bold text-lg tracking-tight">{t.appName}</a>
-        <div class="flex gap-4 text-sm">
-          <a href="/inbox" class="hover:underline">{t.nav.inbox}</a>
-          <a href="/documents" class="hover:underline">{t.nav.documents}</a>
-          <a href="/ledger" class="hover:underline">{t.nav.ledger}</a>
-          <a href="/reports" class="hover:underline">{t.nav.reports}</a>
-          <a href="/settings" class="hover:underline">{t.nav.settings}</a>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        {#if entities.length > 0}
-          <select
-            value={selectedEntityId}
-            onchange={onEntityChange}
-            class="rounded border px-2 py-1"
-            style="border-color: var(--zero-border);"
-            aria-label="Active Entity"
-          >
-            {#each entities as ent}
-              <option value={ent.id}>{ent.legalName} ({ent.functionalCurrency})</option>
-            {/each}
-          </select>
-        {/if}
-
-        <button
-          type="button"
-          class="rounded border px-2 py-1 cursor-pointer"
-          style="border-color: var(--zero-border);"
-          onclick={toggleViewMode}
+<Tooltip.Provider delayDuration={300} skipDelayDuration={250}>
+  {#if isAuthPage}
+    <main id="main-content" class="bg-background min-h-screen w-full">
+      {@render children()}
+    </main>
+  {:else}
+    <Sidebar.Provider>
+      <AppSidebar />
+      <Sidebar.Inset>
+        <header
+          class="no-print bg-background/95 supports-backdrop-filter:bg-background/80 sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4 backdrop-blur-sm sm:px-6"
         >
-          {viewMode === "founder" ? t.views.founder : t.views.cpa}
-        </button>
+          <div class="flex min-w-0 items-center gap-2">
+            <Sidebar.Trigger class="-ml-1" aria-label="Toggle navigation sidebar" />
+            <Separator orientation="vertical" class="mr-1 h-4" />
+            <Breadcrumb.Root>
+              <Breadcrumb.List>
+                {#if currentBreadcrumb.parent}
+                  <Breadcrumb.Item class="hidden sm:inline-flex">
+                    <Breadcrumb.Link href={currentBreadcrumb.parent.href}>
+                      {currentBreadcrumb.parent.label}
+                    </Breadcrumb.Link>
+                  </Breadcrumb.Item>
+                  <Breadcrumb.Separator class="hidden sm:inline-flex" />
+                {/if}
+                <Breadcrumb.Item>
+                  <Breadcrumb.Page class="font-medium tracking-tight">
+                    {currentBreadcrumb.current}
+                  </Breadcrumb.Page>
+                </Breadcrumb.Item>
+              </Breadcrumb.List>
+            </Breadcrumb.Root>
+          </div>
 
-        <button
-          type="button"
-          class="rounded border px-2 py-1 cursor-pointer uppercase"
-          style="border-color: var(--zero-border);"
-          onclick={toggleLocale}
-        >
-          {locale}
-        </button>
+          <div class="flex items-center gap-2">
+            <ToggleGroup.Root
+              type="single"
+              value={workspace.viewMode}
+              onValueChange={(val) => {
+                if (val === "founder" || val === "cpa") {
+                  void workspace.setViewMode(val);
+                }
+              }}
+              size="sm"
+              class="bg-muted rounded-lg p-1"
+              aria-label="Workspace perspective"
+            >
+              <ToggleGroup.Item value="founder" class="min-w-11 px-3 text-xs sm:min-w-0">
+                {workspace.t.views.founderShort}
+              </ToggleGroup.Item>
+              <ToggleGroup.Item value="cpa" class="min-w-11 px-3 text-xs sm:min-w-0">
+                {workspace.t.views.cpaShort}
+              </ToggleGroup.Item>
+            </ToggleGroup.Root>
 
-        {#if userEmail}
-          <button
-            type="button"
-            class="rounded border px-2 py-1 cursor-pointer"
-            style="border-color: var(--zero-border);"
-            onclick={logout}
-          >
-            {t.nav.logout}
-          </button>
-        {/if}
-      </div>
-    </nav>
+            <ToggleGroup.Root
+              type="single"
+              value={workspace.locale}
+              onValueChange={(val) => {
+                if (val === "en" || val === "th") {
+                  void workspace.setLocale(val);
+                }
+              }}
+              size="sm"
+              class="bg-muted hidden rounded-lg p-1 sm:flex"
+              aria-label="Interface language"
+            >
+              <ToggleGroup.Item value="en" class="px-2 text-xs font-medium">EN</ToggleGroup.Item>
+              <ToggleGroup.Item value="th" class="px-2 text-xs font-medium">TH</ToggleGroup.Item>
+            </ToggleGroup.Root>
+
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onclick={toggleMode}
+              aria-label={mode.current === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {#if mode.current === "dark"}
+                <SunIcon />
+              {:else}
+                <MoonIcon />
+              {/if}
+            </Button>
+          </div>
+        </header>
+
+        <main id="main-content" class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 sm:p-6">
+          {@render children()}
+        </main>
+      </Sidebar.Inset>
+    </Sidebar.Provider>
   {/if}
-
-  <main class="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
-    {@render children()}
-  </main>
-</div>
+</Tooltip.Provider>

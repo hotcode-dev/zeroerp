@@ -1,85 +1,128 @@
 <script lang="ts">
-interface Props {
-  srcUrl?: string;
-  mimeType?: string;
-  alt?: string;
-}
+  import * as Alert from "$lib/components/ui/alert";
+  import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card";
+  import * as Empty from "$lib/components/ui/empty";
+  import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
+  import FileImageIcon from "@lucide/svelte/icons/file-image";
+  import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
+  import ZoomInIcon from "@lucide/svelte/icons/zoom-in";
+  import ZoomOutIcon from "@lucide/svelte/icons/zoom-out";
 
-const { srcUrl, mimeType = "image/jpeg", alt = "Receipt attachment" }: Props = $props();
-let zoom = $state(1);
-let canvasEl: HTMLCanvasElement | undefined = $state();
-let pdfError = $state("");
+  interface Props {
+    srcUrl?: string;
+    mimeType?: string;
+    alt?: string;
+  }
 
-$effect(() => {
-  if (!srcUrl || mimeType !== "application/pdf" || !canvasEl) return;
-  let cancelled = false;
-  (async () => {
-    try {
-      const pdfjs = await import("pdfjs-dist");
-      const doc = await pdfjs.getDocument(srcUrl).promise;
-      if (cancelled) return;
-      const page = await doc.getPage(1);
-      const viewport = page.getViewport({ scale: zoom * 1.25 });
-      canvasEl.width = viewport.width;
-      canvasEl.height = viewport.height;
-      const ctx = canvasEl.getContext("2d");
-      if (ctx) {
-        await page.render({ canvasContext: ctx, viewport }).promise;
+  const { srcUrl, mimeType = "image/jpeg", alt = "Receipt attachment" }: Props = $props();
+  let zoom = $state(1);
+  let canvasEl: HTMLCanvasElement | undefined = $state();
+  let pdfError = $state("");
+
+  $effect(() => {
+    if (!srcUrl || mimeType !== "application/pdf" || !canvasEl) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const pdfjs = await import("pdfjs-dist");
+        const doc = await pdfjs.getDocument(srcUrl).promise;
+        if (cancelled) return;
+        const page = await doc.getPage(1);
+        const viewport = page.getViewport({ scale: zoom * 1.25 });
+        canvasEl.width = viewport.width;
+        canvasEl.height = viewport.height;
+        const ctx = canvasEl.getContext("2d");
+        if (ctx) {
+          await page.render({ canvasContext: ctx, viewport }).promise;
+        }
+      } catch (err) {
+        pdfError = err instanceof Error ? err.message : "Failed to render PDF preview";
       }
-    } catch (err) {
-      pdfError = err instanceof Error ? err.message : "Failed to render PDF preview";
-    }
-  })();
-  return () => {
-    cancelled = true;
-  };
-});
+    })();
+    return () => {
+      cancelled = true;
+    };
+  });
 </script>
 
-<div
-  class="rounded-lg border p-3"
-  style="background: var(--zero-surface); border-color: var(--zero-border);"
-  data-testid="receipt-viewer"
->
-  <div class="mb-2 flex items-center justify-between text-xs">
-    <span class="font-medium">Source Document Preview</span>
-    <div class="flex gap-1">
-      <button
-        type="button"
-        class="rounded border px-2 py-0.5 cursor-pointer"
-        onclick={() => (zoom = Math.max(0.5, zoom - 0.25))}
-      >
-        -
-      </button>
-      <span class="px-1 font-mono">{Math.round(zoom * 100)}%</span>
-      <button
-        type="button"
-        class="rounded border px-2 py-0.5 cursor-pointer"
-        onclick={() => (zoom = Math.min(3, zoom + 0.25))}
-      >
-        +
-      </button>
+<Card.Root data-testid="receipt-viewer">
+  <Card.Header class="flex flex-row items-center justify-between gap-2 pb-3">
+    <div class="flex flex-col gap-0.5">
+      <Card.Title class="text-sm">Source Document Preview</Card.Title>
+      <Card.Description class="text-xs">
+        Inspect original receipt or slip side-by-side.
+      </Card.Description>
     </div>
-  </div>
 
-  {#if !srcUrl}
-    <p class="py-12 text-center text-sm" style="color: var(--zero-muted);">No attachment linked to this draft.</p>
-  {:else if mimeType === "application/pdf"}
-    {#if pdfError}
-      <p class="text-xs" style="color: var(--zero-danger-ink);">{pdfError}</p>
+    <div class="flex items-center gap-1">
+      <Button
+        variant="outline"
+        size="icon-xs"
+        disabled={!srcUrl || zoom <= 0.5}
+        onclick={() => (zoom = Math.max(0.5, zoom - 0.25))}
+        aria-label="Zoom out"
+      >
+        <ZoomOutIcon />
+      </Button>
+      <span class="font-numeric text-muted-foreground min-w-11 text-center text-xs">
+        {Math.round(zoom * 100)}%
+      </span>
+      <Button
+        variant="outline"
+        size="icon-xs"
+        disabled={!srcUrl || zoom >= 3}
+        onclick={() => (zoom = Math.min(3, zoom + 0.25))}
+        aria-label="Zoom in"
+      >
+        <ZoomInIcon />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        disabled={!srcUrl || zoom === 1}
+        onclick={() => (zoom = 1)}
+        aria-label="Reset zoom"
+      >
+        <RotateCcwIcon />
+      </Button>
+    </div>
+  </Card.Header>
+
+  <Card.Content>
+    {#if !srcUrl}
+      <Empty.Root class="border border-dashed py-12">
+        <Empty.Header>
+          <Empty.Media variant="icon">
+            <FileImageIcon />
+          </Empty.Media>
+          <Empty.Title>No attachment linked</Empty.Title>
+          <Empty.Description>
+            This draft was staged without an uploaded receipt or bank transfer slip.
+          </Empty.Description>
+        </Empty.Header>
+      </Empty.Root>
+    {:else if mimeType === "application/pdf"}
+      {#if pdfError}
+        <Alert.Root variant="destructive">
+          <AlertCircleIcon />
+          <Alert.Title>PDF render error</Alert.Title>
+          <Alert.Description>{pdfError}</Alert.Description>
+        </Alert.Root>
+      {:else}
+        <div class="bg-muted/40 max-h-[520px] overflow-auto rounded-lg border p-3">
+          <canvas bind:this={canvasEl} class="mx-auto"></canvas>
+        </div>
+      {/if}
     {:else}
-      <div class="max-h-[480px] overflow-auto">
-        <canvas bind:this={canvasEl} class="mx-auto"></canvas>
+      <div class="bg-muted/40 max-h-[520px] overflow-auto rounded-lg border p-3">
+        <img
+          src={srcUrl}
+          {alt}
+          style={`transform: scale(${zoom}); transform-origin: top left;`}
+          class="max-w-full rounded transition-transform duration-150"
+        />
       </div>
     {/if}
-  {:else}
-    <div class="max-h-[480px] overflow-auto">
-      <img
-        src={srcUrl}
-        {alt}
-        style={`transform: scale(${zoom}); transform-origin: top left;`}
-        class="max-w-full rounded"
-      />
-    </div>
-  {/if}
-</div>
+  </Card.Content>
+</Card.Root>

@@ -7,9 +7,28 @@
   --zero-accent: #1d4ed8;
   --zero-accent-ink: #ffffff;
   --zero-success: #15803d;
+  --zero-success-bg: #dcfce7;
+  --zero-success-ink: #166534;
   --zero-warn-bg: #fef3c7;
   --zero-warn-ink: #92400e;
   --zero-danger-bg: #fee2e2;
   --zero-danger-ink: #991b1b;
   --zero-radius: 0.5rem;
+}
+
+.dark {
+  --zero-bg: #0b1120;
+  --zero-surface: #111827;
+  --zero-border: #1e293b;
+  --zero-ink: #f8fafc;
+  --zero-muted: #94a3b8;
+  --zero-accent: #3b82f6;
+  --zero-accent-ink: #ffffff;
+  --zero-success: #4ade80;
+  --zero-success-bg: #052e16;
+  --zero-success-ink: #86efac;
+  --zero-warn-bg: #451a03;
+  --zero-warn-ink: #fde68a;
+  --zero-danger-bg: #450a0a;
+  --zero-danger-ink: #fca5a5;
 }
