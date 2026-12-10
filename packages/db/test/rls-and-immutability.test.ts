@@ -498,7 +498,34 @@ describe("PostgreSQL 5-role security, fail-closed RLS, immutability, and account
     expect(seenFromA2.accts).toEqual([acctCashA2]);
     expect(seenFromA2.drafts).toEqual([]);
 
-    // 5. MCP CANNOT write to ledger.* or ops.*
+    // 5. MCP can create/archive/restore bound-entity master data, but CANNOT hard-delete,
+    //    write cross-entity, or write ledger/commercial_documents.
+    const mcpContactId = newUuidV7();
+    await runInOrgTx(
+      mcpDb,
+      orgA,
+      async (tx) => {
+        await sql`
+          INSERT INTO ops.contacts (id, org_id, entity_id, contact_type, legal_type, name)
+          VALUES (${mcpContactId}, ${orgA}, ${entityA1}, 'vendor', 'corporate', 'MCP Vendor')
+        `.execute(tx);
+        await sql`UPDATE ops.contacts SET is_active = false WHERE id = ${mcpContactId}`.execute(tx);
+        await sql`UPDATE ops.contacts SET is_active = true WHERE id = ${mcpContactId}`.execute(tx);
+      },
+      { entityId: entityA1 },
+    );
+
+    await expect(
+      runInOrgTx(
+        mcpDb,
+        orgA,
+        async (tx) => {
+          await sql`DELETE FROM ops.contacts WHERE id = ${mcpContactId}`.execute(tx);
+        },
+        { entityId: entityA1 },
+      ),
+    ).rejects.toThrow(/permission denied/i);
+
     await expect(
       runInOrgTx(
         mcpDb,
@@ -506,8 +533,19 @@ describe("PostgreSQL 5-role security, fail-closed RLS, immutability, and account
         async (tx) => {
           await sql`
             INSERT INTO ops.contacts (id, org_id, entity_id, contact_type, legal_type, name)
-            VALUES (${newUuidV7()}, ${orgA}, ${entityA1}, 'vendor', 'corporate', 'No')
+            VALUES (${newUuidV7()}, ${orgA}, ${entityA2}, 'vendor', 'corporate', 'Cross Entity')
           `.execute(tx);
+        },
+        { entityId: entityA1 },
+      ),
+    ).rejects.toThrow(/row-level security/i);
+
+    await expect(
+      runInOrgTx(
+        mcpDb,
+        orgA,
+        async (tx) => {
+          await sql`SET LOCAL ROLE zeroerp_ledger_writer`.execute(tx);
         },
         { entityId: entityA1 },
       ),

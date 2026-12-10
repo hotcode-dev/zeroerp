@@ -16,6 +16,7 @@ const DraftListResponseSchema = z
   .object({
     routine: z.array(z.record(z.string(), z.unknown())),
     needsAttention: z.array(z.record(z.string(), z.unknown())),
+    rejected: z.array(z.record(z.string(), z.unknown())).optional(),
   })
   .openapi("DraftInboxResponse");
 
@@ -92,15 +93,20 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const limit = Math.min(Number(c.req.query("limit") ?? "100") || 100, 200);
+    const includeRejected = c.req.query("includeRejected") === "true";
     const inbox = await runtime!.drafts.listInbox(runtime!.db.db, {
       orgId: p.orgId,
       entityId,
       limit,
+      includeRejected,
     });
     return c.json(
       {
         routine: inbox.routine as unknown as Record<string, unknown>[],
         needsAttention: inbox.needsAttention as unknown as Record<string, unknown>[],
+        ...(includeRejected
+          ? { rejected: inbox.rejected as unknown as Record<string, unknown>[] }
+          : {}),
       },
       200,
     );
@@ -221,6 +227,23 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
         draftId: c.req.param("id"),
       });
       return c.json({ ok: true });
+    });
+
+    app.post("/:id/restore", requireHuman("member"), async (c) => {
+      const p = getPrincipal(c);
+      const entityId = getEntityId(c);
+      const restored = await runtime.drafts.restoreDraft(dbRef, {
+        orgId: p.orgId,
+        entityId,
+        draftId: c.req.param("id"),
+      });
+      if (!restored) {
+        return c.json(
+          { code: "DRAFT_NOT_RESTORABLE", message: "Only rejected drafts can be restored." },
+          404,
+        );
+      }
+      return c.json(restored);
     });
   }
 

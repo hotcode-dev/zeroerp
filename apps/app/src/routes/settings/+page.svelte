@@ -1,19 +1,23 @@
 <script lang="ts">
   import { ApiClientError, apiFetch } from "#lib/api/client.ts";
+  import SettingsSystemTabs from "$lib/components/SettingsSystemTabs.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
+  import * as Select from "$lib/components/ui/select";
   import { Separator } from "$lib/components/ui/separator";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import { Spinner } from "$lib/components/ui/spinner";
   import { Switch } from "$lib/components/ui/switch";
+  import * as Table from "$lib/components/ui/table";
   import * as Tabs from "$lib/components/ui/tabs";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import BlocksIcon from "@lucide/svelte/icons/blocks";
+  import Building2Icon from "@lucide/svelte/icons/building-2";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
   import CheckIcon from "@lucide/svelte/icons/check";
   import CopyIcon from "@lucide/svelte/icons/copy";
@@ -21,6 +25,7 @@
   import LockIcon from "@lucide/svelte/icons/lock";
   import MessageSquareIcon from "@lucide/svelte/icons/message-square";
   import ReceiptPercentIcon from "@lucide/svelte/icons/percent";
+  import ShieldIcon from "@lucide/svelte/icons/shield";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -33,14 +38,29 @@
     requires: Record<string, string>;
   }
 
+  interface TaxRegistrationRow {
+    id: string;
+    tax_regime: string;
+    effective_from: string;
+    effective_to: string | null;
+    registration_number: string | null;
+    branch_code: string;
+  }
+
   let modules = $state<OrgModuleRow[]>([]);
+  let taxRegs = $state<TaxRegistrationRow[]>([]);
   let loadingModules = $state(true);
   let moduleError = $state("");
   let togglingModuleId = $state("");
   let pairingToken = $state("");
   let issuingToken = $state(false);
   let copiedToken = $state(false);
+  let confirmToken = $state("");
+  let confirmChannel = $state<"telegram" | "line">("telegram");
+  let confirmExternalUserId = $state("");
+  let confirmingPairing = $state(false);
   let vatDate = $state(new Date().toISOString().slice(0, 10));
+  let vatRegime = $state<"vat_registered" | "non_vat">("vat_registered");
   let vatTaxId = $state("");
   let cutoverMsg = $state("");
   let cutoverIsError = $state(false);
@@ -48,8 +68,14 @@
 
   async function loadModules() {
     try {
-      const res = await apiFetch<{ items: OrgModuleRow[] }>("/api/v1/modules");
-      modules = res.items;
+      const [modRes, taxRes] = await Promise.all([
+        apiFetch<{ items: OrgModuleRow[] }>("/api/v1/modules"),
+        apiFetch<{ items: TaxRegistrationRow[] }>("/api/v1/entities/tax-registrations").catch(() => ({
+          items: [],
+        })),
+      ]);
+      modules = modRes.items ?? [];
+      taxRegs = taxRes.items ?? [];
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to load modules.");
     } finally {
@@ -61,23 +87,25 @@
     void loadModules();
   });
 
-  async function toggle(m: OrgModuleRow, enableWithDependencies = false, cascadeDisable = false) {
+  async function toggle(m: OrgModuleRow, nextEnabled: boolean) {
     moduleError = "";
     togglingModuleId = m.moduleId;
     try {
       await apiFetch(`/api/v1/modules/${m.moduleId}`, {
         method: "PATCH",
         body: JSON.stringify({
-          enabled: !m.enabled,
-          enableWithDependencies,
-          cascadeDisable,
+          enabled: nextEnabled,
+          enableWithDependencies: nextEnabled,
+          cascadeDisable: !nextEnabled,
         }),
       });
       await loadModules();
-      toast.success(`${m.moduleId} ${!m.enabled ? "enabled" : "disabled"}.`);
+      toast.success(`${m.moduleId} ${nextEnabled ? "enabled" : "disabled"}.`);
     } catch (err) {
+      m.enabled = !nextEnabled;
       if (err instanceof ApiClientError) {
-        moduleError = `${err.code}: ${err.message}`;
+        const prefix = `${err.code}: `;
+        moduleError = err.message.startsWith(prefix) ? err.message : `${prefix}${err.message}`;
       } else {
         moduleError = err instanceof Error ? err.message : "Failed to update module.";
       }
@@ -115,6 +143,29 @@
     }
   }
 
+  async function confirmChatPairing(e: SubmitEvent) {
+    e.preventDefault();
+    if (!confirmToken.trim() || !confirmExternalUserId.trim() || confirmingPairing) return;
+    confirmingPairing = true;
+    try {
+      await apiFetch("/api/v1/auth/chat-pairing/confirm", {
+        method: "POST",
+        body: JSON.stringify({
+          token: confirmToken.trim(),
+          channel: confirmChannel,
+          externalUserId: confirmExternalUserId.trim(),
+        }),
+      });
+      toast.success(`Paired ${confirmChannel} sender ${confirmExternalUserId.trim()}.`);
+      confirmToken = "";
+      confirmExternalUserId = "";
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Chat pairing confirmation failed.");
+    } finally {
+      confirmingPairing = false;
+    }
+  }
+
   async function registerVatCutover(e: SubmitEvent) {
     e.preventDefault();
     cutoverMsg = "";
@@ -124,17 +175,18 @@
       await apiFetch("/api/v1/entities/tax-registrations", {
         method: "POST",
         body: JSON.stringify({
-          taxRegime: "vat_registered",
+          taxRegime: vatRegime,
           effectiveFrom: vatDate,
           registrationNumber: vatTaxId || undefined,
           closePriorOpenEnded: true,
         }),
       });
-      cutoverMsg = `Registered VAT 7% effective ${vatDate} and activated VAT accounts.`;
-      toast.success("Activated VAT 7% cutover.");
+      cutoverMsg = `Registered ${vatRegime.replaceAll("_", " ")} effective ${vatDate}.`;
+      toast.success("Saved effective-dated tax registration.");
+      await loadModules();
     } catch (err) {
       cutoverIsError = true;
-      cutoverMsg = err instanceof Error ? err.message : "VAT registration failed";
+      cutoverMsg = err instanceof Error ? err.message : "Tax registration failed";
     } finally {
       submittingVat = false;
     }
@@ -158,13 +210,21 @@
           <BlocksIcon data-icon="inline-start" class="hidden sm:inline" />
           Modules
         </Tabs.Trigger>
+        <Tabs.Trigger value="entities" class="px-2 text-xs sm:px-3 sm:text-sm">
+          <Building2Icon data-icon="inline-start" class="hidden sm:inline" />
+          Entities
+        </Tabs.Trigger>
+        <Tabs.Trigger value="apikeys" class="px-2 text-xs sm:px-3 sm:text-sm">
+          <ShieldIcon data-icon="inline-start" class="hidden sm:inline" />
+          API Keys
+        </Tabs.Trigger>
         <Tabs.Trigger value="pairing" class="px-2 text-xs sm:px-3 sm:text-sm">
           <MessageSquareIcon data-icon="inline-start" class="hidden sm:inline" />
           Chat Pairing
         </Tabs.Trigger>
         <Tabs.Trigger value="tax" class="px-2 text-xs sm:px-3 sm:text-sm">
           <ReceiptPercentIcon data-icon="inline-start" class="hidden sm:inline" />
-          VAT Cutover
+          Tax Regimes
         </Tabs.Trigger>
       </Tabs.List>
     </div>
@@ -225,9 +285,9 @@
                       </Badge>
                     {:else}
                       <Switch
-                        checked={m.enabled}
+                        bind:checked={m.enabled}
                         disabled={togglingModuleId === m.moduleId}
-                        onCheckedChange={() => toggle(m, !m.enabled, m.enabled)}
+                        onCheckedChange={(nextEnabled) => toggle(m, nextEnabled)}
                         aria-label={`Toggle ${m.moduleId}`}
                       />
                     {/if}
@@ -239,6 +299,8 @@
         </Card.Content>
       </Card.Root>
     </Tabs.Content>
+
+    <SettingsSystemTabs />
 
     <!-- Chat Pairing Tab -->
     <Tabs.Content value="pairing">
@@ -278,6 +340,62 @@
               </Button>
             </div>
           {/if}
+
+          <Separator />
+
+          <form class="flex flex-col gap-3" onsubmit={confirmChatPairing}>
+            <h3 class="text-sm font-medium">Manual Pairing Confirmation</h3>
+            <div class="grid gap-3 sm:grid-cols-3">
+              <Field.Field>
+                <Field.FieldLabel for="pair-channel">Channel</Field.FieldLabel>
+                <Select.Root
+                  type="single"
+                  value={confirmChannel}
+                  onValueChange={(v) => {
+                    if (v === "telegram" || v === "line") confirmChannel = v;
+                  }}
+                >
+                  <Select.Trigger id="pair-channel" class="w-full capitalize">
+                    {confirmChannel}
+                  </Select.Trigger>
+                  <Select.Content>
+                    <Select.Item value="telegram" label="Telegram">Telegram</Select.Item>
+                    <Select.Item value="line" label="LINE">LINE</Select.Item>
+                  </Select.Content>
+                </Select.Root>
+              </Field.Field>
+              <Field.Field>
+                <Field.FieldLabel for="pair-ext-user">External User ID</Field.FieldLabel>
+                <Input
+                  id="pair-ext-user"
+                  class="font-numeric"
+                  bind:value={confirmExternalUserId}
+                  placeholder="Telegram/LINE user ID"
+                  required
+                />
+              </Field.Field>
+              <Field.Field>
+                <Field.FieldLabel for="pair-token">Pairing Token</Field.FieldLabel>
+                <Input
+                  id="pair-token"
+                  class="font-numeric"
+                  bind:value={confirmToken}
+                  placeholder="Paste token"
+                  required
+                />
+              </Field.Field>
+            </div>
+            <div>
+              <Button
+                type="submit"
+                variant="outline"
+                size="sm"
+                disabled={confirmingPairing || !confirmToken.trim() || !confirmExternalUserId.trim()}
+              >
+                {confirmingPairing ? "Confirming…" : "Confirm Pairing"}
+              </Button>
+            </div>
+          </form>
         </Card.Content>
       </Card.Root>
     </Tabs.Content>
@@ -296,7 +414,28 @@
 
         <Card.Content class="flex flex-col gap-4">
           <form class="flex flex-col gap-4" onsubmit={registerVatCutover}>
-            <Field.FieldGroup class="grid gap-4 sm:grid-cols-2">
+            <Field.FieldGroup class="grid gap-4 sm:grid-cols-3">
+              <Field.Field>
+                <Field.FieldLabel for="vat-regime">Tax Regime</Field.FieldLabel>
+                <Select.Root
+                  type="single"
+                  value={vatRegime}
+                  onValueChange={(v) => {
+                    if (v === "vat_registered" || v === "non_vat") vatRegime = v;
+                  }}
+                >
+                  <Select.Trigger id="vat-regime" class="w-full">
+                    {vatRegime === "vat_registered" ? "VAT 7% Registered" : "Non-VAT"}
+                  </Select.Trigger>
+                  <Select.Content>
+                    <Select.Item value="vat_registered" label="VAT 7% Registered">
+                      VAT 7% Registered
+                    </Select.Item>
+                    <Select.Item value="non_vat" label="Non-VAT">Non-VAT</Select.Item>
+                  </Select.Content>
+                </Select.Root>
+              </Field.Field>
+
               <Field.Field>
                 <Field.FieldLabel for="vat-effective-date">Effective Date</Field.FieldLabel>
                 <Input
@@ -323,9 +462,6 @@
                   placeholder="0105560000018"
                   maxlength={13}
                 />
-                <Field.FieldDescription>
-                  Optional for local testing; required for statutory ภ.พ. 30 filings.
-                </Field.FieldDescription>
               </Field.Field>
             </Field.FieldGroup>
 
@@ -333,13 +469,50 @@
               <Button type="submit" disabled={submittingVat}>
                 {#if submittingVat}
                   <Spinner data-icon="inline-start" />
-                  Activating…
+                  Saving…
                 {:else}
-                  Activate VAT 7%
+                  Save Tax Registration
                 {/if}
               </Button>
             </div>
           </form>
+
+          {#if taxRegs.length > 0}
+            <Separator />
+            <div class="flex flex-col gap-2">
+              <h3 class="text-sm font-medium">Registration History</h3>
+              <div class="overflow-x-auto rounded-lg border">
+                <Table.Root>
+                  <Table.Header>
+                    <Table.Row class="bg-muted/40 hover:bg-muted/40">
+                      <Table.Head>Regime</Table.Head>
+                      <Table.Head>Effective From</Table.Head>
+                      <Table.Head>Effective To</Table.Head>
+                      <Table.Head>Tax ID</Table.Head>
+                      <Table.Head>Branch</Table.Head>
+                    </Table.Row>
+                  </Table.Header>
+                  <Table.Body>
+                    {#each taxRegs as reg (reg.id)}
+                      <Table.Row>
+                        <Table.Cell class="text-xs font-medium capitalize">
+                          {reg.tax_regime.replaceAll("_", " ")}
+                        </Table.Cell>
+                        <Table.Cell class="font-numeric text-xs">{reg.effective_from}</Table.Cell>
+                        <Table.Cell class="font-numeric text-muted-foreground text-xs">
+                          {reg.effective_to ?? "Open-ended"}
+                        </Table.Cell>
+                        <Table.Cell class="font-numeric text-xs">
+                          {reg.registration_number ?? "—"}
+                        </Table.Cell>
+                        <Table.Cell class="font-numeric text-xs">{reg.branch_code}</Table.Cell>
+                      </Table.Row>
+                    {/each}
+                  </Table.Body>
+                </Table.Root>
+              </div>
+            </div>
+          {/if}
 
           {#if cutoverMsg}
             <Alert.Root variant={cutoverIsError ? "destructive" : "success"}>

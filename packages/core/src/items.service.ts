@@ -42,13 +42,11 @@ export class ItemService {
     return { id };
   }
 
-  async listItems(tx: DbTx, entityId: string) {
-    return tx
-      .selectFrom("ops.items")
-      .selectAll()
-      .where("entity_id", "=", entityId)
-      .where("is_active", "=", true)
-      .orderBy("name", "asc")
-      .execute();
+  async listItems(tx: DbTx, entityId: string, opts?: { includeArchived?: boolean }) {
+    let query = tx.selectFrom("ops.items").selectAll().where("entity_id", "=", entityId);
+    if (!opts?.includeArchived) {
+      query = query.where("is_active", "=", true);
+    }
+    return query.orderBy("name", "asc").execute();
   }
 }

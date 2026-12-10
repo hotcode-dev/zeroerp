@@ -3,10 +3,14 @@ export const en = {
   tagline: "PostgreSQL-enforced double-entry ledger",
   nav: {
     workspace: "Workspace",
+    directory: "Directory",
     compliance: "Accounting & Tax",
     system: "System",
     inbox: "Approval Inbox",
     documents: "Documents",
+    settlements: "Settlements",
+    contacts: "Contacts",
+    items: "Items",
     ledger: "Ledger",
     reports: "Reports",
     settings: "Settings",
@@ -55,7 +59,7 @@ export const en = {
   },
   settings: {
     title: "Workspace Settings",
-    subtitle: "Manage ZeroERP modules, chat capture pairing, and effective-dated VAT cutovers.",
+    subtitle: "Manage modules, legal entities, MCP API keys, chat pairing, and tax regimes.",
     modulesTitle: "Module Manager",
     builtinLocked: "Built-in (Locked)",
     enableWithDeps: "Enable with Dependencies",

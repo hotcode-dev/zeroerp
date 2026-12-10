@@ -88,6 +88,34 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
     return c.json({ id: entityId, ...body }, 201);
   });
 
+  app.patch("/:id", requireHuman("admin"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = c.req.param("id");
+    const body = z
+      .object({
+        legalName: z.string().min(1).optional(),
+        legalNameLocal: z.string().nullable().optional(),
+        taxId: z.string().nullable().optional(),
+        branchCode: z.string().min(1).optional(),
+        isActive: z.boolean().optional(),
+      })
+      .parse(await c.req.json());
+
+    const patch: Record<string, unknown> = {};
+    if (body.legalName !== undefined) patch.legal_name = body.legalName;
+    if (body.legalNameLocal !== undefined) patch.legal_name_local = body.legalNameLocal;
+    if (body.taxId !== undefined) patch.tax_id = body.taxId;
+    if (body.branchCode !== undefined) patch.branch_code = body.branchCode;
+    if (body.isActive !== undefined) patch.is_active = body.isActive;
+
+    if (Object.keys(patch).length > 0) {
+      await runInOrgTx(db, p.orgId, (tx) =>
+        tx.updateTable("sys.entities").set(patch).where("id", "=", entityId).execute(),
+      );
+    }
+    return c.json({ id: entityId, ok: true });
+  });
+
   // Milestone 1B.1: Pre-Incorporation -> Thai Co., Ltd. cutover
   app.post("/cutover/incorporation", requireHuman("admin"), requireEntity(db), async (c) => {
     const p = getPrincipal(c);

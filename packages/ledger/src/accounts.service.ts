@@ -124,4 +124,13 @@ export class AccountService {
       .where("id", "=", accountId)
       .execute();
   }
+
+  async restoreAccount(tx: DbTx, entityId: string, accountId: string): Promise<void> {
+    await tx
+      .updateTable("ledger.accounts")
+      .set({ is_active: true, archived_at: null })
+      .where("entity_id", "=", entityId)
+      .where("id", "=", accountId)
+      .execute();
+  }
 }

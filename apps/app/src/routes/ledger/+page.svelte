@@ -1,17 +1,31 @@
 <script lang="ts">
-  import { apiFetch } from "#lib/api/client.ts";
+  import { StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import LedgerAdminDialogs, {
+    type LedgerAdminDialogMode,
+  } from "$lib/components/LedgerAdminDialogs.svelte";
+  import ManualJournalDialog, {
+    type ManualJournalPayload,
+  } from "$lib/components/ManualJournalDialog.svelte";
   import { Badge, type BadgeVariant } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Empty from "$lib/components/ui/empty";
   import { Input } from "$lib/components/ui/input";
   import { Skeleton } from "$lib/components/ui/skeleton";
+  import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "$lib/utils.js";
+  import ArchiveIcon from "@lucide/svelte/icons/archive";
   import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import CalendarRangeIcon from "@lucide/svelte/icons/calendar-range";
+  import CoinsIcon from "@lucide/svelte/icons/coins";
+  import FileSpreadsheetIcon from "@lucide/svelte/icons/file-spreadsheet";
   import LockIcon from "@lucide/svelte/icons/lock";
   import LockOpenIcon from "@lucide/svelte/icons/lock-open";
+  import PlusIcon from "@lucide/svelte/icons/plus";
+  import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import SearchIcon from "@lucide/svelte/icons/search";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
@@ -33,15 +47,53 @@
     status: string;
   }
 
+  interface JournalLineRow {
+    id: string;
+    account_id: string;
+    tx_currency: string;
+    base_debit: string;
+    base_credit: string;
+  }
+
+  interface JournalEntryRow {
+    id: string;
+    entry_date: string;
+    entry_type: string;
+    source_type: string;
+    posted_at: string;
+    lines: JournalLineRow[];
+  }
+
+  interface FxRateRow {
+    id: string;
+    base_currency: string;
+    quote_currency: string;
+    rate_date: string;
+    rate_type: string;
+    rate: string;
+    source: string;
+  }
+
   let accounts = $state<AccountRow[]>([]);
   let periods = $state<PeriodRow[]>([]);
+  let entries = $state<JournalEntryRow[]>([]);
+  let fxRates = $state<FxRateRow[]>([]);
   let loading = $state(true);
   let search = $state("");
   let accountTypeFilter = $state("all");
+  let showArchivedAccounts = $state(false);
+  let journalDialogOpen = $state(false);
+  let postingJournal = $state(false);
+  let journalError = $state("");
+  let adminDialogMode = $state<LedgerAdminDialogMode>(null);
+  let busyId = $state("");
+
+  const accountById = $derived(new Map(accounts.map((a) => [a.id, a])));
 
   const filteredAccounts = $derived.by(() => {
     const q = search.trim().toLowerCase();
     return accounts.filter((a) => {
+      if (!showArchivedAccounts && !a.is_active) return false;
       if (accountTypeFilter !== "all" && a.account_type !== accountTypeFilter) return false;
       if (!q) return true;
       return (
@@ -58,19 +110,99 @@
     return "secondary";
   }
 
-  onMount(async () => {
+  function entryTotalDebit(entry: JournalEntryRow): string {
+    let sum = 0n;
+    for (const l of entry.lines) {
+      sum += parseDecimalUnits(String(l.base_debit ?? "0")) ?? 0n;
+    }
+    return formatMoneyDisplay(formatDecimalUnits(sum));
+  }
+
+  function entryAccountSummary(entry: JournalEntryRow): string {
+    const codes = entry.lines
+      .map((l) => accountById.get(l.account_id)?.code)
+      .filter((c): c is string => Boolean(c));
+    return codes.length > 0 ? codes.join(" / ") : `${entry.lines.length} lines`;
+  }
+
+  async function loadLedger() {
     try {
-      const [aRes, pRes] = await Promise.all([
+      const [aRes, pRes, eRes, fxRes] = await Promise.all([
         apiFetch<{ items: AccountRow[] }>("/api/v1/ledger/accounts"),
         apiFetch<{ items: PeriodRow[] }>("/api/v1/ledger/periods"),
+        apiFetch<{ items: JournalEntryRow[] }>("/api/v1/ledger/entries?limit=25"),
+        apiFetch<{ items: FxRateRow[] }>("/api/v1/ledger/fx-rates"),
       ]);
       accounts = aRes.items;
       periods = pRes.items;
+      entries = eRes.items;
+      fxRates = fxRes.items;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to load ledger metadata.");
     } finally {
       loading = false;
     }
+  }
+
+  async function toggleArchiveAccount(acct: AccountRow) {
+    busyId = acct.id;
+    const archiving = acct.is_active;
+    try {
+      await apiFetch(`/api/v1/ledger/accounts/${acct.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ archive: archiving }),
+      });
+      toast.success(
+        archiving ? `Archived account ${acct.code}.` : `Restored account ${acct.code}.`,
+      );
+      await loadLedger();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update account.");
+    } finally {
+      busyId = "";
+    }
+  }
+
+  async function transitionPeriodStatus(period: PeriodRow, nextStatus: "soft_closed" | "locked") {
+    busyId = period.id;
+    try {
+      await apiFetch(`/api/v1/ledger/periods/${period.id}/status`, {
+        method: "POST",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      toast.success(`Period ${period.name} set to ${nextStatus.replaceAll("_", " ")}.`);
+      await loadLedger();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Period transition failed.");
+    } finally {
+      busyId = "";
+    }
+  }
+
+  async function submitManualJournal(payload: ManualJournalPayload) {
+    journalError = "";
+    postingJournal = true;
+    try {
+      await apiFetch("/api/v1/ledger/manual-journals", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      toast.success("Manual journal entry posted.");
+      journalDialogOpen = false;
+      await loadLedger();
+    } catch (err) {
+      if (err instanceof StructuredLedgerApiError) {
+        journalError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
+      } else {
+        journalError = err instanceof Error ? err.message : "Failed to post journal entry.";
+      }
+    } finally {
+      postingJournal = false;
+    }
+  }
+
+  onMount(() => {
+    void loadLedger();
   });
 </script>
 
@@ -79,22 +211,114 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-  <div class="flex flex-col gap-1">
-    <h1 class="text-2xl font-semibold tracking-tight">{workspace.t.ledger.title}</h1>
-    <p class="text-muted-foreground text-sm">{workspace.t.ledger.subtitle}</p>
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-2xl font-semibold tracking-tight">{workspace.t.ledger.title}</h1>
+      <p class="text-muted-foreground text-sm">{workspace.t.ledger.subtitle}</p>
+    </div>
+
+    <Button
+      size="sm"
+      disabled={loading || accounts.length === 0}
+      onclick={() => {
+        journalError = "";
+        journalDialogOpen = true;
+      }}
+    >
+      <PlusIcon data-icon="inline-start" />
+      New Manual Journal
+    </Button>
   </div>
 
-  <!-- Fiscal Periods -->
+  <!-- Recent Journal Entries -->
   <Card.Root>
     <Card.Header>
       <div class="flex items-center gap-2">
-        <CalendarRangeIcon class="text-muted-foreground size-4" />
-        <Card.Title class="text-base">Fiscal Periods</Card.Title>
-        <Badge variant="secondary" class="font-numeric">{periods.length}</Badge>
+        <FileSpreadsheetIcon class="text-muted-foreground size-4" />
+        <Card.Title class="text-base">Recent Journal Entries</Card.Title>
+        <Badge variant="secondary" class="font-numeric">{entries.length}</Badge>
       </div>
       <Card.Description>
-        PostgreSQL exclusion constraints enforce non-overlapping date ranges and period lock gates.
+        Immutable double-entry postings recorded in the general ledger.
       </Card.Description>
+    </Card.Header>
+
+    <Card.Content>
+      {#if loading}
+        <div class="flex flex-col gap-2.5">
+          <Skeleton class="h-9 w-full" />
+          <Skeleton class="h-9 w-full" />
+        </div>
+      {:else if entries.length === 0}
+        <Empty.Root class="border border-dashed py-8">
+          <Empty.Header>
+            <Empty.Media variant="icon">
+              <FileSpreadsheetIcon />
+            </Empty.Media>
+            <Empty.Title>No journal entries yet</Empty.Title>
+            <Empty.Description>
+              Post a manual journal entry or approve a document draft in the Inbox.
+            </Empty.Description>
+          </Empty.Header>
+        </Empty.Root>
+      {:else}
+        <div class="overflow-x-auto rounded-lg border">
+          <Table.Root>
+            <Table.Header>
+              <Table.Row class="bg-muted/40 hover:bg-muted/40">
+                <Table.Head class="w-32">Entry Date</Table.Head>
+                <Table.Head>Type</Table.Head>
+                <Table.Head>Source</Table.Head>
+                <Table.Head>Accounts</Table.Head>
+                <Table.Head class="text-right">
+                  Total ({workspace.activeEntity?.functionalCurrency ?? "THB"})
+                </Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {#each entries as entry (entry.id)}
+                <Table.Row>
+                  <Table.Cell class="font-numeric text-xs font-medium">
+                    {entry.entry_date}
+                  </Table.Cell>
+                  <Table.Cell>
+                    <Badge variant="outline" class="capitalize">
+                      {entry.entry_type.replaceAll("_", " ")}
+                    </Badge>
+                  </Table.Cell>
+                  <Table.Cell class="text-muted-foreground text-xs">{entry.source_type}</Table.Cell>
+                  <Table.Cell class="font-numeric text-xs">
+                    {entryAccountSummary(entry)}
+                  </Table.Cell>
+                  <Table.Cell class="font-numeric text-right font-medium">
+                    {entryTotalDebit(entry)}
+                  </Table.Cell>
+                </Table.Row>
+              {/each}
+            </Table.Body>
+          </Table.Root>
+        </div>
+      {/if}
+    </Card.Content>
+  </Card.Root>
+
+  <!-- Fiscal Periods -->
+  <Card.Root>
+    <Card.Header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center gap-2">
+          <CalendarRangeIcon class="text-muted-foreground size-4" />
+          <Card.Title class="text-base">Fiscal Periods</Card.Title>
+          <Badge variant="secondary" class="font-numeric">{periods.length}</Badge>
+        </div>
+        <Card.Description>
+          PostgreSQL exclusion constraints enforce non-overlapping date ranges and period lock gates.
+        </Card.Description>
+      </div>
+      <Button variant="outline" size="xs" onclick={() => (adminDialogMode = "period")}>
+        <PlusIcon data-icon="inline-start" />
+        New Period
+      </Button>
     </Card.Header>
 
     <Card.Content>
@@ -119,7 +343,7 @@
       {:else}
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {#each periods as p (p.id)}
-            <div class="bg-background flex flex-col gap-2 rounded-lg border p-3.5">
+            <div class="zero-surface-interactive bg-background flex flex-col gap-2 rounded-lg border p-3.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-medium text-sm">{p.name}</span>
                 <Badge variant={periodVariant(p.status)} class="capitalize">
@@ -134,6 +358,29 @@
               <div class="font-numeric text-muted-foreground text-xs">
                 {p.start_date} – {p.end_date}
               </div>
+              {#if p.status !== "locked"}
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  {#if p.status === "open"}
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={busyId === p.id}
+                      onclick={() => transitionPeriodStatus(p, "soft_closed")}
+                    >
+                      Soft Close
+                    </Button>
+                  {/if}
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    disabled={busyId === p.id}
+                    onclick={() => transitionPeriodStatus(p, "locked")}
+                  >
+                    <LockIcon data-icon="inline-start" />
+                    Lock
+                  </Button>
+                </div>
+              {/if}
             </div>
           {/each}
         </div>
@@ -141,17 +388,96 @@
     </Card.Content>
   </Card.Root>
 
+  <!-- FX Exchange Rates -->
+  <Card.Root>
+    <Card.Header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center gap-2">
+          <CoinsIcon class="text-muted-foreground size-4" />
+          <Card.Title class="text-base">FX Exchange Rates</Card.Title>
+          <Badge variant="secondary" class="font-numeric">{fxRates.length}</Badge>
+        </div>
+        <Card.Description>
+          Central bank and execution rates for multi-currency invoices, settlements, and
+          revaluations.
+        </Card.Description>
+      </div>
+      <Button variant="outline" size="xs" onclick={() => (adminDialogMode = "fx")}>
+        <PlusIcon data-icon="inline-start" />
+        Add FX Rate
+      </Button>
+    </Card.Header>
+
+    <Card.Content>
+      {#if fxRates.length === 0}
+        <Empty.Root class="border border-dashed py-6">
+          <Empty.Header>
+            <Empty.Media variant="icon">
+              <CoinsIcon />
+            </Empty.Media>
+            <Empty.Title>No FX rates recorded</Empty.Title>
+            <Empty.Description>
+              Add exchange rates for foreign-currency documents and settlements.
+            </Empty.Description>
+          </Empty.Header>
+        </Empty.Root>
+      {:else}
+        <div class="overflow-x-auto rounded-lg border">
+          <Table.Root>
+            <Table.Header>
+              <Table.Row class="bg-muted/40 hover:bg-muted/40">
+                <Table.Head>Pair</Table.Head>
+                <Table.Head>Date</Table.Head>
+                <Table.Head>Type</Table.Head>
+                <Table.Head>Source</Table.Head>
+                <Table.Head class="text-right">Rate</Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {#each fxRates as fx (fx.id)}
+                <Table.Row>
+                  <Table.Cell class="font-numeric font-medium">
+                    {fx.base_currency}/{fx.quote_currency}
+                  </Table.Cell>
+                  <Table.Cell class="font-numeric text-xs">{fx.rate_date}</Table.Cell>
+                  <Table.Cell class="text-muted-foreground text-xs capitalize">
+                    {fx.rate_type.replaceAll("_", " ")}
+                  </Table.Cell>
+                  <Table.Cell class="text-muted-foreground text-xs">{fx.source}</Table.Cell>
+                  <Table.Cell class="font-numeric text-right font-medium">{fx.rate}</Table.Cell>
+                </Table.Row>
+              {/each}
+            </Table.Body>
+          </Table.Root>
+        </div>
+      {/if}
+    </Card.Content>
+  </Card.Root>
+
   <!-- Chart of Accounts -->
   <Card.Root>
-    <Card.Header>
-      <div class="flex items-center gap-2">
-        <BookOpenIcon class="text-muted-foreground size-4" />
-        <Card.Title class="text-base">Chart of Accounts</Card.Title>
-        <Badge variant="secondary" class="font-numeric">{filteredAccounts.length}</Badge>
+    <Card.Header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center gap-2">
+          <BookOpenIcon class="text-muted-foreground size-4" />
+          <Card.Title class="text-base">Chart of Accounts</Card.Title>
+          <Badge variant="secondary" class="font-numeric">{filteredAccounts.length}</Badge>
+        </div>
+        <Card.Description>
+          General ledger accounts with bilingual English and Thai descriptions. Soft-archived
+          accounts can always be restored.
+        </Card.Description>
       </div>
-      <Card.Description>
-        Active general ledger accounts with bilingual English and Thai statutory descriptions.
-      </Card.Description>
+      <div class="flex shrink-0 items-center gap-3">
+        <label class="flex min-h-11 items-center gap-2 text-xs font-medium sm:min-h-0">
+          <Switch bind:checked={showArchivedAccounts} aria-label="Show archived accounts" />
+          <span class="whitespace-nowrap">Show archived</span>
+        </label>
+        <Button variant="outline" size="xs" class="shrink-0" onclick={() => (adminDialogMode = "account")}>
+          <PlusIcon data-icon="inline-start" />
+          New Account
+        </Button>
+      </div>
     </Card.Header>
 
     <Card.Content class="flex flex-col gap-4">
@@ -212,22 +538,39 @@
                 <Table.Head>Name (EN)</Table.Head>
                 <Table.Head>Name (TH)</Table.Head>
                 <Table.Head>Type</Table.Head>
-                <Table.Head class="text-right">Status</Table.Head>
+                <Table.Head>Status</Table.Head>
+                <Table.Head class="text-right">Actions</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
               {#each filteredAccounts as a (a.id)}
-                <Table.Row>
+                <Table.Row class={a.is_active ? "" : "opacity-65"}>
                   <Table.Cell class="font-numeric font-medium">{a.code}</Table.Cell>
                   <Table.Cell class="font-medium">{a.name_en}</Table.Cell>
                   <Table.Cell class="text-muted-foreground">{a.name_local ?? "—"}</Table.Cell>
                   <Table.Cell>
                     <Badge variant="outline" class="capitalize">{a.account_type}</Badge>
                   </Table.Cell>
-                  <Table.Cell class="text-right">
+                  <Table.Cell>
                     <Badge variant={a.is_active ? "success" : "secondary"}>
-                      {a.is_active ? "Active" : "Inactive"}
+                      {a.is_active ? "Active" : "Archived"}
                     </Badge>
+                  </Table.Cell>
+                  <Table.Cell class="text-right">
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={busyId === a.id}
+                      onclick={() => toggleArchiveAccount(a)}
+                    >
+                      {#if a.is_active}
+                        <ArchiveIcon data-icon="inline-start" />
+                        Archive
+                      {:else}
+                        <RotateCcwIcon data-icon="inline-start" />
+                        Restore
+                      {/if}
+                    </Button>
                   </Table.Cell>
                 </Table.Row>
               {/each}
@@ -237,4 +580,21 @@
       {/if}
     </Card.Content>
   </Card.Root>
+
+  <ManualJournalDialog
+    open={journalDialogOpen}
+    {accounts}
+    defaultCurrency={workspace.activeEntity?.functionalCurrency ?? "THB"}
+    submitting={postingJournal}
+    error={journalError}
+    onClose={() => (journalDialogOpen = false)}
+    onSubmit={submitManualJournal}
+  />
+
+  <LedgerAdminDialogs
+    mode={adminDialogMode}
+    defaultCurrency={workspace.activeEntity?.functionalCurrency ?? "THB"}
+    onClose={() => (adminDialogMode = null)}
+    onSuccess={loadLedger}
+  />
 </div>

@@ -276,6 +276,15 @@ export function createAuthRoutes(deps: {
       return c.json({ ok: true });
     });
 
+    app.post("/api-keys/:id/restore", authMw, requireHuman("admin"), async (c) => {
+      const p = getPrincipal(c);
+      const keyId = c.req.param("id");
+      await runInOrgTx(db, p.orgId, (tx) =>
+        tx.updateTable("sys.api_keys").set({ revoked_at: null }).where("id", "=", keyId).execute(),
+      );
+      return c.json({ ok: true });
+    });
+
     // 5-minute HMAC Chat Pairing
     app.post(
       "/chat-pairing/token",

@@ -324,25 +324,51 @@ export class DraftService {
     });
   }
 
+  async restoreDraft(
+    db: ZeroErpKysely,
+    input: { orgId: UUIDv7; entityId: UUIDv7; draftId: UUIDv7 },
+  ): Promise<DraftEnvelope | null> {
+    return runInOrgTx(db, input.orgId, async (tx) => {
+      const row = await tx
+        .updateTable("sys.drafts")
+        .set({ status: "pending", updated_at: new Date() })
+        .where("entity_id", "=", input.entityId)
+        .where("id", "=", input.draftId)
+        .where("status", "=", "rejected")
+        .returningAll()
+        .executeTakeFirst();
+      return row ? this.toEnvelope(row) : null;
+    });
+  }
+
   async listInbox(
     db: ZeroErpKysely,
-    input: { orgId: UUIDv7; entityId: UUIDv7; limit?: number },
-  ): Promise<{ routine: DraftEnvelope[]; needsAttention: DraftEnvelope[] }> {
+    input: { orgId: UUIDv7; entityId: UUIDv7; limit?: number; includeRejected?: boolean },
+  ): Promise<{
+    routine: DraftEnvelope[];
+    needsAttention: DraftEnvelope[];
+    rejected: DraftEnvelope[];
+  }> {
+    const statuses: Array<"pending" | "rejected"> = input.includeRejected
+      ? ["pending", "rejected"]
+      : ["pending"];
     const rows = await runInOrgTx(db, input.orgId, (tx) =>
       tx
         .selectFrom("sys.drafts")
         .selectAll()
         .where("entity_id", "=", input.entityId)
-        .where("status", "=", "pending")
+        .where("status", "in", statuses)
         .orderBy("created_at", "desc")
         .limit(Math.min(input.limit ?? 100, 200))
         .execute(),
     );
 
     const envelopes = rows.map((r) => this.toEnvelope(r));
+    const pending = envelopes.filter((d) => d.status === "pending");
     return {
-      routine: envelopes.filter((d) => d.riskTier === "routine"),
-      needsAttention: envelopes.filter((d) => d.riskTier === "needs_attention"),
+      routine: pending.filter((d) => d.riskTier === "routine"),
+      needsAttention: pending.filter((d) => d.riskTier === "needs_attention"),
+      rejected: envelopes.filter((d) => d.status === "rejected"),
     };
   }
 

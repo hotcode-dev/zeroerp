@@ -54,8 +54,12 @@ export function createModuleRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(result);
     } catch (err) {
       if (err instanceof ModuleRegistryError) {
+        const prefix = `${err.code}: `;
+        const message = err.message.startsWith(prefix)
+          ? err.message.slice(prefix.length)
+          : err.message;
         return c.json(
-          { code: err.code, message: err.message, details: err.details },
+          { code: err.code, message, details: err.details },
           statusForModuleError(err.code),
         );
       }

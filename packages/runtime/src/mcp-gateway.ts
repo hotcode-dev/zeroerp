@@ -1,13 +1,18 @@
 import {
+  type CounterpartyLegalType,
+  type CurrencyCode,
+  type DecimalString,
   type DraftEnvelope,
   type FiscalDate,
+  type FxRateType,
   type ModuleSlug,
   newUuidV7,
   type UUIDv7,
 } from "@zeroerp/contracts";
 import type { McpGatewayPort, TrialBalanceRow } from "@zeroerp/contracts/server";
+import { ContactService, ItemService } from "@zeroerp/core";
 import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
-import { LedgerQueryService } from "@zeroerp/ledger";
+import { AccountService, LedgerQueryService } from "@zeroerp/ledger";
 import {
   computeDraftContentSha256,
   computeFieldDiffs,
@@ -30,6 +35,10 @@ export function maskTaxId(taxId: string | null): string | null {
  * RLS enforced on every transaction. Never uses `zeroerp_app` or `zeroerp_ledger_writer`.
  */
 export class DbMcpGateway implements McpGatewayPort {
+  private readonly contacts = new ContactService();
+  private readonly items = new ItemService();
+  private readonly accounts = new AccountService();
+
   constructor(
     private readonly mcpDb: ZeroErpKysely,
     private readonly drafts: DraftService,
@@ -37,6 +46,33 @@ export class DbMcpGateway implements McpGatewayPort {
     public readonly entityId: UUIDv7,
     private readonly apiKeyId: string,
   ) {}
+
+  async getEntity(): Promise<Record<string, unknown> | null> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        const row = await tx
+          .selectFrom("sys.entities")
+          .select([
+            "id",
+            "legal_name",
+            "legal_name_local",
+            "legal_type",
+            "timezone",
+            "functional_currency",
+            "functional_currency_scale",
+            "active_pack_id",
+            "branch_code",
+            "is_active",
+          ])
+          .where("id", "=", this.entityId)
+          .executeTakeFirst();
+        return row ? { ...row } : null;
+      },
+      { entityId: this.entityId },
+    );
+  }
 
   async getTrialBalance(fromDate: FiscalDate, toDate: FiscalDate): Promise<TrialBalanceRow[]> {
     return runInOrgTx(
@@ -52,6 +88,213 @@ export class DbMcpGateway implements McpGatewayPort {
       },
       { entityId: this.entityId },
     );
+  }
+
+  async getPnl(fromDate: FiscalDate, toDate: FiscalDate): Promise<Record<string, unknown>> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        const res = await new LedgerQueryService(tx).getProfitAndLoss(
+          this.entityId,
+          fromDate,
+          toDate,
+        );
+        return res as unknown as Record<string, unknown>;
+      },
+      { entityId: this.entityId },
+    );
+  }
+
+  async getBalanceSheet(asOfDate: FiscalDate): Promise<Record<string, unknown>> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        const res = await new LedgerQueryService(tx).getBalanceSheet(this.entityId, asOfDate);
+        return res as unknown as Record<string, unknown>;
+      },
+      { entityId: this.entityId },
+    );
+  }
+
+  async listAccounts(input: { includeArchived?: boolean }): Promise<Record<string, unknown>[]> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        let q = tx
+          .selectFrom("ledger.accounts")
+          .select([
+            "id",
+            "code",
+            "name_en",
+            "name_local",
+            "account_type",
+            "normal_balance",
+            "is_control_account",
+            "is_active",
+            "archived_at",
+          ])
+          .where("entity_id", "=", this.entityId);
+        if (!input.includeArchived) {
+          q = q.where("is_active", "=", true);
+        }
+        return q.orderBy("code", "asc").execute();
+      },
+      { entityId: this.entityId },
+    );
+  }
+
+  async createAccount(input: {
+    code: string;
+    nameEn: string;
+    nameLocal?: string;
+    accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
+    normalBalance: "debit" | "credit";
+    isControlAccount?: boolean;
+  }): Promise<{ id: UUIDv7 }> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      (tx) =>
+        this.accounts.createAccount(tx, {
+          orgId: this.orgId,
+          entityId: this.entityId,
+          ...input,
+        }),
+      { entityId: this.entityId },
+    );
+  }
+
+  async setAccountArchived(accountId: UUIDv7, archived: boolean): Promise<{ ok: true }> {
+    await runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        if (archived) {
+          await this.accounts.softArchiveAccount(tx, this.entityId, accountId);
+        } else {
+          await this.accounts.restoreAccount(tx, this.entityId, accountId);
+        }
+      },
+      { entityId: this.entityId },
+    );
+    return { ok: true };
+  }
+
+  async listJournalEntries(input: { limit: number }): Promise<Record<string, unknown>[]> {
+    const safeLimit = Math.min(Math.max(input.limit, 1), 100);
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        const entries = await tx
+          .selectFrom("ledger.journal_entries")
+          .select([
+            "id",
+            "entry_date",
+            "entry_type",
+            "source_module",
+            "source_type",
+            "reverses_entry_id",
+            "posted_at",
+          ])
+          .where("entity_id", "=", this.entityId)
+          .orderBy("entry_date", "desc")
+          .orderBy("posted_at", "desc")
+          .limit(safeLimit)
+          .execute();
+        if (entries.length === 0) return [];
+        const lines = await tx
+          .selectFrom("ledger.journal_lines")
+          .select(["entry_id", "account_id", "tx_currency", "base_debit", "base_credit"])
+          .where("entity_id", "=", this.entityId)
+          .where(
+            "entry_id",
+            "in",
+            entries.map((e) => e.id),
+          )
+          .execute();
+        const byEntry = new Map<string, typeof lines>();
+        for (const l of lines) {
+          const list = byEntry.get(l.entry_id) ?? [];
+          list.push(l);
+          byEntry.set(l.entry_id, list);
+        }
+        return entries.map((e) => ({ ...e, lines: byEntry.get(e.id) ?? [] }));
+      },
+      { entityId: this.entityId },
+    );
+  }
+
+  async listFiscalPeriods(): Promise<Record<string, unknown>[]> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      (tx) =>
+        tx
+          .selectFrom("ledger.fiscal_periods")
+          .select(["id", "name", "start_date", "end_date", "status", "locked_at"])
+          .where("entity_id", "=", this.entityId)
+          .orderBy("start_date", "desc")
+          .execute(),
+      { entityId: this.entityId },
+    );
+  }
+
+  async listFxRates(input: { limit: number }): Promise<Record<string, unknown>[]> {
+    const safeLimit = Math.min(Math.max(input.limit, 1), 100);
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      (tx) =>
+        tx
+          .selectFrom("ledger.fx_rates")
+          .select(["base_currency", "quote_currency", "rate_date", "rate_type", "rate", "source"])
+          .where("entity_id", "=", this.entityId)
+          .orderBy("rate_date", "desc")
+          .limit(safeLimit)
+          .execute(),
+      { entityId: this.entityId },
+    );
+  }
+
+  async recordFxRate(input: {
+    baseCurrency: CurrencyCode;
+    quoteCurrency: CurrencyCode;
+    rateDate: FiscalDate;
+    rateType: Exclude<FxRateType, "identity">;
+    rate: DecimalString;
+    source: string;
+  }): Promise<{ ok: true }> {
+    await runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        await tx
+          .insertInto("ledger.fx_rates")
+          .values({
+            id: newUuidV7(),
+            org_id: this.orgId,
+            entity_id: this.entityId,
+            base_currency: input.baseCurrency,
+            quote_currency: input.quoteCurrency,
+            rate_date: input.rateDate,
+            rate_type: input.rateType,
+            rate: input.rate,
+            source: input.source,
+          })
+          .onConflict((oc) =>
+            oc
+              .columns(["entity_id", "base_currency", "quote_currency", "rate_date", "rate_type"])
+              .doUpdateSet({ rate: input.rate, source: input.source }),
+          )
+          .execute();
+      },
+      { entityId: this.entityId },
+    );
+    return { ok: true };
   }
 
   async listDocuments(input: {
@@ -87,8 +330,138 @@ export class DbMcpGateway implements McpGatewayPort {
     );
   }
 
-  async listPendingDrafts(input: { limit: number }): Promise<DraftEnvelope[]> {
+  async getDocument(documentId: UUIDv7): Promise<Record<string, unknown> | null> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        const doc = await tx
+          .selectFrom("ops.commercial_documents")
+          .select([
+            "id",
+            "doc_type",
+            "doc_number",
+            "status",
+            "issue_date",
+            "tax_date",
+            "currency",
+            "fx_rate",
+            "subtotal_tx",
+            "tax_total_tx",
+            "grand_total_tx",
+            "open_balance_tx",
+            "tax_regime",
+            "journal_entry_id",
+          ])
+          .where("entity_id", "=", this.entityId)
+          .where("id", "=", documentId)
+          .executeTakeFirst();
+        if (!doc) return null;
+        const [lines, taxDocuments, taxLines] = await Promise.all([
+          tx
+            .selectFrom("ops.commercial_document_lines")
+            .select(["line_no", "description", "account_id", "quantity", "line_amount_tx"])
+            .where("entity_id", "=", this.entityId)
+            .where("document_id", "=", documentId)
+            .orderBy("line_no", "asc")
+            .execute(),
+          tx
+            .selectFrom("ops.tax_documents")
+            .select(["id", "doc_type", "doc_number", "status", "issue_date"])
+            .where("entity_id", "=", this.entityId)
+            .where("commercial_document_id", "=", documentId)
+            .execute(),
+          tx
+            .selectFrom("ops.document_tax_lines")
+            .select([
+              "tax_type",
+              "tax_rate",
+              "taxable_base_base_ccy",
+              "tax_amount_base_ccy",
+              "tax_month",
+            ])
+            .where("entity_id", "=", this.entityId)
+            .where("document_id", "=", documentId)
+            .execute(),
+        ]);
+        return { document: doc, lines, taxDocuments, taxLines };
+      },
+      { entityId: this.entityId },
+    );
+  }
+
+  async listSettlements(input: { limit: number }): Promise<Record<string, unknown>[]> {
     const safeLimit = Math.min(Math.max(input.limit, 1), 100);
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      (tx) =>
+        tx
+          .selectFrom("ops.payments")
+          .select([
+            "id",
+            "direction",
+            "contact_id",
+            "payment_date",
+            "currency",
+            "gross_amount_tx",
+            "bank_fee_tx",
+            "wht_deducted_tx",
+            "net_cash_tx",
+            "journal_entry_id",
+          ])
+          .where("entity_id", "=", this.entityId)
+          .orderBy("payment_date", "desc")
+          .limit(safeLimit)
+          .execute(),
+      { entityId: this.entityId },
+    );
+  }
+
+  async listTaxRegistrations(): Promise<Record<string, unknown>[]> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      (tx) =>
+        tx
+          .selectFrom("ops.entity_tax_registrations")
+          .select([
+            "id",
+            "tax_regime",
+            "effective_from",
+            "effective_to",
+            "branch_code",
+            "registration_number",
+          ])
+          .where("entity_id", "=", this.entityId)
+          .orderBy("effective_from", "desc")
+          .execute(),
+      { entityId: this.entityId },
+    );
+  }
+
+  async listModules(): Promise<Record<string, unknown>[]> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      (tx) =>
+        tx
+          .selectFrom("sys.org_modules")
+          .select(["module_id", "builtin", "enabled", "enabled_at"])
+          .orderBy("module_id", "asc")
+          .execute(),
+      { entityId: this.entityId },
+    );
+  }
+
+  async listPendingDrafts(input: {
+    limit: number;
+    includeRejected?: boolean;
+  }): Promise<DraftEnvelope[]> {
+    const safeLimit = Math.min(Math.max(input.limit, 1), 100);
+    const statuses: Array<"pending" | "rejected"> = input.includeRejected
+      ? ["pending", "rejected"]
+      : ["pending"];
     return runInOrgTx(
       this.mcpDb,
       this.orgId,
@@ -97,7 +470,7 @@ export class DbMcpGateway implements McpGatewayPort {
           .selectFrom("sys.drafts")
           .selectAll()
           .where("entity_id", "=", this.entityId)
-          .where("status", "=", "pending")
+          .where("status", "in", statuses)
           .orderBy("created_at", "desc")
           .limit(safeLimit)
           .execute();
@@ -107,16 +480,34 @@ export class DbMcpGateway implements McpGatewayPort {
     );
   }
 
+  async getDraft(draftId: UUIDv7): Promise<DraftEnvelope | null> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        const row = await tx
+          .selectFrom("sys.drafts")
+          .selectAll()
+          .where("entity_id", "=", this.entityId)
+          .where("id", "=", draftId)
+          .executeTakeFirst();
+        return row ? this.drafts.toEnvelope(row) : null;
+      },
+      { entityId: this.entityId },
+    );
+  }
+
   async searchContacts(input: {
-    query: string;
+    query?: string;
     limit: number;
+    includeArchived?: boolean;
   }): Promise<Record<string, unknown>[]> {
     const safeLimit = Math.min(Math.max(input.limit, 1), 100);
     return runInOrgTx(
       this.mcpDb,
       this.orgId,
       async (tx) => {
-        const rows = await tx
+        let q = tx
           .selectFrom("ops.contacts")
           .select([
             "id",
@@ -126,12 +517,16 @@ export class DbMcpGateway implements McpGatewayPort {
             "name_local",
             "tax_id",
             "bank_account_last4",
+            "is_active",
           ])
-          .where("entity_id", "=", this.entityId)
-          .where("is_active", "=", true)
-          .where("name", "ilike", `%${input.query}%`)
-          .limit(safeLimit)
-          .execute();
+          .where("entity_id", "=", this.entityId);
+        if (!input.includeArchived) {
+          q = q.where("is_active", "=", true);
+        }
+        if (input.query?.trim()) {
+          q = q.where("name", "ilike", `%${input.query.trim()}%`);
+        }
+        const rows = await q.orderBy("name", "asc").limit(safeLimit).execute();
 
         return rows.map((r) => ({
           id: r.id,
@@ -141,10 +536,136 @@ export class DbMcpGateway implements McpGatewayPort {
           nameLocal: r.name_local,
           taxIdMasked: maskTaxId(r.tax_id),
           bankAccountLast4: r.bank_account_last4 ? `****${r.bank_account_last4}` : null,
+          isActive: r.is_active,
         }));
       },
       { entityId: this.entityId },
     );
+  }
+
+  async createContact(input: {
+    contactType: "customer" | "vendor" | "both";
+    legalType: CounterpartyLegalType;
+    name: string;
+    nameLocal?: string;
+    taxId?: string;
+    subUnitCode?: string;
+    bankCode?: string;
+    bankAccountNo?: string;
+  }): Promise<{ id: UUIDv7 }> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      (tx) =>
+        this.contacts.createContact(tx, {
+          orgId: this.orgId,
+          entityId: this.entityId,
+          ...input,
+        }),
+      { entityId: this.entityId },
+    );
+  }
+
+  async updateContact(input: {
+    contactId: UUIDv7;
+    name?: string;
+    nameLocal?: string;
+    taxId?: string;
+    subUnitCode?: string;
+    isActive?: boolean;
+  }): Promise<{ id: UUIDv7; ok: true }> {
+    await runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        const patch: Record<string, unknown> = {};
+        if (input.name !== undefined) patch.name = input.name;
+        if (input.nameLocal !== undefined) patch.name_local = input.nameLocal;
+        if (input.taxId !== undefined) patch.tax_id = input.taxId;
+        if (input.subUnitCode !== undefined) patch.sub_unit_code = input.subUnitCode;
+        if (input.isActive !== undefined) patch.is_active = input.isActive;
+        if (Object.keys(patch).length > 0) {
+          await tx
+            .updateTable("ops.contacts")
+            .set(patch)
+            .where("entity_id", "=", this.entityId)
+            .where("id", "=", input.contactId)
+            .execute();
+        }
+      },
+      { entityId: this.entityId },
+    );
+    return { id: input.contactId, ok: true };
+  }
+
+  async listItems(input: { includeArchived?: boolean }): Promise<Record<string, unknown>[]> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      (tx) =>
+        this.items.listItems(
+          tx,
+          this.entityId,
+          input.includeArchived !== undefined ? { includeArchived: input.includeArchived } : {},
+        ),
+      { entityId: this.entityId },
+    );
+  }
+
+  async createItem(input: {
+    sku?: string;
+    name: string;
+    nameLocal?: string;
+    defaultTaxPoint?: "accrual" | "cash";
+    defaultAccountId?: UUIDv7;
+    unitPrice?: DecimalString;
+    currency?: CurrencyCode;
+  }): Promise<{ id: UUIDv7 }> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      (tx) =>
+        this.items.createItem(tx, {
+          orgId: this.orgId,
+          entityId: this.entityId,
+          ...input,
+        }),
+      { entityId: this.entityId },
+    );
+  }
+
+  async updateItem(input: {
+    itemId: UUIDv7;
+    name?: string;
+    nameLocal?: string;
+    defaultTaxPoint?: "accrual" | "cash";
+    defaultAccountId?: UUIDv7;
+    unitPrice?: DecimalString;
+    isActive?: boolean;
+  }): Promise<{ id: UUIDv7; ok: true }> {
+    await runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        const patch: Record<string, unknown> = {};
+        if (input.name !== undefined) patch.name = input.name;
+        if (input.nameLocal !== undefined) patch.name_local = input.nameLocal;
+        if (input.defaultTaxPoint !== undefined) patch.default_tax_point = input.defaultTaxPoint;
+        if (input.defaultAccountId !== undefined) patch.default_account_id = input.defaultAccountId;
+        if (input.unitPrice !== undefined) patch.unit_price = input.unitPrice;
+        if (input.isActive !== undefined) patch.is_active = input.isActive;
+        if (Object.keys(patch).length > 0) {
+          await tx
+            .updateTable("ops.items")
+            .set(patch)
+            .where("entity_id", "=", this.entityId)
+            .where("id", "=", input.itemId)
+            .execute();
+        }
+      },
+      { entityId: this.entityId },
+    );
+    return { id: input.itemId, ok: true };
   }
 
   async stageDraft(input: {
@@ -272,6 +793,43 @@ export class DbMcpGateway implements McpGatewayPort {
           .execute();
 
         return this.drafts.toEnvelope(updated);
+      },
+      { entityId: this.entityId },
+    );
+  }
+
+  async rejectDraft(draftId: UUIDv7): Promise<{ ok: true }> {
+    await runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        await tx
+          .updateTable("sys.drafts")
+          .set({ status: "rejected", updated_at: new Date() })
+          .where("entity_id", "=", this.entityId)
+          .where("id", "=", draftId)
+          .where("status", "=", "pending")
+          .execute();
+      },
+      { entityId: this.entityId },
+    );
+    return { ok: true };
+  }
+
+  async restoreDraft(draftId: UUIDv7): Promise<DraftEnvelope | null> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        const row = await tx
+          .updateTable("sys.drafts")
+          .set({ status: "pending", updated_at: new Date() })
+          .where("entity_id", "=", this.entityId)
+          .where("id", "=", draftId)
+          .where("status", "=", "rejected")
+          .returningAll()
+          .executeTakeFirst();
+        return row ? this.drafts.toEnvelope(row) : null;
       },
       { entityId: this.entityId },
     );

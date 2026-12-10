@@ -15,7 +15,9 @@
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import CheckIcon from "@lucide/svelte/icons/check";
+  import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import SaveIcon from "@lucide/svelte/icons/save";
+  import XIcon from "@lucide/svelte/icons/x";
   import type { DraftConflictDiff, DraftEnvelope, StructuredLedgerError } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
@@ -98,6 +100,29 @@
       else toast.error(err instanceof Error ? err.message : "Approval failed.");
     } finally {
       approving = false;
+    }
+  }
+
+  async function rejectDraft() {
+    if (!draft) return;
+    try {
+      await apiFetch(`/api/v1/drafts/${draft.id}/reject`, { method: "POST" });
+      toast.info("Draft rejected (can be restored anytime).");
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to reject draft.");
+    }
+  }
+
+  async function restoreDraft() {
+    if (!draft) return;
+    try {
+      draft = await apiFetch<DraftEnvelope>(`/api/v1/drafts/${draft.id}/restore`, {
+        method: "POST",
+      });
+      toast.success("Draft restored to pending.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to restore draft.");
     }
   }
 </script>
@@ -228,24 +253,45 @@
         </Card.Content>
 
         <Card.Footer class="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-          <Button type="submit" form="draft-editor-form" variant="outline" disabled={saving || approving}>
-            {#if saving}
-              <Spinner data-icon="inline-start" />
-              Saving…
-            {:else}
-              <SaveIcon data-icon="inline-start" />
-              Save Revision
-            {/if}
-          </Button>
-          <Button type="button" onclick={approve} disabled={saving || approving}>
-            {#if approving}
-              <Spinner data-icon="inline-start" />
-              Posting…
-            {:else}
-              <CheckIcon data-icon="inline-start" />
-              Approve &amp; Post
-            {/if}
-          </Button>
+          {#if draft.status === "rejected"}
+            <Button type="button" variant="outline" onclick={restoreDraft}>
+              <RotateCcwIcon data-icon="inline-start" />
+              Restore Draft
+            </Button>
+          {:else if draft.status === "pending"}
+            <Button
+              type="button"
+              variant="ghost"
+              onclick={rejectDraft}
+              disabled={saving || approving}
+            >
+              <XIcon data-icon="inline-start" />
+              Reject
+            </Button>
+            <Button
+              type="submit"
+              form="draft-editor-form"
+              variant="outline"
+              disabled={saving || approving}
+            >
+              {#if saving}
+                <Spinner data-icon="inline-start" />
+                Saving…
+              {:else}
+                <SaveIcon data-icon="inline-start" />
+                Save Revision
+              {/if}
+            </Button>
+            <Button type="button" onclick={approve} disabled={saving || approving}>
+              {#if approving}
+                <Spinner data-icon="inline-start" />
+                Posting…
+              {:else}
+                <CheckIcon data-icon="inline-start" />
+                Approve &amp; Post
+              {/if}
+            </Button>
+          {/if}
         </Card.Footer>
       </Card.Root>
     </div>

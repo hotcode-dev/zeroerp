@@ -20,7 +20,10 @@ export function createItemRoutes(runtime: ZeroErpRuntime | null) {
   app.get("/", async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
-    const items = await runInOrgTx(db, p.orgId, (tx) => runtime.items.listItems(tx, entityId));
+    const includeArchived = c.req.query("includeArchived") === "true";
+    const items = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.items.listItems(tx, entityId, { includeArchived }),
+    );
     return c.json({ items });
   });
 

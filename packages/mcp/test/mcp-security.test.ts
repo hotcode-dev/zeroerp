@@ -10,9 +10,15 @@ function makeMockGateway(): McpGatewayPort {
   const entityId = newUuidV7();
   const drafts = new Map<string, DraftEnvelope>();
 
+  const contacts = new Map<string, { id: string; name: string; isActive: boolean }>();
+  const items = new Map<string, { id: string; name: string; isActive: boolean }>();
+
   return {
     orgId,
     entityId,
+    async getEntity() {
+      return { id: entityId, legal_name: "Test Co.", functional_currency: "THB", is_active: true };
+    },
     async getTrialBalance() {
       return [
         {
@@ -29,11 +35,55 @@ function makeMockGateway(): McpGatewayPort {
         },
       ];
     },
+    async getPnl() {
+      return { totalRevenue: "1000.00", totalExpense: "200.00", netIncome: "800.00" };
+    },
+    async getBalanceSheet() {
+      return { totalAssets: "1000.00", totalLiabilities: "200.00", totalEquity: "800.00" };
+    },
+    async listAccounts() {
+      return [];
+    },
+    async createAccount() {
+      return { id: newUuidV7() };
+    },
+    async setAccountArchived() {
+      return { ok: true };
+    },
+    async listJournalEntries() {
+      return [];
+    },
+    async listFiscalPeriods() {
+      return [];
+    },
+    async listFxRates() {
+      return [];
+    },
+    async recordFxRate() {
+      return { ok: true };
+    },
     async listDocuments() {
       return [];
     },
-    async listPendingDrafts() {
-      return [...drafts.values()];
+    async getDocument() {
+      return null;
+    },
+    async listSettlements() {
+      return [];
+    },
+    async listTaxRegistrations() {
+      return [];
+    },
+    async listModules() {
+      return [];
+    },
+    async listPendingDrafts(input) {
+      return [...drafts.values()].filter(
+        (d) => d.status === "pending" || (input.includeRejected && d.status === "rejected"),
+      );
+    },
+    async getDraft(id) {
+      return drafts.get(id) ?? null;
     },
     async searchContacts() {
       return [
@@ -43,8 +93,32 @@ function makeMockGateway(): McpGatewayPort {
           contactType: "customer",
           legalType: "corporate",
           taxIdMasked: "*********0018",
+          isActive: true,
         },
       ];
+    },
+    async createContact(input) {
+      const id = newUuidV7();
+      contacts.set(id, { id, name: input.name, isActive: true });
+      return { id };
+    },
+    async updateContact(input) {
+      const curr = contacts.get(input.contactId);
+      if (curr && input.isActive !== undefined) curr.isActive = input.isActive;
+      return { id: input.contactId, ok: true };
+    },
+    async listItems() {
+      return [...items.values()];
+    },
+    async createItem(input) {
+      const id = newUuidV7();
+      items.set(id, { id, name: input.name, isActive: true });
+      return { id };
+    },
+    async updateItem(input) {
+      const curr = items.get(input.itemId);
+      if (curr && input.isActive !== undefined) curr.isActive = input.isActive;
+      return { id: input.itemId, ok: true };
     },
     async stageDraft(input) {
       const id = newUuidV7();
@@ -86,6 +160,20 @@ function makeMockGateway(): McpGatewayPort {
       drafts.set(input.draftId, next);
       return next;
     },
+    async rejectDraft(id) {
+      const curr = drafts.get(id);
+      if (curr && curr.status === "pending") {
+        drafts.set(id, { ...curr, status: "rejected" });
+      }
+      return { ok: true };
+    },
+    async restoreDraft(id) {
+      const curr = drafts.get(id);
+      if (!curr || curr.status !== "rejected") return null;
+      const next: DraftEnvelope = { ...curr, status: "pending" };
+      drafts.set(id, next);
+      return next;
+    },
   };
 }
 
@@ -124,6 +212,55 @@ describe("@zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards
     );
     expect(out.approvalUrl).toMatch(/^http:\/\/localhost:3000\/drafts\//);
     expect(out.markdown).not.toContain("::directive");
+
+    // Verify full Option 2 reversible soft-reject / restore & master-data tools are registered
+    for (const expectedName of [
+      "get_entity",
+      "get_pnl",
+      "get_balance_sheet",
+      "list_accounts",
+      "create_account",
+      "archive_account",
+      "restore_account",
+      "list_journal_entries",
+      "list_fiscal_periods",
+      "list_fx_rates",
+      "record_fx_rate",
+      "get_document",
+      "list_settlements",
+      "list_tax_registrations",
+      "list_modules",
+      "get_draft",
+      "stage_journal_draft",
+      "stage_credit_note_draft",
+      "stage_payment_draft",
+      "stage_advance_deposit_draft",
+      "reject_draft",
+      "restore_draft",
+      "create_contact",
+      "update_contact",
+      "archive_contact",
+      "restore_contact",
+      "list_items",
+      "create_item",
+      "update_item",
+      "archive_item",
+      "restore_item",
+    ]) {
+      expect(names).toContain(expectedName);
+    }
+
+    // Soft-reject and restore a staged draft
+    const listPending = await gw.listPendingDrafts({ limit: 10 });
+    const draftId = listPending[0]!.id;
+    const rejectTool = tools.find((t) => t.name === "reject_draft")!;
+    const restoreTool = tools.find((t) => t.name === "restore_draft")!;
+    await rejectTool.execute({ draftId }, { gateway: gw });
+    expect((await gw.listPendingDrafts({ limit: 10 })).length).toBe(0);
+    expect((await gw.listPendingDrafts({ limit: 10, includeRejected: true })).length).toBe(1);
+    const restored = await restoreTool.execute({ draftId }, { gateway: gw });
+    expect(restored.markdown).toContain("Restored draft");
+    expect((await gw.listPendingDrafts({ limit: 10 })).length).toBe(1);
   });
 
   test("rejects disallowed Host or Origin headers with 403 on Streamable HTTP /mcp", async () => {

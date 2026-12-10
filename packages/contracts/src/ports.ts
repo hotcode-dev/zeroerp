@@ -1,5 +1,6 @@
 import type { DraftEnvelope, DraftWarning } from "./drafts.ts";
 import type {
+  CounterpartyLegalType,
   CurrencyCode,
   DecimalString,
   FiscalDate,
@@ -73,13 +74,19 @@ export interface ModuleStoragePort {
     sortKey?: string;
     data: Record<string, unknown>;
   }): Promise<ModuleRecord>;
-  get(recordType: string, recordId: UUIDv7): Promise<ModuleRecord | null>;
+  get(
+    recordType: string,
+    recordId: UUIDv7,
+    opts?: { includeDeleted?: boolean },
+  ): Promise<ModuleRecord | null>;
   list(input: {
     recordType: string;
     limit: number;
     afterSortKey?: string;
+    includeDeleted?: boolean;
   }): Promise<ModuleRecord[]>;
   delete(recordType: string, recordId: UUIDv7): Promise<boolean>;
+  restore(recordType: string, recordId: UUIDv7): Promise<boolean>;
 }
 
 // 3. Tenant-namespaced content-addressed BlobStore (<orgId>/<entityId>/<sha256>).
@@ -167,18 +174,48 @@ export interface ChannelAdapter {
   }): Promise<void>;
 }
 
-// 9. Read+Draft-Only MCP gateway backed strictly by zeroerp_mcp_ro_draft pool + PII masking.
+// 9. Entity-scoped MCP gateway backed strictly by zeroerp_mcp_ro_draft pool + PII masking.
+//    Supports full read queries, draft staging/reject/restore, and soft-deletable master-data CRUD.
+//    Never posts to the ledger, approves drafts, locks periods, or hard-deletes any record.
 export interface McpGatewayPort {
   readonly orgId: UUIDv7;
   readonly entityId: UUIDv7;
+  getEntity(): Promise<Record<string, unknown> | null>;
   getTrialBalance(fromDate: FiscalDate, toDate: FiscalDate): Promise<TrialBalanceRow[]>;
+  getPnl(fromDate: FiscalDate, toDate: FiscalDate): Promise<Record<string, unknown>>;
+  getBalanceSheet(asOfDate: FiscalDate): Promise<Record<string, unknown>>;
+  listAccounts(input: { includeArchived?: boolean }): Promise<Record<string, unknown>[]>;
+  createAccount(input: {
+    code: string;
+    nameEn: string;
+    nameLocal?: string;
+    accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
+    normalBalance: "debit" | "credit";
+    isControlAccount?: boolean;
+  }): Promise<{ id: UUIDv7 }>;
+  setAccountArchived(accountId: UUIDv7, archived: boolean): Promise<{ ok: true }>;
+  listJournalEntries(input: { limit: number }): Promise<Record<string, unknown>[]>;
+  listFiscalPeriods(): Promise<Record<string, unknown>[]>;
+  listFxRates(input: { limit: number }): Promise<Record<string, unknown>[]>;
+  recordFxRate(input: {
+    baseCurrency: CurrencyCode;
+    quoteCurrency: CurrencyCode;
+    rateDate: FiscalDate;
+    rateType: Exclude<FxRateType, "identity">;
+    rate: DecimalString;
+    source: string;
+  }): Promise<{ ok: true }>;
   listDocuments(input: {
     docType?: string;
     status?: string;
     limit: number;
   }): Promise<Record<string, unknown>[]>;
-  listPendingDrafts(input: { limit: number }): Promise<DraftEnvelope[]>;
-  searchContacts(input: { query: string; limit: number }): Promise<Record<string, unknown>[]>;
+  getDocument(documentId: UUIDv7): Promise<Record<string, unknown> | null>;
+  listSettlements(input: { limit: number }): Promise<Record<string, unknown>[]>;
+  listTaxRegistrations(): Promise<Record<string, unknown>[]>;
+  listModules(): Promise<Record<string, unknown>[]>;
+  listPendingDrafts(input: { limit: number; includeRejected?: boolean }): Promise<DraftEnvelope[]>;
+  getDraft(draftId: UUIDv7): Promise<DraftEnvelope | null>;
   stageDraft(input: {
     moduleId: ModuleSlug;
     kind: string;
@@ -190,6 +227,50 @@ export interface McpGatewayPort {
     expectedVersion: number;
     payload: Record<string, unknown>;
   }): Promise<DraftEnvelope>;
+  rejectDraft(draftId: UUIDv7): Promise<{ ok: true }>;
+  restoreDraft(draftId: UUIDv7): Promise<DraftEnvelope | null>;
+  searchContacts(input: {
+    query?: string;
+    limit: number;
+    includeArchived?: boolean;
+  }): Promise<Record<string, unknown>[]>;
+  createContact(input: {
+    contactType: "customer" | "vendor" | "both";
+    legalType: CounterpartyLegalType;
+    name: string;
+    nameLocal?: string;
+    taxId?: string;
+    subUnitCode?: string;
+    bankCode?: string;
+    bankAccountNo?: string;
+  }): Promise<{ id: UUIDv7 }>;
+  updateContact(input: {
+    contactId: UUIDv7;
+    name?: string;
+    nameLocal?: string;
+    taxId?: string;
+    subUnitCode?: string;
+    isActive?: boolean;
+  }): Promise<{ id: UUIDv7; ok: true }>;
+  listItems(input: { includeArchived?: boolean }): Promise<Record<string, unknown>[]>;
+  createItem(input: {
+    sku?: string;
+    name: string;
+    nameLocal?: string;
+    defaultTaxPoint?: "accrual" | "cash";
+    defaultAccountId?: UUIDv7;
+    unitPrice?: DecimalString;
+    currency?: CurrencyCode;
+  }): Promise<{ id: UUIDv7 }>;
+  updateItem(input: {
+    itemId: UUIDv7;
+    name?: string;
+    nameLocal?: string;
+    defaultTaxPoint?: "accrual" | "cash";
+    defaultAccountId?: UUIDv7;
+    unitPrice?: DecimalString;
+    isActive?: boolean;
+  }): Promise<{ id: UUIDv7; ok: true }>;
 }
 
 // 10. Per-org monthly BYOK Vision usage quota port.

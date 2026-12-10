@@ -1,0 +1,496 @@
+<script lang="ts">
+  import { StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import * as Alert from "$lib/components/ui/alert";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import * as Empty from "$lib/components/ui/empty";
+  import * as Field from "$lib/components/ui/field";
+  import { Input } from "$lib/components/ui/input";
+  import * as Select from "$lib/components/ui/select";
+  import { Skeleton } from "$lib/components/ui/skeleton";
+  import { Spinner } from "$lib/components/ui/spinner";
+  import * as Table from "$lib/components/ui/table";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "$lib/utils.js";
+  import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
+  import ArrowDownLeftIcon from "@lucide/svelte/icons/arrow-down-left";
+  import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
+  import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
+  import PlusIcon from "@lucide/svelte/icons/plus";
+  import { onMount } from "svelte";
+  import { toast } from "svelte-sonner";
+
+  interface PaymentRow {
+    id: string;
+    direction: "inbound_receipt" | "outbound_payment";
+    contact_id: string;
+    payment_date: string;
+    currency: string;
+    gross_amount_tx: string;
+    bank_fee_tx: string;
+    wht_deducted_tx: string;
+    net_cash_tx: string;
+    journal_entry_id: string;
+  }
+
+  interface ContactRow {
+    id: string;
+    name: string;
+  }
+
+  interface AccountRow {
+    id: string;
+    code: string;
+    name_en: string;
+    account_type: string;
+    is_active: boolean;
+  }
+
+  interface OpenDocRow {
+    id: string;
+    doc_type: string;
+    doc_number: string;
+    contact_id: string;
+    status: string;
+    currency: string;
+    open_balance_tx: string;
+  }
+
+  let payments = $state<PaymentRow[]>([]);
+  let contacts = $state<ContactRow[]>([]);
+  let accounts = $state<AccountRow[]>([]);
+  let openDocs = $state<OpenDocRow[]>([]);
+  let loading = $state(true);
+
+  let dialogOpen = $state(false);
+  let submitting = $state(false);
+  let formError = $state("");
+
+  let direction = $state<"inbound_receipt" | "outbound_payment">("inbound_receipt");
+  let contactId = $state("");
+  let documentId = $state("");
+  let cashAccountId = $state("");
+  let paymentDate = $state(new Date().toISOString().slice(0, 10));
+  let currency = $state("THB");
+  let grossAmountTx = $state("");
+  let bankFeeTx = $state("0");
+  let whtDeductedTx = $state("0");
+  let settlementFxRate = $state("");
+
+  const contactById = $derived(new Map(contacts.map((c) => [c.id, c])));
+  const cashAccounts = $derived(accounts.filter((a) => a.is_active && a.account_type === "asset"));
+  const candidateDocs = $derived.by(() => {
+    const wantType = direction === "inbound_receipt" ? "invoice" : "bill";
+    return openDocs.filter((d) => {
+      const openUnits = parseDecimalUnits(String(d.open_balance_tx ?? "0")) ?? 0n;
+      return openUnits > 0n && d.doc_type === wantType && (!contactId || d.contact_id === contactId);
+    });
+  });
+
+  const netCashUnits = $derived.by(() => {
+    const gross = parseDecimalUnits(grossAmountTx);
+    const fee = parseDecimalUnits(bankFeeTx);
+    const wht = parseDecimalUnits(whtDeductedTx);
+    if (gross === null || fee === null || wht === null) return null;
+    if (direction === "inbound_receipt") {
+      return gross - fee - wht;
+    }
+    return gross + fee - wht;
+  });
+
+  const canSubmit = $derived(
+    Boolean(contactId) &&
+      Boolean(documentId) &&
+      Boolean(cashAccountId) &&
+      Boolean(paymentDate) &&
+      netCashUnits !== null &&
+      netCashUnits > 0n &&
+      (parseDecimalUnits(grossAmountTx) ?? 0n) > 0n,
+  );
+
+  async function load() {
+    loading = true;
+    try {
+      const [pRes, cRes, aRes, dRes] = await Promise.all([
+        apiFetch<{ items: PaymentRow[] }>("/api/v1/settlements"),
+        apiFetch<{ items: ContactRow[] }>("/api/v1/contacts?includeArchived=true"),
+        apiFetch<{ items: AccountRow[] }>("/api/v1/ledger/accounts"),
+        apiFetch<{ items: OpenDocRow[] }>("/api/v1/documents"),
+      ]);
+      payments = pRes.items;
+      contacts = cRes.items;
+      accounts = aRes.items;
+      openDocs = dRes.items;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to load settlements.");
+    } finally {
+      loading = false;
+    }
+  }
+
+  onMount(() => {
+    void load();
+  });
+
+  function openDialog() {
+    formError = "";
+    direction = "inbound_receipt";
+    contactId = contacts[0]?.id ?? "";
+    documentId = "";
+    cashAccountId = cashAccounts[0]?.id ?? "";
+    paymentDate = new Date().toISOString().slice(0, 10);
+    currency = workspace.activeEntity?.functionalCurrency ?? "THB";
+    grossAmountTx = "";
+    bankFeeTx = "0";
+    whtDeductedTx = "0";
+    settlementFxRate = "";
+    dialogOpen = true;
+  }
+
+  function handleDocSelect(id: string) {
+    documentId = id;
+    const doc = openDocs.find((d) => d.id === id);
+    if (doc) {
+      contactId = doc.contact_id;
+      currency = doc.currency;
+      grossAmountTx = doc.open_balance_tx;
+    }
+  }
+
+  async function handleSubmit(e: SubmitEvent) {
+    e.preventDefault();
+    if (!canSubmit || submitting || netCashUnits === null) return;
+    formError = "";
+    submitting = true;
+    try {
+      const gross = formatDecimalUnits(parseDecimalUnits(grossAmountTx) ?? 0n);
+      const fee = formatDecimalUnits(parseDecimalUnits(bankFeeTx) ?? 0n);
+      const wht = formatDecimalUnits(parseDecimalUnits(whtDeductedTx) ?? 0n);
+      const net = formatDecimalUnits(netCashUnits);
+      const funcCcy = (workspace.activeEntity?.functionalCurrency ?? "THB").toUpperCase();
+      const ccy = currency.trim().toUpperCase();
+
+      await apiFetch("/api/v1/settlements", {
+        method: "POST",
+        idempotencyKey: `web-settlement-${documentId}-${Date.now()}`,
+        body: JSON.stringify({
+          direction,
+          contactId,
+          paymentDate,
+          currency: ccy,
+          grossAmountTx: gross,
+          bankFeeTx: fee,
+          whtDeductedTx: wht,
+          netCashTx: net,
+          ...(ccy !== funcCcy && settlementFxRate.trim()
+            ? { settlementFxRate: settlementFxRate.trim(), settlementFxType: "execution" }
+            : {}),
+          cashAccountId,
+          allocations: [{ documentId, allocatedDocCcy: gross }],
+        }),
+      });
+      toast.success("Settlement posted to ledger.");
+      dialogOpen = false;
+      await load();
+    } catch (err) {
+      if (err instanceof StructuredLedgerApiError) {
+        formError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
+      } else {
+        formError = err instanceof Error ? err.message : "Failed to record settlement.";
+      }
+    } finally {
+      submitting = false;
+    }
+  }
+</script>
+
+<svelte:head>
+  <title>{workspace.t.nav.settlements} · {workspace.t.appName}</title>
+</svelte:head>
+
+<div class="flex flex-col gap-6">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-2xl font-semibold tracking-tight">Payments &amp; Settlements</h1>
+      <p class="text-muted-foreground text-sm">
+        Allocate customer receipts and vendor payouts against open documents with WHT, bank fees,
+        and realized FX calculation.
+      </p>
+    </div>
+
+    <Button size="sm" onclick={openDialog}>
+      <PlusIcon data-icon="inline-start" />
+      Record Settlement
+    </Button>
+  </div>
+
+  <Card.Root>
+    <Card.Header>
+      <div class="flex items-center gap-2">
+        <ArrowLeftRightIcon class="text-muted-foreground size-4" />
+        <Card.Title class="text-base">Recorded Settlements</Card.Title>
+        <Badge variant="secondary" class="font-numeric">{payments.length}</Badge>
+      </div>
+      <Card.Description>
+        Posted cash receipts and disbursements linked directly to immutable journal entries.
+      </Card.Description>
+    </Card.Header>
+
+    <Card.Content>
+      {#if loading}
+        <div class="flex flex-col gap-2.5">
+          <Skeleton class="h-10 w-full" />
+          <Skeleton class="h-10 w-full" />
+        </div>
+      {:else if payments.length === 0}
+        <Empty.Root class="border border-dashed py-10">
+          <Empty.Header>
+            <Empty.Media variant="icon">
+              <ArrowLeftRightIcon />
+            </Empty.Media>
+            <Empty.Title>No settlements recorded yet</Empty.Title>
+            <Empty.Description>
+              Record an inbound customer receipt or outbound vendor payment to clear open document
+              balances.
+            </Empty.Description>
+          </Empty.Header>
+        </Empty.Root>
+      {:else}
+        <div class="overflow-x-auto rounded-lg border">
+          <Table.Root>
+            <Table.Header>
+              <Table.Row class="bg-muted/40 hover:bg-muted/40">
+                <Table.Head class="w-32">Date</Table.Head>
+                <Table.Head>Direction</Table.Head>
+                <Table.Head>Counterparty</Table.Head>
+                <Table.Head class="text-right">Gross</Table.Head>
+                <Table.Head class="text-right">WHT</Table.Head>
+                <Table.Head class="text-right">Bank Fee</Table.Head>
+                <Table.Head class="text-right">Net Cash</Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {#each payments as p (p.id)}
+                <Table.Row>
+                  <Table.Cell class="font-numeric text-xs font-medium">{p.payment_date}</Table.Cell>
+                  <Table.Cell>
+                    <Badge variant={p.direction === "inbound_receipt" ? "success" : "outline"}>
+                      {#if p.direction === "inbound_receipt"}
+                        <ArrowDownLeftIcon data-icon="inline-start" />
+                        Inbound
+                      {:else}
+                        <ArrowUpRightIcon data-icon="inline-start" />
+                        Outbound
+                      {/if}
+                    </Badge>
+                  </Table.Cell>
+                  <Table.Cell class="font-medium">
+                    {contactById.get(p.contact_id)?.name ?? p.contact_id.slice(0, 8)}
+                  </Table.Cell>
+                  <Table.Cell class="font-numeric text-right">
+                    {p.currency} {formatMoneyDisplay(p.gross_amount_tx)}
+                  </Table.Cell>
+                  <Table.Cell class="font-numeric text-muted-foreground text-right">
+                    {formatMoneyDisplay(p.wht_deducted_tx)}
+                  </Table.Cell>
+                  <Table.Cell class="font-numeric text-muted-foreground text-right">
+                    {formatMoneyDisplay(p.bank_fee_tx)}
+                  </Table.Cell>
+                  <Table.Cell class="font-numeric text-right font-semibold">
+                    {p.currency} {formatMoneyDisplay(p.net_cash_tx)}
+                  </Table.Cell>
+                </Table.Row>
+              {/each}
+            </Table.Body>
+          </Table.Root>
+        </div>
+      {/if}
+    </Card.Content>
+  </Card.Root>
+
+  <Dialog.Root
+    open={dialogOpen}
+    onOpenChange={(next) => {
+      if (!next) dialogOpen = false;
+    }}
+  >
+    <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <Dialog.Header>
+        <Dialog.Title>Record Settlement</Dialog.Title>
+        <Dialog.Description>
+          Post a receipt or vendor payout allocated against an open posted document.
+        </Dialog.Description>
+      </Dialog.Header>
+
+      <form class="flex flex-col gap-4" onsubmit={handleSubmit}>
+        {#if formError}
+          <Alert.Root variant="destructive">
+            <AlertCircleIcon />
+            <Alert.Title>Settlement failed</Alert.Title>
+            <Alert.Description>{formError}</Alert.Description>
+          </Alert.Root>
+        {/if}
+
+        <Field.FieldGroup>
+          <Field.Field>
+            <Field.FieldLabel>Direction</Field.FieldLabel>
+            <ToggleGroup.Root
+              type="single"
+              value={direction}
+              onValueChange={(v) => {
+                if (v === "inbound_receipt" || v === "outbound_payment") {
+                  direction = v;
+                  documentId = "";
+                }
+              }}
+              size="sm"
+              class="bg-muted w-full rounded-lg p-1"
+              aria-label="Settlement direction"
+            >
+              <ToggleGroup.Item value="inbound_receipt" class="flex-1 text-xs">
+                Inbound Receipt (AR)
+              </ToggleGroup.Item>
+              <ToggleGroup.Item value="outbound_payment" class="flex-1 text-xs">
+                Outbound Payout (AP)
+              </ToggleGroup.Item>
+            </ToggleGroup.Root>
+          </Field.Field>
+
+          <Field.Field>
+            <Field.FieldLabel for="settle-doc">Open Document</Field.FieldLabel>
+            <Select.Root
+              type="single"
+              value={documentId}
+              onValueChange={(v) => {
+                if (v) handleDocSelect(v);
+              }}
+            >
+              <Select.Trigger id="settle-doc" class="w-full">
+                <span class="truncate">
+                  {openDocs.find((d) => d.id === documentId)?.doc_number ??
+                    (candidateDocs.length === 0
+                      ? "No open matching documents"
+                      : "Select open document…")}
+                </span>
+              </Select.Trigger>
+              <Select.Content class="max-h-60">
+                {#each candidateDocs as doc (doc.id)}
+                  <Select.Item
+                    value={doc.id}
+                    label={`${doc.doc_number} (${doc.currency} ${doc.open_balance_tx})`}
+                  >
+                    <span class="font-numeric mr-2 font-medium">{doc.doc_number}</span>
+                    <span class="text-muted-foreground font-numeric text-xs">
+                      Open: {doc.currency} {formatMoneyDisplay(doc.open_balance_tx)}
+                    </span>
+                  </Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
+          </Field.Field>
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            <Field.Field>
+              <Field.FieldLabel for="settle-date">Payment Date</Field.FieldLabel>
+              <Input id="settle-date" type="date" class="font-numeric" bind:value={paymentDate} required />
+            </Field.Field>
+            <Field.Field>
+              <Field.FieldLabel for="settle-cash-acct">Cash / Bank Account</Field.FieldLabel>
+              <Select.Root
+                type="single"
+                value={cashAccountId}
+                onValueChange={(v) => {
+                  cashAccountId = v;
+                }}
+              >
+                <Select.Trigger id="settle-cash-acct" class="w-full">
+                  <span class="truncate">
+                    {cashAccounts.find((a) => a.id === cashAccountId)
+                      ? `${cashAccounts.find((a) => a.id === cashAccountId)?.code} · ${cashAccounts.find((a) => a.id === cashAccountId)?.name_en}`
+                      : "Select cash account…"}
+                  </span>
+                </Select.Trigger>
+                <Select.Content class="max-h-60">
+                  {#each cashAccounts as acct (acct.id)}
+                    <Select.Item value={acct.id} label={`${acct.code} · ${acct.name_en}`}>
+                      <span class="font-numeric text-muted-foreground mr-2 text-xs">{acct.code}</span>
+                      <span class="truncate">{acct.name_en}</span>
+                    </Select.Item>
+                  {/each}
+                </Select.Content>
+              </Select.Root>
+            </Field.Field>
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-3">
+            <Field.Field>
+              <Field.FieldLabel for="settle-gross">Gross ({currency})</Field.FieldLabel>
+              <Input
+                id="settle-gross"
+                inputmode="decimal"
+                class="font-numeric"
+                bind:value={grossAmountTx}
+                required
+              />
+            </Field.Field>
+            <Field.Field>
+              <Field.FieldLabel for="settle-wht">WHT Deducted</Field.FieldLabel>
+              <Input
+                id="settle-wht"
+                inputmode="decimal"
+                class="font-numeric"
+                bind:value={whtDeductedTx}
+              />
+            </Field.Field>
+            <Field.Field>
+              <Field.FieldLabel for="settle-fee">Bank Fee</Field.FieldLabel>
+              <Input
+                id="settle-fee"
+                inputmode="decimal"
+                class="font-numeric"
+                bind:value={bankFeeTx}
+              />
+            </Field.Field>
+          </div>
+
+          {#if currency.trim().toUpperCase() !== (workspace.activeEntity?.functionalCurrency ?? "THB").toUpperCase()}
+            <Field.Field>
+              <Field.FieldLabel for="settle-fx">Settlement FX Rate (optional)</Field.FieldLabel>
+              <Input
+                id="settle-fx"
+                inputmode="decimal"
+                class="font-numeric"
+                bind:value={settlementFxRate}
+                placeholder="Execution FX rate"
+              />
+            </Field.Field>
+          {/if}
+
+          <div class="bg-muted/40 flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
+            <span class="text-muted-foreground">Calculated Net Cash</span>
+            <strong class="font-numeric text-sm">
+              {currency} {netCashUnits !== null ? formatMoneyDisplay(formatDecimalUnits(netCashUnits)) : "—"}
+            </strong>
+          </div>
+        </Field.FieldGroup>
+
+        <Dialog.Footer>
+          <Button type="button" variant="outline" onclick={() => (dialogOpen = false)}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={submitting || !canSubmit}>
+            {#if submitting}
+              <Spinner data-icon="inline-start" />
+              Posting…
+            {:else}
+              Post Settlement
+            {/if}
+          </Button>
+        </Dialog.Footer>
+      </form>
+    </Dialog.Content>
+  </Dialog.Root>
+</div>

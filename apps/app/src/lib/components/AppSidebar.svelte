@@ -9,6 +9,7 @@
   import * as Select from "$lib/components/ui/select";
   import * as Sidebar from "$lib/components/ui/sidebar";
   import { workspace } from "$lib/state/workspace.svelte.ts";
+  import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
   import BarChart3Icon from "@lucide/svelte/icons/bar-chart-3";
   import BookOpenCheckIcon from "@lucide/svelte/icons/book-open-check";
   import Building2Icon from "@lucide/svelte/icons/building-2";
@@ -16,8 +17,10 @@
   import FileTextIcon from "@lucide/svelte/icons/file-text";
   import InboxIcon from "@lucide/svelte/icons/inbox";
   import LogOutIcon from "@lucide/svelte/icons/log-out";
+  import PackageIcon from "@lucide/svelte/icons/package";
   import Settings2Icon from "@lucide/svelte/icons/settings-2";
   import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
+  import UsersIcon from "@lucide/svelte/icons/users";
   import { toast } from "svelte-sonner";
 
   const pathname = $derived(page.url.pathname);
@@ -36,6 +39,28 @@
       icon: FileTextIcon,
       active: pathname.startsWith("/documents"),
       badge: null,
+    },
+    {
+      href: "/settlements",
+      label: workspace.t.nav.settlements,
+      icon: ArrowLeftRightIcon,
+      active: pathname.startsWith("/settlements"),
+      badge: null,
+    },
+  ]);
+
+  const directoryNav = $derived([
+    {
+      href: "/contacts",
+      label: workspace.t.nav.contacts,
+      icon: UsersIcon,
+      active: pathname.startsWith("/contacts"),
+    },
+    {
+      href: "/items",
+      label: workspace.t.nav.items,
+      icon: PackageIcon,
+      active: pathname.startsWith("/items"),
     },
   ]);
 
@@ -153,6 +178,27 @@
               {#if item.badge !== null && item.badge > 0}
                 <Sidebar.MenuBadge class="font-numeric">{item.badge}</Sidebar.MenuBadge>
               {/if}
+            </Sidebar.MenuItem>
+          {/each}
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
+
+    <Sidebar.Group>
+      <Sidebar.GroupLabel>{workspace.t.nav.directory}</Sidebar.GroupLabel>
+      <Sidebar.GroupContent>
+        <Sidebar.Menu>
+          {#each directoryNav as item (item.href)}
+            {@const Icon = item.icon}
+            <Sidebar.MenuItem>
+              <Sidebar.MenuButton isActive={item.active} tooltipContent={item.label}>
+                {#snippet child({ props })}
+                  <a href={item.href} {...props}>
+                    <Icon />
+                    <span>{item.label}</span>
+                  </a>
+                {/snippet}
+              </Sidebar.MenuButton>
             </Sidebar.MenuItem>
           {/each}
         </Sidebar.Menu>

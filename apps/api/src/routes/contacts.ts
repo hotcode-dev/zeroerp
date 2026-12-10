@@ -21,13 +21,13 @@ export function createContactRoutes(runtime: ZeroErpRuntime | null) {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const q = c.req.query("q");
+    const includeArchived = c.req.query("includeArchived") === "true";
     const limit = Math.min(Number(c.req.query("limit") ?? "100") || 100, 100);
     const items = await runInOrgTx(db, p.orgId, (tx) => {
-      let query = tx
-        .selectFrom("ops.contacts")
-        .selectAll()
-        .where("entity_id", "=", entityId)
-        .where("is_active", "=", true);
+      let query = tx.selectFrom("ops.contacts").selectAll().where("entity_id", "=", entityId);
+      if (!includeArchived) {
+        query = query.where("is_active", "=", true);
+      }
       if (q) {
         query = query.where("name", "ilike", `%${q}%`);
       }

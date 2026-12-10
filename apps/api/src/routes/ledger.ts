@@ -71,12 +71,33 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   app.patch("/accounts/:id", requireHuman("accountant"), async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
-    const body = z.object({ archive: z.boolean().optional() }).parse(await c.req.json());
-    if (body.archive) {
-      await runInOrgTx(db, p.orgId, (tx) =>
-        runtime.accounts.softArchiveAccount(tx, entityId, c.req.param("id")),
-      );
-    }
+    const accountId = c.req.param("id");
+    const body = z
+      .object({
+        archive: z.boolean().optional(),
+        nameEn: z.string().min(1).optional(),
+        nameLocal: z.string().nullable().optional(),
+      })
+      .parse(await c.req.json());
+
+    await runInOrgTx(db, p.orgId, async (tx) => {
+      if (body.archive === true) {
+        await runtime.accounts.softArchiveAccount(tx, entityId, accountId);
+      } else if (body.archive === false) {
+        await runtime.accounts.restoreAccount(tx, entityId, accountId);
+      }
+      const patch: Record<string, unknown> = {};
+      if (body.nameEn !== undefined) patch.name_en = body.nameEn;
+      if (body.nameLocal !== undefined) patch.name_local = body.nameLocal;
+      if (Object.keys(patch).length > 0) {
+        await tx
+          .updateTable("ledger.accounts")
+          .set(patch)
+          .where("entity_id", "=", entityId)
+          .where("id", "=", accountId)
+          .execute();
+      }
+    });
     return c.json({ ok: true });
   });
 

@@ -33,6 +33,9 @@
     if (p === "/inbox") return { parent: null, current: workspace.t.nav.inbox };
     if (p.startsWith("/drafts/")) return { parent: { href: "/inbox", label: workspace.t.nav.inbox }, current: "Draft Review" };
     if (p.startsWith("/documents")) return { parent: null, current: workspace.t.nav.documents };
+    if (p.startsWith("/settlements")) return { parent: null, current: workspace.t.nav.settlements };
+    if (p.startsWith("/contacts")) return { parent: null, current: workspace.t.nav.contacts };
+    if (p.startsWith("/items")) return { parent: null, current: workspace.t.nav.items };
     if (p.startsWith("/ledger")) return { parent: null, current: workspace.t.nav.ledger };
     if (p.startsWith("/reports")) return { parent: null, current: workspace.t.nav.reports };
     if (p.startsWith("/settings")) return { parent: null, current: workspace.t.nav.settings };

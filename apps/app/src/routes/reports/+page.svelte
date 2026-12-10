@@ -8,12 +8,14 @@
   import { Label } from "$lib/components/ui/label";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import * as Table from "$lib/components/ui/table";
+  import * as Tabs from "$lib/components/ui/tabs";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatMoneyDisplay } from "$lib/utils.js";
   import CheckIcon from "@lucide/svelte/icons/check";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import DownloadIcon from "@lucide/svelte/icons/download";
   import FileSpreadsheetIcon from "@lucide/svelte/icons/file-spreadsheet";
+  import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import ScaleIcon from "@lucide/svelte/icons/scale";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
@@ -21,14 +23,54 @@
   interface TbRow {
     code: string;
     nameEn: string;
+    accountType?: string;
+    periodDebit?: string;
+    periodCredit?: string;
     closingDebit: string;
     closingCredit: string;
   }
 
+  interface PnlStatement {
+    revenue: TbRow[];
+    expenses: TbRow[];
+    totalRevenue: string;
+    totalExpenses: string;
+    netIncome: string;
+  }
+
+  interface BalanceSheetStatement {
+    asOfDate: string;
+    assets: TbRow[];
+    liabilities: TbRow[];
+    equity: TbRow[];
+    totalAssets: string;
+    totalLiabilities: string;
+    totalEquity: string;
+  }
+
+  const currentYear = new Date().getUTCFullYear();
+  let fromDate = $state(`${currentYear}-01-01`);
+  let toDate = $state(`${currentYear}-12-31`);
+  let asOfDate = $state(new Date().toISOString().slice(0, 10));
+
   let tbRows = $state<TbRow[]>([]);
   let tbDigest = $state("");
-  let netIncome = $state("0.00");
-  let totalAssets = $state("0.00");
+  let pnl = $state<PnlStatement>({
+    revenue: [],
+    expenses: [],
+    totalRevenue: "0.00",
+    totalExpenses: "0.00",
+    netIncome: "0.00",
+  });
+  let balanceSheet = $state<BalanceSheetStatement>({
+    asOfDate: "",
+    assets: [],
+    liabilities: [],
+    equity: [],
+    totalAssets: "0.00",
+    totalLiabilities: "0.00",
+    totalEquity: "0.00",
+  });
   let loading = $state(true);
   let copiedDigest = $state(false);
   let taxMonth = $state(new Date().toISOString().slice(0, 7));
@@ -73,27 +115,33 @@
     }
   }
 
-  onMount(async () => {
-    const year = new Date().getUTCFullYear();
+  async function loadReports() {
+    loading = true;
     try {
-      const [tb, pnl, bs] = await Promise.all([
+      const [tb, pnlRes, bsRes] = await Promise.all([
         apiFetch<{ rows: TbRow[]; sha256Digest: string }>(
-          `/api/v1/ledger/trial-balance?fromDate=${year}-01-01&toDate=${year}-12-31`,
+          `/api/v1/ledger/trial-balance?fromDate=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}`,
         ),
-        apiFetch<{ netIncome: string }>(
-          `/api/v1/ledger/pnl?fromDate=${year}-01-01&toDate=${year}-12-31`,
+        apiFetch<PnlStatement>(
+          `/api/v1/ledger/pnl?fromDate=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}`,
         ),
-        apiFetch<{ totalAssets: string }>(`/api/v1/ledger/balance-sheet`),
+        apiFetch<BalanceSheetStatement>(
+          `/api/v1/ledger/balance-sheet?asOfDate=${encodeURIComponent(asOfDate)}`,
+        ),
       ]);
       tbRows = tb.rows;
       tbDigest = tb.sha256Digest;
-      netIncome = pnl.netIncome;
-      totalAssets = bs.totalAssets;
+      pnl = pnlRes;
+      balanceSheet = bsRes;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to load financial reports.");
     } finally {
       loading = false;
     }
+  }
+
+  onMount(() => {
+    void loadReports();
   });
 </script>
 
@@ -102,20 +150,41 @@
 </svelte:head>
 
 <div class="flex flex-col gap-6">
-  <div class="flex flex-col gap-1">
-    <h1 class="text-2xl font-semibold tracking-tight">{workspace.t.reports.title}</h1>
-    <p class="text-muted-foreground text-sm">{workspace.t.reports.subtitle}</p>
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-2xl font-semibold tracking-tight">{workspace.t.reports.title}</h1>
+      <p class="text-muted-foreground text-sm">{workspace.t.reports.subtitle}</p>
+    </div>
+
+    <div class="flex flex-wrap items-end gap-2">
+      <div class="flex flex-col gap-1">
+        <Label for="rep-from" class="text-[11px]">From</Label>
+        <Input id="rep-from" type="date" bind:value={fromDate} class="font-numeric h-9 w-36 text-xs" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <Label for="rep-to" class="text-[11px]">To</Label>
+        <Input id="rep-to" type="date" bind:value={toDate} class="font-numeric h-9 w-36 text-xs" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <Label for="rep-asof" class="text-[11px]">As Of (BS)</Label>
+        <Input id="rep-asof" type="date" bind:value={asOfDate} class="font-numeric h-9 w-36 text-xs" />
+      </div>
+      <Button variant="outline" size="sm" onclick={loadReports} disabled={loading}>
+        <RefreshCwIcon data-icon="inline-start" class={loading ? "animate-spin" : ""} />
+        Update
+      </Button>
+    </div>
   </div>
 
   <!-- KPI Cards -->
   <div class="grid gap-4 sm:grid-cols-3">
     <Card.Root class="min-w-0">
       <Card.Header class="pb-2">
-        <Card.Description class="text-xs font-medium">YTD Net Income</Card.Description>
+        <Card.Description class="text-xs font-medium">Period Net Income</Card.Description>
         {#if loading}
           <Skeleton class="h-8 w-32" />
         {:else}
-          <Card.Title class="font-numeric text-2xl">{formatMoneyDisplay(netIncome)}</Card.Title>
+          <Card.Title class="font-numeric text-2xl">{formatMoneyDisplay(pnl.netIncome)}</Card.Title>
         {/if}
       </Card.Header>
       <Card.Content class="pt-0">
@@ -131,7 +200,9 @@
         {#if loading}
           <Skeleton class="h-8 w-32" />
         {:else}
-          <Card.Title class="font-numeric text-2xl">{formatMoneyDisplay(totalAssets)}</Card.Title>
+          <Card.Title class="font-numeric text-2xl">
+            {formatMoneyDisplay(balanceSheet.totalAssets)}
+          </Card.Title>
         {/if}
       </Card.Header>
       <Card.Content class="pt-0">
@@ -203,7 +274,7 @@
     <Card.Content>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {#each statutoryReports as rep (rep.id)}
-          <div class="bg-background flex items-center justify-between gap-3 rounded-lg border p-3.5">
+          <div class="zero-surface-interactive bg-background flex items-center justify-between gap-3 rounded-lg border p-3.5">
             <div class="flex min-w-0 flex-col gap-1">
               <Badge variant="outline" class="w-fit text-[11px]">{rep.code}</Badge>
               <span class="truncate text-sm font-medium">{rep.label}</span>
@@ -234,66 +305,170 @@
     </Card.Content>
   </Card.Root>
 
-  <!-- Trial Balance -->
-  <Card.Root>
-    <Card.Header>
-      <div class="flex items-center gap-2">
-        <ScaleIcon class="text-muted-foreground size-4" />
-        <Card.Title class="text-base">Trial Balance</Card.Title>
-        <Badge variant="secondary" class="font-numeric">{tbRows.length} accounts</Badge>
-      </div>
-      <Card.Description>
-        Year-to-date closing debit and credit balances across all active ledger accounts.
-      </Card.Description>
-    </Card.Header>
+  <!-- Financial Statements (Trial Balance, P&L, Balance Sheet) -->
+  <Tabs.Root value="tb" class="flex flex-col gap-4">
+    <Tabs.List class="w-full sm:w-fit">
+      <Tabs.Trigger value="tb" class="text-xs sm:text-sm">Trial Balance</Tabs.Trigger>
+      <Tabs.Trigger value="pnl" class="text-xs sm:text-sm">Profit &amp; Loss</Tabs.Trigger>
+      <Tabs.Trigger value="bs" class="text-xs sm:text-sm">Balance Sheet</Tabs.Trigger>
+    </Tabs.List>
 
-    <Card.Content>
-      {#if loading}
-        <div class="flex flex-col gap-2.5">
-          <Skeleton class="h-9 w-full" />
-          <Skeleton class="h-9 w-full" />
-          <Skeleton class="h-9 w-full" />
-        </div>
-      {:else if tbRows.length === 0}
-        <Empty.Root class="border border-dashed py-10">
-          <Empty.Header>
-            <Empty.Media variant="icon">
-              <ScaleIcon />
-            </Empty.Media>
-            <Empty.Title>No trial balance entries yet</Empty.Title>
-            <Empty.Description>
-              Approve drafts in the inbox to post balanced double-entry journal lines.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
-      {:else}
-        <div class="overflow-x-auto rounded-lg border">
-          <Table.Root>
-            <Table.Header>
-              <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                <Table.Head class="w-28">Code</Table.Head>
-                <Table.Head>Account</Table.Head>
-                <Table.Head class="text-right">Closing DR</Table.Head>
-                <Table.Head class="text-right">Closing CR</Table.Head>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {#each tbRows as r (r.code)}
-                <Table.Row>
-                  <Table.Cell class="font-numeric font-medium">{r.code}</Table.Cell>
-                  <Table.Cell>{r.nameEn}</Table.Cell>
-                  <Table.Cell class="font-numeric text-right">
-                    {formatMoneyDisplay(r.closingDebit)}
-                  </Table.Cell>
-                  <Table.Cell class="font-numeric text-right">
-                    {formatMoneyDisplay(r.closingCredit)}
-                  </Table.Cell>
+    <Tabs.Content value="tb">
+      <Card.Root>
+        <Card.Header>
+          <div class="flex items-center gap-2">
+            <ScaleIcon class="text-muted-foreground size-4" />
+            <Card.Title class="text-base">Trial Balance</Card.Title>
+            <Badge variant="secondary" class="font-numeric">{tbRows.length} accounts</Badge>
+          </div>
+          <Card.Description>
+            Closing debit and credit balances for {fromDate} – {toDate}.
+          </Card.Description>
+        </Card.Header>
+
+        <Card.Content>
+          {#if loading}
+            <div class="flex flex-col gap-2.5">
+              <Skeleton class="h-9 w-full" />
+              <Skeleton class="h-9 w-full" />
+              <Skeleton class="h-9 w-full" />
+            </div>
+          {:else if tbRows.length === 0}
+            <Empty.Root class="border border-dashed py-10">
+              <Empty.Header>
+                <Empty.Media variant="icon">
+                  <ScaleIcon />
+                </Empty.Media>
+                <Empty.Title>No trial balance entries yet</Empty.Title>
+                <Empty.Description>
+                  Approve drafts in the inbox or post manual journals to populate balances.
+                </Empty.Description>
+              </Empty.Header>
+            </Empty.Root>
+          {:else}
+            <div class="overflow-x-auto rounded-lg border">
+              <Table.Root>
+                <Table.Header>
+                  <Table.Row class="bg-muted/40 hover:bg-muted/40">
+                    <Table.Head class="w-28">Code</Table.Head>
+                    <Table.Head>Account</Table.Head>
+                    <Table.Head class="text-right">Closing DR</Table.Head>
+                    <Table.Head class="text-right">Closing CR</Table.Head>
+                  </Table.Row>
+                </Table.Header>
+                <Table.Body>
+                  {#each tbRows as r (r.code)}
+                    <Table.Row>
+                      <Table.Cell class="font-numeric font-medium">{r.code}</Table.Cell>
+                      <Table.Cell>{r.nameEn}</Table.Cell>
+                      <Table.Cell class="font-numeric text-right">
+                        {formatMoneyDisplay(r.closingDebit)}
+                      </Table.Cell>
+                      <Table.Cell class="font-numeric text-right">
+                        {formatMoneyDisplay(r.closingCredit)}
+                      </Table.Cell>
+                    </Table.Row>
+                  {/each}
+                </Table.Body>
+              </Table.Root>
+            </div>
+          {/if}
+        </Card.Content>
+      </Card.Root>
+    </Tabs.Content>
+
+    <Tabs.Content value="pnl">
+      <Card.Root>
+        <Card.Header>
+          <Card.Title class="text-base">Profit &amp; Loss ({fromDate} – {toDate})</Card.Title>
+          <Card.Description>
+            Total Revenue: <strong class="font-numeric">{formatMoneyDisplay(pnl.totalRevenue)}</strong>
+            · Total Expenses:
+            <strong class="font-numeric">{formatMoneyDisplay(pnl.totalExpenses)}</strong>
+            · Net Income:
+            <strong class="font-numeric">{formatMoneyDisplay(pnl.netIncome)}</strong>
+          </Card.Description>
+        </Card.Header>
+        <Card.Content class="flex flex-col gap-4">
+          <div class="overflow-x-auto rounded-lg border">
+            <Table.Root>
+              <Table.Header>
+                <Table.Row class="bg-muted/40 hover:bg-muted/40">
+                  <Table.Head class="w-28">Code</Table.Head>
+                  <Table.Head>Account</Table.Head>
+                  <Table.Head>Class</Table.Head>
+                  <Table.Head class="text-right">Period DR</Table.Head>
+                  <Table.Head class="text-right">Period CR</Table.Head>
                 </Table.Row>
-              {/each}
-            </Table.Body>
-          </Table.Root>
-        </div>
-      {/if}
-    </Card.Content>
-  </Card.Root>
+              </Table.Header>
+              <Table.Body>
+                {#each [...pnl.revenue, ...pnl.expenses] as r (r.code)}
+                  <Table.Row>
+                    <Table.Cell class="font-numeric font-medium">{r.code}</Table.Cell>
+                    <Table.Cell>{r.nameEn}</Table.Cell>
+                    <Table.Cell>
+                      <Badge variant="outline" class="capitalize">{r.accountType ?? "—"}</Badge>
+                    </Table.Cell>
+                    <Table.Cell class="font-numeric text-right">
+                      {formatMoneyDisplay(r.periodDebit ?? "0.00")}
+                    </Table.Cell>
+                    <Table.Cell class="font-numeric text-right">
+                      {formatMoneyDisplay(r.periodCredit ?? "0.00")}
+                    </Table.Cell>
+                  </Table.Row>
+                {/each}
+              </Table.Body>
+            </Table.Root>
+          </div>
+        </Card.Content>
+      </Card.Root>
+    </Tabs.Content>
+
+    <Tabs.Content value="bs">
+      <Card.Root>
+        <Card.Header>
+          <Card.Title class="text-base">Balance Sheet (as of {balanceSheet.asOfDate || asOfDate})</Card.Title>
+          <Card.Description>
+            Assets: <strong class="font-numeric">{formatMoneyDisplay(balanceSheet.totalAssets)}</strong>
+            · Liabilities:
+            <strong class="font-numeric">{formatMoneyDisplay(balanceSheet.totalLiabilities)}</strong>
+            · Equity:
+            <strong class="font-numeric">{formatMoneyDisplay(balanceSheet.totalEquity)}</strong>
+          </Card.Description>
+        </Card.Header>
+        <Card.Content>
+          <div class="overflow-x-auto rounded-lg border">
+            <Table.Root>
+              <Table.Header>
+                <Table.Row class="bg-muted/40 hover:bg-muted/40">
+                  <Table.Head class="w-28">Code</Table.Head>
+                  <Table.Head>Account</Table.Head>
+                  <Table.Head>Class</Table.Head>
+                  <Table.Head class="text-right">Closing DR</Table.Head>
+                  <Table.Head class="text-right">Closing CR</Table.Head>
+                </Table.Row>
+              </Table.Header>
+              <Table.Body>
+                {#each [...balanceSheet.assets, ...balanceSheet.liabilities, ...balanceSheet.equity] as r (r.code)}
+                  <Table.Row>
+                    <Table.Cell class="font-numeric font-medium">{r.code}</Table.Cell>
+                    <Table.Cell>{r.nameEn}</Table.Cell>
+                    <Table.Cell>
+                      <Badge variant="outline" class="capitalize">{r.accountType ?? "—"}</Badge>
+                    </Table.Cell>
+                    <Table.Cell class="font-numeric text-right">
+                      {formatMoneyDisplay(r.closingDebit)}
+                    </Table.Cell>
+                    <Table.Cell class="font-numeric text-right">
+                      {formatMoneyDisplay(r.closingCredit)}
+                    </Table.Cell>
+                  </Table.Row>
+                {/each}
+              </Table.Body>
+            </Table.Root>
+          </div>
+        </Card.Content>
+      </Card.Root>
+    </Tabs.Content>
+  </Tabs.Root>
 </div>

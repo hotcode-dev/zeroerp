@@ -75,6 +75,7 @@ export class ModuleRecordsService implements ModuleStoragePort {
             unique_key: input.uniqueKey ?? null,
             sort_key: input.sortKey ?? null,
             data_jsonb: JSON.stringify(validated.data),
+            deleted_at: null,
             updated_at: new Date(),
           }),
         )
@@ -85,16 +86,23 @@ export class ModuleRecordsService implements ModuleStoragePort {
     });
   }
 
-  async get(recordType: string, recordId: UUIDv7): Promise<ModuleRecord | null> {
+  async get(
+    recordType: string,
+    recordId: UUIDv7,
+    opts?: { includeDeleted?: boolean },
+  ): Promise<ModuleRecord | null> {
     return runInOrgTx(this.db, this.scope.orgId, async (tx) => {
-      const row = await tx
+      let q = tx
         .selectFrom("ops.module_records")
         .selectAll()
         .where("entity_id", "=", this.scope.entityId)
         .where("module_id", "=", this.scope.moduleId)
         .where("record_type", "=", recordType)
-        .where("id", "=", recordId)
-        .executeTakeFirst();
+        .where("id", "=", recordId);
+      if (!opts?.includeDeleted) {
+        q = q.where("deleted_at", "is", null);
+      }
+      const row = await q.executeTakeFirst();
       return row ? this.toRecord(row) : null;
     });
   }
@@ -103,6 +111,7 @@ export class ModuleRecordsService implements ModuleStoragePort {
     recordType: string;
     limit: number;
     afterSortKey?: string;
+    includeDeleted?: boolean;
   }): Promise<ModuleRecord[]> {
     const safeLimit = Math.min(Math.max(input.limit, 1), 200);
     return runInOrgTx(this.db, this.scope.orgId, async (tx) => {
@@ -112,6 +121,9 @@ export class ModuleRecordsService implements ModuleStoragePort {
         .where("entity_id", "=", this.scope.entityId)
         .where("module_id", "=", this.scope.moduleId)
         .where("record_type", "=", input.recordType);
+      if (!input.includeDeleted) {
+        q = q.where("deleted_at", "is", null);
+      }
       if (input.afterSortKey) {
         q = q.where("sort_key", ">", input.afterSortKey);
       }
@@ -122,12 +134,31 @@ export class ModuleRecordsService implements ModuleStoragePort {
 
   async delete(recordType: string, recordId: UUIDv7): Promise<boolean> {
     return runInOrgTx(this.db, this.scope.orgId, async (tx) => {
+      const now = new Date();
       const res = await tx
-        .deleteFrom("ops.module_records")
+        .updateTable("ops.module_records")
+        .set({ deleted_at: now, updated_at: now })
         .where("entity_id", "=", this.scope.entityId)
         .where("module_id", "=", this.scope.moduleId)
         .where("record_type", "=", recordType)
         .where("id", "=", recordId)
+        .where("deleted_at", "is", null)
+        .returning("id")
+        .executeTakeFirst();
+      return Boolean(res);
+    });
+  }
+
+  async restore(recordType: string, recordId: UUIDv7): Promise<boolean> {
+    return runInOrgTx(this.db, this.scope.orgId, async (tx) => {
+      const res = await tx
+        .updateTable("ops.module_records")
+        .set({ deleted_at: null, updated_at: new Date() })
+        .where("entity_id", "=", this.scope.entityId)
+        .where("module_id", "=", this.scope.moduleId)
+        .where("record_type", "=", recordType)
+        .where("id", "=", recordId)
+        .where("deleted_at", "is not", null)
         .returning("id")
         .executeTakeFirst();
       return Boolean(res);

@@ -287,6 +287,7 @@ export interface OpsItems {
 export interface OpsModuleRecords {
   created_at: Generated<Timestamp>;
   data_jsonb: Json;
+  deleted_at: Timestamp | null;
   entity_id: string;
   id: string;
   module_id: string;

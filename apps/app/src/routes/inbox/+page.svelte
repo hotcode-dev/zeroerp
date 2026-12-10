@@ -1,44 +1,83 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { DraftConflictApiError, StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import {
+    type ContactOption,
+    type DocumentAccountOption,
+    type NewDocumentSubmitInput,
+    createDocumentDraft,
+    loadDocumentFormRefs,
+    quickCreateContact,
+  } from "#lib/api/documents.ts";
   import BulkApprovalTable from "$lib/components/BulkApprovalTable.svelte";
   import DraftCard from "$lib/components/DraftCard.svelte";
+  import NewDocumentDialog from "$lib/components/NewDocumentDialog.svelte";
   import StructuredErrorRecovery from "$lib/components/StructuredErrorRecovery.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
+  import * as Dialog from "$lib/components/ui/dialog";
   import * as Empty from "$lib/components/ui/empty";
+  import * as Field from "$lib/components/ui/field";
+  import { Input } from "$lib/components/ui/input";
   import { Kbd } from "$lib/components/ui/kbd";
   import { Skeleton } from "$lib/components/ui/skeleton";
+  import { Spinner } from "$lib/components/ui/spinner";
+  import { Switch } from "$lib/components/ui/switch";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
+  import FileSpreadsheetIcon from "@lucide/svelte/icons/file-spreadsheet";
+  import PlusIcon from "@lucide/svelte/icons/plus";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
+  import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert";
   import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
+  import UploadIcon from "@lucide/svelte/icons/upload";
   import type { DraftConflictDiff, DraftEnvelope, StructuredLedgerError } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
   let routine = $state<DraftEnvelope[]>([]);
   let needsAttention = $state<DraftEnvelope[]>([]);
+  let rejectedDrafts = $state<DraftEnvelope[]>([]);
+  let showRejected = $state(false);
   let loading = $state(true);
   let refreshing = $state(false);
   let ledgerError = $state<StructuredLedgerError | null>(null);
   let conflict = $state<DraftConflictDiff | null>(null);
   let statusBanner = $state("");
   let focusedIndex = $state(-1);
+  let newDocOpen = $state(false);
+  let submittingNewDoc = $state(false);
+  let newDocError = $state("");
+  let contacts = $state<ContactOption[]>([]);
+  let accounts = $state<DocumentAccountOption[]>([]);
+  let refsLoaded = $state(false);
+
+  // Upload Receipt (OCR) & CSV Import dialogs
+  let uploadOpen = $state(false);
+  let uploadFile = $state<File | null>(null);
+  let uploadExtract = $state(true);
+  let uploading = $state(false);
+  let csvOpen = $state(false);
+  let csvFile = $state<File | null>(null);
+  let csvProvider = $state("csv_payout");
+  let importingCsv = $state(false);
 
   const totalPending = $derived(routine.length + needsAttention.length);
 
   async function refresh() {
     refreshing = true;
     try {
-      const res = await apiFetch<{ routine: DraftEnvelope[]; needsAttention: DraftEnvelope[] }>(
-        "/api/v1/drafts",
-      );
+      const res = await apiFetch<{
+        routine: DraftEnvelope[];
+        needsAttention: DraftEnvelope[];
+        rejected?: DraftEnvelope[];
+      }>(`/api/v1/drafts${showRejected ? "?includeRejected=true" : ""}`);
       routine = res.routine;
       needsAttention = res.needsAttention;
+      rejectedDrafts = res.rejected ?? [];
       workspace.pendingDraftCount = res.routine.length + res.needsAttention.length;
       if (focusedIndex >= needsAttention.length) {
         focusedIndex = needsAttention.length - 1;
@@ -115,14 +154,130 @@
   async function handleReject(draft: DraftEnvelope) {
     try {
       await apiFetch(`/api/v1/drafts/${draft.id}/reject`, { method: "POST" });
-      toast.info("Draft rejected.");
+      toast.info("Draft rejected (can be restored anytime).");
       await refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Reject failed.");
     }
   }
 
+  async function handleRestore(draft: DraftEnvelope) {
+    try {
+      await apiFetch(`/api/v1/drafts/${draft.id}/restore`, { method: "POST" });
+      toast.success("Draft restored to Approval Inbox.");
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Restore failed.");
+    }
+  }
+
+  async function handleUploadAttachment(e: SubmitEvent) {
+    e.preventDefault();
+    if (!uploadFile || uploading) return;
+    uploading = true;
+    try {
+      const fd = new FormData();
+      fd.set("file", uploadFile);
+      fd.set("extract", uploadExtract ? "true" : "false");
+      await apiFetch("/api/v1/attachments", { method: "POST", body: fd });
+      toast.success(
+        uploadExtract
+          ? "Uploaded receipt and queued AI extraction."
+          : "Uploaded attachment to entity vault.",
+      );
+      uploadOpen = false;
+      uploadFile = null;
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed.");
+    } finally {
+      uploading = false;
+    }
+  }
+
+  async function handleImportCsv(e: SubmitEvent) {
+    e.preventDefault();
+    if (!csvFile || importingCsv) return;
+    importingCsv = true;
+    try {
+      const fd = new FormData();
+      fd.set("file", csvFile);
+      fd.set("provider", csvProvider.trim() || "csv_payout");
+      const res = await apiFetch<{
+        importedCount: number;
+        skippedDuplicates: number;
+      }>("/api/v1/imports/csv", { method: "POST", body: fd });
+      toast.success(
+        `Staged ${res.importedCount} draft(s) from CSV (${res.skippedDuplicates} duplicates skipped).`,
+      );
+      csvOpen = false;
+      csvFile = null;
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "CSV import failed.");
+    } finally {
+      importingCsv = false;
+    }
+  }
+
+  async function openNewDocument() {
+    newDocError = "";
+    newDocOpen = true;
+    if (!refsLoaded) {
+      try {
+        const refs = await loadDocumentFormRefs();
+        contacts = refs.contacts;
+        accounts = refs.accounts;
+        refsLoaded = true;
+      } catch (err) {
+        newDocError = err instanceof Error ? err.message : "Failed to load contacts and accounts.";
+      }
+    }
+  }
+
+  async function handleQuickCreateContact(input: {
+    name: string;
+    contactType: "vendor" | "customer";
+    legalType: "corporate" | "individual" | "foreign_corporate";
+  }): Promise<string | null> {
+    newDocError = "";
+    try {
+      const created = await quickCreateContact(input);
+      contacts = [...contacts, created];
+      toast.success(`Added contact ${created.name}.`);
+      return created.id;
+    } catch (err) {
+      newDocError = err instanceof Error ? err.message : "Failed to create contact.";
+      return null;
+    }
+  }
+
+  async function submitNewDocument(input: NewDocumentSubmitInput) {
+    newDocError = "";
+    submittingNewDoc = true;
+    try {
+      const res = await createDocumentDraft(input);
+      newDocOpen = false;
+      if (res.docNumber) {
+        statusBanner = `Posted ${res.docNumber}`;
+        toast.success(`Posted ${res.docNumber}.`);
+      } else {
+        toast.success("Draft added to Approval Inbox.");
+      }
+      await refresh();
+    } catch (err) {
+      if (err instanceof StructuredLedgerApiError) {
+        newDocError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
+      } else {
+        newDocError = err instanceof Error ? err.message : "Failed to create draft.";
+      }
+    } finally {
+      submittingNewDoc = false;
+    }
+  }
+
   function handleKeydown(e: KeyboardEvent) {
+    if (newDocOpen || uploadOpen || csvOpen) return;
     const target = e.target as HTMLElement | null;
     if (
       target &&
@@ -179,9 +334,29 @@
         <Kbd>e</Kbd><span>inspect</span>
         <Kbd>x</Kbd><span>reject</span>
       </div>
+      <label class="flex items-center gap-2 text-xs font-medium">
+        <Switch
+          bind:checked={showRejected}
+          onCheckedChange={() => void refresh()}
+          aria-label="Show rejected drafts"
+        />
+        <span>Rejected</span>
+      </label>
+      <Button variant="outline" size="sm" onclick={() => (uploadOpen = true)}>
+        <UploadIcon data-icon="inline-start" />
+        Upload Receipt
+      </Button>
+      <Button variant="outline" size="sm" onclick={() => (csvOpen = true)}>
+        <FileSpreadsheetIcon data-icon="inline-start" />
+        Import CSV
+      </Button>
       <Button variant="outline" size="sm" onclick={refresh} disabled={refreshing}>
         <RefreshCwIcon data-icon="inline-start" class={refreshing ? "animate-spin" : ""} />
         Refresh
+      </Button>
+      <Button size="sm" onclick={openNewDocument}>
+        <PlusIcon data-icon="inline-start" />
+        New Document
       </Button>
     </div>
   </div>
@@ -302,5 +477,172 @@
         </div>
       {/if}
     </section>
+
+    {#if showRejected}
+      <section class="flex flex-col gap-3" aria-labelledby="rejected-drafts-heading">
+        <div class="flex items-center gap-2">
+          <h2 id="rejected-drafts-heading" class="text-lg font-semibold tracking-tight">
+            Rejected Drafts
+          </h2>
+          <Badge variant="secondary" class="font-numeric">{rejectedDrafts.length}</Badge>
+        </div>
+
+        {#if rejectedDrafts.length === 0}
+          <Card.Root>
+            <Card.Content class="text-muted-foreground py-6 text-center text-sm">
+              No rejected drafts to restore.
+            </Card.Content>
+          </Card.Root>
+        {:else}
+          <div class="flex flex-col gap-2">
+            {#each rejectedDrafts as rd (rd.id)}
+              <div class="zero-surface-interactive bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3.5">
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-medium">
+                      {String(rd.payload.vendorName ?? rd.payload.contactName ?? rd.kind)}
+                    </span>
+                    <Badge variant="outline" class="font-mono text-[11px]">{rd.kind}</Badge>
+                    <Badge variant="secondary" class="font-numeric text-[11px]">
+                      {String(rd.payload.currency ?? "THB")} {String(rd.payload.amount ?? "0.00")}
+                    </Badge>
+                  </div>
+                  <span class="text-muted-foreground font-numeric text-xs">
+                    {String(rd.payload.docDate ?? rd.updatedAt.slice(0, 10))} · v{rd.version}
+                  </span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <Button variant="ghost" size="xs" onclick={() => void goto(`/drafts/${rd.id}`)}>
+                    Inspect
+                  </Button>
+                  <Button variant="outline" size="xs" onclick={() => handleRestore(rd)}>
+                    <RotateCcwIcon data-icon="inline-start" />
+                    Restore
+                  </Button>
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </section>
+    {/if}
   {/if}
+
+  <!-- Upload Receipt / OCR Dialog -->
+  <Dialog.Root
+    open={uploadOpen}
+    onOpenChange={(next) => {
+      if (!next) uploadOpen = false;
+    }}
+  >
+    <Dialog.Content class="sm:max-w-md">
+      <Dialog.Header>
+        <Dialog.Title>Upload Receipt / Attachment</Dialog.Title>
+        <Dialog.Description>
+          Store a PDF or image in the entity vault and optionally queue AI OCR extraction into the
+          Approval Inbox.
+        </Dialog.Description>
+      </Dialog.Header>
+      <form class="flex flex-col gap-4" onsubmit={handleUploadAttachment}>
+        <Field.Field>
+          <Field.FieldLabel for="receipt-file">File (PDF, PNG, JPEG, WebP)</Field.FieldLabel>
+          <Input
+            id="receipt-file"
+            type="file"
+            accept=".pdf,image/png,image/jpeg,image/webp"
+            onchange={(e) => {
+              const target = e.currentTarget as HTMLInputElement;
+              uploadFile = target.files?.[0] ?? null;
+            }}
+            required
+          />
+        </Field.Field>
+        <label class="flex items-center gap-2 text-sm">
+          <Switch bind:checked={uploadExtract} aria-label="Run AI OCR extraction" />
+          <span>Queue AI OCR extraction to stage draft</span>
+        </label>
+        <Dialog.Footer>
+          <Button type="button" variant="outline" onclick={() => (uploadOpen = false)}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={uploading || !uploadFile}>
+            {#if uploading}
+              <Spinner data-icon="inline-start" />
+              Uploading…
+            {:else}
+              <UploadIcon data-icon="inline-start" />
+              Upload
+            {/if}
+          </Button>
+        </Dialog.Footer>
+      </form>
+    </Dialog.Content>
+  </Dialog.Root>
+
+  <!-- Import CSV Dialog -->
+  <Dialog.Root
+    open={csvOpen}
+    onOpenChange={(next) => {
+      if (!next) csvOpen = false;
+    }}
+  >
+    <Dialog.Content class="sm:max-w-md">
+      <Dialog.Header>
+        <Dialog.Title>Import CSV Payouts / Bank Feed</Dialog.Title>
+        <Dialog.Description>
+          Stages deduplicated CSV rows as pending drafts in the Approval Inbox.
+        </Dialog.Description>
+      </Dialog.Header>
+      <form class="flex flex-col gap-4" onsubmit={handleImportCsv}>
+        <Field.FieldGroup>
+          <Field.Field>
+            <Field.FieldLabel for="csv-provider">Provider Label</Field.FieldLabel>
+            <Input
+              id="csv-provider"
+              bind:value={csvProvider}
+              placeholder="e.g. stripe, kbank, csv_payout"
+              required
+            />
+          </Field.Field>
+          <Field.Field>
+            <Field.FieldLabel for="csv-file">CSV File</Field.FieldLabel>
+            <Input
+              id="csv-file"
+              type="file"
+              accept=".csv,text/csv"
+              onchange={(e) => {
+                const target = e.currentTarget as HTMLInputElement;
+                csvFile = target.files?.[0] ?? null;
+              }}
+              required
+            />
+          </Field.Field>
+        </Field.FieldGroup>
+        <Dialog.Footer>
+          <Button type="button" variant="outline" onclick={() => (csvOpen = false)}>Cancel</Button>
+          <Button type="submit" disabled={importingCsv || !csvFile}>
+            {#if importingCsv}
+              <Spinner data-icon="inline-start" />
+              Importing…
+            {:else}
+              <FileSpreadsheetIcon data-icon="inline-start" />
+              Import CSV
+            {/if}
+          </Button>
+        </Dialog.Footer>
+      </form>
+    </Dialog.Content>
+  </Dialog.Root>
+
+  <NewDocumentDialog
+    open={newDocOpen}
+    {contacts}
+    {accounts}
+    defaultCurrency={workspace.activeEntity?.functionalCurrency ?? "THB"}
+    submitting={submittingNewDoc}
+    error={newDocError}
+    onClose={() => (newDocOpen = false)}
+    onCreateContact={handleQuickCreateContact}
+    onSubmit={submitNewDocument}
+  />
 </div>

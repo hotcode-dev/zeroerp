@@ -19,6 +19,35 @@ export function formatMoneyDisplay(value: string): string {
   return negative ? `-${formatted}` : formatted;
 }
 
+const DECIMAL_SCALE = 6;
+const DECIMAL_SCALE_FACTOR = 10n ** BigInt(DECIMAL_SCALE);
+
+/**
+ * Parses a non-negative decimal string (up to 6 decimal places) into fixed-point BigInt micro-units.
+ * Returns null if the string is invalid. Empty/whitespace strings parse as 0n.
+ */
+export function parseDecimalUnits(value: string): bigint | null {
+  const trimmed = value.trim();
+  if (!trimmed) return 0n;
+  if (!/^\d+(?:\.\d{1,6})?$/.test(trimmed)) return null;
+  const [intPart = "0", decPart = ""] = trimmed.split(".");
+  const paddedDec = decPart.padEnd(DECIMAL_SCALE, "0");
+  return BigInt(intPart) * DECIMAL_SCALE_FACTOR + BigInt(paddedDec);
+}
+
+/**
+ * Formats fixed-point BigInt micro-units back to a plain decimal string (min 2 decimal places).
+ */
+export function formatDecimalUnits(units: bigint): string {
+  const negative = units < 0n;
+  const abs = negative ? -units : units;
+  const intPart = abs / DECIMAL_SCALE_FACTOR;
+  const fracRaw = (abs % DECIMAL_SCALE_FACTOR).toString().padStart(DECIMAL_SCALE, "0");
+  const fracTrimmed = fracRaw.replace(/0+$/, "");
+  const fracPart = fracTrimmed.length >= 2 ? fracTrimmed : fracRaw.slice(0, 2);
+  return `${negative ? "-" : ""}${intPart.toString()}.${fracPart}`;
+}
+
 // biome-ignore lint/suspicious/noExplicitAny: standard shadcn-svelte helper type
 export type WithoutChild<T> = T extends { child?: any } ? Omit<T, "child"> : T;
 // biome-ignore lint/suspicious/noExplicitAny: standard shadcn-svelte helper type
