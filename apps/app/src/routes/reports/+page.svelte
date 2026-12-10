@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { apiFetch } from "#lib/api/client.ts";
+  import { apiDownload, apiFetch } from "#lib/api/client.ts";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
@@ -32,6 +32,7 @@
   let loading = $state(true);
   let copiedDigest = $state(false);
   let taxMonth = $state(new Date().toISOString().slice(0, 7));
+  let downloadingKey = $state<string | null>(null);
 
   const statutoryReports = [
     { id: "pp30", code: "ภ.พ. 30", label: "PP30 Monthly VAT Return" },
@@ -40,6 +41,23 @@
     { id: "pp36", code: "ภ.พ. 36", label: "Foreign Reverse-Charge VAT" },
     { id: "amendments", code: "AMD", label: "Prior-Period Amendments" },
   ];
+
+  async function downloadReport(reportId: string, format: "xlsx" | "csv") {
+    const key = `${reportId}:${format}`;
+    downloadingKey = key;
+    try {
+      const filename = await apiDownload(
+        `/api/v1/reports/statutory/${reportId}?taxMonth=${encodeURIComponent(taxMonth)}&format=${format}`,
+        `${reportId}-${taxMonth}.${format}`,
+        { entityId: workspace.selectedEntityId || undefined },
+      );
+      toast.success(`Downloaded ${filename}.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to download statutory report.");
+    } finally {
+      downloadingKey = null;
+    }
+  }
 
   async function copyDigest() {
     if (!tbDigest) return;
@@ -194,18 +212,20 @@
               <Button
                 variant="outline"
                 size="xs"
-                href={`/api/v1/reports/statutory/${rep.id}?taxMonth=${taxMonth}&format=xlsx`}
+                disabled={downloadingKey !== null}
+                onclick={() => downloadReport(rep.id, "xlsx")}
               >
                 <DownloadIcon data-icon="inline-start" />
-                .xlsx
+                {downloadingKey === `${rep.id}:xlsx` ? "…" : ".xlsx"}
               </Button>
               <Button
                 variant="ghost"
                 size="xs"
                 class="min-w-11 sm:min-w-0"
-                href={`/api/v1/reports/statutory/${rep.id}?taxMonth=${taxMonth}&format=csv`}
+                disabled={downloadingKey !== null}
+                onclick={() => downloadReport(rep.id, "csv")}
               >
-                .csv
+                {downloadingKey === `${rep.id}:csv` ? "…" : ".csv"}
               </Button>
             </div>
           </div>

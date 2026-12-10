@@ -90,6 +90,18 @@ export function createTypedApiClient(baseUrl = "") {
   return client;
 }
 
+function buildApiHeaders(
+  init: RequestInit & { entityId?: string; idempotencyKey?: string } = {},
+): Headers {
+  const headers = new Headers(init.headers);
+  headers.set("X-ZeroERP-Client-Version", WEB_CLIENT_VERSION);
+  headers.set("X-ZeroERP-CSRF", "1");
+  const eid = init.entityId ?? getActiveEntityId();
+  if (eid) headers.set("X-ZeroERP-Entity-Id", eid);
+  if (init.idempotencyKey) headers.set("Idempotency-Key", init.idempotencyKey);
+  return headers;
+}
+
 /**
  * General JSON fetch helper attaching ZeroERP CSRF, client version, and entity headers
  * with structured 426 / 409 DraftConflictDiff / 422 StructuredLedgerError mapping.
@@ -98,12 +110,7 @@ export async function apiFetch<T>(
   path: string,
   init: RequestInit & { entityId?: string; idempotencyKey?: string } = {},
 ): Promise<T> {
-  const headers = new Headers(init.headers);
-  headers.set("X-ZeroERP-Client-Version", WEB_CLIENT_VERSION);
-  headers.set("X-ZeroERP-CSRF", "1");
-  const eid = init.entityId ?? getActiveEntityId();
-  if (eid) headers.set("X-ZeroERP-Entity-Id", eid);
-  if (init.idempotencyKey) headers.set("Idempotency-Key", init.idempotencyKey);
+  const headers = buildApiHeaders(init);
   if (init.body && !(init.body instanceof FormData) && !headers.has("content-type")) {
     headers.set("content-type", "application/json");
   }
@@ -136,4 +143,52 @@ export async function apiFetch<T>(
     );
   }
   return data as T;
+}
+
+/**
+ * Fetches a file from an authenticated ZeroERP API endpoint with required
+ * entity/client headers and triggers a browser download.
+ */
+export async function apiDownload(
+  path: string,
+  fallbackFilename: string,
+  init: RequestInit & { entityId?: string } = {},
+): Promise<string> {
+  const headers = buildApiHeaders(init);
+  const res = await fetch(path, {
+    ...init,
+    credentials: "include",
+    headers,
+  });
+
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (res.status === 426) {
+      throw new ClientUpgradeRequiredError(
+        String(data.message ?? "Client upgrade required. Reload page."),
+        typeof data.minVersion === "string" ? data.minVersion : undefined,
+      );
+    }
+    throw new ApiClientError(
+      res.status,
+      String(data.code ?? "API_ERROR"),
+      String(data.message ?? `Download failed with HTTP ${res.status}`),
+      data,
+    );
+  }
+
+  const disposition = res.headers.get("content-disposition") ?? "";
+  const match = /filename\*?=(?:UTF-8''|"?)([^";]+)"?/i.exec(disposition);
+  const filename = match?.[1] ? decodeURIComponent(match[1]) : fallbackFilename;
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return filename;
 }
