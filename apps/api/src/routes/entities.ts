@@ -16,6 +16,18 @@ import {
   requireHuman,
 } from "../middleware/auth.ts";
 
+const EntityAddressSchema = z.object({
+  line1: z.string().max(200).optional(),
+  line2: z.string().max(200).optional(),
+  subdistrict: z.string().max(100).optional(),
+  district: z.string().max(100).optional(),
+  province: z.string().max(100).optional(),
+  postalCode: z.string().max(20).optional(),
+  country: z.string().max(100).optional(),
+  phone: z.string().max(50).optional(),
+  email: z.string().max(120).optional(),
+});
+
 export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
   const app = new OpenAPIHono<ApiEnv>();
   if (!runtime) return app;
@@ -42,6 +54,7 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
         activePackId: z.string().default("pack.th"),
         taxId: z.string().optional(),
         branchCode: z.string().default("00000"),
+        addressJsonb: EntityAddressSchema.optional(),
         isVatRegistered: z.boolean().default(false),
       })
       .parse(await c.req.json());
@@ -64,6 +77,7 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
           active_pack_id: body.activePackId,
           tax_id: body.taxId ?? null,
           branch_code: body.branchCode,
+          ...(body.addressJsonb ? { address_jsonb: JSON.stringify(body.addressJsonb) } : {}),
         })
         .execute();
 
@@ -95,8 +109,11 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
       .object({
         legalName: z.string().min(1).optional(),
         legalNameLocal: z.string().nullable().optional(),
+        legalType: z.enum(["sole_proprietor", "thai_co_ltd", "other_corporate"]).optional(),
+        timezone: z.string().min(1).max(64).optional(),
         taxId: z.string().nullable().optional(),
         branchCode: z.string().min(1).optional(),
+        addressJsonb: EntityAddressSchema.optional(),
         isActive: z.boolean().optional(),
       })
       .parse(await c.req.json());
@@ -104,16 +121,34 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
     const patch: Record<string, unknown> = {};
     if (body.legalName !== undefined) patch.legal_name = body.legalName;
     if (body.legalNameLocal !== undefined) patch.legal_name_local = body.legalNameLocal;
+    if (body.legalType !== undefined) patch.legal_type = body.legalType;
+    if (body.timezone !== undefined) patch.timezone = body.timezone;
     if (body.taxId !== undefined) patch.tax_id = body.taxId;
     if (body.branchCode !== undefined) patch.branch_code = body.branchCode;
+    if (body.addressJsonb !== undefined) patch.address_jsonb = JSON.stringify(body.addressJsonb);
     if (body.isActive !== undefined) patch.is_active = body.isActive;
 
-    if (Object.keys(patch).length > 0) {
-      await runInOrgTx(db, p.orgId, (tx) =>
-        tx.updateTable("sys.entities").set(patch).where("id", "=", entityId).execute(),
-      );
+    const updated = await runInOrgTx(db, p.orgId, async (tx) => {
+      if (Object.keys(patch).length > 0) {
+        return tx
+          .updateTable("sys.entities")
+          .set(patch)
+          .where("id", "=", entityId)
+          .returningAll()
+          .executeTakeFirst();
+      }
+      return tx
+        .selectFrom("sys.entities")
+        .selectAll()
+        .where("id", "=", entityId)
+        .executeTakeFirst();
+    });
+
+    if (!updated) {
+      return c.json({ code: "ENTITY_NOT_FOUND", message: "Legal entity not found" }, 404);
     }
-    return c.json({ id: entityId, ok: true });
+
+    return c.json({ id: entityId, ok: true, entity: updated });
   });
 
   // Milestone 1B.1: Pre-Incorporation -> Thai Co., Ltd. cutover

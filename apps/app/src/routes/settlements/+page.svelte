@@ -125,7 +125,7 @@
       accounts = aRes.items;
       openDocs = dRes.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load settlements.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
       loading = false;
     }
@@ -192,14 +192,14 @@
           allocations: [{ documentId, allocatedDocCcy: gross }],
         }),
       });
-      toast.success("Settlement posted to ledger.");
+      toast.success(workspace.t.toasts.settlementPosted);
       dialogOpen = false;
       await load();
     } catch (err) {
       if (err instanceof StructuredLedgerApiError) {
         formError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
       } else {
-        formError = err instanceof Error ? err.message : "Failed to record settlement.";
+        formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
       }
     } finally {
       submitting = false;
@@ -214,16 +214,15 @@
 <div class="flex flex-col gap-6">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="flex flex-col gap-1">
-      <h1 class="text-2xl font-semibold tracking-tight">Payments &amp; Settlements</h1>
+      <h1 class="text-2xl font-semibold tracking-tight">{workspace.t.settlements.title}</h1>
       <p class="text-muted-foreground text-sm">
-        Allocate customer receipts and vendor payouts against open documents with WHT, bank fees,
-        and realized FX calculation.
+        {workspace.t.settlements.subtitle}
       </p>
     </div>
 
     <Button size="sm" onclick={openDialog}>
       <PlusIcon data-icon="inline-start" />
-      Record Settlement
+      {workspace.t.settlements.recordSettlement}
     </Button>
   </div>
 
@@ -231,11 +230,11 @@
     <Card.Header>
       <div class="flex items-center gap-2">
         <ArrowLeftRightIcon class="text-muted-foreground size-4" />
-        <Card.Title class="text-base">Recorded Settlements</Card.Title>
+        <Card.Title class="text-base">{workspace.t.settlements.recordedTitle}</Card.Title>
         <Badge variant="secondary" class="font-numeric">{payments.length}</Badge>
       </div>
       <Card.Description>
-        Posted cash receipts and disbursements linked directly to immutable journal entries.
+        {workspace.t.settlements.recordedDesc}
       </Card.Description>
     </Card.Header>
 
@@ -251,10 +250,9 @@
             <Empty.Media variant="icon">
               <ArrowLeftRightIcon />
             </Empty.Media>
-            <Empty.Title>No settlements recorded yet</Empty.Title>
+            <Empty.Title>{workspace.t.settlements.emptyTitle}</Empty.Title>
             <Empty.Description>
-              Record an inbound customer receipt or outbound vendor payment to clear open document
-              balances.
+              {workspace.t.settlements.emptyDesc}
             </Empty.Description>
           </Empty.Header>
         </Empty.Root>
@@ -263,13 +261,13 @@
           <Table.Root>
             <Table.Header>
               <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                <Table.Head class="w-32">Date</Table.Head>
-                <Table.Head>Direction</Table.Head>
-                <Table.Head>Counterparty</Table.Head>
-                <Table.Head class="text-right">Gross</Table.Head>
-                <Table.Head class="text-right">WHT</Table.Head>
-                <Table.Head class="text-right">Bank Fee</Table.Head>
-                <Table.Head class="text-right">Net Cash</Table.Head>
+                <Table.Head class="w-32">{workspace.t.common.date}</Table.Head>
+                <Table.Head>{workspace.t.settlements.colDirection}</Table.Head>
+                <Table.Head>{workspace.t.settlements.colCounterparty}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.settlements.colGross}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.settlements.colWht}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.settlements.colBankFee}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.settlements.colNetCash}</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -280,10 +278,10 @@
                     <Badge variant={p.direction === "inbound_receipt" ? "success" : "outline"}>
                       {#if p.direction === "inbound_receipt"}
                         <ArrowDownLeftIcon data-icon="inline-start" />
-                        Inbound
+                        {workspace.t.settlements.inbound}
                       {:else}
                         <ArrowUpRightIcon data-icon="inline-start" />
-                        Outbound
+                        {workspace.t.settlements.outbound}
                       {/if}
                     </Badge>
                   </Table.Cell>
@@ -319,9 +317,9 @@
   >
     <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
       <Dialog.Header>
-        <Dialog.Title>Record Settlement</Dialog.Title>
+        <Dialog.Title>{workspace.t.settlements.recordSettlement}</Dialog.Title>
         <Dialog.Description>
-          Post a receipt or vendor payout allocated against an open posted document.
+          {workspace.t.settlements.dialogDesc}
         </Dialog.Description>
       </Dialog.Header>
 
@@ -329,14 +327,14 @@
         {#if formError}
           <Alert.Root variant="destructive">
             <AlertCircleIcon />
-            <Alert.Title>Settlement failed</Alert.Title>
+            <Alert.Title>{workspace.t.settlements.settlementFailed}</Alert.Title>
             <Alert.Description>{formError}</Alert.Description>
           </Alert.Root>
         {/if}
 
         <Field.FieldGroup>
           <Field.Field>
-            <Field.FieldLabel>Direction</Field.FieldLabel>
+            <Field.FieldLabel>{workspace.t.settlements.directionLabel}</Field.FieldLabel>
             <ToggleGroup.Root
               type="single"
               value={direction}
@@ -348,19 +346,19 @@
               }}
               size="sm"
               class="bg-muted w-full rounded-lg p-1"
-              aria-label="Settlement direction"
+              aria-label={workspace.t.settlements.directionLabel}
             >
               <ToggleGroup.Item value="inbound_receipt" class="flex-1 text-xs">
-                Inbound Receipt (AR)
+                {workspace.t.settlements.inboundAr}
               </ToggleGroup.Item>
               <ToggleGroup.Item value="outbound_payment" class="flex-1 text-xs">
-                Outbound Payout (AP)
+                {workspace.t.settlements.outboundAp}
               </ToggleGroup.Item>
             </ToggleGroup.Root>
           </Field.Field>
 
           <Field.Field>
-            <Field.FieldLabel for="settle-doc">Open Document</Field.FieldLabel>
+            <Field.FieldLabel for="settle-doc">{workspace.t.settlements.openDocument}</Field.FieldLabel>
             <Select.Root
               type="single"
               value={documentId}
@@ -372,8 +370,8 @@
                 <span class="truncate">
                   {openDocs.find((d) => d.id === documentId)?.doc_number ??
                     (candidateDocs.length === 0
-                      ? "No open matching documents"
-                      : "Select open document…")}
+                      ? workspace.t.settlements.noOpenDocs
+                      : workspace.t.settlements.selectOpenDoc)}
                 </span>
               </Select.Trigger>
               <Select.Content class="max-h-60">
@@ -384,7 +382,7 @@
                   >
                     <span class="font-numeric mr-2 font-medium">{doc.doc_number}</span>
                     <span class="text-muted-foreground font-numeric text-xs">
-                      Open: {doc.currency} {formatMoneyDisplay(doc.open_balance_tx)}
+                      {doc.currency} {formatMoneyDisplay(doc.open_balance_tx)}
                     </span>
                   </Select.Item>
                 {/each}
@@ -394,11 +392,13 @@
 
           <div class="grid gap-3 sm:grid-cols-2">
             <Field.Field>
-              <Field.FieldLabel for="settle-date">Payment Date</Field.FieldLabel>
+              <Field.FieldLabel for="settle-date">{workspace.t.settlements.paymentDate}</Field.FieldLabel>
               <Input id="settle-date" type="date" class="font-numeric" bind:value={paymentDate} required />
             </Field.Field>
             <Field.Field>
-              <Field.FieldLabel for="settle-cash-acct">Cash / Bank Account</Field.FieldLabel>
+              <Field.FieldLabel for="settle-cash-acct">
+                {workspace.t.settlements.cashBankAccount}
+              </Field.FieldLabel>
               <Select.Root
                 type="single"
                 value={cashAccountId}
@@ -410,7 +410,7 @@
                   <span class="truncate">
                     {cashAccounts.find((a) => a.id === cashAccountId)
                       ? `${cashAccounts.find((a) => a.id === cashAccountId)?.code} · ${cashAccounts.find((a) => a.id === cashAccountId)?.name_en}`
-                      : "Select cash account…"}
+                      : workspace.t.settlements.selectCashAccount}
                   </span>
                 </Select.Trigger>
                 <Select.Content class="max-h-60">
@@ -427,7 +427,9 @@
 
           <div class="grid gap-3 sm:grid-cols-3">
             <Field.Field>
-              <Field.FieldLabel for="settle-gross">Gross ({currency})</Field.FieldLabel>
+              <Field.FieldLabel for="settle-gross">
+                {workspace.t.settlements.colGross} ({currency})
+              </Field.FieldLabel>
               <Input
                 id="settle-gross"
                 inputmode="decimal"
@@ -437,7 +439,7 @@
               />
             </Field.Field>
             <Field.Field>
-              <Field.FieldLabel for="settle-wht">WHT Deducted</Field.FieldLabel>
+              <Field.FieldLabel for="settle-wht">{workspace.t.settlements.whtDeducted}</Field.FieldLabel>
               <Input
                 id="settle-wht"
                 inputmode="decimal"
@@ -446,7 +448,7 @@
               />
             </Field.Field>
             <Field.Field>
-              <Field.FieldLabel for="settle-fee">Bank Fee</Field.FieldLabel>
+              <Field.FieldLabel for="settle-fee">{workspace.t.settlements.bankFee}</Field.FieldLabel>
               <Input
                 id="settle-fee"
                 inputmode="decimal"
@@ -458,19 +460,19 @@
 
           {#if currency.trim().toUpperCase() !== (workspace.activeEntity?.functionalCurrency ?? "THB").toUpperCase()}
             <Field.Field>
-              <Field.FieldLabel for="settle-fx">Settlement FX Rate (optional)</Field.FieldLabel>
+              <Field.FieldLabel for="settle-fx">{workspace.t.settlements.settlementFx}</Field.FieldLabel>
               <Input
                 id="settle-fx"
                 inputmode="decimal"
                 class="font-numeric"
                 bind:value={settlementFxRate}
-                placeholder="Execution FX rate"
+                placeholder={workspace.t.settlements.settlementFxPlaceholder}
               />
             </Field.Field>
           {/if}
 
           <div class="bg-muted/40 flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
-            <span class="text-muted-foreground">Calculated Net Cash</span>
+            <span class="text-muted-foreground">{workspace.t.settlements.calculatedNetCash}</span>
             <strong class="font-numeric text-sm">
               {currency} {netCashUnits !== null ? formatMoneyDisplay(formatDecimalUnits(netCashUnits)) : "—"}
             </strong>
@@ -479,14 +481,14 @@
 
         <Dialog.Footer>
           <Button type="button" variant="outline" onclick={() => (dialogOpen = false)}>
-            Cancel
+            {workspace.t.common.cancel}
           </Button>
           <Button type="submit" disabled={submitting || !canSubmit}>
             {#if submitting}
               <Spinner data-icon="inline-start" />
-              Posting…
+              {workspace.t.documents.posting}
             {:else}
-              Post Settlement
+              {workspace.t.settlements.postSettlement}
             {/if}
           </Button>
         </Dialog.Footer>

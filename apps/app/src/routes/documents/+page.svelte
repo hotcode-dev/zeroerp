@@ -23,6 +23,7 @@
   import { Skeleton } from "$lib/components/ui/skeleton";
   import * as Table from "$lib/components/ui/table";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import { translateCode } from "#lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatMoneyDisplay } from "$lib/utils.js";
   import BanIcon from "@lucide/svelte/icons/ban";
@@ -92,7 +93,7 @@
       const res = await apiFetch<{ items: DocRow[] }>("/api/v1/documents");
       docs = res.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load documents.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
       loading = false;
     }
@@ -126,7 +127,7 @@
     try {
       const created = await quickCreateContact(input);
       contacts = [...contacts, created];
-      toast.success(`Added contact ${created.name}.`);
+      toast.success(`${workspace.t.toasts.contactAddedPrefix} ${created.name}`);
       return created.id;
     } catch (err) {
       newDocError = err instanceof Error ? err.message : "Failed to create contact.";
@@ -141,13 +142,13 @@
       const res = await createDocumentDraft(input);
       newDocOpen = false;
       if (res.docNumber) {
-        toast.success(`Posted ${res.docNumber}.`);
+        toast.success(`${workspace.t.toasts.postedPrefix} ${res.docNumber}`);
         await load();
       } else {
         if (workspace.pendingDraftCount !== null) {
           workspace.pendingDraftCount += 1;
         }
-        toast.success("Saved draft to Approval Inbox.");
+        toast.success(workspace.t.toasts.draftSavedInbox);
       }
     } catch (err) {
       if (err instanceof StructuredLedgerApiError) {
@@ -168,11 +169,11 @@
         method: "POST",
         body: JSON.stringify(input),
       });
-      toast.success(`Reversed and replaced ${editingDoc.doc_number}.`);
+      toast.success(`${workspace.t.toasts.reversedAndReplacedPrefix} ${editingDoc.doc_number}`);
       editingDoc = null;
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Edit & Correct failed.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.editCorrectFailed);
     } finally {
       submittingCorrection = false;
     }
@@ -192,7 +193,7 @@
 
     <Button size="sm" onclick={openNewDocument}>
       <PlusIcon data-icon="inline-start" />
-      New Document
+      {workspace.t.documents.newDocument}
     </Button>
   </div>
 
@@ -200,23 +201,25 @@
     <Card.Root class="print-invoice">
       <Card.Header class="flex flex-row flex-wrap items-start justify-between gap-4">
         <div class="flex flex-col gap-1">
-          <Badge variant="outline" class="w-fit uppercase">{printDoc.doc_type}</Badge>
+          <Badge variant="outline" class="w-fit uppercase">
+            {translateCode(workspace.t, printDoc.doc_type)}
+          </Badge>
           <Card.Title class="font-numeric text-2xl">{printDoc.doc_number}</Card.Title>
           <Card.Description>
-            {workspace.activeEntity?.legalName ?? "ZeroERP Entity"}
+            {workspace.activeEntity?.legalName ?? workspace.t.appName}
           </Card.Description>
         </div>
 
         <dl class="flex flex-col gap-1 text-right text-sm">
           <div class="flex justify-end gap-2">
-            <dt class="text-muted-foreground">Issue Date:</dt>
+            <dt class="text-muted-foreground">{workspace.t.documents.issueDateLabel}</dt>
             <dd class="font-numeric font-medium">{printDoc.issue_date}</dd>
           </div>
           <div class="flex items-center justify-end gap-2">
-            <dt class="text-muted-foreground">Status:</dt>
+            <dt class="text-muted-foreground">{workspace.t.documents.statusLabel}</dt>
             <dd>
-              <Badge variant={statusVariant(printDoc.status)} class="capitalize">
-                {printDoc.status}
+              <Badge variant={statusVariant(printDoc.status)}>
+                {translateCode(workspace.t, printDoc.status)}
               </Badge>
             </dd>
           </div>
@@ -227,13 +230,13 @@
 
       <Card.Content class="flex flex-col gap-3 py-6">
         <div class="flex items-baseline justify-between">
-          <span class="text-muted-foreground text-sm">Open Balance</span>
+          <span class="text-muted-foreground text-sm">{workspace.t.documents.openBalance}</span>
           <span class="font-numeric text-sm font-medium">
             {printDoc.currency} {formatMoneyDisplay(printDoc.open_balance_tx)}
           </span>
         </div>
         <div class="flex items-baseline justify-between">
-          <span class="text-base font-semibold">Total Due</span>
+          <span class="text-base font-semibold">{workspace.t.documents.totalDue}</span>
           <span class="font-numeric text-2xl font-bold">
             {printDoc.currency} {formatMoneyDisplay(printDoc.grand_total_tx)}
           </span>
@@ -243,11 +246,11 @@
       <Card.Footer class="no-print flex flex-wrap justify-end gap-2 border-t pt-4">
         <Button variant="outline" size="sm" onclick={() => (printDoc = null)}>
           <XIcon data-icon="inline-start" />
-          Close Preview
+          {workspace.t.documents.closePreview}
         </Button>
         <Button size="sm" onclick={() => window.print()}>
           <PrinterIcon data-icon="inline-start" />
-          Print / Save PDF
+          {workspace.t.documents.printSavePdf}
         </Button>
       </Card.Footer>
     </Card.Root>
@@ -260,9 +263,9 @@
         <Input
           type="search"
           bind:value={query}
-          placeholder="Search document number or type…"
+          placeholder={workspace.t.documents.searchPlaceholder}
           class="pl-9"
-          aria-label="Search documents"
+          aria-label={workspace.t.documents.searchPlaceholder}
         />
       </div>
 
@@ -274,11 +277,17 @@
         }}
         size="sm"
         class="bg-muted rounded-lg p-1"
-        aria-label="Filter documents by status"
+        aria-label={workspace.t.documents.colStatus}
       >
-        <ToggleGroup.Item value="all" class="min-w-11 px-3 text-xs sm:min-w-0">All</ToggleGroup.Item>
-        <ToggleGroup.Item value="posted" class="min-w-11 px-3 text-xs sm:min-w-0">Posted</ToggleGroup.Item>
-        <ToggleGroup.Item value="voided" class="min-w-11 px-3 text-xs sm:min-w-0">Voided</ToggleGroup.Item>
+        <ToggleGroup.Item value="all" class="min-w-11 px-3 text-xs sm:min-w-0">
+          {workspace.t.common.all}
+        </ToggleGroup.Item>
+        <ToggleGroup.Item value="posted" class="min-w-11 px-3 text-xs sm:min-w-0">
+          {workspace.t.statuses.posted}
+        </ToggleGroup.Item>
+        <ToggleGroup.Item value="voided" class="min-w-11 px-3 text-xs sm:min-w-0">
+          {workspace.t.statuses.voided}
+        </ToggleGroup.Item>
       </ToggleGroup.Root>
     </Card.Header>
 
@@ -295,9 +304,9 @@
             <Empty.Media variant="icon">
               <FileTextIcon />
             </Empty.Media>
-            <Empty.Title>No matching documents</Empty.Title>
+            <Empty.Title>{workspace.t.documents.emptyTitle}</Empty.Title>
             <Empty.Description>
-              Posted invoices, vendor bills, and credit notes will appear here.
+              {workspace.t.documents.emptyDesc}
             </Empty.Description>
           </Empty.Header>
         </Empty.Root>
@@ -306,26 +315,26 @@
           <Table.Root>
             <Table.Header>
               <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                <Table.Head>Number</Table.Head>
-                <Table.Head>Type</Table.Head>
-                <Table.Head>Issue Date</Table.Head>
-                <Table.Head>Status</Table.Head>
-                <Table.Head class="text-right">Total</Table.Head>
-                <Table.Head class="text-right">Open Balance</Table.Head>
-                <Table.Head class="text-right">Actions</Table.Head>
+                <Table.Head>{workspace.t.documents.colNumber}</Table.Head>
+                <Table.Head>{workspace.t.documents.colType}</Table.Head>
+                <Table.Head>{workspace.t.documents.colIssueDate}</Table.Head>
+                <Table.Head>{workspace.t.documents.colStatus}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.documents.colTotal}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.documents.colOpenBalance}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.common.actions}</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
               {#each filteredDocs as d (d.id)}
                 <Table.Row>
                   <Table.Cell class="font-numeric font-medium">{d.doc_number}</Table.Cell>
-                  <Table.Cell class="capitalize">{d.doc_type.replaceAll("_", " ")}</Table.Cell>
+                  <Table.Cell>{translateCode(workspace.t, d.doc_type)}</Table.Cell>
                   <Table.Cell class="font-numeric text-muted-foreground text-xs">
                     {d.issue_date}
                   </Table.Cell>
                   <Table.Cell>
-                    <Badge variant={statusVariant(d.status)} class="capitalize">
-                      {d.status}
+                    <Badge variant={statusVariant(d.status)}>
+                      {translateCode(workspace.t, d.status)}
                     </Badge>
                   </Table.Cell>
                   <Table.Cell class="font-numeric text-right font-medium">
@@ -345,11 +354,11 @@
                         }}
                       >
                         <EyeIcon data-icon="inline-start" />
-                        Details
+                        {workspace.t.common.details}
                       </Button>
                       <Button variant="ghost" size="xs" onclick={() => (printDoc = d)}>
                         <PrinterIcon data-icon="inline-start" />
-                        Print
+                        {workspace.t.common.print}
                       </Button>
                       {#if d.status === "posted" || d.status === "partially_paid"}
                         <DropdownMenu.Root>
@@ -358,7 +367,7 @@
                               <Button
                                 variant="outline"
                                 size="icon-xs"
-                                aria-label={`More actions for ${d.doc_number}`}
+                                aria-label={`${workspace.t.common.actions}: ${d.doc_number}`}
                                 {...props}
                               >
                                 <MoreHorizontalIcon class="size-3.5" />
@@ -379,7 +388,7 @@
                               }}
                             >
                               <FileMinus2Icon />
-                              <span>Issue Credit Note</span>
+                              <span>{workspace.t.documents.issueCreditNote}</span>
                             </DropdownMenu.Item>
                             {#if d.doc_type === "bill"}
                               <DropdownMenu.Item
@@ -389,7 +398,7 @@
                                 }}
                               >
                                 <ReceiptTextIcon />
-                                <span>Attach Tax Invoice</span>
+                                <span>{workspace.t.documents.attachTaxInvoice}</span>
                               </DropdownMenu.Item>
                             {/if}
                             {#if d.status === "posted"}

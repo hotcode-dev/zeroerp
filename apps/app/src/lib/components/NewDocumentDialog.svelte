@@ -13,6 +13,7 @@
   import * as Select from "$lib/components/ui/select";
   import { Spinner } from "$lib/components/ui/spinner";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatDecimalUnits, parseDecimalUnits } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -120,12 +121,12 @@
 
   function selectedContactLabel(): string {
     const found = contacts.find((c) => c.id === contactId);
-    return found ? found.name : "Select counterparty…";
+    return found ? found.name : workspace.t.documents.selectCounterparty;
   }
 
   function selectedAccountLabel(): string {
     const found = activeAccounts.find((a) => a.id === accountId);
-    return found ? `${found.code} · ${found.name_en}` : "Select account…";
+    return found ? `${found.code} · ${found.name_en}` : workspace.t.documents.selectAccount;
   }
 
   async function handleQuickAddContact() {
@@ -186,9 +187,9 @@
 >
   <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
     <Dialog.Header>
-      <Dialog.Title>New Document</Dialog.Title>
+      <Dialog.Title>{workspace.t.documents.newDocument}</Dialog.Title>
       <Dialog.Description>
-        Create a vendor bill/expense or sales invoice draft, or post it straight to the ledger.
+        {workspace.t.documents.newDocDesc}
       </Dialog.Description>
     </Dialog.Header>
 
@@ -196,14 +197,14 @@
       {#if error}
         <Alert.Root variant="destructive">
           <AlertCircleIcon />
-          <Alert.Title>Document action failed</Alert.Title>
+          <Alert.Title>{workspace.t.documents.docActionFailed}</Alert.Title>
           <Alert.Description>{error}</Alert.Description>
         </Alert.Root>
       {/if}
 
       <Field.FieldGroup>
         <Field.Field>
-          <Field.FieldLabel>Document Type</Field.FieldLabel>
+          <Field.FieldLabel>{workspace.t.documents.docTypeLabel}</Field.FieldLabel>
           <ToggleGroup.Root
             type="single"
             value={kind}
@@ -215,13 +216,13 @@
             }}
             size="sm"
             class="bg-muted w-full rounded-lg p-1"
-            aria-label="Document type"
+            aria-label={workspace.t.documents.docTypeLabel}
           >
             <ToggleGroup.Item value="core.expense" class="flex-1 text-xs">
-              Vendor Bill / Expense
+              {workspace.t.documents.vendorBillExpense}
             </ToggleGroup.Item>
             <ToggleGroup.Item value="core.invoice" class="flex-1 text-xs">
-              Sales Invoice
+              {workspace.t.documents.salesInvoice}
             </ToggleGroup.Item>
           </ToggleGroup.Root>
         </Field.Field>
@@ -229,7 +230,7 @@
         <Field.Field>
           <div class="flex items-center justify-between">
             <Field.FieldLabel for="doc-contact">
-              {kind === "core.invoice" ? "Customer" : "Vendor"}
+              {kind === "core.invoice" ? workspace.t.statuses.customer : workspace.t.statuses.vendor}
             </Field.FieldLabel>
             {#if onCreateContact}
               <Button
@@ -239,7 +240,9 @@
                 onclick={() => (addingContact = !addingContact)}
               >
                 <UserPlusIcon data-icon="inline-start" />
-                {addingContact ? "Select Existing" : "Quick Add"}
+                {addingContact
+                  ? workspace.t.documents.selectExisting
+                  : workspace.t.documents.quickAdd}
               </Button>
             {/if}
           </div>
@@ -248,8 +251,10 @@
             <div class="bg-muted/40 flex flex-col gap-2 rounded-lg border p-3">
               <Input
                 type="text"
-                placeholder={kind === "core.invoice" ? "Customer name…" : "Vendor name…"}
-                aria-label="New contact name"
+                placeholder={kind === "core.invoice"
+                  ? workspace.t.documents.customerNamePlaceholder
+                  : workspace.t.documents.vendorNamePlaceholder}
+                aria-label={workspace.t.documents.addContact}
                 bind:value={newContactName}
               />
               <div class="flex items-center justify-between gap-2">
@@ -262,18 +267,25 @@
                     }
                   }}
                 >
-                  <Select.Trigger class="h-8 w-40 text-xs" aria-label="Legal type">
+                  <Select.Trigger class="h-8 w-40 text-xs" aria-label={workspace.t.contacts.legalTypeLabel}>
                     {newContactLegalType === "corporate"
-                      ? "Corporate"
+                      ? workspace.t.statuses.corporate
                       : newContactLegalType === "foreign_corporate"
-                        ? "Foreign Corporate"
-                        : "Individual"}
+                        ? workspace.t.statuses.foreign_corporate
+                        : workspace.t.statuses.individual}
                   </Select.Trigger>
                   <Select.Content>
-                    <Select.Item value="corporate" label="Corporate">Corporate</Select.Item>
-                    <Select.Item value="individual" label="Individual">Individual</Select.Item>
-                    <Select.Item value="foreign_corporate" label="Foreign Corporate">
-                      Foreign Corporate
+                    <Select.Item value="corporate" label={workspace.t.statuses.corporate}>
+                      {workspace.t.statuses.corporate}
+                    </Select.Item>
+                    <Select.Item value="individual" label={workspace.t.statuses.individual}>
+                      {workspace.t.statuses.individual}
+                    </Select.Item>
+                    <Select.Item
+                      value="foreign_corporate"
+                      label={workspace.t.statuses.foreign_corporate}
+                    >
+                      {workspace.t.statuses.foreign_corporate}
                     </Select.Item>
                   </Select.Content>
                 </Select.Root>
@@ -285,9 +297,9 @@
                 >
                   {#if creatingContact}
                     <Spinner data-icon="inline-start" />
-                    Adding…
+                    {workspace.t.documents.adding}
                   {:else}
-                    Add Contact
+                    {workspace.t.documents.addContact}
                   {/if}
                 </Button>
               </div>
@@ -300,7 +312,7 @@
                 contactId = v;
               }}
             >
-              <Select.Trigger id="doc-contact" aria-label="Counterparty" class="w-full">
+              <Select.Trigger id="doc-contact" aria-label={workspace.t.inbox.colCounterparty} class="w-full">
                 <span class="truncate">{selectedContactLabel()}</span>
               </Select.Trigger>
               <Select.Content class="max-h-64">
@@ -316,7 +328,9 @@
 
         <Field.Field>
           <Field.FieldLabel for="doc-account">
-            {kind === "core.invoice" ? "Revenue Account" : "Expense Account"}
+            {kind === "core.invoice"
+              ? workspace.t.documents.revenueAccount
+              : workspace.t.documents.expenseAccount}
           </Field.FieldLabel>
           <Select.Root
             type="single"
@@ -325,7 +339,7 @@
               accountId = v;
             }}
           >
-            <Select.Trigger id="doc-account" aria-label="Ledger account" class="w-full">
+            <Select.Trigger id="doc-account" aria-label={workspace.t.ledger.accountCol} class="w-full">
               <span class="truncate">{selectedAccountLabel()}</span>
             </Select.Trigger>
             <Select.Content class="max-h-64">
@@ -341,7 +355,7 @@
 
         <div class="grid gap-3 sm:grid-cols-2">
           <Field.Field>
-            <Field.FieldLabel for="doc-date">Document Date</Field.FieldLabel>
+            <Field.FieldLabel for="doc-date">{workspace.t.documents.docDateLabel}</Field.FieldLabel>
             <Input
               id="doc-date"
               name="docDate"
@@ -353,7 +367,7 @@
           </Field.Field>
 
           <Field.Field>
-            <Field.FieldLabel for="doc-amount">Amount</Field.FieldLabel>
+            <Field.FieldLabel for="doc-amount">{workspace.t.common.amount}</Field.FieldLabel>
             <Input
               id="doc-amount"
               name="amount"
@@ -371,7 +385,7 @@
 
         <div class="grid gap-3 sm:grid-cols-2">
           <Field.Field>
-            <Field.FieldLabel for="doc-currency">Currency</Field.FieldLabel>
+            <Field.FieldLabel for="doc-currency">{workspace.t.common.currency}</Field.FieldLabel>
             <Input
               id="doc-currency"
               name="currency"
@@ -386,14 +400,14 @@
 
           {#if needsFxRate}
             <Field.Field>
-              <Field.FieldLabel for="doc-fx-rate">FX Rate (optional)</Field.FieldLabel>
+              <Field.FieldLabel for="doc-fx-rate">{workspace.t.documents.fxRateOptional}</Field.FieldLabel>
               <Input
                 id="doc-fx-rate"
                 name="fxRate"
                 type="text"
                 inputmode="decimal"
                 autocomplete="off"
-                placeholder="Uses daily rate if blank"
+                placeholder={workspace.t.documents.fxRatePlaceholder}
                 class="font-numeric"
                 bind:value={fxRate}
               />
@@ -402,15 +416,15 @@
         </div>
 
         <Field.Field>
-          <Field.FieldLabel for="doc-description">Description</Field.FieldLabel>
+          <Field.FieldLabel for="doc-description">{workspace.t.common.description}</Field.FieldLabel>
           <Input
             id="doc-description"
             name="description"
             type="text"
             autocomplete="off"
             placeholder={kind === "core.invoice"
-              ? "e.g. Consulting services…"
-              : "e.g. Cloud hosting subscription…"}
+              ? workspace.t.documents.descPlaceholderInvoice
+              : workspace.t.documents.descPlaceholderExpense}
             bind:value={description}
             required
           />
@@ -419,7 +433,7 @@
 
       <Dialog.Footer class="flex-wrap gap-2">
         <Button type="button" variant="outline" onclick={onClose} disabled={submitting}>
-          Cancel
+          {workspace.t.common.cancel}
         </Button>
         <Button
           type="button"
@@ -429,19 +443,19 @@
         >
           {#if submitting && submitMode === "draft"}
             <Spinner data-icon="inline-start" />
-            Saving…
+            {workspace.t.common.saving}
           {:else}
             <FilePlus2Icon data-icon="inline-start" />
-            Save as Draft
+            {workspace.t.documents.saveAsDraft}
           {/if}
         </Button>
         <Button type="submit" disabled={submitting || !canSubmit}>
           {#if submitting && submitMode === "post"}
             <Spinner data-icon="inline-start" />
-            Posting…
+            {workspace.t.documents.posting}
           {:else}
             <CheckIcon data-icon="inline-start" />
-            Create &amp; Post
+            {workspace.t.documents.createAndPost}
           {/if}
         </Button>
       </Dialog.Footer>

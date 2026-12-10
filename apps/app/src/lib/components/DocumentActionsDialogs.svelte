@@ -10,6 +10,7 @@
   import { Skeleton } from "$lib/components/ui/skeleton";
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
+  import { translateCode } from "#lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatMoneyDisplay } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
@@ -122,9 +123,9 @@
         `${docNumber}.pdf`,
         { entityId: workspace.selectedEntityId || undefined },
       );
-      toast.success(`Downloaded ${filename}.`);
+      toast.success(`${workspace.t.toasts.downloadedPrefix} ${filename}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to download tax PDF.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.downloadFailed);
     }
   }
 
@@ -138,7 +139,9 @@
         method: "POST",
         body: JSON.stringify({ reason: voidReason.trim() }),
       });
-      toast.success(`Voided ${doc.doc_number} with immutable reversal entry.`);
+      toast.success(
+        `${workspace.t.toasts.voidedPrefix} ${doc.doc_number} ${workspace.t.toasts.voidedSuffix}`,
+      );
       onClose();
       await onSuccess();
     } catch (err) {
@@ -168,7 +171,7 @@
           taxableBaseBaseCcy: taxableBaseBaseCcy.trim(),
         }),
       });
-      toast.success(`Attached vendor tax invoice ${vendorTaxInvoiceNo.trim()}.`);
+      toast.success(`${workspace.t.toasts.attachedTaxInvoicePrefix} ${vendorTaxInvoiceNo.trim()}`);
       onClose();
       await onSuccess();
     } catch (err) {
@@ -197,7 +200,7 @@
           reasonCode: cnReasonCode.trim(),
         }),
       });
-      toast.success(`Issued credit note ${res.docNumber}.`);
+      toast.success(`${workspace.t.toasts.issuedCreditNotePrefix} ${res.docNumber}`);
       onClose();
       await onSuccess();
     } catch (err) {
@@ -222,16 +225,18 @@
 >
   <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
     <Dialog.Header>
-      <Dialog.Title class="font-numeric">{doc?.doc_number ?? "Document Detail"}</Dialog.Title>
+      <Dialog.Title class="font-numeric">
+        {doc?.doc_number ?? workspace.t.documents.detailTitle}
+      </Dialog.Title>
       <Dialog.Description>
-        Commercial lines, statutory tax documents, and immutable tax snapshots.
+        {workspace.t.documents.detailDesc}
       </Dialog.Description>
     </Dialog.Header>
 
     {#if actionError}
       <Alert.Root variant="destructive">
         <AlertCircleIcon />
-        <Alert.Title>Error</Alert.Title>
+        <Alert.Title>{workspace.t.common.error}</Alert.Title>
         <Alert.Description>{actionError}</Alert.Description>
       </Alert.Root>
     {:else if loadingDetail}
@@ -242,26 +247,26 @@
     {:else if detail}
       <div class="flex flex-col gap-4">
         <div class="flex flex-wrap gap-2 text-xs">
-          <Badge variant="outline" class="capitalize">{doc?.doc_type}</Badge>
-          <Badge variant="secondary" class="capitalize">{doc?.status}</Badge>
+          <Badge variant="outline">{translateCode(workspace.t, doc?.doc_type ?? "")}</Badge>
+          <Badge variant="secondary">{translateCode(workspace.t, doc?.status ?? "")}</Badge>
           <Badge variant="outline" class="font-numeric">
-            Total: {doc?.currency} {formatMoneyDisplay(doc?.grand_total_tx ?? "0")}
+            {workspace.t.documents.colTotal}: {doc?.currency} {formatMoneyDisplay(doc?.grand_total_tx ?? "0")}
           </Badge>
           <Badge variant="outline" class="font-numeric">
-            Open: {doc?.currency} {formatMoneyDisplay(doc?.open_balance_tx ?? "0")}
+            {workspace.t.documents.colOpenBalance}: {doc?.currency} {formatMoneyDisplay(doc?.open_balance_tx ?? "0")}
           </Badge>
         </div>
 
         <div class="flex flex-col gap-2">
-          <h3 class="text-sm font-medium">Document Lines</h3>
+          <h3 class="text-sm font-medium">{workspace.t.documents.documentLines}</h3>
           <div class="overflow-x-auto rounded-lg border">
             <Table.Root>
               <Table.Header>
                 <Table.Row class="bg-muted/40">
                   <Table.Head class="w-12">#</Table.Head>
-                  <Table.Head>Description</Table.Head>
-                  <Table.Head class="text-right">Qty</Table.Head>
-                  <Table.Head class="text-right">Amount</Table.Head>
+                  <Table.Head>{workspace.t.common.description}</Table.Head>
+                  <Table.Head class="text-right">{workspace.t.documents.colQty}</Table.Head>
+                  <Table.Head class="text-right">{workspace.t.common.amount}</Table.Head>
                 </Table.Row>
               </Table.Header>
               <Table.Body>
@@ -283,15 +288,15 @@
         {#if detail.taxDocuments.length > 0}
           <Separator />
           <div class="flex flex-col gap-2">
-            <h3 class="text-sm font-medium">Statutory Tax Documents</h3>
+            <h3 class="text-sm font-medium">{workspace.t.documents.statutoryTaxDocs}</h3>
             <div class="flex flex-col gap-2">
               {#each detail.taxDocuments as td (td.id)}
                 <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
                   <div class="flex items-center gap-2 text-xs">
                     <span class="font-numeric font-semibold">{td.doc_number}</span>
-                    <Badge variant="outline" class="capitalize">{td.doc_type.replaceAll("_", " ")}</Badge>
+                    <Badge variant="outline">{translateCode(workspace.t, td.doc_type)}</Badge>
                     <Badge variant={td.status === "issued" ? "success" : "destructive"}>
-                      {td.status}
+                      {translateCode(workspace.t, td.status)}
                     </Badge>
                   </div>
                   <Button
@@ -300,7 +305,7 @@
                     onclick={() => downloadTaxPdf(td.id, td.doc_number)}
                   >
                     <DownloadIcon data-icon="inline-start" />
-                    Download PDF
+                    {workspace.t.documents.downloadPdf}
                   </Button>
                 </div>
               {/each}
@@ -311,16 +316,16 @@
         {#if detail.taxLines.length > 0}
           <Separator />
           <div class="flex flex-col gap-2">
-            <h3 class="text-sm font-medium">Tax Snapshot Lines</h3>
+            <h3 class="text-sm font-medium">{workspace.t.documents.taxSnapshotLines}</h3>
             <div class="overflow-x-auto rounded-lg border">
               <Table.Root>
                 <Table.Header>
                   <Table.Row class="bg-muted/40">
-                    <Table.Head>Type</Table.Head>
-                    <Table.Head>Month</Table.Head>
-                    <Table.Head class="text-right">Rate</Table.Head>
-                    <Table.Head class="text-right">Base</Table.Head>
-                    <Table.Head class="text-right">Tax</Table.Head>
+                    <Table.Head>{workspace.t.common.type}</Table.Head>
+                    <Table.Head>{workspace.t.documents.colMonth}</Table.Head>
+                    <Table.Head class="text-right">{workspace.t.documents.colRate}</Table.Head>
+                    <Table.Head class="text-right">{workspace.t.documents.colBase}</Table.Head>
+                    <Table.Head class="text-right">{workspace.t.documents.colTax}</Table.Head>
                   </Table.Row>
                 </Table.Header>
                 <Table.Body>
@@ -346,7 +351,7 @@
     {/if}
 
     <Dialog.Footer>
-      <Button variant="outline" onclick={onClose}>Close</Button>
+      <Button variant="outline" onclick={onClose}>{workspace.t.common.close}</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
@@ -360,10 +365,9 @@
 >
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
-      <Dialog.Title>Void {doc?.doc_number}</Dialog.Title>
+      <Dialog.Title>{workspace.t.documents.voidDoc} · {doc?.doc_number}</Dialog.Title>
       <Dialog.Description>
-        Marks the document voided and posts an immutable offsetting reversal journal entry (never
-        hard-deletes).
+        {workspace.t.documents.voidDesc}
       </Dialog.Description>
     </Dialog.Header>
 
@@ -371,32 +375,32 @@
       {#if actionError}
         <Alert.Root variant="destructive">
           <AlertCircleIcon />
-          <Alert.Title>Void blocked</Alert.Title>
+          <Alert.Title>{workspace.t.documents.voidBlocked}</Alert.Title>
           <Alert.Description>{actionError}</Alert.Description>
         </Alert.Root>
       {/if}
 
       <Field.Field>
-        <Field.FieldLabel for="void-reason">Audit Reason</Field.FieldLabel>
+        <Field.FieldLabel for="void-reason">{workspace.t.documents.auditReason}</Field.FieldLabel>
         <Input
           id="void-reason"
           bind:value={voidReason}
-          placeholder="e.g. Duplicate billing entry"
+          placeholder={workspace.t.documents.voidReasonPlaceholder}
           required
         />
       </Field.Field>
 
       <Dialog.Footer>
         <Button type="button" variant="outline" onclick={onClose} disabled={submitting}>
-          Cancel
+          {workspace.t.common.cancel}
         </Button>
         <Button type="submit" variant="destructive" disabled={submitting || !voidReason.trim()}>
           {#if submitting}
             <Spinner data-icon="inline-start" />
-            Voiding…
+            {workspace.t.documents.voiding}
           {:else}
             <BanIcon data-icon="inline-start" />
-            Confirm Void
+            {workspace.t.documents.confirmVoid}
           {/if}
         </Button>
       </Dialog.Footer>
@@ -413,9 +417,9 @@
 >
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
-      <Dialog.Title>Attach Tax Invoice · {doc?.doc_number}</Dialog.Title>
+      <Dialog.Title>{workspace.t.documents.attachTaxInvoice} · {doc?.doc_number}</Dialog.Title>
       <Dialog.Description>
-        Reclassify unbilled input VAT to claimable input VAT when the vendor tax invoice arrives.
+        {workspace.t.documents.attachTaxDesc}
       </Dialog.Description>
     </Dialog.Header>
 
@@ -423,14 +427,14 @@
       {#if actionError}
         <Alert.Root variant="destructive">
           <AlertCircleIcon />
-          <Alert.Title>Attach failed</Alert.Title>
+          <Alert.Title>{workspace.t.documents.attachFailed}</Alert.Title>
           <Alert.Description>{actionError}</Alert.Description>
         </Alert.Root>
       {/if}
 
       <Field.FieldGroup>
         <Field.Field>
-          <Field.FieldLabel for="tax-inv-no">Vendor Tax Invoice No.</Field.FieldLabel>
+          <Field.FieldLabel for="tax-inv-no">{workspace.t.documents.vendorTaxInvoiceNo}</Field.FieldLabel>
           <Input
             id="tax-inv-no"
             class="font-numeric"
@@ -440,12 +444,12 @@
           />
         </Field.Field>
         <Field.Field>
-          <Field.FieldLabel for="tax-claim-date">Claim Date</Field.FieldLabel>
+          <Field.FieldLabel for="tax-claim-date">{workspace.t.documents.claimDate}</Field.FieldLabel>
           <Input id="tax-claim-date" type="date" class="font-numeric" bind:value={claimDate} required />
         </Field.Field>
         <div class="grid gap-3 sm:grid-cols-2">
           <Field.Field>
-            <Field.FieldLabel for="tax-base">Taxable Base (Base Ccy)</Field.FieldLabel>
+            <Field.FieldLabel for="tax-base">{workspace.t.documents.taxableBase}</Field.FieldLabel>
             <Input
               id="tax-base"
               inputmode="decimal"
@@ -455,7 +459,7 @@
             />
           </Field.Field>
           <Field.Field>
-            <Field.FieldLabel for="tax-input-vat">Input VAT (Base Ccy)</Field.FieldLabel>
+            <Field.FieldLabel for="tax-input-vat">{workspace.t.documents.inputVat}</Field.FieldLabel>
             <Input
               id="tax-input-vat"
               inputmode="decimal"
@@ -470,7 +474,7 @@
 
       <Dialog.Footer>
         <Button type="button" variant="outline" onclick={onClose} disabled={submitting}>
-          Cancel
+          {workspace.t.common.cancel}
         </Button>
         <Button
           type="submit"
@@ -478,10 +482,10 @@
         >
           {#if submitting}
             <Spinner data-icon="inline-start" />
-            Attaching…
+            {workspace.t.documents.attaching}
           {:else}
             <ReceiptTextIcon data-icon="inline-start" />
-            Attach Tax Invoice
+            {workspace.t.documents.attachTaxInvoice}
           {/if}
         </Button>
       </Dialog.Footer>
@@ -498,10 +502,9 @@
 >
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
-      <Dialog.Title>Issue Credit Note · {doc?.doc_number}</Dialog.Title>
+      <Dialog.Title>{workspace.t.documents.issueCreditNote} · {doc?.doc_number}</Dialog.Title>
       <Dialog.Description>
-        Issue a credit note inheriting the parent document's tax regime and posting an offsetting
-        ledger entry.
+        {workspace.t.documents.creditNoteDesc}
       </Dialog.Description>
     </Dialog.Header>
 
@@ -509,7 +512,7 @@
       {#if actionError}
         <Alert.Root variant="destructive">
           <AlertCircleIcon />
-          <Alert.Title>Credit note failed</Alert.Title>
+          <Alert.Title>{workspace.t.documents.creditNoteFailed}</Alert.Title>
           <Alert.Description>{actionError}</Alert.Description>
         </Alert.Root>
       {/if}
@@ -517,11 +520,13 @@
       <Field.FieldGroup>
         <div class="grid gap-3 sm:grid-cols-2">
           <Field.Field>
-            <Field.FieldLabel for="cn-date">Issue Date</Field.FieldLabel>
+            <Field.FieldLabel for="cn-date">{workspace.t.documents.colIssueDate}</Field.FieldLabel>
             <Input id="cn-date" type="date" class="font-numeric" bind:value={cnIssueDate} required />
           </Field.Field>
           <Field.Field>
-            <Field.FieldLabel for="cn-amount">Amount ({doc?.currency})</Field.FieldLabel>
+            <Field.FieldLabel for="cn-amount">
+              {workspace.t.common.amount} ({doc?.currency})
+            </Field.FieldLabel>
             <Input
               id="cn-amount"
               inputmode="decimal"
@@ -532,7 +537,7 @@
           </Field.Field>
         </div>
         <Field.Field>
-          <Field.FieldLabel for="cn-reason">Reason Code</Field.FieldLabel>
+          <Field.FieldLabel for="cn-reason">{workspace.t.documents.reasonCode}</Field.FieldLabel>
           <Input
             id="cn-reason"
             bind:value={cnReasonCode}
@@ -544,15 +549,15 @@
 
       <Dialog.Footer>
         <Button type="button" variant="outline" onclick={onClose} disabled={submitting}>
-          Cancel
+          {workspace.t.common.cancel}
         </Button>
         <Button type="submit" disabled={submitting || !cnAmountTx.trim() || !cnReasonCode.trim()}>
           {#if submitting}
             <Spinner data-icon="inline-start" />
-            Issuing…
+            {workspace.t.documents.issuing}
           {:else}
             <FileMinus2Icon data-icon="inline-start" />
-            Issue Credit Note
+            {workspace.t.documents.issueCreditNote}
           {/if}
         </Button>
       </Dialog.Footer>

@@ -15,6 +15,7 @@
   import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "$lib/utils.js";
   import ArchiveIcon from "@lucide/svelte/icons/archive";
@@ -122,7 +123,9 @@
     const codes = entry.lines
       .map((l) => accountById.get(l.account_id)?.code)
       .filter((c): c is string => Boolean(c));
-    return codes.length > 0 ? codes.join(" / ") : `${entry.lines.length} lines`;
+    return codes.length > 0
+      ? codes.join(" / ")
+      : `${entry.lines.length} ${workspace.locale === "th" ? "รายการ" : "lines"}`;
   }
 
   async function loadLedger() {
@@ -138,7 +141,7 @@
       entries = eRes.items;
       fxRates = fxRes.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load ledger metadata.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
       loading = false;
     }
@@ -153,11 +156,13 @@
         body: JSON.stringify({ archive: archiving }),
       });
       toast.success(
-        archiving ? `Archived account ${acct.code}.` : `Restored account ${acct.code}.`,
+        archiving
+          ? `${workspace.t.toasts.archivedPrefix} ${acct.code}`
+          : `${workspace.t.toasts.restoredPrefix} ${acct.code}`,
       );
       await loadLedger();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update account.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
     } finally {
       busyId = "";
     }
@@ -170,10 +175,10 @@
         method: "POST",
         body: JSON.stringify({ status: nextStatus }),
       });
-      toast.success(`Period ${period.name} set to ${nextStatus.replaceAll("_", " ")}.`);
+      toast.success(`${period.name}: ${translateCode(workspace.t, nextStatus)}`);
       await loadLedger();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Period transition failed.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.periodTransitionFailed);
     } finally {
       busyId = "";
     }
@@ -187,7 +192,7 @@
         method: "POST",
         body: JSON.stringify(payload),
       });
-      toast.success("Manual journal entry posted.");
+      toast.success(workspace.t.toasts.manualJournalPosted);
       journalDialogOpen = false;
       await loadLedger();
     } catch (err) {
@@ -226,7 +231,7 @@
       }}
     >
       <PlusIcon data-icon="inline-start" />
-      New Manual Journal
+      {workspace.t.ledger.newManualJournal}
     </Button>
   </div>
 
@@ -235,11 +240,11 @@
     <Card.Header>
       <div class="flex items-center gap-2">
         <FileSpreadsheetIcon class="text-muted-foreground size-4" />
-        <Card.Title class="text-base">Recent Journal Entries</Card.Title>
+        <Card.Title class="text-base">{workspace.t.ledger.recentJournals}</Card.Title>
         <Badge variant="secondary" class="font-numeric">{entries.length}</Badge>
       </div>
       <Card.Description>
-        Immutable double-entry postings recorded in the general ledger.
+        {workspace.t.ledger.recentJournalsDesc}
       </Card.Description>
     </Card.Header>
 
@@ -255,9 +260,9 @@
             <Empty.Media variant="icon">
               <FileSpreadsheetIcon />
             </Empty.Media>
-            <Empty.Title>No journal entries yet</Empty.Title>
+            <Empty.Title>{workspace.t.ledger.noJournalsTitle}</Empty.Title>
             <Empty.Description>
-              Post a manual journal entry or approve a document draft in the Inbox.
+              {workspace.t.ledger.noJournalsDesc}
             </Empty.Description>
           </Empty.Header>
         </Empty.Root>
@@ -266,12 +271,12 @@
           <Table.Root>
             <Table.Header>
               <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                <Table.Head class="w-32">Entry Date</Table.Head>
-                <Table.Head>Type</Table.Head>
-                <Table.Head>Source</Table.Head>
-                <Table.Head>Accounts</Table.Head>
+                <Table.Head class="w-32">{workspace.t.ledger.colEntryDate}</Table.Head>
+                <Table.Head>{workspace.t.common.type}</Table.Head>
+                <Table.Head>{workspace.t.ledger.colSource}</Table.Head>
+                <Table.Head>{workspace.t.ledger.colAccounts}</Table.Head>
                 <Table.Head class="text-right">
-                  Total ({workspace.activeEntity?.functionalCurrency ?? "THB"})
+                  {workspace.t.ledger.colTotal} ({workspace.activeEntity?.functionalCurrency ?? "THB"})
                 </Table.Head>
               </Table.Row>
             </Table.Header>
@@ -282,8 +287,8 @@
                     {entry.entry_date}
                   </Table.Cell>
                   <Table.Cell>
-                    <Badge variant="outline" class="capitalize">
-                      {entry.entry_type.replaceAll("_", " ")}
+                    <Badge variant="outline">
+                      {translateCode(workspace.t, entry.entry_type)}
                     </Badge>
                   </Table.Cell>
                   <Table.Cell class="text-muted-foreground text-xs">{entry.source_type}</Table.Cell>
@@ -308,16 +313,16 @@
       <div class="flex flex-col gap-1">
         <div class="flex items-center gap-2">
           <CalendarRangeIcon class="text-muted-foreground size-4" />
-          <Card.Title class="text-base">Fiscal Periods</Card.Title>
+          <Card.Title class="text-base">{workspace.t.ledger.fiscalPeriods}</Card.Title>
           <Badge variant="secondary" class="font-numeric">{periods.length}</Badge>
         </div>
         <Card.Description>
-          PostgreSQL exclusion constraints enforce non-overlapping date ranges and period lock gates.
+          {workspace.t.ledger.fiscalPeriodsDesc}
         </Card.Description>
       </div>
       <Button variant="outline" size="xs" onclick={() => (adminDialogMode = "period")}>
         <PlusIcon data-icon="inline-start" />
-        New Period
+        {workspace.t.ledger.newPeriod}
       </Button>
     </Card.Header>
 
@@ -334,9 +339,9 @@
             <Empty.Media variant="icon">
               <CalendarRangeIcon />
             </Empty.Media>
-            <Empty.Title>No fiscal periods defined</Empty.Title>
+            <Empty.Title>{workspace.t.ledger.noPeriodsTitle}</Empty.Title>
             <Empty.Description>
-              Create an open fiscal period before posting operational journal entries.
+              {workspace.t.ledger.noPeriodsDesc}
             </Empty.Description>
           </Empty.Header>
         </Empty.Root>
@@ -346,13 +351,13 @@
             <div class="zero-surface-interactive bg-background flex flex-col gap-2 rounded-lg border p-3.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-medium text-sm">{p.name}</span>
-                <Badge variant={periodVariant(p.status)} class="capitalize">
+                <Badge variant={periodVariant(p.status)}>
                   {#if p.status === "open"}
                     <LockOpenIcon data-icon="inline-start" />
                   {:else}
                     <LockIcon data-icon="inline-start" />
                   {/if}
-                  {p.status.replaceAll("_", " ")}
+                  {translateCode(workspace.t, p.status)}
                 </Badge>
               </div>
               <div class="font-numeric text-muted-foreground text-xs">
@@ -367,7 +372,7 @@
                       disabled={busyId === p.id}
                       onclick={() => transitionPeriodStatus(p, "soft_closed")}
                     >
-                      Soft Close
+                      {workspace.t.ledger.softClose}
                     </Button>
                   {/if}
                   <Button
@@ -377,7 +382,7 @@
                     onclick={() => transitionPeriodStatus(p, "locked")}
                   >
                     <LockIcon data-icon="inline-start" />
-                    Lock
+                    {workspace.t.ledger.lock}
                   </Button>
                 </div>
               {/if}
@@ -394,17 +399,16 @@
       <div class="flex flex-col gap-1">
         <div class="flex items-center gap-2">
           <CoinsIcon class="text-muted-foreground size-4" />
-          <Card.Title class="text-base">FX Exchange Rates</Card.Title>
+          <Card.Title class="text-base">{workspace.t.ledger.fxRatesTitle}</Card.Title>
           <Badge variant="secondary" class="font-numeric">{fxRates.length}</Badge>
         </div>
         <Card.Description>
-          Central bank and execution rates for multi-currency invoices, settlements, and
-          revaluations.
+          {workspace.t.ledger.fxRatesDesc}
         </Card.Description>
       </div>
       <Button variant="outline" size="xs" onclick={() => (adminDialogMode = "fx")}>
         <PlusIcon data-icon="inline-start" />
-        Add FX Rate
+        {workspace.t.ledger.addFxRate}
       </Button>
     </Card.Header>
 
@@ -415,9 +419,9 @@
             <Empty.Media variant="icon">
               <CoinsIcon />
             </Empty.Media>
-            <Empty.Title>No FX rates recorded</Empty.Title>
+            <Empty.Title>{workspace.t.ledger.noFxTitle}</Empty.Title>
             <Empty.Description>
-              Add exchange rates for foreign-currency documents and settlements.
+              {workspace.t.ledger.noFxDesc}
             </Empty.Description>
           </Empty.Header>
         </Empty.Root>
@@ -426,11 +430,11 @@
           <Table.Root>
             <Table.Header>
               <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                <Table.Head>Pair</Table.Head>
-                <Table.Head>Date</Table.Head>
-                <Table.Head>Type</Table.Head>
-                <Table.Head>Source</Table.Head>
-                <Table.Head class="text-right">Rate</Table.Head>
+                <Table.Head>{workspace.t.ledger.colPair}</Table.Head>
+                <Table.Head>{workspace.t.common.date}</Table.Head>
+                <Table.Head>{workspace.t.common.type}</Table.Head>
+                <Table.Head>{workspace.t.ledger.colSource}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.ledger.colRate}</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -440,8 +444,8 @@
                     {fx.base_currency}/{fx.quote_currency}
                   </Table.Cell>
                   <Table.Cell class="font-numeric text-xs">{fx.rate_date}</Table.Cell>
-                  <Table.Cell class="text-muted-foreground text-xs capitalize">
-                    {fx.rate_type.replaceAll("_", " ")}
+                  <Table.Cell class="text-muted-foreground text-xs">
+                    {translateCode(workspace.t, fx.rate_type)}
                   </Table.Cell>
                   <Table.Cell class="text-muted-foreground text-xs">{fx.source}</Table.Cell>
                   <Table.Cell class="font-numeric text-right font-medium">{fx.rate}</Table.Cell>
@@ -460,22 +464,21 @@
       <div class="flex flex-col gap-1">
         <div class="flex items-center gap-2">
           <BookOpenIcon class="text-muted-foreground size-4" />
-          <Card.Title class="text-base">Chart of Accounts</Card.Title>
+          <Card.Title class="text-base">{workspace.t.ledger.coaTitle}</Card.Title>
           <Badge variant="secondary" class="font-numeric">{filteredAccounts.length}</Badge>
         </div>
         <Card.Description>
-          General ledger accounts with bilingual English and Thai descriptions. Soft-archived
-          accounts can always be restored.
+          {workspace.t.ledger.coaDesc}
         </Card.Description>
       </div>
       <div class="flex shrink-0 items-center gap-3">
         <label class="flex min-h-11 items-center gap-2 text-xs font-medium sm:min-h-0">
-          <Switch bind:checked={showArchivedAccounts} aria-label="Show archived accounts" />
-          <span class="whitespace-nowrap">Show archived</span>
+          <Switch bind:checked={showArchivedAccounts} aria-label={workspace.t.common.showArchived} />
+          <span class="whitespace-nowrap">{workspace.t.common.showArchived}</span>
         </label>
         <Button variant="outline" size="xs" class="shrink-0" onclick={() => (adminDialogMode = "account")}>
           <PlusIcon data-icon="inline-start" />
-          New Account
+          {workspace.t.ledger.newAccount}
         </Button>
       </div>
     </Card.Header>
@@ -487,9 +490,9 @@
           <Input
             type="search"
             bind:value={search}
-            placeholder="Filter by code, English or Thai name…"
+            placeholder={workspace.t.ledger.filterAccountsPlaceholder}
             class="pl-9"
-            aria-label="Filter accounts"
+            aria-label={workspace.t.ledger.filterAccountsPlaceholder}
           />
         </div>
 
@@ -502,14 +505,26 @@
             }}
             size="sm"
             class="bg-muted flex-nowrap rounded-lg p-1"
-            aria-label="Filter accounts by classification"
+            aria-label={workspace.t.ledger.accountClass}
           >
-            <ToggleGroup.Item value="all" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">All</ToggleGroup.Item>
-            <ToggleGroup.Item value="asset" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">Asset</ToggleGroup.Item>
-            <ToggleGroup.Item value="liability" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">Liability</ToggleGroup.Item>
-            <ToggleGroup.Item value="equity" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">Equity</ToggleGroup.Item>
-            <ToggleGroup.Item value="revenue" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">Revenue</ToggleGroup.Item>
-            <ToggleGroup.Item value="expense" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">Expense</ToggleGroup.Item>
+            <ToggleGroup.Item value="all" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">
+              {workspace.t.common.all}
+            </ToggleGroup.Item>
+            <ToggleGroup.Item value="asset" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">
+              {workspace.t.statuses.asset}
+            </ToggleGroup.Item>
+            <ToggleGroup.Item value="liability" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">
+              {workspace.t.statuses.liability}
+            </ToggleGroup.Item>
+            <ToggleGroup.Item value="equity" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">
+              {workspace.t.statuses.equity}
+            </ToggleGroup.Item>
+            <ToggleGroup.Item value="revenue" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">
+              {workspace.t.statuses.revenue}
+            </ToggleGroup.Item>
+            <ToggleGroup.Item value="expense" class="min-w-11 shrink-0 px-3 text-xs sm:min-w-0">
+              {workspace.t.statuses.expense}
+            </ToggleGroup.Item>
           </ToggleGroup.Root>
         </div>
       </div>
@@ -525,8 +540,8 @@
             <Empty.Media variant="icon">
               <BookOpenIcon />
             </Empty.Media>
-            <Empty.Title>No matching accounts</Empty.Title>
-            <Empty.Description>Adjust your search query or account class filter.</Empty.Description>
+            <Empty.Title>{workspace.t.ledger.noAccountsTitle}</Empty.Title>
+            <Empty.Description>{workspace.t.ledger.noAccountsDesc}</Empty.Description>
           </Empty.Header>
         </Empty.Root>
       {:else}
@@ -534,12 +549,12 @@
           <Table.Root>
             <Table.Header>
               <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                <Table.Head class="w-28">Code</Table.Head>
-                <Table.Head>Name (EN)</Table.Head>
-                <Table.Head>Name (TH)</Table.Head>
-                <Table.Head>Type</Table.Head>
-                <Table.Head>Status</Table.Head>
-                <Table.Head class="text-right">Actions</Table.Head>
+                <Table.Head class="w-28">{workspace.t.ledger.colCode}</Table.Head>
+                <Table.Head>{workspace.t.ledger.colNameEn}</Table.Head>
+                <Table.Head>{workspace.t.ledger.colNameTh}</Table.Head>
+                <Table.Head>{workspace.t.common.type}</Table.Head>
+                <Table.Head>{workspace.t.common.status}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.common.actions}</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -549,11 +564,11 @@
                   <Table.Cell class="font-medium">{a.name_en}</Table.Cell>
                   <Table.Cell class="text-muted-foreground">{a.name_local ?? "—"}</Table.Cell>
                   <Table.Cell>
-                    <Badge variant="outline" class="capitalize">{a.account_type}</Badge>
+                    <Badge variant="outline">{translateCode(workspace.t, a.account_type)}</Badge>
                   </Table.Cell>
                   <Table.Cell>
                     <Badge variant={a.is_active ? "success" : "secondary"}>
-                      {a.is_active ? "Active" : "Archived"}
+                      {a.is_active ? workspace.t.common.active : workspace.t.common.archived}
                     </Badge>
                   </Table.Cell>
                   <Table.Cell class="text-right">
@@ -565,10 +580,10 @@
                     >
                       {#if a.is_active}
                         <ArchiveIcon data-icon="inline-start" />
-                        Archive
+                        {workspace.t.common.archive}
                       {:else}
                         <RotateCcwIcon data-icon="inline-start" />
-                        Restore
+                        {workspace.t.common.restore}
                       {/if}
                     </Button>
                   </Table.Cell>

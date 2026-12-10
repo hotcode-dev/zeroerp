@@ -14,6 +14,7 @@
   import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import { translateCode } from "#lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import ArchiveIcon from "@lucide/svelte/icons/archive";
@@ -80,7 +81,7 @@
       );
       contacts = res.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load contacts.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
       loading = false;
     }
@@ -142,8 +143,8 @@
         );
         toast.success(
           res.bankAccountChanged
-            ? `Updated ${name.trim()} (bank account change recorded for review).`
-            : `Updated ${name.trim()}.`,
+            ? `${workspace.t.toasts.contactUpdatedPrefix} ${name.trim()} (${workspace.t.toasts.contactBankChangedSuffix})`
+            : `${workspace.t.toasts.contactUpdatedPrefix} ${name.trim()}`,
         );
       } else {
         await apiFetch("/api/v1/contacts", {
@@ -159,12 +160,12 @@
             ...(bankAccountNo.trim() ? { bankAccountNo: bankAccountNo.trim() } : {}),
           }),
         });
-        toast.success(`Created contact ${name.trim()}.`);
+        toast.success(`${workspace.t.toasts.contactCreatedPrefix} ${name.trim()}`);
       }
       dialogOpen = false;
       await load();
     } catch (err) {
-      formError = err instanceof Error ? err.message : "Failed to save contact.";
+      formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
     } finally {
       submitting = false;
     }
@@ -178,10 +179,14 @@
         method: "PATCH",
         body: JSON.stringify({ isActive: nextActive }),
       });
-      toast.success(nextActive ? `Restored ${c.name}.` : `Archived ${c.name}.`);
+      toast.success(
+        nextActive
+          ? `${workspace.t.toasts.restoredPrefix} ${c.name}`
+          : `${workspace.t.toasts.archivedPrefix} ${c.name}`,
+      );
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update contact.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
     } finally {
       togglingId = "";
     }
@@ -195,16 +200,15 @@
 <div class="flex flex-col gap-6">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="flex flex-col gap-1">
-      <h1 class="text-2xl font-semibold tracking-tight">Contacts</h1>
+      <h1 class="text-2xl font-semibold tracking-tight">{workspace.t.contacts.title}</h1>
       <p class="text-muted-foreground text-sm">
-        Manage customers, vendors, tax IDs, and bank accounts. Archived contacts can always be
-        restored.
+        {workspace.t.contacts.subtitle}
       </p>
     </div>
 
     <Button size="sm" onclick={openCreate}>
       <PlusIcon data-icon="inline-start" />
-      New Contact
+      {workspace.t.contacts.newContact}
     </Button>
   </div>
 
@@ -215,9 +219,9 @@
         <Input
           type="search"
           bind:value={search}
-          placeholder="Search name, local name, or tax ID…"
+          placeholder={workspace.t.contacts.searchPlaceholder}
           class="pl-9"
-          aria-label="Search contacts"
+          aria-label={workspace.t.contacts.searchPlaceholder}
         />
       </div>
 
@@ -230,21 +234,21 @@
           }}
           size="sm"
           class="bg-muted rounded-lg p-1"
-          aria-label="Filter contacts by type"
+          aria-label={workspace.t.contacts.colRole}
         >
-          <ToggleGroup.Item value="all" class="px-3 text-xs">All</ToggleGroup.Item>
-          <ToggleGroup.Item value="vendor" class="px-3 text-xs">Vendor</ToggleGroup.Item>
-          <ToggleGroup.Item value="customer" class="px-3 text-xs">Customer</ToggleGroup.Item>
-          <ToggleGroup.Item value="both" class="px-3 text-xs">Both</ToggleGroup.Item>
+          <ToggleGroup.Item value="all" class="px-3 text-xs">{workspace.t.common.all}</ToggleGroup.Item>
+          <ToggleGroup.Item value="vendor" class="px-3 text-xs">{workspace.t.statuses.vendor}</ToggleGroup.Item>
+          <ToggleGroup.Item value="customer" class="px-3 text-xs">{workspace.t.statuses.customer}</ToggleGroup.Item>
+          <ToggleGroup.Item value="both" class="px-3 text-xs">{workspace.t.statuses.both}</ToggleGroup.Item>
         </ToggleGroup.Root>
 
         <label class="flex min-h-11 items-center gap-2 text-xs font-medium sm:min-h-0">
           <Switch
             bind:checked={includeArchived}
             onCheckedChange={() => void load()}
-            aria-label="Show archived contacts"
+            aria-label={workspace.t.common.showArchived}
           />
-          <span class="whitespace-nowrap">Show archived</span>
+          <span class="whitespace-nowrap">{workspace.t.common.showArchived}</span>
         </label>
       </div>
     </Card.Header>
@@ -262,9 +266,9 @@
             <Empty.Media variant="icon">
               <UsersIcon />
             </Empty.Media>
-            <Empty.Title>No matching contacts</Empty.Title>
+            <Empty.Title>{workspace.t.contacts.emptyTitle}</Empty.Title>
             <Empty.Description>
-              Add a customer or vendor to issue invoices, bills, and WHT certificates.
+              {workspace.t.contacts.emptyDesc}
             </Empty.Description>
           </Empty.Header>
         </Empty.Root>
@@ -273,13 +277,13 @@
           <Table.Root>
             <Table.Header>
               <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                <Table.Head>Name</Table.Head>
-                <Table.Head>Role</Table.Head>
-                <Table.Head>Legal Type</Table.Head>
-                <Table.Head>Tax ID / Branch</Table.Head>
-                <Table.Head>Bank</Table.Head>
-                <Table.Head>Status</Table.Head>
-                <Table.Head class="text-right">Actions</Table.Head>
+                <Table.Head>{workspace.t.contacts.colName}</Table.Head>
+                <Table.Head>{workspace.t.contacts.colRole}</Table.Head>
+                <Table.Head>{workspace.t.contacts.colLegalType}</Table.Head>
+                <Table.Head>{workspace.t.contacts.colTaxBranch}</Table.Head>
+                <Table.Head>{workspace.t.contacts.colBank}</Table.Head>
+                <Table.Head>{workspace.t.common.status}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.common.actions}</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -294,10 +298,10 @@
                     </div>
                   </Table.Cell>
                   <Table.Cell>
-                    <Badge variant="outline" class="capitalize">{c.contact_type}</Badge>
+                    <Badge variant="outline">{translateCode(workspace.t, c.contact_type)}</Badge>
                   </Table.Cell>
-                  <Table.Cell class="text-muted-foreground text-xs capitalize">
-                    {c.legal_type.replaceAll("_", " ")}
+                  <Table.Cell class="text-muted-foreground text-xs">
+                    {translateCode(workspace.t, c.legal_type)}
                   </Table.Cell>
                   <Table.Cell class="font-numeric text-xs">
                     {c.tax_id ?? "—"}
@@ -310,14 +314,14 @@
                   </Table.Cell>
                   <Table.Cell>
                     <Badge variant={c.is_active ? "success" : "secondary"}>
-                      {c.is_active ? "Active" : "Archived"}
+                      {c.is_active ? workspace.t.common.active : workspace.t.common.archived}
                     </Badge>
                   </Table.Cell>
                   <Table.Cell class="text-right">
                     <div class="flex justify-end gap-1.5">
                       <Button variant="ghost" size="xs" onclick={() => openEdit(c)}>
                         <PencilIcon data-icon="inline-start" />
-                        Edit
+                        {workspace.t.common.edit}
                       </Button>
                       <Button
                         variant="outline"
@@ -327,10 +331,10 @@
                       >
                         {#if c.is_active}
                           <ArchiveIcon data-icon="inline-start" />
-                          Archive
+                          {workspace.t.common.archive}
                         {:else}
                           <RotateCcwIcon data-icon="inline-start" />
-                          Restore
+                          {workspace.t.common.restore}
                         {/if}
                       </Button>
                     </div>
@@ -352,11 +356,13 @@
   >
     <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
       <Dialog.Header>
-        <Dialog.Title>{editingContact ? "Edit Contact" : "New Contact"}</Dialog.Title>
+        <Dialog.Title>
+          {editingContact ? workspace.t.contacts.editContact : workspace.t.contacts.newContact}
+        </Dialog.Title>
         <Dialog.Description>
           {editingContact
-            ? "Update counterparty details. Changing bank account details triggers a payment verification warning."
-            : "Add a vendor or customer to this legal entity."}
+            ? workspace.t.contacts.dialogDescEdit
+            : workspace.t.contacts.dialogDescCreate}
         </Dialog.Description>
       </Dialog.Header>
 
@@ -364,7 +370,7 @@
         {#if formError}
           <Alert.Root variant="destructive">
             <AlertCircleIcon />
-            <Alert.Title>Unable to save contact</Alert.Title>
+            <Alert.Title>{workspace.t.contacts.saveFailed}</Alert.Title>
             <Alert.Description>{formError}</Alert.Description>
           </Alert.Root>
         {/if}
@@ -372,19 +378,23 @@
         <Field.FieldGroup>
           <div class="grid gap-3 sm:grid-cols-2">
             <Field.Field>
-              <Field.FieldLabel for="contact-name">Legal Name (EN)</Field.FieldLabel>
+              <Field.FieldLabel for="contact-name">{workspace.t.contacts.legalNameEn}</Field.FieldLabel>
               <Input id="contact-name" bind:value={name} required placeholder="Acme Cloud Co., Ltd." />
             </Field.Field>
             <Field.Field>
-              <Field.FieldLabel for="contact-local">Local Name (TH)</Field.FieldLabel>
-              <Input id="contact-local" bind:value={nameLocal} placeholder="Optional Thai name" />
+              <Field.FieldLabel for="contact-local">{workspace.t.contacts.localNameTh}</Field.FieldLabel>
+              <Input
+                id="contact-local"
+                bind:value={nameLocal}
+                placeholder={workspace.t.contacts.localNamePlaceholder}
+              />
             </Field.Field>
           </div>
 
           {#if !editingContact}
             <div class="grid gap-3 sm:grid-cols-2">
               <Field.Field>
-                <Field.FieldLabel for="contact-type">Role</Field.FieldLabel>
+                <Field.FieldLabel for="contact-type">{workspace.t.contacts.roleLabel}</Field.FieldLabel>
                 <Select.Root
                   type="single"
                   value={contactType}
@@ -392,19 +402,27 @@
                     if (v === "customer" || v === "vendor" || v === "both") contactType = v;
                   }}
                 >
-                  <Select.Trigger id="contact-type" class="w-full capitalize">
-                    {contactType}
+                  <Select.Trigger id="contact-type" class="w-full">
+                    {translateCode(workspace.t, contactType)}
                   </Select.Trigger>
                   <Select.Content>
-                    <Select.Item value="vendor" label="Vendor">Vendor</Select.Item>
-                    <Select.Item value="customer" label="Customer">Customer</Select.Item>
-                    <Select.Item value="both" label="Both">Both</Select.Item>
+                    <Select.Item value="vendor" label={workspace.t.statuses.vendor}>
+                      {workspace.t.statuses.vendor}
+                    </Select.Item>
+                    <Select.Item value="customer" label={workspace.t.statuses.customer}>
+                      {workspace.t.statuses.customer}
+                    </Select.Item>
+                    <Select.Item value="both" label={workspace.t.statuses.both}>
+                      {workspace.t.statuses.both}
+                    </Select.Item>
                   </Select.Content>
                 </Select.Root>
               </Field.Field>
 
               <Field.Field>
-                <Field.FieldLabel for="contact-legal-type">Legal Type</Field.FieldLabel>
+                <Field.FieldLabel for="contact-legal-type">
+                  {workspace.t.contacts.legalTypeLabel}
+                </Field.FieldLabel>
                 <Select.Root
                   type="single"
                   value={legalType}
@@ -414,14 +432,21 @@
                     }
                   }}
                 >
-                  <Select.Trigger id="contact-legal-type" class="w-full capitalize">
-                    {legalType.replaceAll("_", " ")}
+                  <Select.Trigger id="contact-legal-type" class="w-full">
+                    {translateCode(workspace.t, legalType)}
                   </Select.Trigger>
                   <Select.Content>
-                    <Select.Item value="corporate" label="Corporate">Corporate</Select.Item>
-                    <Select.Item value="individual" label="Individual">Individual</Select.Item>
-                    <Select.Item value="foreign_corporate" label="Foreign Corporate">
-                      Foreign Corporate
+                    <Select.Item value="corporate" label={workspace.t.statuses.corporate}>
+                      {workspace.t.statuses.corporate}
+                    </Select.Item>
+                    <Select.Item value="individual" label={workspace.t.statuses.individual}>
+                      {workspace.t.statuses.individual}
+                    </Select.Item>
+                    <Select.Item
+                      value="foreign_corporate"
+                      label={workspace.t.statuses.foreign_corporate}
+                    >
+                      {workspace.t.statuses.foreign_corporate}
                     </Select.Item>
                   </Select.Content>
                 </Select.Root>
@@ -431,16 +456,18 @@
 
           <div class="grid gap-3 sm:grid-cols-2">
             <Field.Field>
-              <Field.FieldLabel for="contact-tax-id">Tax ID</Field.FieldLabel>
+              <Field.FieldLabel for="contact-tax-id">{workspace.t.contacts.taxIdLabel}</Field.FieldLabel>
               <Input
                 id="contact-tax-id"
                 class="font-numeric"
                 bind:value={taxId}
-                placeholder="13-digit Tax ID"
+                placeholder={workspace.t.contacts.taxIdPlaceholder}
               />
             </Field.Field>
             <Field.Field>
-              <Field.FieldLabel for="contact-branch">Branch Code</Field.FieldLabel>
+              <Field.FieldLabel for="contact-branch">
+                {workspace.t.contacts.branchCodeLabel}
+              </Field.FieldLabel>
               <Input
                 id="contact-branch"
                 class="font-numeric"
@@ -452,17 +479,21 @@
 
           <div class="grid gap-3 sm:grid-cols-2">
             <Field.Field>
-              <Field.FieldLabel for="contact-bank-code">Bank Code</Field.FieldLabel>
+              <Field.FieldLabel for="contact-bank-code">
+                {workspace.t.contacts.bankCodeLabel}
+              </Field.FieldLabel>
               <Input
                 id="contact-bank-code"
                 class="font-numeric uppercase"
                 bind:value={bankCode}
-                placeholder="e.g. KBANK, SCB"
+                placeholder="KBANK, SCB"
               />
             </Field.Field>
             <Field.Field>
               <Field.FieldLabel for="contact-bank-acct">
-                Bank Account No.{editingContact ? " (optional update)" : ""}
+                {workspace.t.contacts.bankAccountLabel}{editingContact
+                  ? workspace.t.contacts.optionalUpdate
+                  : ""}
               </Field.FieldLabel>
               <Input
                 id="contact-bank-acct"
@@ -471,7 +502,7 @@
                 bind:value={bankAccountNo}
                 placeholder={editingContact?.bank_account_last4
                   ? `••••${editingContact.bank_account_last4}`
-                  : "Account number"}
+                  : "000-0-00000-0"}
               />
             </Field.Field>
           </div>
@@ -479,14 +510,14 @@
 
         <Dialog.Footer>
           <Button type="button" variant="outline" onclick={() => (dialogOpen = false)}>
-            Cancel
+            {workspace.t.common.cancel}
           </Button>
           <Button type="submit" disabled={submitting || !name.trim()}>
             {#if submitting}
               <Spinner data-icon="inline-start" />
-              Saving…
+              {workspace.t.common.saving}
             {:else}
-              {editingContact ? "Save Changes" : "Create Contact"}
+              {editingContact ? workspace.t.common.saveChanges : workspace.t.contacts.createContact}
             {/if}
           </Button>
         </Dialog.Footer>

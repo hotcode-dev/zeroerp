@@ -7,6 +7,7 @@
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
   import { Spinner } from "$lib/components/ui/spinner";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import PlusIcon from "@lucide/svelte/icons/plus";
@@ -67,12 +68,12 @@
     onSubmit,
   }: Props = $props();
 
-  const ENTRY_TYPES: Array<{ value: ManualJournalEntryType; label: string }> = [
-    { value: "standard", label: "Standard" },
-    { value: "opening_balance", label: "Opening Balance" },
-    { value: "fx_revaluation", label: "FX Revaluation" },
-    { value: "closing", label: "Closing" },
-  ];
+  const entryTypes = $derived<Array<{ value: ManualJournalEntryType; label: string }>>([
+    { value: "standard", label: workspace.t.statuses.standard },
+    { value: "opening_balance", label: workspace.t.statuses.opening_balance },
+    { value: "fx_revaluation", label: workspace.t.statuses.fx_revaluation },
+    { value: "closing", label: workspace.t.statuses.closing },
+  ]);
 
   let nextLineKey = 1;
   let entryDate = $state(new Date().toISOString().slice(0, 10));
@@ -126,7 +127,7 @@
 
   function accountLabel(accountId: string): string {
     const found = activeAccounts.find((a) => a.id === accountId);
-    return found ? `${found.code} · ${found.name_en}` : "Select account…";
+    return found ? `${found.code} · ${found.name_en}` : workspace.t.documents.selectAccount;
   }
 
   function addLine() {
@@ -181,10 +182,9 @@
 >
   <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
     <Dialog.Header>
-      <Dialog.Title>New Manual Journal Entry</Dialog.Title>
+      <Dialog.Title>{workspace.t.ledger.manualJournalTitle}</Dialog.Title>
       <Dialog.Description>
-        Post a balanced double-entry journal directly to the general ledger ({defaultCurrency}).
-        Debits must equal credits.
+        {workspace.t.ledger.manualJournalDesc} ({defaultCurrency})
       </Dialog.Description>
     </Dialog.Header>
 
@@ -192,14 +192,14 @@
       {#if error}
         <Alert.Root variant="destructive">
           <AlertCircleIcon />
-          <Alert.Title>Unable to post journal entry</Alert.Title>
+          <Alert.Title>{workspace.t.ledger.unableToPost}</Alert.Title>
           <Alert.Description>{error}</Alert.Description>
         </Alert.Root>
       {/if}
 
       <div class="grid gap-4 sm:grid-cols-2">
         <Field.Field>
-          <Field.FieldLabel for="journal-entry-date">Entry Date</Field.FieldLabel>
+          <Field.FieldLabel for="journal-entry-date">{workspace.t.ledger.entryDate}</Field.FieldLabel>
           <Input
             id="journal-entry-date"
             name="entryDate"
@@ -211,7 +211,7 @@
         </Field.Field>
 
         <Field.Field>
-          <Field.FieldLabel for="journal-entry-type">Entry Type</Field.FieldLabel>
+          <Field.FieldLabel for="journal-entry-type">{workspace.t.ledger.entryType}</Field.FieldLabel>
           <Select.Root
             type="single"
             value={entryType}
@@ -220,10 +220,10 @@
             }}
           >
             <Select.Trigger id="journal-entry-type" class="w-full">
-              {ENTRY_TYPES.find((t) => t.value === entryType)?.label ?? "Standard"}
+              {entryTypes.find((t) => t.value === entryType)?.label ?? workspace.t.statuses.standard}
             </Select.Trigger>
             <Select.Content>
-              {#each ENTRY_TYPES as opt (opt.value)}
+              {#each entryTypes as opt (opt.value)}
                 <Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
               {/each}
             </Select.Content>
@@ -233,18 +233,18 @@
 
       <div class="flex flex-col gap-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-medium">Journal Lines</span>
+          <span class="text-sm font-medium">{workspace.t.ledger.journalLines}</span>
           <Button type="button" variant="outline" size="xs" onclick={addLine}>
             <PlusIcon data-icon="inline-start" />
-            Add Line
+            {workspace.t.ledger.addLine}
           </Button>
         </div>
 
         <div class="flex flex-col gap-2 rounded-lg border p-3">
           <div class="text-muted-foreground hidden grid-cols-[1fr_7.5rem_7.5rem_2rem] gap-2 text-xs font-medium sm:grid">
-            <span>Account</span>
-            <span class="text-right">Debit ({defaultCurrency})</span>
-            <span class="text-right">Credit ({defaultCurrency})</span>
+            <span>{workspace.t.ledger.accountCol}</span>
+            <span class="text-right">{workspace.t.ledger.debitCol} ({defaultCurrency})</span>
+            <span class="text-right">{workspace.t.ledger.creditCol} ({defaultCurrency})</span>
             <span></span>
           </div>
 
@@ -258,7 +258,9 @@
                 }}
               >
                 <Select.Trigger
-                  aria-label={`Line ${idx + 1} account`}
+                  aria-label={workspace.locale === "th"
+                    ? `บัญชีรายการที่ ${idx + 1}`
+                    : `Line ${idx + 1} account`}
                   class="w-full truncate text-left"
                 >
                   <span class="truncate">{accountLabel(line.accountId)}</span>
@@ -281,7 +283,9 @@
                 autocomplete="off"
                 spellcheck={false}
                 placeholder="0.00"
-                aria-label={`Line ${idx + 1} debit`}
+                aria-label={workspace.locale === "th"
+                  ? `เดบิตรายการที่ ${idx + 1}`
+                  : `Line ${idx + 1} debit`}
                 class="font-numeric text-right"
                 bind:value={line.debit}
                 oninput={() => {
@@ -295,7 +299,9 @@
                 autocomplete="off"
                 spellcheck={false}
                 placeholder="0.00"
-                aria-label={`Line ${idx + 1} credit`}
+                aria-label={workspace.locale === "th"
+                  ? `เครดิตรายการที่ ${idx + 1}`
+                  : `Line ${idx + 1} credit`}
                 class="font-numeric text-right"
                 bind:value={line.credit}
                 oninput={() => {
@@ -309,7 +315,9 @@
                 size="icon-sm"
                 disabled={lines.length <= 2}
                 onclick={() => removeLine(line.key)}
-                aria-label={`Remove line ${idx + 1}`}
+                aria-label={workspace.locale === "th"
+                  ? `ลบรายการที่ ${idx + 1}`
+                  : `Remove line ${idx + 1}`}
               >
                 <Trash2Icon class="size-4" />
               </Button>
@@ -320,13 +328,13 @@
         <div class="bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs">
           <div class="flex flex-wrap items-center gap-4">
             <span>
-              Total Debit:
+              {workspace.t.ledger.totalDebit}
               <strong class="font-numeric ml-1">
                 {defaultCurrency} {formatMoneyDisplay(formatDecimalUnits(totals.debit))}
               </strong>
             </span>
             <span>
-              Total Credit:
+              {workspace.t.ledger.totalCredit}
               <strong class="font-numeric ml-1">
                 {defaultCurrency} {formatMoneyDisplay(formatDecimalUnits(totals.credit))}
               </strong>
@@ -334,27 +342,27 @@
           </div>
 
           {#if totals.balanced}
-            <Badge variant="success">Balanced</Badge>
+            <Badge variant="success">{workspace.t.ledger.balanced}</Badge>
           {:else if totals.diff > 0n}
             <Badge variant="destructive" class="font-numeric">
-              Off by {defaultCurrency} {formatMoneyDisplay(formatDecimalUnits(totals.diff))}
+              {workspace.t.ledger.offBy} {defaultCurrency} {formatMoneyDisplay(formatDecimalUnits(totals.diff))}
             </Badge>
           {:else}
-            <Badge variant="secondary">Enter amounts</Badge>
+            <Badge variant="secondary">{workspace.t.ledger.enterAmounts}</Badge>
           {/if}
         </div>
       </div>
 
       <Dialog.Footer>
         <Button type="button" variant="outline" onclick={onClose} disabled={submitting}>
-          Cancel
+          {workspace.t.common.cancel}
         </Button>
         <Button type="submit" disabled={submitting || !totals.canSubmit}>
           {#if submitting}
             <Spinner data-icon="inline-start" />
-            Posting…
+            {workspace.t.documents.posting}
           {:else}
-            Post Journal Entry
+            {workspace.t.ledger.postJournalEntry}
           {/if}
         </Button>
       </Dialog.Footer>

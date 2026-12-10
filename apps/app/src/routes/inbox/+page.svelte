@@ -83,7 +83,7 @@
         focusedIndex = needsAttention.length - 1;
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load drafts.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
       loading = false;
       refreshing = false;
@@ -106,18 +106,18 @@
           contentSha256: draft.contentSha256,
         }),
       });
-      statusBanner = `Posted ${res.docNumber}`;
-      toast.success(`Posted ${res.docNumber}`);
+      statusBanner = `${workspace.t.toasts.postedPrefix} ${res.docNumber}`;
+      toast.success(`${workspace.t.toasts.postedPrefix} ${res.docNumber}`);
       await refresh();
     } catch (err) {
       if (err instanceof DraftConflictApiError) {
         conflict = err.conflict;
-        toast.warning("Draft was modified concurrently.");
+        toast.warning(workspace.t.toasts.draftConflict);
       } else if (err instanceof StructuredLedgerApiError) {
         ledgerError = err.structured;
         toast.error(err.structured.userMessage);
       } else {
-        toast.error(err instanceof Error ? err.message : "Approval failed.");
+        toast.error(err instanceof Error ? err.message : workspace.t.toasts.approvalFailed);
       }
     }
   }
@@ -139,35 +139,42 @@
           })),
         }),
       });
-      statusBanner = `Bulk posted ${res.succeeded.length} draft(s); ${res.failed.length} failed.`;
+      statusBanner =
+        workspace.locale === "th"
+          ? `ลงบัญชีแบบกลุ่มสำเร็จ ${res.succeeded.length} รายการ; ไม่สำเร็จ ${res.failed.length} รายการ`
+          : `Bulk posted ${res.succeeded.length} draft(s); ${res.failed.length} failed.`;
       if (res.failed.length > 0) {
         toast.warning(statusBanner);
       } else {
-        toast.success(`Posted ${res.succeeded.length} routine draft(s).`);
+        toast.success(
+          workspace.locale === "th"
+            ? `ลงบัญชีรายการปกติแล้ว ${res.succeeded.length} รายการ`
+            : `Posted ${res.succeeded.length} routine draft(s).`,
+        );
       }
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Bulk approval failed.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.bulkApprovalFailed);
     }
   }
 
   async function handleReject(draft: DraftEnvelope) {
     try {
       await apiFetch(`/api/v1/drafts/${draft.id}/reject`, { method: "POST" });
-      toast.info("Draft rejected (can be restored anytime).");
+      toast.info(workspace.t.inbox.draftRejectedToast);
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Reject failed.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.rejectFailed);
     }
   }
 
   async function handleRestore(draft: DraftEnvelope) {
     try {
       await apiFetch(`/api/v1/drafts/${draft.id}/restore`, { method: "POST" });
-      toast.success("Draft restored to Approval Inbox.");
+      toast.success(workspace.t.inbox.draftRestoredToast);
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Restore failed.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.restoreFailed);
     }
   }
 
@@ -182,14 +189,14 @@
       await apiFetch("/api/v1/attachments", { method: "POST", body: fd });
       toast.success(
         uploadExtract
-          ? "Uploaded receipt and queued AI extraction."
-          : "Uploaded attachment to entity vault.",
+          ? workspace.t.toasts.uploadedAndQueued
+          : workspace.t.toasts.uploadedVault,
       );
       uploadOpen = false;
       uploadFile = null;
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.uploadFailed);
     } finally {
       uploading = false;
     }
@@ -208,13 +215,15 @@
         skippedDuplicates: number;
       }>("/api/v1/imports/csv", { method: "POST", body: fd });
       toast.success(
-        `Staged ${res.importedCount} draft(s) from CSV (${res.skippedDuplicates} duplicates skipped).`,
+        workspace.locale === "th"
+          ? `นำเข้ารายการร่างจาก CSV แล้ว ${res.importedCount} รายการ (ข้ามรายการซ้ำ ${res.skippedDuplicates} รายการ)`
+          : `Staged ${res.importedCount} draft(s) from CSV (${res.skippedDuplicates} duplicates skipped).`,
       );
       csvOpen = false;
       csvFile = null;
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "CSV import failed.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.csvImportFailed);
     } finally {
       importingCsv = false;
     }
@@ -244,7 +253,7 @@
     try {
       const created = await quickCreateContact(input);
       contacts = [...contacts, created];
-      toast.success(`Added contact ${created.name}.`);
+      toast.success(`${workspace.t.toasts.contactAddedPrefix} ${created.name}`);
       return created.id;
     } catch (err) {
       newDocError = err instanceof Error ? err.message : "Failed to create contact.";
@@ -259,10 +268,10 @@
       const res = await createDocumentDraft(input);
       newDocOpen = false;
       if (res.docNumber) {
-        statusBanner = `Posted ${res.docNumber}`;
-        toast.success(`Posted ${res.docNumber}.`);
+        statusBanner = `${workspace.t.toasts.postedPrefix} ${res.docNumber}`;
+        toast.success(`${workspace.t.toasts.postedPrefix} ${res.docNumber}`);
       } else {
-        toast.success("Draft added to Approval Inbox.");
+        toast.success(workspace.t.toasts.draftSavedInbox);
       }
       await refresh();
     } catch (err) {
@@ -328,35 +337,35 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <div class="text-muted-foreground hidden items-center gap-1.5 text-xs md:flex" aria-label="Keyboard triage shortcuts">
-        <Kbd>j</Kbd><Kbd>k</Kbd><span>navigate</span>
-        <Kbd>a</Kbd><span>approve</span>
-        <Kbd>e</Kbd><span>inspect</span>
-        <Kbd>x</Kbd><span>reject</span>
+      <div class="text-muted-foreground hidden items-center gap-1.5 text-xs md:flex" aria-label={workspace.t.common.keyboardShortcuts}>
+        <Kbd>j</Kbd><Kbd>k</Kbd><span>{workspace.t.inbox.shortcutNavigate}</span>
+        <Kbd>a</Kbd><span>{workspace.t.inbox.shortcutApprove}</span>
+        <Kbd>e</Kbd><span>{workspace.t.inbox.shortcutInspect}</span>
+        <Kbd>x</Kbd><span>{workspace.t.inbox.shortcutReject}</span>
       </div>
       <label class="flex items-center gap-2 text-xs font-medium">
         <Switch
           bind:checked={showRejected}
           onCheckedChange={() => void refresh()}
-          aria-label="Show rejected drafts"
+          aria-label={workspace.t.inbox.rejectedHeading}
         />
-        <span>Rejected</span>
+        <span>{workspace.t.inbox.rejectedToggle}</span>
       </label>
       <Button variant="outline" size="sm" onclick={() => (uploadOpen = true)}>
         <UploadIcon data-icon="inline-start" />
-        Upload Receipt
+        {workspace.t.inbox.uploadReceipt}
       </Button>
       <Button variant="outline" size="sm" onclick={() => (csvOpen = true)}>
         <FileSpreadsheetIcon data-icon="inline-start" />
-        Import CSV
+        {workspace.t.inbox.importCsv}
       </Button>
       <Button variant="outline" size="sm" onclick={refresh} disabled={refreshing}>
         <RefreshCwIcon data-icon="inline-start" class={refreshing ? "animate-spin" : ""} />
-        Refresh
+        {workspace.t.common.refresh}
       </Button>
       <Button size="sm" onclick={openNewDocument}>
         <PlusIcon data-icon="inline-start" />
-        New Document
+        {workspace.t.inbox.newDocument}
       </Button>
     </div>
   </div>
@@ -365,35 +374,35 @@
   <div class="grid gap-4 sm:grid-cols-3">
     <Card.Root>
       <Card.Header class="pb-2">
-        <Card.Description class="text-xs font-medium">Total Pending</Card.Description>
+        <Card.Description class="text-xs font-medium">{workspace.t.inbox.kpiPending}</Card.Description>
         <Card.Title class="font-numeric text-2xl">{loading ? "—" : totalPending}</Card.Title>
       </Card.Header>
       <Card.Content class="pt-0">
-        <p class="text-muted-foreground text-xs">Staged from AI, Telegram, LINE &amp; CSV imports</p>
+        <p class="text-muted-foreground text-xs">{workspace.t.inbox.subtitle}</p>
       </Card.Content>
     </Card.Root>
 
     <Card.Root>
       <Card.Header class="pb-2">
-        <Card.Description class="text-xs font-medium">Routine Ready</Card.Description>
+        <Card.Description class="text-xs font-medium">{workspace.t.inbox.kpiRoutine}</Card.Description>
         <Card.Title class="font-numeric text-success text-2xl">
           {loading ? "—" : routine.length}
         </Card.Title>
       </Card.Header>
       <Card.Content class="pt-0">
-        <p class="text-muted-foreground text-xs">Zero warnings · eligible for bulk posting</p>
+        <p class="text-muted-foreground text-xs">{workspace.t.inbox.routineSubtitle}</p>
       </Card.Content>
     </Card.Root>
 
     <Card.Root>
       <Card.Header class="pb-2">
-        <Card.Description class="text-xs font-medium">Needs Attention</Card.Description>
+        <Card.Description class="text-xs font-medium">{workspace.t.inbox.kpiNeedsAttention}</Card.Description>
         <Card.Title class="font-numeric text-warning-ink text-2xl">
           {loading ? "—" : needsAttention.length}
         </Card.Title>
       </Card.Header>
       <Card.Content class="pt-0">
-        <p class="text-muted-foreground text-xs">Isolated for individual human review</p>
+        <p class="text-muted-foreground text-xs">{workspace.t.inbox.needsAttentionSubtitle}</p>
       </Card.Content>
     </Card.Root>
   </div>
@@ -401,7 +410,7 @@
   {#if statusBanner}
     <Alert.Root variant="success">
       <CheckCircle2Icon />
-      <Alert.Title>Ledger Posting Complete</Alert.Title>
+      <Alert.Title>{workspace.t.statuses.posted}</Alert.Title>
       <Alert.Description>{statusBanner}</Alert.Description>
     </Alert.Root>
   {/if}
@@ -455,10 +464,9 @@
             <Empty.Media variant="icon">
               <ShieldCheckIcon />
             </Empty.Media>
-            <Empty.Title>All high-risk drafts cleared</Empty.Title>
+            <Empty.Title>{workspace.t.inbox.allHighRiskClearedTitle}</Empty.Title>
             <Empty.Description>
-              No high-risk drafts pending review. Flagged slips, new payee bank accounts, or FX
-              anomalies will surface here.
+              {workspace.t.inbox.allHighRiskClearedDesc}
             </Empty.Description>
           </Empty.Header>
         </Empty.Root>
@@ -482,7 +490,7 @@
       <section class="flex flex-col gap-3" aria-labelledby="rejected-drafts-heading">
         <div class="flex items-center gap-2">
           <h2 id="rejected-drafts-heading" class="text-lg font-semibold tracking-tight">
-            Rejected Drafts
+            {workspace.t.inbox.rejectedHeading}
           </h2>
           <Badge variant="secondary" class="font-numeric">{rejectedDrafts.length}</Badge>
         </div>
@@ -490,7 +498,7 @@
         {#if rejectedDrafts.length === 0}
           <Card.Root>
             <Card.Content class="text-muted-foreground py-6 text-center text-sm">
-              No rejected drafts to restore.
+              {workspace.t.inbox.noRejected}
             </Card.Content>
           </Card.Root>
         {:else}
@@ -513,11 +521,11 @@
                 </div>
                 <div class="flex items-center gap-2">
                   <Button variant="ghost" size="xs" onclick={() => void goto(`/drafts/${rd.id}`)}>
-                    Inspect
+                    {workspace.t.inbox.review}
                   </Button>
                   <Button variant="outline" size="xs" onclick={() => handleRestore(rd)}>
                     <RotateCcwIcon data-icon="inline-start" />
-                    Restore
+                    {workspace.t.common.restore}
                   </Button>
                 </div>
               </div>
@@ -537,15 +545,14 @@
   >
     <Dialog.Content class="sm:max-w-md">
       <Dialog.Header>
-        <Dialog.Title>Upload Receipt / Attachment</Dialog.Title>
+        <Dialog.Title>{workspace.t.inbox.uploadTitle}</Dialog.Title>
         <Dialog.Description>
-          Store a PDF or image in the entity vault and optionally queue AI OCR extraction into the
-          Approval Inbox.
+          {workspace.t.inbox.uploadDesc}
         </Dialog.Description>
       </Dialog.Header>
       <form class="flex flex-col gap-4" onsubmit={handleUploadAttachment}>
         <Field.Field>
-          <Field.FieldLabel for="receipt-file">File (PDF, PNG, JPEG, WebP)</Field.FieldLabel>
+          <Field.FieldLabel for="receipt-file">{workspace.t.inbox.uploadFileLabel}</Field.FieldLabel>
           <Input
             id="receipt-file"
             type="file"
@@ -558,20 +565,20 @@
           />
         </Field.Field>
         <label class="flex items-center gap-2 text-sm">
-          <Switch bind:checked={uploadExtract} aria-label="Run AI OCR extraction" />
-          <span>Queue AI OCR extraction to stage draft</span>
+          <Switch bind:checked={uploadExtract} aria-label={workspace.t.inbox.uploadExtractLabel} />
+          <span>{workspace.t.inbox.uploadExtractLabel}</span>
         </label>
         <Dialog.Footer>
           <Button type="button" variant="outline" onclick={() => (uploadOpen = false)}>
-            Cancel
+            {workspace.t.common.cancel}
           </Button>
           <Button type="submit" disabled={uploading || !uploadFile}>
             {#if uploading}
               <Spinner data-icon="inline-start" />
-              Uploading…
+              {workspace.t.inbox.uploading}
             {:else}
               <UploadIcon data-icon="inline-start" />
-              Upload
+              {workspace.t.inbox.uploadAction}
             {/if}
           </Button>
         </Dialog.Footer>
@@ -588,15 +595,15 @@
   >
     <Dialog.Content class="sm:max-w-md">
       <Dialog.Header>
-        <Dialog.Title>Import CSV Payouts / Bank Feed</Dialog.Title>
+        <Dialog.Title>{workspace.t.inbox.csvTitle}</Dialog.Title>
         <Dialog.Description>
-          Stages deduplicated CSV rows as pending drafts in the Approval Inbox.
+          {workspace.t.inbox.csvDesc}
         </Dialog.Description>
       </Dialog.Header>
       <form class="flex flex-col gap-4" onsubmit={handleImportCsv}>
         <Field.FieldGroup>
           <Field.Field>
-            <Field.FieldLabel for="csv-provider">Provider Label</Field.FieldLabel>
+            <Field.FieldLabel for="csv-provider">{workspace.t.inbox.csvProviderLabel}</Field.FieldLabel>
             <Input
               id="csv-provider"
               bind:value={csvProvider}
@@ -605,7 +612,7 @@
             />
           </Field.Field>
           <Field.Field>
-            <Field.FieldLabel for="csv-file">CSV File</Field.FieldLabel>
+            <Field.FieldLabel for="csv-file">{workspace.t.inbox.csvFileLabel}</Field.FieldLabel>
             <Input
               id="csv-file"
               type="file"
@@ -619,14 +626,16 @@
           </Field.Field>
         </Field.FieldGroup>
         <Dialog.Footer>
-          <Button type="button" variant="outline" onclick={() => (csvOpen = false)}>Cancel</Button>
+          <Button type="button" variant="outline" onclick={() => (csvOpen = false)}>
+            {workspace.t.common.cancel}
+          </Button>
           <Button type="submit" disabled={importingCsv || !csvFile}>
             {#if importingCsv}
               <Spinner data-icon="inline-start" />
-              Importing…
+              {workspace.t.inbox.csvImporting}
             {:else}
               <FileSpreadsheetIcon data-icon="inline-start" />
-              Import CSV
+              {workspace.t.inbox.csvAction}
             {/if}
           </Button>
         </Dialog.Footer>

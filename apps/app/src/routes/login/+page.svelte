@@ -11,6 +11,7 @@
   import { Input } from "$lib/components/ui/input";
   import { Separator } from "$lib/components/ui/separator";
   import { Spinner } from "$lib/components/ui/spinner";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
@@ -54,10 +55,10 @@
           })),
         });
       }
-      toast.success("Signed in to ZeroERP.");
+      toast.success(workspace.t.login.signedInToast);
       await goto("/inbox");
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : "Sign-in failed.";
+      errorMsg = err instanceof Error ? err.message : workspace.t.login.signInFailed;
     } finally {
       submitting = false;
     }
@@ -65,35 +66,53 @@
 </script>
 
 <svelte:head>
-  <title>Sign In · ZeroERP</title>
+  <title>{workspace.t.login.pageTitle} · {workspace.t.appName}</title>
 </svelte:head>
 
-<div class="grid min-h-screen lg:grid-cols-2">
+<div class="relative grid min-h-screen lg:grid-cols-2">
+  <div class="fixed top-4 right-4 z-20">
+    <ToggleGroup.Root
+      type="single"
+      value={workspace.locale}
+      onValueChange={(val) => {
+        if (val === "en" || val === "th") {
+          workspace.locale = val;
+          if (typeof document !== "undefined") document.documentElement.lang = val;
+        }
+      }}
+      size="sm"
+      class="bg-muted rounded-lg p-1"
+      aria-label={workspace.t.common.interfaceLanguage}
+    >
+      <ToggleGroup.Item value="en" class="px-2 text-xs font-medium">EN</ToggleGroup.Item>
+      <ToggleGroup.Item value="th" class="px-2 text-xs font-medium">TH</ToggleGroup.Item>
+    </ToggleGroup.Root>
+  </div>
+
   <!-- Brand / Architecture Panel -->
   <section
     class="bg-card hidden flex-col justify-between border-r p-10 lg:flex"
-    aria-label="ZeroERP overview"
+    aria-label="ZeroERP"
   >
     <div class="flex items-center gap-3">
       <ZeroLogo class="size-9" />
       <div class="flex flex-col">
-        <span class="text-base font-semibold tracking-tight">ZeroERP</span>
-        <span class="text-muted-foreground text-xs">Open-Source Accounting Kernel</span>
+        <span class="text-base font-semibold tracking-tight">{workspace.t.appName}</span>
+        <span class="text-muted-foreground text-xs">{workspace.t.login.kernelTagline}</span>
       </div>
     </div>
 
     <div class="flex max-w-md flex-col gap-6">
       <div class="flex flex-col gap-3">
         <h1 class="text-3xl font-semibold tracking-tight">
-          Human-verified accounting with database-enforced invariants.
+          {workspace.t.login.heroTitle}
         </h1>
         <p class="text-muted-foreground text-sm leading-relaxed">
-          AI and chat channels stage operational drafts. Only authenticated humans approve and post
-          balanced debits and credits into immutable fiscal periods.
+          {workspace.t.login.heroDescription}
         </p>
         <Badge variant="outline" class="mt-1 w-fit gap-2">
           <DatabaseIcon class="text-primary size-3" />
-          PostgreSQL 19 · Append-Only Double-Entry Ledger
+          {workspace.t.login.pgBadge}
         </Badge>
       </div>
 
@@ -105,9 +124,9 @@
             <ShieldCheckIcon class="size-4" />
           </div>
           <div class="flex flex-col gap-0.5">
-            <dt class="font-medium">Dual Founder &amp; CPA Perspectives</dt>
+            <dt class="font-medium">{workspace.t.login.feature1Title}</dt>
             <dd class="text-muted-foreground text-xs">
-              Plain-English operational cards for founders, full account codes and journal audit trails for CPAs.
+              {workspace.t.login.feature1Desc}
             </dd>
           </div>
         </div>
@@ -117,9 +136,9 @@
             <FileCheck2Icon class="size-4" />
           </div>
           <div class="flex flex-col gap-0.5">
-            <dt class="font-medium">Thai Statutory Tax Parity</dt>
+            <dt class="font-medium">{workspace.t.login.feature2Title}</dt>
             <dd class="text-muted-foreground text-xs">
-              Effective-dated VAT 7%, WHT (ภ.ง.ด. 3/53), ภ.พ. 30 / ภ.พ. 36 exports, and English/Thai locale support.
+              {workspace.t.login.feature2Desc}
             </dd>
           </div>
         </div>
@@ -129,9 +148,9 @@
             <LockIcon class="size-4" />
           </div>
           <div class="flex flex-col gap-0.5">
-            <dt class="font-medium">Row-Level Security &amp; Auditability</dt>
+            <dt class="font-medium">{workspace.t.login.feature3Title}</dt>
             <dd class="text-muted-foreground text-xs">
-              Every correction posts an offsetting reversal entry with deterministic SHA-256 Trial Balance digests.
+              {workspace.t.login.feature3Desc}
             </dd>
           </div>
         </div>
@@ -139,7 +158,7 @@
     </div>
 
     <p class="text-muted-foreground text-xs">
-      Apache 2.0 · Self-hosted or cloud-ready ERP by HotCode
+      {workspace.t.login.footerNote}
     </p>
   </section>
 
@@ -149,16 +168,16 @@
       <div class="flex items-center gap-3 lg:hidden">
         <ZeroLogo class="size-9" />
         <div class="flex flex-col">
-          <span class="text-base font-semibold tracking-tight">ZeroERP</span>
-          <span class="text-muted-foreground text-xs">Double-Entry Ledger Workspace</span>
+          <span class="text-base font-semibold tracking-tight">{workspace.t.appName}</span>
+          <span class="text-muted-foreground text-xs">{workspace.t.login.mobileSubtitle}</span>
         </div>
       </div>
 
       <Card.Root>
         <Card.Header>
-          <Card.Title class="text-xl tracking-tight">Sign in to ZeroERP</Card.Title>
+          <Card.Title class="text-xl tracking-tight">{workspace.t.login.cardTitle}</Card.Title>
           <Card.Description>
-            Enter your workspace credentials to access the approval inbox and ledger.
+            {workspace.t.login.cardDescription}
           </Card.Description>
         </Card.Header>
 
@@ -166,7 +185,7 @@
           {#if errorMsg}
             <Alert.Root variant="destructive">
               <AlertCircleIcon />
-              <Alert.Title>Authentication failed</Alert.Title>
+              <Alert.Title>{workspace.t.login.authFailed}</Alert.Title>
               <Alert.Description>{errorMsg}</Alert.Description>
             </Alert.Root>
           {/if}
@@ -174,7 +193,7 @@
           <form onsubmit={onSubmit} class="flex flex-col gap-4">
             <Field.FieldGroup>
               <Field.Field>
-                <Field.FieldLabel for="login-email">Work Email</Field.FieldLabel>
+                <Field.FieldLabel for="login-email">{workspace.t.login.emailLabel}</Field.FieldLabel>
                 <Input
                   id="login-email"
                   name="email"
@@ -188,7 +207,7 @@
               </Field.Field>
 
               <Field.Field>
-                <Field.FieldLabel for="login-password">Password</Field.FieldLabel>
+                <Field.FieldLabel for="login-password">{workspace.t.login.passwordLabel}</Field.FieldLabel>
                 <Input
                   id="login-password"
                   name="password"
@@ -203,9 +222,9 @@
             <Button type="submit" disabled={submitting} size="lg" class="w-full">
               {#if submitting}
                 <Spinner data-icon="inline-start" />
-                Signing in…
+                {workspace.t.login.signingIn}
               {:else}
-                Sign In
+                {workspace.t.login.signIn}
                 <ArrowRightIcon data-icon="inline-end" />
               {/if}
             </Button>
@@ -214,7 +233,7 @@
 
         <Card.Footer class="border-t pt-4">
           <p class="text-muted-foreground text-xs">
-            Local demo credentials are pre-filled for quick evaluation.
+            {workspace.t.login.demoHint}
           </p>
         </Card.Footer>
       </Card.Root>

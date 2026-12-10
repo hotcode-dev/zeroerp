@@ -13,6 +13,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
+  import { translateCode } from "#lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatMoneyDisplay } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
@@ -90,7 +91,7 @@
       items = itemsRes.items;
       accounts = acctsRes.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load catalog items.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
       loading = false;
     }
@@ -128,7 +129,7 @@
 
   function accountLabel(id: string): string {
     const a = accountById.get(id);
-    return a ? `${a.code} · ${a.name_en}` : "No default account";
+    return a ? `${a.code} · ${a.name_en}` : workspace.t.items.noDefaultAccount;
   }
 
   async function handleSubmit(e: SubmitEvent) {
@@ -148,7 +149,7 @@
             ...(unitPrice.trim() ? { unitPrice: unitPrice.trim() } : {}),
           }),
         });
-        toast.success(`Updated item ${name.trim()}.`);
+        toast.success(`${workspace.t.toasts.itemUpdatedPrefix} ${name.trim()}`);
       } else {
         await apiFetch("/api/v1/items", {
           method: "POST",
@@ -162,12 +163,12 @@
             ...(currency.trim().length === 3 ? { currency: currency.trim().toUpperCase() } : {}),
           }),
         });
-        toast.success(`Created item ${name.trim()}.`);
+        toast.success(`${workspace.t.toasts.itemCreatedPrefix} ${name.trim()}`);
       }
       dialogOpen = false;
       await load();
     } catch (err) {
-      formError = err instanceof Error ? err.message : "Failed to save item.";
+      formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
     } finally {
       submitting = false;
     }
@@ -181,10 +182,14 @@
         method: "PATCH",
         body: JSON.stringify({ isActive: nextActive }),
       });
-      toast.success(nextActive ? `Restored ${item.name}.` : `Archived ${item.name}.`);
+      toast.success(
+        nextActive
+          ? `${workspace.t.toasts.restoredPrefix} ${item.name}`
+          : `${workspace.t.toasts.archivedPrefix} ${item.name}`,
+      );
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update item.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
     } finally {
       togglingId = "";
     }
@@ -198,15 +203,15 @@
 <div class="flex flex-col gap-6">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="flex flex-col gap-1">
-      <h1 class="text-2xl font-semibold tracking-tight">Items &amp; Services</h1>
+      <h1 class="text-2xl font-semibold tracking-tight">{workspace.t.items.title}</h1>
       <p class="text-muted-foreground text-sm">
-        Catalog SKUs with default ledger accounts and tax points. Archived items remain restorable.
+        {workspace.t.items.subtitle}
       </p>
     </div>
 
     <Button size="sm" onclick={openCreate}>
       <PlusIcon data-icon="inline-start" />
-      New Item
+      {workspace.t.items.newItem}
     </Button>
   </div>
 
@@ -217,9 +222,9 @@
         <Input
           type="search"
           bind:value={search}
-          placeholder="Search SKU or item name…"
+          placeholder={workspace.t.items.searchPlaceholder}
           class="pl-9"
-          aria-label="Search items"
+          aria-label={workspace.t.items.searchPlaceholder}
         />
       </div>
 
@@ -227,9 +232,9 @@
         <Switch
           bind:checked={includeArchived}
           onCheckedChange={() => void load()}
-          aria-label="Show archived items"
+          aria-label={workspace.t.common.showArchived}
         />
-        <span class="whitespace-nowrap">Show archived</span>
+        <span class="whitespace-nowrap">{workspace.t.common.showArchived}</span>
       </label>
     </Card.Header>
 
@@ -245,9 +250,9 @@
             <Empty.Media variant="icon">
               <PackageIcon />
             </Empty.Media>
-            <Empty.Title>No catalog items yet</Empty.Title>
+            <Empty.Title>{workspace.t.items.emptyTitle}</Empty.Title>
             <Empty.Description>
-              Define reusable products or services with default revenue/expense accounts.
+              {workspace.t.items.emptyDesc}
             </Empty.Description>
           </Empty.Header>
         </Empty.Root>
@@ -256,13 +261,13 @@
           <Table.Root>
             <Table.Header>
               <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                <Table.Head class="w-28">SKU</Table.Head>
-                <Table.Head>Name</Table.Head>
-                <Table.Head>Tax Point</Table.Head>
-                <Table.Head>Default Account</Table.Head>
-                <Table.Head class="text-right">Unit Price</Table.Head>
-                <Table.Head>Status</Table.Head>
-                <Table.Head class="text-right">Actions</Table.Head>
+                <Table.Head class="w-28">{workspace.t.items.colSku}</Table.Head>
+                <Table.Head>{workspace.t.items.colName}</Table.Head>
+                <Table.Head>{workspace.t.items.colTaxPoint}</Table.Head>
+                <Table.Head>{workspace.t.items.colDefaultAccount}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.items.colUnitPrice}</Table.Head>
+                <Table.Head>{workspace.t.common.status}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.common.actions}</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -280,7 +285,9 @@
                     </div>
                   </Table.Cell>
                   <Table.Cell>
-                    <Badge variant="outline" class="capitalize">{item.default_tax_point}</Badge>
+                    <Badge variant="outline">
+                      {translateCode(workspace.t, item.default_tax_point)}
+                    </Badge>
                   </Table.Cell>
                   <Table.Cell class="font-numeric text-muted-foreground text-xs">
                     {item.default_account_id ? accountLabel(item.default_account_id) : "—"}
@@ -292,14 +299,14 @@
                   </Table.Cell>
                   <Table.Cell>
                     <Badge variant={item.is_active ? "success" : "secondary"}>
-                      {item.is_active ? "Active" : "Archived"}
+                      {item.is_active ? workspace.t.common.active : workspace.t.common.archived}
                     </Badge>
                   </Table.Cell>
                   <Table.Cell class="text-right">
                     <div class="flex justify-end gap-1.5">
                       <Button variant="ghost" size="xs" onclick={() => openEdit(item)}>
                         <PencilIcon data-icon="inline-start" />
-                        Edit
+                        {workspace.t.common.edit}
                       </Button>
                       <Button
                         variant="outline"
@@ -309,10 +316,10 @@
                       >
                         {#if item.is_active}
                           <ArchiveIcon data-icon="inline-start" />
-                          Archive
+                          {workspace.t.common.archive}
                         {:else}
                           <RotateCcwIcon data-icon="inline-start" />
-                          Restore
+                          {workspace.t.common.restore}
                         {/if}
                       </Button>
                     </div>
@@ -334,9 +341,11 @@
   >
     <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
       <Dialog.Header>
-        <Dialog.Title>{editingItem ? "Edit Item" : "New Item"}</Dialog.Title>
+        <Dialog.Title>
+          {editingItem ? workspace.t.items.editItem : workspace.t.items.newItem}
+        </Dialog.Title>
         <Dialog.Description>
-          Configure service or product metadata, tax point (cash vs. accrual), and default account.
+          {workspace.t.items.dialogDesc}
         </Dialog.Description>
       </Dialog.Header>
 
@@ -344,7 +353,7 @@
         {#if formError}
           <Alert.Root variant="destructive">
             <AlertCircleIcon />
-            <Alert.Title>Unable to save item</Alert.Title>
+            <Alert.Title>{workspace.t.items.saveFailed}</Alert.Title>
             <Alert.Description>{formError}</Alert.Description>
           </Alert.Root>
         {/if}
@@ -353,12 +362,14 @@
           <div class="grid gap-3 sm:grid-cols-2">
             {#if !editingItem}
               <Field.Field>
-                <Field.FieldLabel for="item-sku">SKU</Field.FieldLabel>
+                <Field.FieldLabel for="item-sku">{workspace.t.items.colSku}</Field.FieldLabel>
                 <Input id="item-sku" class="font-numeric" bind:value={sku} placeholder="SRV-001" />
               </Field.Field>
             {/if}
             <Field.Field>
-              <Field.FieldLabel for="item-tax-point">Default Tax Point</Field.FieldLabel>
+              <Field.FieldLabel for="item-tax-point">
+                {workspace.t.items.defaultTaxPoint}
+              </Field.FieldLabel>
               <Select.Root
                 type="single"
                 value={defaultTaxPoint}
@@ -366,12 +377,18 @@
                   if (v === "cash" || v === "accrual") defaultTaxPoint = v;
                 }}
               >
-                <Select.Trigger id="item-tax-point" class="w-full capitalize">
-                  {defaultTaxPoint === "cash" ? "Cash (Service)" : "Accrual (Goods)"}
+                <Select.Trigger id="item-tax-point" class="w-full">
+                  {defaultTaxPoint === "cash"
+                    ? workspace.t.items.cashService
+                    : workspace.t.items.accrualGoods}
                 </Select.Trigger>
                 <Select.Content>
-                  <Select.Item value="cash" label="Cash (Service)">Cash (Service)</Select.Item>
-                  <Select.Item value="accrual" label="Accrual (Goods)">Accrual (Goods)</Select.Item>
+                  <Select.Item value="cash" label={workspace.t.items.cashService}>
+                    {workspace.t.items.cashService}
+                  </Select.Item>
+                  <Select.Item value="accrual" label={workspace.t.items.accrualGoods}>
+                    {workspace.t.items.accrualGoods}
+                  </Select.Item>
                 </Select.Content>
               </Select.Root>
             </Field.Field>
@@ -379,17 +396,21 @@
 
           <div class="grid gap-3 sm:grid-cols-2">
             <Field.Field>
-              <Field.FieldLabel for="item-name">Name (EN)</Field.FieldLabel>
+              <Field.FieldLabel for="item-name">{workspace.t.items.nameEn}</Field.FieldLabel>
               <Input id="item-name" bind:value={name} required placeholder="Consulting Sprint" />
             </Field.Field>
             <Field.Field>
-              <Field.FieldLabel for="item-local">Local Name (TH)</Field.FieldLabel>
-              <Input id="item-local" bind:value={nameLocal} placeholder="Optional Thai name" />
+              <Field.FieldLabel for="item-local">{workspace.t.items.nameLocal}</Field.FieldLabel>
+              <Input
+                id="item-local"
+                bind:value={nameLocal}
+                placeholder={workspace.t.contacts.localNamePlaceholder}
+              />
             </Field.Field>
           </div>
 
           <Field.Field>
-            <Field.FieldLabel for="item-account">Default Account</Field.FieldLabel>
+            <Field.FieldLabel for="item-account">{workspace.t.items.defaultAccount}</Field.FieldLabel>
             <Select.Root
               type="single"
               value={defaultAccountId}
@@ -413,7 +434,7 @@
 
           <div class="grid gap-3 sm:grid-cols-2">
             <Field.Field>
-              <Field.FieldLabel for="item-price">Unit Price</Field.FieldLabel>
+              <Field.FieldLabel for="item-price">{workspace.t.items.unitPrice}</Field.FieldLabel>
               <Input
                 id="item-price"
                 inputmode="decimal"
@@ -424,7 +445,7 @@
             </Field.Field>
             {#if !editingItem}
               <Field.Field>
-                <Field.FieldLabel for="item-currency">Currency</Field.FieldLabel>
+                <Field.FieldLabel for="item-currency">{workspace.t.common.currency}</Field.FieldLabel>
                 <Input
                   id="item-currency"
                   maxlength={3}
@@ -438,14 +459,14 @@
 
         <Dialog.Footer>
           <Button type="button" variant="outline" onclick={() => (dialogOpen = false)}>
-            Cancel
+            {workspace.t.common.cancel}
           </Button>
           <Button type="submit" disabled={submitting || !name.trim()}>
             {#if submitting}
               <Spinner data-icon="inline-start" />
-              Saving…
+              {workspace.t.common.saving}
             {:else}
-              {editingItem ? "Save Changes" : "Create Item"}
+              {editingItem ? workspace.t.common.saveChanges : workspace.t.items.createItem}
             {/if}
           </Button>
         </Dialog.Footer>

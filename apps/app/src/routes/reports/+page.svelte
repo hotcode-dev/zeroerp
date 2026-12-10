@@ -9,6 +9,7 @@
   import { Skeleton } from "$lib/components/ui/skeleton";
   import * as Table from "$lib/components/ui/table";
   import * as Tabs from "$lib/components/ui/tabs";
+  import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatMoneyDisplay } from "$lib/utils.js";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -76,13 +77,13 @@
   let taxMonth = $state(new Date().toISOString().slice(0, 7));
   let downloadingKey = $state<string | null>(null);
 
-  const statutoryReports = [
-    { id: "pp30", code: "ภ.พ. 30", label: "PP30 Monthly VAT Return" },
-    { id: "pnd3", code: "ภ.ง.ด. 3", label: "PND3 Individual WHT" },
-    { id: "pnd53", code: "ภ.ง.ด. 53", label: "PND53 Corporate WHT" },
-    { id: "pp36", code: "ภ.พ. 36", label: "Foreign Reverse-Charge VAT" },
-    { id: "amendments", code: "AMD", label: "Prior-Period Amendments" },
-  ];
+  const statutoryReports = $derived([
+    { id: "pp30", code: "ภ.พ. 30", label: workspace.t.reports.pp30Label },
+    { id: "pnd3", code: "ภ.ง.ด. 3", label: workspace.t.reports.pnd3Label },
+    { id: "pnd53", code: "ภ.ง.ด. 53", label: workspace.t.reports.pnd53Label },
+    { id: "pp36", code: "ภ.พ. 36", label: workspace.t.reports.pp36Label },
+    { id: "amendments", code: "AMD", label: workspace.t.reports.amendmentsLabel },
+  ]);
 
   async function downloadReport(reportId: string, format: "xlsx" | "csv") {
     const key = `${reportId}:${format}`;
@@ -93,9 +94,9 @@
         `${reportId}-${taxMonth}.${format}`,
         { entityId: workspace.selectedEntityId || undefined },
       );
-      toast.success(`Downloaded ${filename}.`);
+      toast.success(`${workspace.t.toasts.downloadedPrefix} ${filename}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to download statutory report.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.downloadFailed);
     } finally {
       downloadingKey = null;
     }
@@ -106,12 +107,12 @@
     try {
       await navigator.clipboard.writeText(tbDigest);
       copiedDigest = true;
-      toast.success("Copied Trial Balance SHA-256 digest.");
+      toast.success(workspace.t.toasts.copiedDigest);
       setTimeout(() => {
         copiedDigest = false;
       }, 2000);
     } catch {
-      toast.error("Unable to access clipboard.");
+      toast.error(workspace.t.common.copyFailed);
     }
   }
 
@@ -134,7 +135,7 @@
       pnl = pnlRes;
       balanceSheet = bsRes;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load financial reports.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
       loading = false;
     }
@@ -158,20 +159,20 @@
 
     <div class="flex flex-wrap items-end gap-2">
       <div class="flex flex-col gap-1">
-        <Label for="rep-from" class="text-[11px]">From</Label>
+        <Label for="rep-from" class="text-[11px]">{workspace.t.reports.fromLabel}</Label>
         <Input id="rep-from" type="date" bind:value={fromDate} class="font-numeric h-9 w-36 text-xs" />
       </div>
       <div class="flex flex-col gap-1">
-        <Label for="rep-to" class="text-[11px]">To</Label>
+        <Label for="rep-to" class="text-[11px]">{workspace.t.reports.toLabel}</Label>
         <Input id="rep-to" type="date" bind:value={toDate} class="font-numeric h-9 w-36 text-xs" />
       </div>
       <div class="flex flex-col gap-1">
-        <Label for="rep-asof" class="text-[11px]">As Of (BS)</Label>
+        <Label for="rep-asof" class="text-[11px]">{workspace.t.reports.asOfLabel}</Label>
         <Input id="rep-asof" type="date" bind:value={asOfDate} class="font-numeric h-9 w-36 text-xs" />
       </div>
       <Button variant="outline" size="sm" onclick={loadReports} disabled={loading}>
         <RefreshCwIcon data-icon="inline-start" class={loading ? "animate-spin" : ""} />
-        Update
+        {workspace.t.common.update}
       </Button>
     </div>
   </div>
@@ -180,7 +181,7 @@
   <div class="grid gap-4 sm:grid-cols-3">
     <Card.Root class="min-w-0">
       <Card.Header class="pb-2">
-        <Card.Description class="text-xs font-medium">Period Net Income</Card.Description>
+        <Card.Description class="text-xs font-medium">{workspace.t.reports.periodNetIncome}</Card.Description>
         {#if loading}
           <Skeleton class="h-8 w-32" />
         {:else}
@@ -189,14 +190,14 @@
       </Card.Header>
       <Card.Content class="pt-0">
         <p class="text-muted-foreground text-xs">
-          Functional currency ({workspace.activeEntity?.functionalCurrency ?? "THB"})
+          {workspace.t.reports.functionalCurrencyNote} ({workspace.activeEntity?.functionalCurrency ?? "THB"})
         </p>
       </Card.Content>
     </Card.Root>
 
     <Card.Root class="min-w-0">
       <Card.Header class="pb-2">
-        <Card.Description class="text-xs font-medium">Total Assets</Card.Description>
+        <Card.Description class="text-xs font-medium">{workspace.t.reports.totalAssets}</Card.Description>
         {#if loading}
           <Skeleton class="h-8 w-32" />
         {:else}
@@ -206,13 +207,13 @@
         {/if}
       </Card.Header>
       <Card.Content class="pt-0">
-        <p class="text-muted-foreground text-xs">Balance sheet closing position</p>
+        <p class="text-muted-foreground text-xs">{workspace.t.reports.bsPositionNote}</p>
       </Card.Content>
     </Card.Root>
 
     <Card.Root class="min-w-0 overflow-hidden">
       <Card.Header class="min-w-0 pb-2">
-        <Card.Description class="text-xs font-medium">Trial Balance SHA-256</Card.Description>
+        <Card.Description class="text-xs font-medium">{workspace.t.reports.tbSha256}</Card.Description>
         {#if loading}
           <Skeleton class="h-7 w-full" />
         {:else}
@@ -229,7 +230,7 @@
                 size="icon-xs"
                 class="shrink-0"
                 onclick={copyDigest}
-                aria-label="Copy Trial Balance SHA-256 digest"
+                aria-label={workspace.t.common.copy}
               >
                 {#if copiedDigest}
                   <CheckIcon />
@@ -242,7 +243,7 @@
         {/if}
       </Card.Header>
       <Card.Content class="pt-0">
-        <p class="text-muted-foreground text-xs">Deterministic ledger integrity fingerprint</p>
+        <p class="text-muted-foreground text-xs">{workspace.t.reports.tbSha256Note}</p>
       </Card.Content>
     </Card.Root>
   </div>
@@ -253,15 +254,15 @@
       <div class="flex flex-col gap-1">
         <div class="flex items-center gap-2">
           <FileSpreadsheetIcon class="text-muted-foreground size-4" />
-          <Card.Title class="text-base">Thailand Statutory Tax Exports</Card.Title>
+          <Card.Title class="text-base">{workspace.t.reports.statutoryTitle}</Card.Title>
         </div>
         <Card.Description>
-          CPA-ready Excel (.xlsx) and CSV workpapers generated directly from posted tax snapshots.
+          {workspace.t.reports.statutoryDesc}
         </Card.Description>
       </div>
 
       <div class="flex items-center gap-2">
-        <Label for="tax-month" class="text-xs whitespace-nowrap">Tax Month</Label>
+        <Label for="tax-month" class="text-xs whitespace-nowrap">{workspace.t.reports.taxMonth}</Label>
         <Input
           id="tax-month"
           type="month"
@@ -308,9 +309,9 @@
   <!-- Financial Statements (Trial Balance, P&L, Balance Sheet) -->
   <Tabs.Root value="tb" class="flex flex-col gap-4">
     <Tabs.List class="w-full sm:w-fit">
-      <Tabs.Trigger value="tb" class="text-xs sm:text-sm">Trial Balance</Tabs.Trigger>
-      <Tabs.Trigger value="pnl" class="text-xs sm:text-sm">Profit &amp; Loss</Tabs.Trigger>
-      <Tabs.Trigger value="bs" class="text-xs sm:text-sm">Balance Sheet</Tabs.Trigger>
+      <Tabs.Trigger value="tb" class="text-xs sm:text-sm">{workspace.t.reports.tabTb}</Tabs.Trigger>
+      <Tabs.Trigger value="pnl" class="text-xs sm:text-sm">{workspace.t.reports.tabPnl}</Tabs.Trigger>
+      <Tabs.Trigger value="bs" class="text-xs sm:text-sm">{workspace.t.reports.tabBs}</Tabs.Trigger>
     </Tabs.List>
 
     <Tabs.Content value="tb">
@@ -318,11 +319,13 @@
         <Card.Header>
           <div class="flex items-center gap-2">
             <ScaleIcon class="text-muted-foreground size-4" />
-            <Card.Title class="text-base">Trial Balance</Card.Title>
-            <Badge variant="secondary" class="font-numeric">{tbRows.length} accounts</Badge>
+            <Card.Title class="text-base">{workspace.t.reports.tabTb}</Card.Title>
+            <Badge variant="secondary" class="font-numeric">
+              {tbRows.length} {workspace.t.reports.accountsUnit}
+            </Badge>
           </div>
           <Card.Description>
-            Closing debit and credit balances for {fromDate} – {toDate}.
+            {workspace.t.reports.closingRangePrefix} {fromDate} – {toDate}
           </Card.Description>
         </Card.Header>
 
@@ -339,9 +342,9 @@
                 <Empty.Media variant="icon">
                   <ScaleIcon />
                 </Empty.Media>
-                <Empty.Title>No trial balance entries yet</Empty.Title>
+                <Empty.Title>{workspace.t.reports.noTbTitle}</Empty.Title>
                 <Empty.Description>
-                  Approve drafts in the inbox or post manual journals to populate balances.
+                  {workspace.t.reports.noTbDesc}
                 </Empty.Description>
               </Empty.Header>
             </Empty.Root>
@@ -350,10 +353,10 @@
               <Table.Root>
                 <Table.Header>
                   <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                    <Table.Head class="w-28">Code</Table.Head>
-                    <Table.Head>Account</Table.Head>
-                    <Table.Head class="text-right">Closing DR</Table.Head>
-                    <Table.Head class="text-right">Closing CR</Table.Head>
+                    <Table.Head class="w-28">{workspace.t.ledger.colCode}</Table.Head>
+                    <Table.Head>{workspace.t.reports.colAccount}</Table.Head>
+                    <Table.Head class="text-right">{workspace.t.reports.colClosingDr}</Table.Head>
+                    <Table.Head class="text-right">{workspace.t.reports.colClosingCr}</Table.Head>
                   </Table.Row>
                 </Table.Header>
                 <Table.Body>
@@ -380,12 +383,12 @@
     <Tabs.Content value="pnl">
       <Card.Root>
         <Card.Header>
-          <Card.Title class="text-base">Profit &amp; Loss ({fromDate} – {toDate})</Card.Title>
+          <Card.Title class="text-base">{workspace.t.reports.tabPnl} ({fromDate} – {toDate})</Card.Title>
           <Card.Description>
-            Total Revenue: <strong class="font-numeric">{formatMoneyDisplay(pnl.totalRevenue)}</strong>
-            · Total Expenses:
+            {workspace.t.reports.totalRevenue} <strong class="font-numeric">{formatMoneyDisplay(pnl.totalRevenue)}</strong>
+            · {workspace.t.reports.totalExpenses}
             <strong class="font-numeric">{formatMoneyDisplay(pnl.totalExpenses)}</strong>
-            · Net Income:
+            · {workspace.t.reports.netIncome}
             <strong class="font-numeric">{formatMoneyDisplay(pnl.netIncome)}</strong>
           </Card.Description>
         </Card.Header>
@@ -394,11 +397,11 @@
             <Table.Root>
               <Table.Header>
                 <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                  <Table.Head class="w-28">Code</Table.Head>
-                  <Table.Head>Account</Table.Head>
-                  <Table.Head>Class</Table.Head>
-                  <Table.Head class="text-right">Period DR</Table.Head>
-                  <Table.Head class="text-right">Period CR</Table.Head>
+                  <Table.Head class="w-28">{workspace.t.ledger.colCode}</Table.Head>
+                  <Table.Head>{workspace.t.reports.colAccount}</Table.Head>
+                  <Table.Head>{workspace.t.reports.colClass}</Table.Head>
+                  <Table.Head class="text-right">{workspace.t.reports.colPeriodDr}</Table.Head>
+                  <Table.Head class="text-right">{workspace.t.reports.colPeriodCr}</Table.Head>
                 </Table.Row>
               </Table.Header>
               <Table.Body>
@@ -407,7 +410,9 @@
                     <Table.Cell class="font-numeric font-medium">{r.code}</Table.Cell>
                     <Table.Cell>{r.nameEn}</Table.Cell>
                     <Table.Cell>
-                      <Badge variant="outline" class="capitalize">{r.accountType ?? "—"}</Badge>
+                      <Badge variant="outline">
+                        {r.accountType ? translateCode(workspace.t, r.accountType) : "—"}
+                      </Badge>
                     </Table.Cell>
                     <Table.Cell class="font-numeric text-right">
                       {formatMoneyDisplay(r.periodDebit ?? "0.00")}
@@ -427,12 +432,14 @@
     <Tabs.Content value="bs">
       <Card.Root>
         <Card.Header>
-          <Card.Title class="text-base">Balance Sheet (as of {balanceSheet.asOfDate || asOfDate})</Card.Title>
+          <Card.Title class="text-base">
+            {workspace.t.reports.tabBs} ({workspace.t.reports.asOfPrefix} {balanceSheet.asOfDate || asOfDate})
+          </Card.Title>
           <Card.Description>
-            Assets: <strong class="font-numeric">{formatMoneyDisplay(balanceSheet.totalAssets)}</strong>
-            · Liabilities:
+            {workspace.t.reports.assetsLabel} <strong class="font-numeric">{formatMoneyDisplay(balanceSheet.totalAssets)}</strong>
+            · {workspace.t.reports.liabilitiesLabel}
             <strong class="font-numeric">{formatMoneyDisplay(balanceSheet.totalLiabilities)}</strong>
-            · Equity:
+            · {workspace.t.reports.equityLabel}
             <strong class="font-numeric">{formatMoneyDisplay(balanceSheet.totalEquity)}</strong>
           </Card.Description>
         </Card.Header>
@@ -441,11 +448,11 @@
             <Table.Root>
               <Table.Header>
                 <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                  <Table.Head class="w-28">Code</Table.Head>
-                  <Table.Head>Account</Table.Head>
-                  <Table.Head>Class</Table.Head>
-                  <Table.Head class="text-right">Closing DR</Table.Head>
-                  <Table.Head class="text-right">Closing CR</Table.Head>
+                  <Table.Head class="w-28">{workspace.t.ledger.colCode}</Table.Head>
+                  <Table.Head>{workspace.t.reports.colAccount}</Table.Head>
+                  <Table.Head>{workspace.t.reports.colClass}</Table.Head>
+                  <Table.Head class="text-right">{workspace.t.reports.colClosingDr}</Table.Head>
+                  <Table.Head class="text-right">{workspace.t.reports.colClosingCr}</Table.Head>
                 </Table.Row>
               </Table.Header>
               <Table.Body>
@@ -454,7 +461,9 @@
                     <Table.Cell class="font-numeric font-medium">{r.code}</Table.Cell>
                     <Table.Cell>{r.nameEn}</Table.Cell>
                     <Table.Cell>
-                      <Badge variant="outline" class="capitalize">{r.accountType ?? "—"}</Badge>
+                      <Badge variant="outline">
+                        {r.accountType ? translateCode(workspace.t, r.accountType) : "—"}
+                      </Badge>
                     </Table.Cell>
                     <Table.Cell class="font-numeric text-right">
                       {formatMoneyDisplay(r.closingDebit)}

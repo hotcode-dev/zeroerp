@@ -4,6 +4,7 @@
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
   import { Spinner } from "$lib/components/ui/spinner";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
   interface Props {
@@ -49,17 +50,16 @@
 >
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
-      <Dialog.Title>Edit &amp; Correct {docNumber}</Dialog.Title>
+      <Dialog.Title>{workspace.t.documents.editCorrect} · {docNumber}</Dialog.Title>
       <Dialog.Description>
-        Posts an offsetting immutable reversal entry and issues a clean replacement document while
-        preserving full audit lineage.
+        {workspace.t.documents.editCorrectDesc}
       </Dialog.Description>
     </Dialog.Header>
 
     <form class="flex flex-col gap-4" onsubmit={handleSubmit}>
       <Field.FieldGroup>
         <Field.Field>
-          <Field.FieldLabel for="correct-amount">Corrected Amount</Field.FieldLabel>
+          <Field.FieldLabel for="correct-amount">{workspace.t.documents.correctedAmount}</Field.FieldLabel>
           <Input
             id="correct-amount"
             name="correctedAmount"
@@ -72,38 +72,39 @@
             required
           />
           <Field.FieldDescription>
-            Previous posted amount: <span class="font-numeric">{currentAmount}</span>
+            {workspace.t.documents.previousPostedAmount}
+            <span class="font-numeric">{currentAmount}</span>
           </Field.FieldDescription>
         </Field.Field>
 
         <Field.Field>
-          <Field.FieldLabel for="correct-reason">Audit Reason</Field.FieldLabel>
+          <Field.FieldLabel for="correct-reason">{workspace.t.documents.auditReason}</Field.FieldLabel>
           <Input
             id="correct-reason"
             name="reason"
             type="text"
             autocomplete="off"
             bind:value={reason}
-            placeholder="e.g. Miskeyed decimal digit…"
+            placeholder={workspace.t.documents.auditReasonPlaceholder}
             required
           />
           <Field.FieldDescription>
-            Recorded permanently on the reversal journal entry.
+            {workspace.t.documents.auditReasonHint}
           </Field.FieldDescription>
         </Field.Field>
       </Field.FieldGroup>
 
       <Dialog.Footer>
         <Button type="button" variant="outline" onclick={onClose} disabled={submitting}>
-          Cancel
+          {workspace.t.common.cancel}
         </Button>
         <Button type="submit" disabled={submitting || !correctedAmount.trim() || !reason.trim()}>
           {#if submitting}
             <Spinner data-icon="inline-start" />
-            Reversing…
+            {workspace.t.documents.reversing}
           {:else}
             <RotateCcwIcon data-icon="inline-start" />
-            Reverse &amp; Replace
+            {workspace.t.documents.reverseAndReplace}
           {/if}
         </Button>
       </Dialog.Footer>

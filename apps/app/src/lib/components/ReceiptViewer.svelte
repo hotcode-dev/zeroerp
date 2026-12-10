@@ -3,6 +3,7 @@
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Empty from "$lib/components/ui/empty";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import FileImageIcon from "@lucide/svelte/icons/file-image";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
@@ -49,9 +50,9 @@
 <Card.Root data-testid="receipt-viewer">
   <Card.Header class="flex flex-row items-center justify-between gap-2 pb-3">
     <div class="flex flex-col gap-0.5">
-      <Card.Title class="text-sm">Source Document Preview</Card.Title>
+      <Card.Title class="text-sm">{workspace.t.draftDetail.receiptTitle}</Card.Title>
       <Card.Description class="text-xs">
-        Inspect original receipt or slip side-by-side.
+        {workspace.t.draftDetail.receiptDesc}
       </Card.Description>
     </div>
 
@@ -61,7 +62,7 @@
         size="icon-xs"
         disabled={!srcUrl || zoom <= 0.5}
         onclick={() => (zoom = Math.max(0.5, zoom - 0.25))}
-        aria-label="Zoom out"
+        aria-label={workspace.t.draftDetail.zoomOut}
       >
         <ZoomOutIcon />
       </Button>
@@ -73,7 +74,7 @@
         size="icon-xs"
         disabled={!srcUrl || zoom >= 3}
         onclick={() => (zoom = Math.min(3, zoom + 0.25))}
-        aria-label="Zoom in"
+        aria-label={workspace.t.draftDetail.zoomIn}
       >
         <ZoomInIcon />
       </Button>
@@ -82,7 +83,7 @@
         size="icon-xs"
         disabled={!srcUrl || zoom === 1}
         onclick={() => (zoom = 1)}
-        aria-label="Reset zoom"
+        aria-label={workspace.t.draftDetail.resetZoom}
       >
         <RotateCcwIcon />
       </Button>
@@ -96,9 +97,9 @@
           <Empty.Media variant="icon">
             <FileImageIcon />
           </Empty.Media>
-          <Empty.Title>No attachment linked</Empty.Title>
+          <Empty.Title>{workspace.t.draftDetail.noAttachmentTitle}</Empty.Title>
           <Empty.Description>
-            This draft was staged without an uploaded receipt or bank transfer slip.
+            {workspace.t.draftDetail.noAttachmentDesc}
           </Empty.Description>
         </Empty.Header>
       </Empty.Root>
@@ -106,7 +107,7 @@
       {#if pdfError}
         <Alert.Root variant="destructive">
           <AlertCircleIcon />
-          <Alert.Title>PDF render error</Alert.Title>
+          <Alert.Title>{workspace.t.draftDetail.pdfRenderError}</Alert.Title>
           <Alert.Description>{pdfError}</Alert.Description>
         </Alert.Root>
       {:else}

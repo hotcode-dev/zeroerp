@@ -14,6 +14,7 @@
   import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
   import * as Tabs from "$lib/components/ui/tabs";
+  import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import BlocksIcon from "@lucide/svelte/icons/blocks";
@@ -77,7 +78,7 @@
       modules = modRes.items ?? [];
       taxRegs = taxRes.items ?? [];
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load modules.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
       loadingModules = false;
     }
@@ -100,7 +101,9 @@
         }),
       });
       await loadModules();
-      toast.success(`${m.moduleId} ${nextEnabled ? "enabled" : "disabled"}.`);
+      toast.success(
+        `${m.moduleId} ${nextEnabled ? workspace.t.toasts.moduleEnabled : workspace.t.toasts.moduleDisabled}`,
+      );
     } catch (err) {
       m.enabled = !nextEnabled;
       if (err instanceof ApiClientError) {
@@ -121,9 +124,9 @@
         method: "POST",
       });
       pairingToken = res.token;
-      toast.success("Generated 5-minute chat pairing token.");
+      toast.success(workspace.t.toasts.pairingTokenGenerated);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to generate pairing token.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
     } finally {
       issuingToken = false;
     }
@@ -134,12 +137,12 @@
     try {
       await navigator.clipboard.writeText(`/pair ${pairingToken}`);
       copiedToken = true;
-      toast.success("Copied pairing command.");
+      toast.success(workspace.t.toasts.pairingCommandCopied);
       setTimeout(() => {
         copiedToken = false;
       }, 2000);
     } catch {
-      toast.error("Unable to copy to clipboard.");
+      toast.error(workspace.t.common.copyFailed);
     }
   }
 
@@ -156,11 +159,13 @@
           externalUserId: confirmExternalUserId.trim(),
         }),
       });
-      toast.success(`Paired ${confirmChannel} sender ${confirmExternalUserId.trim()}.`);
+      toast.success(
+        `${workspace.t.toasts.pairingConfirmedPrefix} ${confirmChannel} (${confirmExternalUserId.trim()})`,
+      );
       confirmToken = "";
       confirmExternalUserId = "";
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Chat pairing confirmation failed.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
     } finally {
       confirmingPairing = false;
     }
@@ -181,12 +186,12 @@
           closePriorOpenEnded: true,
         }),
       });
-      cutoverMsg = `Registered ${vatRegime.replaceAll("_", " ")} effective ${vatDate}.`;
-      toast.success("Saved effective-dated tax registration.");
+      cutoverMsg = `${translateCode(workspace.t, vatRegime)} (${vatDate})`;
+      toast.success(workspace.t.toasts.taxRegistrationSaved);
       await loadModules();
     } catch (err) {
       cutoverIsError = true;
-      cutoverMsg = err instanceof Error ? err.message : "Tax registration failed";
+      cutoverMsg = err instanceof Error ? err.message : workspace.t.settings.cutoverFailed;
     } finally {
       submittingVat = false;
     }
@@ -208,23 +213,23 @@
       <Tabs.List class="w-full sm:w-fit">
         <Tabs.Trigger value="modules" class="px-2 text-xs sm:px-3 sm:text-sm">
           <BlocksIcon data-icon="inline-start" class="hidden sm:inline" />
-          Modules
+          {workspace.t.settings.tabModules}
         </Tabs.Trigger>
         <Tabs.Trigger value="entities" class="px-2 text-xs sm:px-3 sm:text-sm">
           <Building2Icon data-icon="inline-start" class="hidden sm:inline" />
-          Entities
+          {workspace.t.settings.tabEntities}
         </Tabs.Trigger>
         <Tabs.Trigger value="apikeys" class="px-2 text-xs sm:px-3 sm:text-sm">
           <ShieldIcon data-icon="inline-start" class="hidden sm:inline" />
-          API Keys
+          {workspace.t.settings.tabApiKeys}
         </Tabs.Trigger>
         <Tabs.Trigger value="pairing" class="px-2 text-xs sm:px-3 sm:text-sm">
           <MessageSquareIcon data-icon="inline-start" class="hidden sm:inline" />
-          Chat Pairing
+          {workspace.t.settings.tabPairing}
         </Tabs.Trigger>
         <Tabs.Trigger value="tax" class="px-2 text-xs sm:px-3 sm:text-sm">
           <ReceiptPercentIcon data-icon="inline-start" class="hidden sm:inline" />
-          Tax Regimes
+          {workspace.t.settings.tabTax}
         </Tabs.Trigger>
       </Tabs.List>
     </div>
@@ -235,8 +240,7 @@
         <Card.Header>
           <Card.Title class="text-base">{workspace.t.settings.modulesTitle}</Card.Title>
           <Card.Description>
-            Core accounting modules are permanently locked. Optional modules resolve dependencies
-            atomically.
+            {workspace.t.settings.modulesDesc}
           </Card.Description>
         </Card.Header>
 
@@ -244,7 +248,7 @@
           {#if moduleError}
             <Alert.Root variant="destructive">
               <AlertCircleIcon />
-              <Alert.Title>Module update blocked</Alert.Title>
+              <Alert.Title>{workspace.t.settings.moduleBlocked}</Alert.Title>
               <Alert.Description>{moduleError}</Alert.Description>
             </Alert.Root>
           {/if}
@@ -266,11 +270,13 @@
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="font-numeric text-sm font-semibold">{m.moduleId}</span>
                       <Badge variant="outline" class="font-numeric text-[11px]">v{m.version}</Badge>
-                      <Badge variant="secondary" class="text-[11px] capitalize">{m.kind}</Badge>
+                      <Badge variant="secondary" class="text-[11px]">
+                        {translateCode(workspace.t, m.kind)}
+                      </Badge>
                     </div>
                     {#if Object.keys(m.requires).length > 0}
                       <p class="text-muted-foreground font-numeric text-xs">
-                        Requires: {Object.entries(m.requires)
+                        {workspace.t.settings.requiresPrefix} {Object.entries(m.requires)
                           .map(([k, v]) => `${k}@${v}`)
                           .join(", ")}
                       </p>
@@ -288,7 +294,9 @@
                         bind:checked={m.enabled}
                         disabled={togglingModuleId === m.moduleId}
                         onCheckedChange={(nextEnabled) => toggle(m, nextEnabled)}
-                        aria-label={`Toggle ${m.moduleId}`}
+                        aria-label={workspace.locale === "th"
+                          ? `สลับสถานะ ${m.moduleId}`
+                          : `Toggle ${m.moduleId}`}
                       />
                     {/if}
                   </div>
@@ -308,8 +316,7 @@
         <Card.Header>
           <Card.Title class="text-base">{workspace.t.settings.pairingTitle}</Card.Title>
           <Card.Description>
-            Link your Telegram bot or LINE Official Account to stage receipt photos and bank slips
-            directly into the Approval Inbox.
+            {workspace.t.settings.pairingDesc}
           </Card.Description>
         </Card.Header>
 
@@ -318,7 +325,7 @@
             <Button onclick={issuePairingToken} disabled={issuingToken}>
               {#if issuingToken}
                 <Spinner data-icon="inline-start" />
-                Generating…
+                {workspace.t.settings.generating}
               {:else}
                 <KeyRoundIcon data-icon="inline-start" />
                 {workspace.t.settings.generatePairingToken}
@@ -332,10 +339,10 @@
               <Button variant="outline" size="xs" onclick={copyPairingCommand}>
                 {#if copiedToken}
                   <CheckIcon data-icon="inline-start" />
-                  Copied
+                  {workspace.t.common.copied}
                 {:else}
                   <CopyIcon data-icon="inline-start" />
-                  Copy Command
+                  {workspace.t.settings.copyCommand}
                 {/if}
               </Button>
             </div>
@@ -344,10 +351,10 @@
           <Separator />
 
           <form class="flex flex-col gap-3" onsubmit={confirmChatPairing}>
-            <h3 class="text-sm font-medium">Manual Pairing Confirmation</h3>
+            <h3 class="text-sm font-medium">{workspace.t.settings.manualPairingTitle}</h3>
             <div class="grid gap-3 sm:grid-cols-3">
               <Field.Field>
-                <Field.FieldLabel for="pair-channel">Channel</Field.FieldLabel>
+                <Field.FieldLabel for="pair-channel">{workspace.t.settings.channelLabel}</Field.FieldLabel>
                 <Select.Root
                   type="single"
                   value={confirmChannel}
@@ -356,7 +363,7 @@
                   }}
                 >
                   <Select.Trigger id="pair-channel" class="w-full capitalize">
-                    {confirmChannel}
+                    {confirmChannel === "line" ? "LINE" : "Telegram"}
                   </Select.Trigger>
                   <Select.Content>
                     <Select.Item value="telegram" label="Telegram">Telegram</Select.Item>
@@ -365,22 +372,26 @@
                 </Select.Root>
               </Field.Field>
               <Field.Field>
-                <Field.FieldLabel for="pair-ext-user">External User ID</Field.FieldLabel>
+                <Field.FieldLabel for="pair-ext-user">
+                  {workspace.t.settings.externalUserIdLabel}
+                </Field.FieldLabel>
                 <Input
                   id="pair-ext-user"
                   class="font-numeric"
                   bind:value={confirmExternalUserId}
-                  placeholder="Telegram/LINE user ID"
+                  placeholder="Telegram / LINE ID"
                   required
                 />
               </Field.Field>
               <Field.Field>
-                <Field.FieldLabel for="pair-token">Pairing Token</Field.FieldLabel>
+                <Field.FieldLabel for="pair-token">
+                  {workspace.t.settings.pairingTokenLabel}
+                </Field.FieldLabel>
                 <Input
                   id="pair-token"
                   class="font-numeric"
                   bind:value={confirmToken}
-                  placeholder="Paste token"
+                  placeholder={workspace.t.settings.pairingTokenLabel}
                   required
                 />
               </Field.Field>
@@ -392,7 +403,9 @@
                 size="sm"
                 disabled={confirmingPairing || !confirmToken.trim() || !confirmExternalUserId.trim()}
               >
-                {confirmingPairing ? "Confirming…" : "Confirm Pairing"}
+                {confirmingPairing
+                  ? workspace.t.settings.confirming
+                  : workspace.t.settings.confirmPairing}
               </Button>
             </div>
           </form>
@@ -404,11 +417,9 @@
     <Tabs.Content value="tax">
       <Card.Root>
         <Card.Header>
-          <Card.Title class="text-base">Mid-Year VAT 7% Cutover (Effective-Dated)</Card.Title>
+          <Card.Title class="text-base">{workspace.t.settings.taxTitle}</Card.Title>
           <Card.Description>
-            Transition this entity from Non-VAT to Thailand VAT 7% without rewriting prior-period
-            postings. Automatically activates Output/Input/Undue VAT accounts from the effective
-            date forward.
+            {workspace.t.settings.taxDesc}
           </Card.Description>
         </Card.Header>
 
@@ -416,7 +427,9 @@
           <form class="flex flex-col gap-4" onsubmit={registerVatCutover}>
             <Field.FieldGroup class="grid gap-4 sm:grid-cols-3">
               <Field.Field>
-                <Field.FieldLabel for="vat-regime">Tax Regime</Field.FieldLabel>
+                <Field.FieldLabel for="vat-regime">
+                  {workspace.t.settings.taxRegimeLabel}
+                </Field.FieldLabel>
                 <Select.Root
                   type="single"
                   value={vatRegime}
@@ -425,19 +438,26 @@
                   }}
                 >
                   <Select.Trigger id="vat-regime" class="w-full">
-                    {vatRegime === "vat_registered" ? "VAT 7% Registered" : "Non-VAT"}
+                    {translateCode(workspace.t, vatRegime)}
                   </Select.Trigger>
                   <Select.Content>
-                    <Select.Item value="vat_registered" label="VAT 7% Registered">
-                      VAT 7% Registered
+                    <Select.Item
+                      value="vat_registered"
+                      label={workspace.t.statuses.vat_registered}
+                    >
+                      {workspace.t.statuses.vat_registered}
                     </Select.Item>
-                    <Select.Item value="non_vat" label="Non-VAT">Non-VAT</Select.Item>
+                    <Select.Item value="non_vat" label={workspace.t.statuses.non_vat}>
+                      {workspace.t.statuses.non_vat}
+                    </Select.Item>
                   </Select.Content>
                 </Select.Root>
               </Field.Field>
 
               <Field.Field>
-                <Field.FieldLabel for="vat-effective-date">Effective Date</Field.FieldLabel>
+                <Field.FieldLabel for="vat-effective-date">
+                  {workspace.t.settings.effectiveDateLabel}
+                </Field.FieldLabel>
                 <Input
                   id="vat-effective-date"
                   name="vatDate"
@@ -449,7 +469,9 @@
               </Field.Field>
 
               <Field.Field>
-                <Field.FieldLabel for="vat-tax-id">13-Digit Thai Tax ID</Field.FieldLabel>
+                <Field.FieldLabel for="vat-tax-id">
+                  {workspace.t.settings.thaiTaxIdLabel}
+                </Field.FieldLabel>
                 <Input
                   id="vat-tax-id"
                   name="vatTaxId"
@@ -469,9 +491,9 @@
               <Button type="submit" disabled={submittingVat}>
                 {#if submittingVat}
                   <Spinner data-icon="inline-start" />
-                  Saving…
+                  {workspace.t.common.saving}
                 {:else}
-                  Save Tax Registration
+                  {workspace.t.settings.saveTaxReg}
                 {/if}
               </Button>
             </div>
@@ -480,27 +502,27 @@
           {#if taxRegs.length > 0}
             <Separator />
             <div class="flex flex-col gap-2">
-              <h3 class="text-sm font-medium">Registration History</h3>
+              <h3 class="text-sm font-medium">{workspace.t.settings.regHistoryTitle}</h3>
               <div class="overflow-x-auto rounded-lg border">
                 <Table.Root>
                   <Table.Header>
                     <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                      <Table.Head>Regime</Table.Head>
-                      <Table.Head>Effective From</Table.Head>
-                      <Table.Head>Effective To</Table.Head>
-                      <Table.Head>Tax ID</Table.Head>
-                      <Table.Head>Branch</Table.Head>
+                      <Table.Head>{workspace.t.settings.colRegime}</Table.Head>
+                      <Table.Head>{workspace.t.settings.colEffectiveFrom}</Table.Head>
+                      <Table.Head>{workspace.t.settings.colEffectiveTo}</Table.Head>
+                      <Table.Head>{workspace.t.contacts.taxIdLabel}</Table.Head>
+                      <Table.Head>{workspace.t.settings.colBranch}</Table.Head>
                     </Table.Row>
                   </Table.Header>
                   <Table.Body>
                     {#each taxRegs as reg (reg.id)}
                       <Table.Row>
-                        <Table.Cell class="text-xs font-medium capitalize">
-                          {reg.tax_regime.replaceAll("_", " ")}
+                        <Table.Cell class="text-xs font-medium">
+                          {translateCode(workspace.t, reg.tax_regime)}
                         </Table.Cell>
                         <Table.Cell class="font-numeric text-xs">{reg.effective_from}</Table.Cell>
                         <Table.Cell class="font-numeric text-muted-foreground text-xs">
-                          {reg.effective_to ?? "Open-ended"}
+                          {reg.effective_to ?? workspace.t.common.openEnded}
                         </Table.Cell>
                         <Table.Cell class="font-numeric text-xs">
                           {reg.registration_number ?? "—"}
@@ -521,7 +543,9 @@
               {:else}
                 <CheckCircle2Icon />
               {/if}
-              <Alert.Title>{cutoverIsError ? "Cutover failed" : "VAT 7% Activated"}</Alert.Title>
+              <Alert.Title>
+                {cutoverIsError ? workspace.t.settings.cutoverFailed : workspace.t.settings.cutoverSaved}
+              </Alert.Title>
               <Alert.Description>{cutoverMsg}</Alert.Description>
             </Alert.Root>
           {/if}

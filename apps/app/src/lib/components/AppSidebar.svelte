@@ -91,7 +91,7 @@
   async function handleLogout() {
     await apiFetch("/api/v1/auth/logout", { method: "POST" }).catch(() => undefined);
     workspace.reset();
-    toast.success("Signed out of ZeroERP.");
+    toast.success(workspace.t.common.signedOut);
     await goto("/login");
   }
 </script>
@@ -106,7 +106,9 @@
               <ZeroLogo />
               <div class="grid flex-1 text-left text-sm leading-tight">
                 <span class="truncate font-semibold tracking-tight">{workspace.t.appName}</span>
-                <span class="text-muted-foreground truncate text-xs">Double-Entry Ledger</span>
+                <span class="text-muted-foreground truncate text-xs">
+                  {workspace.t.common.doubleEntryLedger}
+                </span>
               </div>
             </a>
           {/snippet}
@@ -124,13 +126,13 @@
           }}
         >
           <Select.Trigger
-            aria-label="Active Entity"
+            aria-label={workspace.t.common.activeEntity}
             class="bg-background h-9 w-full justify-between text-xs font-medium"
           >
             <div class="flex min-w-0 items-center gap-2">
               <Building2Icon class="text-muted-foreground size-3.5 shrink-0" />
               <span class="truncate">
-                {workspace.activeEntity?.legalName ?? "Select Entity"}
+                {workspace.activeEntity?.legalName ?? workspace.t.common.selectEntity}
               </span>
             </div>
             {#if workspace.activeEntity}
@@ -141,7 +143,7 @@
           </Select.Trigger>
           <Select.Content>
             <Select.Group>
-              <Select.Label>Legal Entities</Select.Label>
+              <Select.Label>{workspace.t.common.legalEntities}</Select.Label>
               {#each workspace.entities as ent (ent.id)}
                 <Select.Item value={ent.id} label={`${ent.legalName} (${ent.functionalCurrency})`}>
                   <div class="flex w-full items-center justify-between gap-2">
@@ -253,7 +255,7 @@
       class="bg-muted/60 text-muted-foreground mx-1 mb-1 flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[11px] group-data-[collapsible=icon]:hidden"
     >
       <ShieldCheckIcon class="text-success size-3.5 shrink-0" />
-      <span class="truncate">PG-Enforced Ledger Active</span>
+      <span class="truncate">{workspace.t.common.pgLedgerActive}</span>
     </div>
 
     {#if workspace.userEmail}

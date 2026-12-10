@@ -7,6 +7,7 @@
   import { Checkbox } from "$lib/components/ui/checkbox";
   import * as Empty from "$lib/components/ui/empty";
   import * as Table from "$lib/components/ui/table";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatMoneyDisplay } from "$lib/utils.js";
   import CheckCheckIcon from "@lucide/svelte/icons/check-check";
   import InboxIcon from "@lucide/svelte/icons/inbox";
@@ -67,11 +68,11 @@
   <Card.Header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex flex-col gap-1">
       <div class="flex items-center gap-2">
-        <Card.Title class="text-base">Routine Drafts</Card.Title>
+        <Card.Title class="text-base">{workspace.t.inbox.routineTitle}</Card.Title>
         <Badge variant="success" class="font-numeric">{eligible.length}</Badge>
       </div>
       <Card.Description>
-        Zero-warning operational drafts eligible for one-click ledger posting.
+        {workspace.t.inbox.routineSubtitle}
       </Card.Description>
     </div>
 
@@ -82,7 +83,7 @@
         disabled={eligible.length === 0}
         onclick={allSelected ? () => (selectedIds = []) : selectAll}
       >
-        {allSelected ? "Clear Selection" : "Select All Routine"}
+        {allSelected ? workspace.t.inbox.clearSelection : workspace.t.inbox.selectAllRoutine}
       </Button>
       <Button
         size="sm"
@@ -91,7 +92,7 @@
         data-testid="bulk-approve-submit"
       >
         <CheckCheckIcon data-icon="inline-start" />
-        Bulk Approve ({selectedIds.length})
+        {workspace.t.inbox.bulkApprove} ({selectedIds.length})
       </Button>
     </div>
   </Card.Header>
@@ -100,9 +101,9 @@
     {#if excludedCount > 0}
       <Alert.Root variant="warning" data-testid="bulk-excluded-notice">
         <ShieldAlertIcon />
-        <Alert.Title>High-risk drafts isolated</Alert.Title>
+        <Alert.Title>{workspace.t.inbox.highRiskIsolatedTitle}</Alert.Title>
         <Alert.Description>
-          {excludedCount} needs_attention draft(s) excluded from Bulk Approve and require individual review below.
+          {excludedCount} {workspace.t.inbox.highRiskExcludedSuffix}
         </Alert.Description>
       </Alert.Root>
     {/if}
@@ -113,9 +114,9 @@
           <Empty.Media variant="icon">
             <InboxIcon />
           </Empty.Media>
-          <Empty.Title>No routine drafts waiting</Empty.Title>
+          <Empty.Title>{workspace.t.inbox.noRoutineTitle}</Empty.Title>
           <Empty.Description>
-            No routine drafts eligible for bulk approval. New zero-warning entries will appear here automatically.
+            {workspace.t.inbox.noRoutineDesc}
           </Empty.Description>
         </Empty.Header>
       </Empty.Root>
@@ -129,17 +130,17 @@
                   checked={allSelected}
                   indeterminate={someSelected}
                   onCheckedChange={toggleAll}
-                  aria-label="Select all routine drafts"
+                  aria-label={workspace.t.inbox.selectAllRoutine}
                 />
               </Table.Head>
-              <Table.Head>Date</Table.Head>
-              <Table.Head>Counterparty</Table.Head>
-              <Table.Head>Kind</Table.Head>
-              <Table.Head class="text-right">Amount</Table.Head>
+              <Table.Head>{workspace.t.inbox.colDate}</Table.Head>
+              <Table.Head>{workspace.t.inbox.colCounterparty}</Table.Head>
+              <Table.Head>{workspace.t.inbox.colKind}</Table.Head>
+              <Table.Head class="text-right">{workspace.t.inbox.colAmount}</Table.Head>
               {#if viewMode === "cpa"}
-                <Table.Head>Account ID</Table.Head>
-                <Table.Head>Source</Table.Head>
-                <Table.Head class="text-right">Version</Table.Head>
+                <Table.Head>{workspace.t.inbox.colAccountId}</Table.Head>
+                <Table.Head>{workspace.t.inbox.colSource}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.inbox.colVersion}</Table.Head>
               {/if}
             </Table.Row>
           </Table.Header>

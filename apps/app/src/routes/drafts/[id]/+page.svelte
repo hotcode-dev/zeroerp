@@ -42,7 +42,7 @@
       docDate = String(d.payload.docDate ?? "");
       description = String(d.payload.description ?? "");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load draft.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
       loading = false;
     }
@@ -65,13 +65,13 @@
           payload: { ...draft.payload, amount, docDate, description },
         }),
       });
-      toast.success(`Saved revision v${draft.version}.`);
+      toast.success(`${workspace.t.toasts.revisionSavedPrefix} v${draft.version}`);
     } catch (err) {
       if (err instanceof DraftConflictApiError) {
         conflict = err.conflict;
-        toast.warning("Draft modified concurrently.");
+        toast.warning(workspace.t.toasts.draftConflict);
       } else {
-        toast.error(err instanceof Error ? err.message : "Failed to save revision.");
+        toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
       }
     } finally {
       saving = false;
@@ -92,12 +92,12 @@
           contentSha256: draft.contentSha256,
         }),
       });
-      toast.success("Draft approved and posted to ledger.");
+      toast.success(workspace.t.toasts.draftApprovedLedger);
       await goto("/inbox");
     } catch (err) {
       if (err instanceof DraftConflictApiError) conflict = err.conflict;
       else if (err instanceof StructuredLedgerApiError) ledgerError = err.structured;
-      else toast.error(err instanceof Error ? err.message : "Approval failed.");
+      else toast.error(err instanceof Error ? err.message : workspace.t.toasts.approvalFailed);
     } finally {
       approving = false;
     }
@@ -107,10 +107,10 @@
     if (!draft) return;
     try {
       await apiFetch(`/api/v1/drafts/${draft.id}/reject`, { method: "POST" });
-      toast.info("Draft rejected (can be restored anytime).");
+      toast.info(workspace.t.inbox.draftRejectedToast);
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to reject draft.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.rejectFailed);
     }
   }
 
@@ -120,15 +120,15 @@
       draft = await apiFetch<DraftEnvelope>(`/api/v1/drafts/${draft.id}/restore`, {
         method: "POST",
       });
-      toast.success("Draft restored to pending.");
+      toast.success(workspace.t.inbox.draftRestoredToast);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to restore draft.");
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.restoreFailed);
     }
   }
 </script>
 
 <svelte:head>
-  <title>Draft Review · {workspace.t.appName}</title>
+  <title>{workspace.t.draftDetail.title} · {workspace.t.appName}</title>
 </svelte:head>
 
 {#if loading}
@@ -147,21 +147,23 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-col gap-1.5">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-2xl font-semibold tracking-tight">Draft Review</h1>
+          <h1 class="text-2xl font-semibold tracking-tight">{workspace.t.draftDetail.title}</h1>
           <Badge variant="outline" class="font-mono text-xs">{draft.kind}</Badge>
           <Badge variant={draft.riskTier === "routine" ? "success" : "warning"}>
-            {draft.riskTier === "routine" ? "Routine" : "Needs Attention"}
+            {draft.riskTier === "routine"
+              ? workspace.t.statuses.routine
+              : workspace.t.statuses.needs_attention}
           </Badge>
           <Badge variant="secondary" class="font-numeric">v{draft.version}</Badge>
         </div>
         <p class="text-muted-foreground font-numeric text-xs">
-          ID: {draft.id} · Channel: {draft.sourceChannel} · Actor: {draft.sourceActor}
+          ID: {draft.id} · {workspace.t.inbox.sourcePrefix}: {draft.sourceChannel} · {draft.sourceActor}
         </p>
       </div>
 
       <Button href="/inbox" variant="outline" size="sm">
         <ArrowLeftIcon data-icon="inline-start" />
-        Back to Inbox
+        {workspace.t.draftDetail.backToInbox}
       </Button>
     </div>
 
@@ -181,9 +183,9 @@
 
       <Card.Root>
         <Card.Header>
-          <Card.Title>Structured Ledger Fields</Card.Title>
+          <Card.Title>{workspace.t.draftDetail.fieldsTitle}</Card.Title>
           <Card.Description>
-            Verify extracted fields before posting an immutable journal entry.
+            {workspace.t.draftDetail.fieldsDesc}
           </Card.Description>
         </Card.Header>
 
@@ -191,7 +193,7 @@
           <form id="draft-editor-form" class="flex flex-col gap-4" onsubmit={saveChanges}>
             <Field.FieldGroup>
               <Field.Field>
-                <Field.FieldLabel for="draft-date">Document Date</Field.FieldLabel>
+                <Field.FieldLabel for="draft-date">{workspace.t.draftDetail.docDateLabel}</Field.FieldLabel>
                 <Input
                   id="draft-date"
                   name="docDate"
@@ -203,7 +205,7 @@
 
               <Field.Field>
                 <Field.FieldLabel for="draft-amount">
-                  Amount ({String(draft.payload.currency ?? "THB")})
+                  {workspace.t.draftDetail.amountLabel} ({String(draft.payload.currency ?? "THB")})
                 </Field.FieldLabel>
                 <Input
                   id="draft-amount"
@@ -218,14 +220,14 @@
               </Field.Field>
 
               <Field.Field>
-                <Field.FieldLabel for="draft-desc">Description</Field.FieldLabel>
+                <Field.FieldLabel for="draft-desc">{workspace.t.draftDetail.descLabel}</Field.FieldLabel>
                 <Input
                   id="draft-desc"
                   name="description"
                   type="text"
                   autocomplete="off"
                   bind:value={description}
-                  placeholder="Line description or memo…"
+                  placeholder={workspace.t.draftDetail.descPlaceholder}
                 />
               </Field.Field>
             </Field.FieldGroup>
@@ -234,17 +236,17 @@
               <Separator />
               <dl class="bg-muted/40 grid grid-cols-2 gap-3 rounded-lg border p-3 text-xs">
                 <div>
-                  <dt class="text-muted-foreground">Account ID</dt>
+                  <dt class="text-muted-foreground">{workspace.t.draftDetail.accountId}</dt>
                   <dd class="font-numeric mt-0.5 font-medium">
-                    {String(draft.payload.accountId ?? "Unmapped")}
+                    {String(draft.payload.accountId ?? workspace.t.inbox.unmapped)}
                   </dd>
                 </div>
                 <div>
-                  <dt class="text-muted-foreground">Module</dt>
+                  <dt class="text-muted-foreground">{workspace.t.draftDetail.module}</dt>
                   <dd class="font-numeric mt-0.5 font-medium">{draft.moduleId}</dd>
                 </div>
                 <div class="col-span-2">
-                  <dt class="text-muted-foreground">Content SHA-256</dt>
+                  <dt class="text-muted-foreground">{workspace.t.draftDetail.contentSha}</dt>
                   <dd class="font-numeric mt-0.5 truncate font-medium">{draft.contentSha256}</dd>
                 </div>
               </dl>
@@ -256,7 +258,7 @@
           {#if draft.status === "rejected"}
             <Button type="button" variant="outline" onclick={restoreDraft}>
               <RotateCcwIcon data-icon="inline-start" />
-              Restore Draft
+              {workspace.t.draftDetail.restoreDraft}
             </Button>
           {:else if draft.status === "pending"}
             <Button
@@ -266,7 +268,7 @@
               disabled={saving || approving}
             >
               <XIcon data-icon="inline-start" />
-              Reject
+              {workspace.t.inbox.reject}
             </Button>
             <Button
               type="submit"
@@ -276,19 +278,19 @@
             >
               {#if saving}
                 <Spinner data-icon="inline-start" />
-                Saving…
+                {workspace.t.common.saving}
               {:else}
                 <SaveIcon data-icon="inline-start" />
-                Save Revision
+                {workspace.t.draftDetail.saveRevision}
               {/if}
             </Button>
             <Button type="button" onclick={approve} disabled={saving || approving}>
               {#if approving}
                 <Spinner data-icon="inline-start" />
-                Posting…
+                {workspace.t.documents.posting}
               {:else}
                 <CheckIcon data-icon="inline-start" />
-                Approve &amp; Post
+                {workspace.t.inbox.approve}
               {/if}
             </Button>
           {/if}
@@ -299,10 +301,10 @@
 {:else}
   <Card.Root>
     <Card.Content class="py-10 text-center">
-      <p class="text-muted-foreground text-sm">Draft not found.</p>
+      <p class="text-muted-foreground text-sm">{workspace.t.draftDetail.notFound}</p>
       <Button href="/inbox" variant="outline" size="sm" class="mt-4">
         <ArrowLeftIcon data-icon="inline-start" />
-        Back to Inbox
+        {workspace.t.draftDetail.backToInbox}
       </Button>
     </Card.Content>
   </Card.Root>

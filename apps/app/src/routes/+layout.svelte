@@ -31,7 +31,12 @@
   const currentBreadcrumb = $derived.by(() => {
     const p = page.url.pathname;
     if (p === "/inbox") return { parent: null, current: workspace.t.nav.inbox };
-    if (p.startsWith("/drafts/")) return { parent: { href: "/inbox", label: workspace.t.nav.inbox }, current: "Draft Review" };
+    if (p.startsWith("/drafts/")) {
+      return {
+        parent: { href: "/inbox", label: workspace.t.nav.inbox },
+        current: workspace.t.common.draftReview,
+      };
+    }
     if (p.startsWith("/documents")) return { parent: null, current: workspace.t.nav.documents };
     if (p.startsWith("/settlements")) return { parent: null, current: workspace.t.nav.settlements };
     if (p.startsWith("/contacts")) return { parent: null, current: workspace.t.nav.contacts };
@@ -74,18 +79,18 @@
   href="#main-content"
   class="bg-primary text-primary-foreground focus:ring-ring sr-only fixed top-3 left-3 z-50 inline-flex min-h-11 items-center rounded-md px-4 py-2 text-sm font-medium focus:not-sr-only focus:ring-3 focus:outline-2 focus:outline-offset-2"
 >
-  Skip to main content
+  {workspace.t.common.skipToMain}
 </a>
 
 {#if workspace.upgradeRequired}
   <div class="no-print p-3">
     <Alert.Root variant="destructive" class="mx-auto max-w-5xl">
       <AlertTriangleIcon />
-      <Alert.Title>Client Upgrade Required</Alert.Title>
+      <Alert.Title>{workspace.t.common.clientUpgradeRequired}</Alert.Title>
       <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
         <span>{workspace.upgradeRequired}</span>
         <Button size="sm" variant="outline" onclick={() => window.location.reload()}>
-          Reload Workspace
+          {workspace.t.common.reloadWorkspace}
         </Button>
       </Alert.Description>
     </Alert.Root>
@@ -105,7 +110,7 @@
           class="no-print bg-background/95 supports-backdrop-filter:bg-background/80 sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4 backdrop-blur-sm sm:px-6"
         >
           <div class="flex min-w-0 items-center gap-2">
-            <Sidebar.Trigger class="-ml-1" aria-label="Toggle navigation sidebar" />
+            <Sidebar.Trigger class="-ml-1" aria-label={workspace.t.common.toggleSidebar} />
             <Separator orientation="vertical" class="mr-1 h-4" />
             <Breadcrumb.Root>
               <Breadcrumb.List>
@@ -137,7 +142,7 @@
               }}
               size="sm"
               class="bg-muted rounded-lg p-1"
-              aria-label="Workspace perspective"
+              aria-label={workspace.t.common.workspacePerspective}
             >
               <ToggleGroup.Item value="founder" class="min-w-11 px-3 text-xs sm:min-w-0">
                 {workspace.t.views.founderShort}
@@ -156,8 +161,8 @@
                 }
               }}
               size="sm"
-              class="bg-muted hidden rounded-lg p-1 sm:flex"
-              aria-label="Interface language"
+              class="bg-muted flex rounded-lg p-1"
+              aria-label={workspace.t.common.interfaceLanguage}
             >
               <ToggleGroup.Item value="en" class="px-2 text-xs font-medium">EN</ToggleGroup.Item>
               <ToggleGroup.Item value="th" class="px-2 text-xs font-medium">TH</ToggleGroup.Item>
@@ -167,7 +172,9 @@
               variant="ghost"
               size="icon-sm"
               onclick={toggleMode}
-              aria-label={mode.current === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label={mode.current === "dark"
+                ? workspace.t.common.switchToLight
+                : workspace.t.common.switchToDark}
             >
               {#if mode.current === "dark"}
                 <SunIcon />

@@ -2,6 +2,7 @@
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertOctagonIcon from "@lucide/svelte/icons/alert-octagon";
   import GitCompareArrowsIcon from "@lucide/svelte/icons/git-compare-arrows";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
@@ -17,12 +18,12 @@
 
   const { ledgerError = null, conflict = null, onAction, onReloadDraft }: Props = $props();
 
-  const ctaLabelByTarget: Record<string, string> = {
-    open_period_picker: "Open Fiscal Period Settings",
-    fx_rate_input: "Enter Exchange Rate",
-    account_mapper: "Map Ledger Account",
-    draft_editor: "Edit Draft Fields",
-  };
+  const ctaLabelByTarget = $derived<Record<string, string>>({
+    open_period_picker: workspace.t.inbox.ctaOpenPeriod,
+    fx_rate_input: workspace.t.inbox.ctaFxRate,
+    account_mapper: workspace.t.inbox.ctaAccountMapper,
+    draft_editor: workspace.t.inbox.ctaDraftEditor,
+  });
 </script>
 
 {#if ledgerError || conflict}
@@ -45,7 +46,7 @@
                 data-testid={`fix-target-${ledgerError.fixTarget}`}
               >
                 <WrenchIcon data-icon="inline-start" />
-                {ctaLabelByTarget[ledgerError.fixTarget] ?? "Resolve Issue"}
+                {ctaLabelByTarget[ledgerError.fixTarget] ?? workspace.t.inbox.ctaResolveIssue}
               </Button>
             </div>
           {/if}
@@ -57,11 +58,11 @@
       <Alert.Root variant="warning" data-testid="draft-conflict-diff">
         <GitCompareArrowsIcon />
         <Alert.Title>
-          Draft version conflict (expected v{conflict.expectedVersion}, actual v{conflict.actualVersion})
+          {workspace.t.inbox.conflictTitle} (expected v{conflict.expectedVersion}, actual v{conflict.actualVersion})
         </Alert.Title>
         <Alert.Description class="mt-2 flex flex-col gap-3">
           <p class="text-xs">
-            Another user or channel updated this draft. Review the field differences before posting.
+            {workspace.t.inbox.conflictBody}
           </p>
           {#if conflict.diffs.length > 0}
             <ul class="bg-background/70 flex flex-col gap-1.5 rounded-md border p-2.5 font-mono text-xs">
@@ -79,7 +80,7 @@
             <div>
               <Button size="sm" variant="outline" onclick={onReloadDraft}>
                 <RefreshCwIcon data-icon="inline-start" />
-                Reload Latest Draft (v{conflict.actualVersion})
+                {workspace.t.inbox.reloadLatestDraft} (v{conflict.actualVersion})
               </Button>
             </div>
           {/if}

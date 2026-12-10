@@ -5,6 +5,7 @@
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import { Separator } from "$lib/components/ui/separator";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import { cn, formatMoneyDisplay } from "$lib/utils.js";
   import AlertTriangleIcon from "@lucide/svelte/icons/alert-triangle";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -58,11 +59,13 @@
         <div class="flex flex-wrap items-center gap-2">
           <Card.Title class="truncate text-base">{vendor}</Card.Title>
           <Badge variant={draft.riskTier === "routine" ? "success" : "warning"}>
-            {draft.riskTier === "routine" ? "Routine" : "Needs Attention"}
+            {draft.riskTier === "routine"
+              ? workspace.t.statuses.routine
+              : workspace.t.statuses.needs_attention}
           </Badge>
         </div>
         <Card.Description class="font-numeric text-xs">
-          {draft.kind} · {docDate || "No date"} · v{draft.version}
+          {draft.kind} · {docDate || workspace.t.common.noDate} · v{draft.version}
         </Card.Description>
       </div>
 
@@ -72,7 +75,7 @@
         </div>
         {#if viewMode === "cpa"}
           <div class="font-numeric text-muted-foreground text-xs">
-            Account: {String(draft.payload.accountId ?? "Unmapped")} · Source: {draft.sourceChannel}
+            {workspace.t.inbox.accountPrefix}: {String(draft.payload.accountId ?? workspace.t.inbox.unmapped)} · {workspace.t.inbox.sourcePrefix}: {draft.sourceChannel}
           </div>
         {/if}
       </div>
@@ -84,9 +87,9 @@
       {#if hasBankWarning}
         <Alert.Root variant="destructive">
           <ShieldAlertIcon />
-          <Alert.Title>Bank account alert</Alert.Title>
+          <Alert.Title>{workspace.t.inbox.bankAlertTitle}</Alert.Title>
           <Alert.Description>
-            First-time or changed payee bank account detected. Verify before paying.
+            {workspace.t.inbox.bankAlertDesc}
           </Alert.Description>
         </Alert.Root>
       {/if}
@@ -115,13 +118,13 @@
       {#if onApprove}
         <Button size="sm" onclick={() => onApprove(draft)}>
           <CheckIcon data-icon="inline-start" />
-          Approve &amp; Post
+          {workspace.t.inbox.approve}
         </Button>
       {/if}
       {#if onInspect}
         <Button size="sm" variant="outline" onclick={() => onInspect(draft)}>
           <EyeIcon data-icon="inline-start" />
-          Inspect
+          {workspace.t.inbox.review}
         </Button>
       {/if}
     </div>
@@ -129,7 +132,7 @@
     {#if onReject}
       <Button size="sm" variant="ghost" class="text-destructive hover:text-destructive" onclick={() => onReject(draft)}>
         <XIcon data-icon="inline-start" />
-        Reject
+        {workspace.t.inbox.reject}
       </Button>
     {/if}
   </Card.Footer>

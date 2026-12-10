@@ -7,6 +7,8 @@
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
   import { Spinner } from "$lib/components/ui/spinner";
+  import { translateCode } from "$lib/i18n/index.ts";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import { toast } from "svelte-sonner";
 
@@ -83,11 +85,11 @@
           normalBalance,
         }),
       });
-      toast.success(`Created account ${acctCode.trim()} ${acctNameEn.trim()}.`);
+      toast.success(`${workspace.t.toasts.accountCreatedPrefix} ${acctCode.trim()} ${acctNameEn.trim()}`);
       onClose();
       await onSuccess();
     } catch (err) {
-      formError = err instanceof Error ? err.message : "Failed to create account.";
+      formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
     } finally {
       submitting = false;
     }
@@ -107,11 +109,11 @@
           endDate,
         }),
       });
-      toast.success(`Created fiscal period ${periodName.trim()}.`);
+      toast.success(`${workspace.t.toasts.periodCreatedPrefix} ${periodName.trim()}`);
       onClose();
       await onSuccess();
     } catch (err) {
-      formError = err instanceof Error ? err.message : "Failed to create fiscal period.";
+      formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
     } finally {
       submitting = false;
     }
@@ -135,12 +137,12 @@
         }),
       });
       toast.success(
-        `Recorded ${baseCurrency.toUpperCase()}/${quoteCurrency.toUpperCase()} rate ${rate.trim()}.`,
+        `${workspace.t.toasts.fxRecordedPrefix} ${baseCurrency.toUpperCase()}/${quoteCurrency.toUpperCase()} ${rate.trim()}`,
       );
       onClose();
       await onSuccess();
     } catch (err) {
-      formError = err instanceof Error ? err.message : "Failed to record FX rate.";
+      formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
     } finally {
       submitting = false;
     }
@@ -156,27 +158,27 @@
 >
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
-      <Dialog.Title>New Ledger Account</Dialog.Title>
+      <Dialog.Title>{workspace.t.ledger.newAccountTitle}</Dialog.Title>
       <Dialog.Description>
-        Add an account to the Chart of Accounts. Accounts can be soft-archived and restored anytime.
+        {workspace.t.ledger.newAccountDesc}
       </Dialog.Description>
     </Dialog.Header>
     <form class="flex flex-col gap-4" onsubmit={submitAccount}>
       {#if formError}
         <Alert.Root variant="destructive">
           <AlertCircleIcon />
-          <Alert.Title>Error</Alert.Title>
+          <Alert.Title>{workspace.t.common.error}</Alert.Title>
           <Alert.Description>{formError}</Alert.Description>
         </Alert.Root>
       {/if}
       <Field.FieldGroup>
         <div class="grid gap-3 sm:grid-cols-2">
           <Field.Field>
-            <Field.FieldLabel for="acct-code">Account Code</Field.FieldLabel>
+            <Field.FieldLabel for="acct-code">{workspace.t.ledger.accountCode}</Field.FieldLabel>
             <Input id="acct-code" class="font-numeric" bind:value={acctCode} placeholder="5310" required />
           </Field.Field>
           <Field.Field>
-            <Field.FieldLabel for="acct-type">Account Class</Field.FieldLabel>
+            <Field.FieldLabel for="acct-type">{workspace.t.ledger.accountClass}</Field.FieldLabel>
             <Select.Root
               type="single"
               value={acctType}
@@ -193,34 +195,34 @@
                 }
               }}
             >
-              <Select.Trigger id="acct-type" class="w-full capitalize">{acctType}</Select.Trigger>
+              <Select.Trigger id="acct-type" class="w-full">{translateCode(workspace.t, acctType)}</Select.Trigger>
               <Select.Content>
-                <Select.Item value="asset" label="Asset">Asset</Select.Item>
-                <Select.Item value="liability" label="Liability">Liability</Select.Item>
-                <Select.Item value="equity" label="Equity">Equity</Select.Item>
-                <Select.Item value="revenue" label="Revenue">Revenue</Select.Item>
-                <Select.Item value="expense" label="Expense">Expense</Select.Item>
+                <Select.Item value="asset" label={workspace.t.statuses.asset}>{workspace.t.statuses.asset}</Select.Item>
+                <Select.Item value="liability" label={workspace.t.statuses.liability}>{workspace.t.statuses.liability}</Select.Item>
+                <Select.Item value="equity" label={workspace.t.statuses.equity}>{workspace.t.statuses.equity}</Select.Item>
+                <Select.Item value="revenue" label={workspace.t.statuses.revenue}>{workspace.t.statuses.revenue}</Select.Item>
+                <Select.Item value="expense" label={workspace.t.statuses.expense}>{workspace.t.statuses.expense}</Select.Item>
               </Select.Content>
             </Select.Root>
           </Field.Field>
         </div>
         <Field.Field>
-          <Field.FieldLabel for="acct-name-en">Name (English)</Field.FieldLabel>
+          <Field.FieldLabel for="acct-name-en">{workspace.t.ledger.nameEnglish}</Field.FieldLabel>
           <Input id="acct-name-en" bind:value={acctNameEn} placeholder="Software Subscriptions" required />
         </Field.Field>
         <Field.Field>
-          <Field.FieldLabel for="acct-name-local">Name (Local / TH)</Field.FieldLabel>
-          <Input id="acct-name-local" bind:value={acctNameLocal} placeholder="Optional Thai name" />
+          <Field.FieldLabel for="acct-name-local">{workspace.t.ledger.nameLocalLabel}</Field.FieldLabel>
+          <Input id="acct-name-local" bind:value={acctNameLocal} placeholder={workspace.t.contacts.localNamePlaceholder} />
         </Field.Field>
       </Field.FieldGroup>
       <Dialog.Footer>
-        <Button type="button" variant="outline" onclick={onClose}>Cancel</Button>
+        <Button type="button" variant="outline" onclick={onClose}>{workspace.t.common.cancel}</Button>
         <Button type="submit" disabled={submitting || !acctCode.trim() || !acctNameEn.trim()}>
           {#if submitting}
             <Spinner data-icon="inline-start" />
-            Creating…
+            {workspace.t.common.creating}
           {:else}
-            Create Account
+            {workspace.t.ledger.createAccount}
           {/if}
         </Button>
       </Dialog.Footer>
@@ -237,43 +239,43 @@
 >
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
-      <Dialog.Title>New Fiscal Period</Dialog.Title>
+      <Dialog.Title>{workspace.t.ledger.newPeriodTitle}</Dialog.Title>
       <Dialog.Description>
-        PostgreSQL GiST constraints guarantee non-overlapping fiscal date ranges.
+        {workspace.t.ledger.newPeriodDesc}
       </Dialog.Description>
     </Dialog.Header>
     <form class="flex flex-col gap-4" onsubmit={submitPeriod}>
       {#if formError}
         <Alert.Root variant="destructive">
           <AlertCircleIcon />
-          <Alert.Title>Error</Alert.Title>
+          <Alert.Title>{workspace.t.common.error}</Alert.Title>
           <Alert.Description>{formError}</Alert.Description>
         </Alert.Root>
       {/if}
       <Field.FieldGroup>
         <Field.Field>
-          <Field.FieldLabel for="period-name">Period Name</Field.FieldLabel>
+          <Field.FieldLabel for="period-name">{workspace.t.ledger.periodName}</Field.FieldLabel>
           <Input id="period-name" class="font-numeric" bind:value={periodName} placeholder="2027-01" required />
         </Field.Field>
         <div class="grid gap-3 sm:grid-cols-2">
           <Field.Field>
-            <Field.FieldLabel for="period-start">Start Date</Field.FieldLabel>
+            <Field.FieldLabel for="period-start">{workspace.t.ledger.startDate}</Field.FieldLabel>
             <Input id="period-start" type="date" class="font-numeric" bind:value={startDate} required />
           </Field.Field>
           <Field.Field>
-            <Field.FieldLabel for="period-end">End Date</Field.FieldLabel>
+            <Field.FieldLabel for="period-end">{workspace.t.ledger.endDate}</Field.FieldLabel>
             <Input id="period-end" type="date" class="font-numeric" bind:value={endDate} required />
           </Field.Field>
         </div>
       </Field.FieldGroup>
       <Dialog.Footer>
-        <Button type="button" variant="outline" onclick={onClose}>Cancel</Button>
+        <Button type="button" variant="outline" onclick={onClose}>{workspace.t.common.cancel}</Button>
         <Button type="submit" disabled={submitting || !periodName.trim() || !startDate || !endDate}>
           {#if submitting}
             <Spinner data-icon="inline-start" />
-            Creating…
+            {workspace.t.common.creating}
           {:else}
-            Create Period
+            {workspace.t.ledger.createPeriod}
           {/if}
         </Button>
       </Dialog.Footer>
@@ -290,44 +292,43 @@
 >
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
-      <Dialog.Title>Record FX Exchange Rate</Dialog.Title>
+      <Dialog.Title>{workspace.t.ledger.recordFxTitle}</Dialog.Title>
       <Dialog.Description>
-        Store an official central bank or execution rate for multi-currency postings and
-        revaluations.
+        {workspace.t.ledger.recordFxDesc}
       </Dialog.Description>
     </Dialog.Header>
     <form class="flex flex-col gap-4" onsubmit={submitFx}>
       {#if formError}
         <Alert.Root variant="destructive">
           <AlertCircleIcon />
-          <Alert.Title>Error</Alert.Title>
+          <Alert.Title>{workspace.t.common.error}</Alert.Title>
           <Alert.Description>{formError}</Alert.Description>
         </Alert.Root>
       {/if}
       <Field.FieldGroup>
         <div class="grid gap-3 sm:grid-cols-2">
           <Field.Field>
-            <Field.FieldLabel for="fx-base">Base Currency</Field.FieldLabel>
+            <Field.FieldLabel for="fx-base">{workspace.t.ledger.baseCurrency}</Field.FieldLabel>
             <Input id="fx-base" maxlength={3} class="font-numeric uppercase" bind:value={baseCurrency} required />
           </Field.Field>
           <Field.Field>
-            <Field.FieldLabel for="fx-quote">Quote Currency</Field.FieldLabel>
+            <Field.FieldLabel for="fx-quote">{workspace.t.ledger.quoteCurrency}</Field.FieldLabel>
             <Input id="fx-quote" maxlength={3} class="font-numeric uppercase" bind:value={quoteCurrency} required />
           </Field.Field>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
           <Field.Field>
-            <Field.FieldLabel for="fx-date">Rate Date</Field.FieldLabel>
+            <Field.FieldLabel for="fx-date">{workspace.t.ledger.rateDate}</Field.FieldLabel>
             <Input id="fx-date" type="date" class="font-numeric" bind:value={rateDate} required />
           </Field.Field>
           <Field.Field>
-            <Field.FieldLabel for="fx-rate">Rate</Field.FieldLabel>
+            <Field.FieldLabel for="fx-rate">{workspace.t.ledger.rateLabel}</Field.FieldLabel>
             <Input id="fx-rate" inputmode="decimal" class="font-numeric" bind:value={rate} placeholder="35.1250" required />
           </Field.Field>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
           <Field.Field>
-            <Field.FieldLabel for="fx-type">Rate Type</Field.FieldLabel>
+            <Field.FieldLabel for="fx-type">{workspace.t.ledger.rateType}</Field.FieldLabel>
             <Select.Root
               type="single"
               value={rateType}
@@ -343,34 +344,34 @@
               }}
             >
               <Select.Trigger id="fx-type" class="w-full text-xs">
-                {rateType.replaceAll("_", " ")}
+                {translateCode(workspace.t, rateType)}
               </Select.Trigger>
               <Select.Content>
-                <Select.Item value="central_bank_buy" label="Central Bank Buy">
-                  Central Bank Buy
+                <Select.Item value="central_bank_buy" label={workspace.t.statuses.central_bank_buy}>
+                  {workspace.t.statuses.central_bank_buy}
                 </Select.Item>
-                <Select.Item value="central_bank_sell" label="Central Bank Sell">
-                  Central Bank Sell
+                <Select.Item value="central_bank_sell" label={workspace.t.statuses.central_bank_sell}>
+                  {workspace.t.statuses.central_bank_sell}
                 </Select.Item>
-                <Select.Item value="mid" label="Mid">Mid</Select.Item>
-                <Select.Item value="execution" label="Execution">Execution</Select.Item>
+                <Select.Item value="mid" label={workspace.t.statuses.mid}>{workspace.t.statuses.mid}</Select.Item>
+                <Select.Item value="execution" label={workspace.t.statuses.execution}>{workspace.t.statuses.execution}</Select.Item>
               </Select.Content>
             </Select.Root>
           </Field.Field>
           <Field.Field>
-            <Field.FieldLabel for="fx-source">Source</Field.FieldLabel>
+            <Field.FieldLabel for="fx-source">{workspace.t.ledger.sourceLabel}</Field.FieldLabel>
             <Input id="fx-source" bind:value={source} placeholder="BOT / manual" required />
           </Field.Field>
         </div>
       </Field.FieldGroup>
       <Dialog.Footer>
-        <Button type="button" variant="outline" onclick={onClose}>Cancel</Button>
+        <Button type="button" variant="outline" onclick={onClose}>{workspace.t.common.cancel}</Button>
         <Button type="submit" disabled={submitting || !rate.trim()}>
           {#if submitting}
             <Spinner data-icon="inline-start" />
-            Saving…
+            {workspace.t.common.saving}
           {:else}
-            Record Rate
+            {workspace.t.ledger.recordRate}
           {/if}
         </Button>
       </Dialog.Footer>
