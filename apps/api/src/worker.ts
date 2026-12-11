@@ -4,11 +4,20 @@ import {
   startTelegramPolling,
   TelegramChannelAdapter,
 } from "@zeroerp/channels";
-import type { DocumentExtractorPort, StatutoryDocKind } from "@zeroerp/contracts/server";
+import type { DocumentExtractorPort } from "@zeroerp/contracts/server";
 import { createBlobStoreFromEnv, createZeroErpDb } from "@zeroerp/db";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
-import { createZeroErpRuntime, TypstPdfRenderer, zeroerpMetrics } from "@zeroerp/runtime";
+import { createZeroErpRuntime, TypstPdfRenderer } from "@zeroerp/runtime";
 import pino from "pino";
+import {
+  type ChannelNotifyJobData,
+  handleChannelNotifyBatch,
+  handleOcrExtractJob,
+  handlePdfRenderJob,
+  type OcrExtractJobData,
+  type PdfRenderJobData,
+  type WorkerHandlerDeps,
+} from "./services/worker-handlers.ts";
 
 const logger = pino({
   level: process.env.LOG_LEVEL ?? "info",
@@ -68,138 +77,44 @@ const publicOrigin = process.env.ZEROERP_PUBLIC_ORIGIN ?? "http://localhost:3000
 const boss = zdb.createBoss({ noSupervisor: false, useWorkerPool: true });
 await boss.start();
 
-// 1. OCR Extraction Worker (bounded concurrency: teamSize = 2)
-await boss.work<{
-  orgId: string;
-  entityId: string;
-  blobKey?: string;
-  sha256?: string;
-  mimeType: string;
-  filename?: string;
-  sourceChannel: string;
-  externalMessageId?: string;
-  externalChatId?: string;
-  traceId?: string;
-}>("ocr.extract", { batchSize: 1 }, async (jobs) => {
-  for (const job of jobs) {
-    const d = job.data;
-    let bytes = new Uint8Array();
-    if (d.blobKey) {
-      const stream = await blobStore.getStream(d.blobKey);
-      if (stream) {
-        bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-      }
+const handlerDeps: WorkerHandlerDeps = {
+  zdb,
+  runtime,
+  blobStore,
+  extractor,
+  telegram,
+  line,
+  pdfRenderer,
+  publicOrigin,
+  enqueueChannelNotify: async (data: ChannelNotifyJobData) => {
+    await boss.send("channel.notify", data);
+  },
+  logger,
+};
+
+// 1. OCR Extraction Worker (bounded concurrency = 2 to protect 512 MB memory cap)
+await boss.work<OcrExtractJobData>(
+  "ocr.extract",
+  { batchSize: 1, localConcurrency: 2 },
+  async (jobs) => {
+    for (const job of jobs) {
+      await handleOcrExtractJob(handlerDeps, job.data);
     }
-    const sha256 = d.sha256 ?? new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+  },
+);
 
-    const extracted = await extractor.extract({
-      orgId: d.orgId,
-      entityId: d.entityId,
-      bytes,
-      mimeType: d.mimeType,
-      ...(d.filename ? { filename: d.filename } : {}),
-      sha256,
-    });
-
-    zeroerpMetrics.ocrQrDecodeTotal.add(1, {
-      channel: d.sourceChannel,
-      has_warnings: String(extracted.warnings.length > 0),
-    });
-
-    const draft = await runtime.drafts.createDraft(zdb.workerDb ?? zdb.db, {
-      orgId: d.orgId,
-      entityId: d.entityId,
-      moduleId: "core.expenses",
-      kind: "core.expense",
-      payload: {
-        vendorName: extracted.vendorName,
-        vendorTaxId: extracted.vendorTaxId,
-        docDate: extracted.docDate,
-        docNumber: extracted.docNumber,
-        currency: extracted.currency,
-        amount: extracted.amount,
-        matchedOpenDocumentId: extracted.matchedOpenDocumentId,
-        ...extracted.rawFields,
-      },
-      sourceActor: "system_worker",
-      actorId: "worker:ocr",
-      sourceChannel: d.sourceChannel,
-      ...(d.externalMessageId ? { externalMessageId: d.externalMessageId } : {}),
-      attachmentSha256: sha256,
-      confidence: extracted.confidence,
-      initialWarnings: extracted.warnings,
-    });
-
-    if (d.externalChatId && d.sourceChannel === "telegram") {
-      await boss.send("channel.notify", {
-        channel: "telegram",
-        externalChatId: d.externalChatId,
-        orgId: d.orgId,
-        entityId: d.entityId,
-        draftId: draft.id,
-      });
-    }
-    logger.info(
-      { draftId: draft.id, riskTier: draft.riskTier, traceId: d.traceId },
-      "OCR draft staged",
-    );
-  }
-});
-
-// 2. Channel notification worker
-await boss.work<{
-  channel: "telegram" | "line";
-  externalChatId: string;
-  orgId: string;
-  entityId: string;
-  draftId: string;
-}>("channel.notify", { batchSize: 1 }, async (jobs) => {
-  for (const job of jobs) {
-    const d = job.data;
-    const draft = await runtime.drafts.getDraft(
-      zdb.workerDb ?? zdb.db,
-      d.orgId,
-      d.entityId,
-      d.draftId,
-    );
-    if (!draft) continue;
-    if (d.channel === "telegram") {
-      await telegram.sendDraftCard({
-        externalChatId: d.externalChatId,
-        draft,
-        editUrl: `${publicOrigin}/drafts/${draft.id}`,
-      });
-    } else if (d.channel === "line") {
-      await line.sendDraftCard({
-        externalChatId: d.externalChatId,
-        draft,
-        editUrl: `${publicOrigin}/drafts/${draft.id}`,
-      });
-    }
-  }
+// 2. Channel notification worker (batchSize = 10 to coalesce burst LINE Flex Carousels)
+await boss.work<ChannelNotifyJobData>("channel.notify", { batchSize: 10 }, async (jobs) => {
+  await handleChannelNotifyBatch(
+    handlerDeps,
+    jobs.map((j) => j.data),
+  );
 });
 
 // 2b. Sandboxed Typst PDF render job (15s hard timeout)
-await boss.work<{
-  orgId: string;
-  entityId: string;
-  packId: string;
-  docKind: StatutoryDocKind;
-  data: Record<string, unknown>;
-}>("pdf.render", { batchSize: 1 }, async (jobs) => {
+await boss.work<PdfRenderJobData>("pdf.render", { batchSize: 1 }, async (jobs) => {
   for (const job of jobs) {
-    const d = job.data;
-    const pack = runtime.moduleRegistry.getLocalizationPack(d.packId);
-    if (!pack.resolveDocumentTemplate) continue;
-    const spec = pack.resolveDocumentTemplate(d.docKind);
-    const bytes = await pdfRenderer.render({
-      templatePath: spec.templatePath,
-      rootDir: spec.rootDir,
-      fontDirs: spec.fontDirs,
-      data: d.data,
-    });
-    const stored = await blobStore.put(d.orgId, d.entityId, bytes, "application/pdf");
-    logger.info({ entityId: d.entityId, sha256: stored.sha256 }, "Rendered Typst statutory PDF");
+    await handlePdfRenderJob(handlerDeps, job.data);
   }
 });
 
@@ -216,10 +131,36 @@ await boss.work<{ orgId: string; entityId: string }>("integrity.watchdog", async
 });
 
 // Optional local-dev Telegram long-polling when ZEROERP_TELEGRAM_MODE=polling
+// Forwards updates to the API webhook endpoint so worker.ts stays strictly on zeroerp_worker_ro_draft.
 let pollingHandle: { stop(): void } | null = null;
 if (process.env.ZEROERP_TELEGRAM_MODE === "polling" && process.env.ZEROERP_TELEGRAM_BOT_TOKEN) {
-  pollingHandle = startTelegramPolling(process.env.ZEROERP_TELEGRAM_BOT_TOKEN, (updateId) => {
-    logger.info({ updateId }, "Received Telegram polling message");
+  const internalApiOrigin = process.env.ZEROERP_API_INTERNAL_URL ?? publicOrigin;
+  const webhookSecret = process.env.ZEROERP_TELEGRAM_WEBHOOK_SECRET ?? "";
+  pollingHandle = startTelegramPolling(process.env.ZEROERP_TELEGRAM_BOT_TOKEN, async (update) => {
+    const updateId = typeof update.update_id === "number" ? update.update_id : undefined;
+    try {
+      const res = await fetch(`${internalApiOrigin}/api/v1/webhooks/telegram`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(webhookSecret ? { "x-telegram-bot-api-secret-token": webhookSecret } : {}),
+        },
+        body: JSON.stringify(update),
+      });
+      if (!res.ok) {
+        logger.error(
+          { updateId, status: res.status },
+          "Telegram polling forward to webhook failed",
+        );
+      } else {
+        logger.info({ updateId }, "Forwarded Telegram polling update to webhook");
+      }
+    } catch (err) {
+      logger.error(
+        { updateId, err: err instanceof Error ? err.message : String(err) },
+        "Telegram polling forward threw error",
+      );
+    }
   });
   logger.info("Telegram long-polling enabled in worker");
 }

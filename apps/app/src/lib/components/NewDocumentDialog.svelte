@@ -56,6 +56,12 @@
   let fxRate = $state("");
   let amount = $state("");
   let description = $state("");
+  let taxPoint = $state<"cash" | "accrual">("accrual");
+  let taxDeductibility = $state<"deductible" | "non_deductible" | "exempt">("deductible");
+  let isReverseCharge = $state(false);
+  let taxBorneBy = $state<"payee" | "payer_one_time" | "payer_recurring">("payee");
+  let isContinuousContract = $state(false);
+  let whtIncomeType = $state("none");
 
   let addingContact = $state(false);
   let newContactName = $state("");
@@ -107,6 +113,12 @@
       fxRate = "";
       amount = "";
       description = "";
+      taxPoint = "accrual";
+      taxDeductibility = "deductible";
+      isReverseCharge = false;
+      taxBorneBy = "payee";
+      isContinuousContract = false;
+      whtIncomeType = "none";
       addingContact = contacts.length === 0;
       newContactName = "";
       newContactLegalType = "corporate";
@@ -169,6 +181,13 @@
         ...(needsFxRate && fxRate.trim() ? { fxRate: fxRate.trim() } : {}),
         amount: formatDecimalUnits(amountUnits),
         description: description.trim(),
+        taxPoint,
+        ...(kind === "core.expense"
+          ? { taxDeductibility, isReverseCharge }
+          : { taxDeductibility: "deductible", isReverseCharge: false }),
+        taxBorneBy,
+        isContinuousContract,
+        ...(whtIncomeType !== "none" ? { whtIncomeType } : {}),
       },
     });
   }
@@ -212,6 +231,11 @@
               if (v === "core.expense" || v === "core.invoice") {
                 kind = v;
                 accountId = "";
+                taxPoint = v === "core.invoice" ? "cash" : "accrual";
+                if (v === "core.invoice") {
+                  taxDeductibility = "deductible";
+                  isReverseCharge = false;
+                }
               }
             }}
             size="sm"
@@ -429,6 +453,212 @@
             required
           />
         </Field.Field>
+
+        <div class="bg-muted/30 flex flex-col gap-3 rounded-lg border p-3">
+          <p class="text-xs font-medium">{workspace.t.documents.taxOptionsTitle}</p>
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            <Field.Field>
+              <Field.FieldLabel for="doc-tax-point">{workspace.t.documents.taxPointLabel}</Field.FieldLabel>
+              <Select.Root
+                type="single"
+                value={taxPoint}
+                onValueChange={(v) => {
+                  if (v === "cash" || v === "accrual") taxPoint = v;
+                }}
+              >
+                <Select.Trigger id="doc-tax-point" class="w-full text-xs">
+                  <span class="truncate">
+                    {taxPoint === "accrual"
+                      ? workspace.t.documents.taxPointAccrual
+                      : workspace.t.documents.taxPointCash}
+                  </span>
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="cash" label={workspace.t.documents.taxPointCash}>
+                    {workspace.t.documents.taxPointCash}
+                  </Select.Item>
+                  <Select.Item value="accrual" label={workspace.t.documents.taxPointAccrual}>
+                    {workspace.t.documents.taxPointAccrual}
+                  </Select.Item>
+                </Select.Content>
+              </Select.Root>
+            </Field.Field>
+
+            {#if kind === "core.expense"}
+              <Field.Field>
+                <Field.FieldLabel for="doc-tax-deduct">
+                  {workspace.t.documents.taxDeductibilityLabel}
+                </Field.FieldLabel>
+                <Select.Root
+                  type="single"
+                  value={taxDeductibility}
+                  onValueChange={(v) => {
+                    if (v === "deductible" || v === "non_deductible" || v === "exempt") {
+                      taxDeductibility = v;
+                    }
+                  }}
+                >
+                  <Select.Trigger id="doc-tax-deduct" class="w-full text-xs">
+                    <span class="truncate">
+                      {taxDeductibility === "non_deductible"
+                        ? workspace.t.documents.taxNonDeductible
+                        : taxDeductibility === "exempt"
+                          ? workspace.t.documents.taxExempt
+                          : workspace.t.documents.taxDeductible}
+                    </span>
+                  </Select.Trigger>
+                  <Select.Content>
+                    <Select.Item value="deductible" label={workspace.t.documents.taxDeductible}>
+                      {workspace.t.documents.taxDeductible}
+                    </Select.Item>
+                    <Select.Item
+                      value="non_deductible"
+                      label={workspace.t.documents.taxNonDeductible}
+                    >
+                      {workspace.t.documents.taxNonDeductible}
+                    </Select.Item>
+                    <Select.Item value="exempt" label={workspace.t.documents.taxExempt}>
+                      {workspace.t.documents.taxExempt}
+                    </Select.Item>
+                  </Select.Content>
+                </Select.Root>
+              </Field.Field>
+            {/if}
+          </div>
+
+          <div class="grid gap-3 sm:grid-cols-2">
+            <Field.Field>
+              <Field.FieldLabel for="doc-wht-type">
+                {workspace.t.documents.whtIncomeTypeLabel}
+              </Field.FieldLabel>
+              <Select.Root
+                type="single"
+                value={whtIncomeType}
+                onValueChange={(v) => {
+                  whtIncomeType = v;
+                }}
+              >
+                <Select.Trigger id="doc-wht-type" class="w-full text-xs">
+                  <span class="truncate">
+                    {whtIncomeType === "transport"
+                      ? workspace.t.documents.whtTransport
+                      : whtIncomeType === "advertising"
+                        ? workspace.t.documents.whtAdvertising
+                        : whtIncomeType === "service_professional"
+                          ? workspace.t.documents.whtService
+                          : whtIncomeType === "contractor"
+                            ? workspace.t.documents.whtContractor
+                            : whtIncomeType === "rent_property"
+                              ? workspace.t.documents.whtRent
+                              : whtIncomeType === "prize"
+                                ? workspace.t.documents.whtPrize
+                                : whtIncomeType === "foreign_service_pnd54"
+                                  ? workspace.t.documents.whtForeignPnd54
+                                  : workspace.t.documents.whtNone}
+                  </span>
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="none" label={workspace.t.documents.whtNone}>
+                    {workspace.t.documents.whtNone}
+                  </Select.Item>
+                  <Select.Item value="transport" label={workspace.t.documents.whtTransport}>
+                    {workspace.t.documents.whtTransport}
+                  </Select.Item>
+                  <Select.Item value="advertising" label={workspace.t.documents.whtAdvertising}>
+                    {workspace.t.documents.whtAdvertising}
+                  </Select.Item>
+                  <Select.Item
+                    value="service_professional"
+                    label={workspace.t.documents.whtService}
+                  >
+                    {workspace.t.documents.whtService}
+                  </Select.Item>
+                  <Select.Item value="contractor" label={workspace.t.documents.whtContractor}>
+                    {workspace.t.documents.whtContractor}
+                  </Select.Item>
+                  <Select.Item value="rent_property" label={workspace.t.documents.whtRent}>
+                    {workspace.t.documents.whtRent}
+                  </Select.Item>
+                  <Select.Item value="prize" label={workspace.t.documents.whtPrize}>
+                    {workspace.t.documents.whtPrize}
+                  </Select.Item>
+                  <Select.Item
+                    value="foreign_service_pnd54"
+                    label={workspace.t.documents.whtForeignPnd54}
+                  >
+                    {workspace.t.documents.whtForeignPnd54}
+                  </Select.Item>
+                </Select.Content>
+              </Select.Root>
+            </Field.Field>
+
+            <Field.Field>
+              <Field.FieldLabel for="doc-tax-borne">
+                {workspace.t.documents.taxBorneByLabel}
+              </Field.FieldLabel>
+              <Select.Root
+                type="single"
+                value={taxBorneBy}
+                onValueChange={(v) => {
+                  if (v === "payee" || v === "payer_one_time" || v === "payer_recurring") {
+                    taxBorneBy = v;
+                  }
+                }}
+              >
+                <Select.Trigger id="doc-tax-borne" class="w-full text-xs">
+                  <span class="truncate">
+                    {taxBorneBy === "payer_one_time"
+                      ? workspace.t.documents.taxBornePayerOneTime
+                      : taxBorneBy === "payer_recurring"
+                        ? workspace.t.documents.taxBornePayerRecurring
+                        : workspace.t.documents.taxBornePayee}
+                  </span>
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="payee" label={workspace.t.documents.taxBornePayee}>
+                    {workspace.t.documents.taxBornePayee}
+                  </Select.Item>
+                  <Select.Item
+                    value="payer_one_time"
+                    label={workspace.t.documents.taxBornePayerOneTime}
+                  >
+                    {workspace.t.documents.taxBornePayerOneTime}
+                  </Select.Item>
+                  <Select.Item
+                    value="payer_recurring"
+                    label={workspace.t.documents.taxBornePayerRecurring}
+                  >
+                    {workspace.t.documents.taxBornePayerRecurring}
+                  </Select.Item>
+                </Select.Content>
+              </Select.Root>
+            </Field.Field>
+          </div>
+
+          <div class="flex flex-col gap-2 text-xs">
+            {#if kind === "core.expense"}
+              <label class="flex items-center gap-2">
+                <input
+                  id="doc-reverse-charge"
+                  type="checkbox"
+                  bind:checked={isReverseCharge}
+                  class="accent-primary size-3.5 rounded"
+                />
+                <span>{workspace.t.documents.reverseChargeLabel}</span>
+              </label>
+            {/if}
+            <label class="flex items-center gap-2">
+              <input
+                id="doc-continuous-contract"
+                type="checkbox"
+                bind:checked={isContinuousContract}
+                class="accent-primary size-3.5 rounded"
+              />
+              <span>{workspace.t.documents.continuousContractLabel}</span>
+            </label>
+          </div>
+        </div>
       </Field.FieldGroup>
 
       <Dialog.Footer class="flex-wrap gap-2">

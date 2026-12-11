@@ -294,6 +294,9 @@ export interface components {
             needsAttention: {
                 [key: string]: unknown;
             }[];
+            rejected?: {
+                [key: string]: unknown;
+            }[];
         };
         ApproveDraftResponse: {
             documentId: string;

@@ -192,17 +192,22 @@ export function formatDraftCardText(draft: DraftEnvelope): string {
   return lines.join("\n");
 }
 
+export const MAX_CHANNEL_MEDIA_BYTES = 15 * 1024 * 1024;
+
 export interface TelegramAdapterConfig {
   botToken: string;
   webhookSecret: string;
+  fetchFn?: typeof fetch;
 }
 
 export class TelegramChannelAdapter implements ChannelAdapter {
   readonly channel = "telegram" as const;
   private readonly api: Api | null;
+  private readonly fetchFn: typeof fetch;
 
   constructor(private readonly config: TelegramAdapterConfig) {
     this.api = config.botToken ? new Api(config.botToken) : null;
+    this.fetchFn = config.fetchFn ?? globalThis.fetch;
   }
 
   async verifyWebhook(req: Request, _rawBody: ArrayBuffer): Promise<boolean> {
@@ -221,6 +226,48 @@ export class TelegramChannelAdapter implements ChannelAdapter {
     await this.api.sendMessage(input.externalChatId, formatDraftCardText(input.draft), {
       reply_markup: buildDraftTelegramKeyboard(input.draft, input.editUrl),
     });
+  }
+
+  /**
+   * Resolves a Telegram `file_id` via Bot API `getFile` and downloads the binary content,
+   * enforcing the 15 MB attachment ceiling.
+   */
+  async downloadFile(
+    fileId: string,
+    maxBytes = MAX_CHANNEL_MEDIA_BYTES,
+  ): Promise<{ bytes: Uint8Array; filePath: string }> {
+    if (!this.config.botToken) {
+      throw new Error("TELEGRAM_BOT_TOKEN_MISSING: cannot download Telegram media.");
+    }
+    const metaRes = await this.fetchFn(
+      `https://api.telegram.org/bot${this.config.botToken}/getFile?file_id=${encodeURIComponent(fileId)}`,
+    );
+    if (!metaRes.ok) {
+      throw new Error(`Telegram getFile failed with HTTP ${metaRes.status}`);
+    }
+    const meta = (await metaRes.json()) as {
+      ok?: boolean;
+      result?: { file_path?: string; file_size?: number };
+    };
+    const filePath = meta.result?.file_path;
+    if (!meta.ok || !filePath) {
+      throw new Error("Telegram getFile returned no file_path");
+    }
+    if (typeof meta.result?.file_size === "number" && meta.result.file_size > maxBytes) {
+      throw new Error(`Telegram file exceeds ${maxBytes} bytes limit`);
+    }
+
+    const fileRes = await this.fetchFn(
+      `https://api.telegram.org/file/bot${this.config.botToken}/${filePath}`,
+    );
+    if (!fileRes.ok) {
+      throw new Error(`Telegram file download failed with HTTP ${fileRes.status}`);
+    }
+    const bytes = new Uint8Array(await fileRes.arrayBuffer());
+    if (bytes.byteLength === 0 || bytes.byteLength > maxBytes) {
+      throw new Error(`Telegram file byte size (${bytes.byteLength}) out of allowed range`);
+    }
+    return { bytes, filePath };
   }
 
   async authorizeCallback(
@@ -253,14 +300,16 @@ export class TelegramChannelAdapter implements ChannelAdapter {
 
 /**
  * Starts Telegram long-polling for local development (`ZEROERP_TELEGRAM_MODE=polling`).
+ * Emits raw Telegram updates (messages, media, `/pair`, and inline `callback_query`)
+ * so the caller can forward them through the exact same intake pipeline as webhooks.
  */
 export function startTelegramPolling(
   botToken: string,
-  onUpdate: (updateId: number) => void,
+  onUpdate: (update: Record<string, unknown>) => void | Promise<void>,
 ): { stop(): void } {
   const bot = new Bot(botToken);
-  bot.on("message", (ctx) => {
-    onUpdate(ctx.update.update_id);
+  bot.use(async (ctx) => {
+    await onUpdate(ctx.update as unknown as Record<string, unknown>);
   });
   void bot.start();
   return {

@@ -678,7 +678,7 @@ export function buildZeroErpMcpTools(
       description: "Stages a pending payment/settlement draft for human review.",
       readOnly: false,
       inputSchema: z.object({
-        direction: z.enum(["inbound_receipt", "outbound_payment"]),
+        direction: z.enum(["inbound", "outbound"]),
         contactId: UuidSchema,
         paymentDate: FiscalDateSchema,
         currency: CurrencyCodeSchema.default("THB"),
@@ -700,7 +700,7 @@ export function buildZeroErpMcpTools(
       async execute(rawArgs) {
         const args = z
           .object({
-            direction: z.enum(["inbound_receipt", "outbound_payment"]),
+            direction: z.enum(["inbound", "outbound"]),
             contactId: UuidSchema,
             paymentDate: FiscalDateSchema,
             currency: CurrencyCodeSchema.default("THB"),

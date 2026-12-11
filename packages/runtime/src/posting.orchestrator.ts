@@ -221,10 +221,19 @@ export class PostingOrchestrator {
                 : isInvoice
                   ? "cash"
                   : "accrual",
-          taxDeductibility: "deductible",
-          isReverseCharge: false,
-          taxBorneBy: "payee",
-          isContinuousContract: false,
+          taxDeductibility:
+            payload.taxDeductibility === "non_deductible" || payload.taxDeductibility === "exempt"
+              ? payload.taxDeductibility
+              : "deductible",
+          isReverseCharge: Boolean(payload.isReverseCharge),
+          taxBorneBy:
+            payload.taxBorneBy === "payer_one_time" || payload.taxBorneBy === "payer_recurring"
+              ? payload.taxBorneBy
+              : "payee",
+          isContinuousContract: Boolean(payload.isContinuousContract),
+          ...(typeof payload.whtIncomeType === "string" && payload.whtIncomeType
+            ? { whtIncomeType: payload.whtIncomeType }
+            : {}),
         },
       ];
 
@@ -315,6 +324,13 @@ export class PostingOrchestrator {
         .toDecimalPlaces(preRead.entity.functional_currency_scale, Decimal.ROUND_HALF_UP)
         .toFixed(preRead.entity.functional_currency_scale);
 
+      const issuerSnapshot = {
+        legalName: preRead.entity.legal_name,
+        legalNameLocal: preRead.entity.legal_name_local,
+        taxId: preRead.entity.tax_id,
+        branchCode: preRead.entity.branch_code,
+      };
+
       // Write ops.* commercial document + tax snapshot lines + ops.domain_events.
       await this.documents.createPostedDocument(tx, {
         id: documentId,
@@ -336,12 +352,7 @@ export class PostingOrchestrator {
         packVersion: pack.version,
         ...(parentDocumentId ? { parentDocumentId } : {}),
         journalEntryId: plan.entryId,
-        issuerSnapshot: {
-          legalName: preRead.entity.legal_name,
-          legalNameLocal: preRead.entity.legal_name_local,
-          taxId: preRead.entity.tax_id,
-          branchCode: preRead.entity.branch_code,
-        },
+        issuerSnapshot,
         ...(draft.attachment_sha256 ? { attachmentSha256: draft.attachment_sha256 } : {}),
         lines: normalizedLines,
         taxLines: taxResult.taxLines,
@@ -351,6 +362,44 @@ export class PostingOrchestrator {
           ...(contact.sub_unit_code ? { branch: contact.sub_unit_code } : {}),
         },
       });
+
+      // Under accrual VAT (§78 goods), immediately issue the statutory Tax Invoice and link vat_output lines.
+      // Service cash-basis invoices record vat_output_deferred and consume no Tax Invoice sequence until settlement.
+      let issuedTaxDocumentId: string | undefined;
+      let issuedTaxDocNumber: string | undefined;
+      const hasImmediateOutputVat =
+        isInvoice &&
+        regime.taxRegime === "vat_registered" &&
+        taxResult.taxLines.some(
+          (tl) => tl.taxType === "vat_output" && new Decimal(tl.taxAmountTx).gt(0),
+        );
+      if (hasImmediateOutputVat) {
+        const tivSeq = await this.sequences.nextNumber(tx, {
+          orgId: input.orgId,
+          entityId: input.entityId,
+          branchCode: preRead.entity.branch_code,
+          docType: "tax_invoice",
+          docDate: taxDate,
+        });
+        const issued = await this.documents.issueTaxDocument(tx, {
+          orgId: input.orgId,
+          entityId: input.entityId,
+          docType: "tax_invoice",
+          docNumber: tivSeq.formatted,
+          issueDate: taxDate,
+          commercialDocumentId: documentId,
+          issuerSnapshot,
+        });
+        issuedTaxDocumentId = issued.id;
+        issuedTaxDocNumber = tivSeq.formatted;
+        await tx
+          .updateTable("ops.document_tax_lines")
+          .set({ tax_document_id: issued.id })
+          .where("entity_id", "=", input.entityId)
+          .where("document_id", "=", documentId)
+          .where("tax_type", "=", "vat_output")
+          .execute();
+      }
 
       await tx
         .insertInto("ops.domain_events")
@@ -398,6 +447,7 @@ export class PostingOrchestrator {
         docNumber: seq.formatted,
       };
 
+      // Enqueue transactional pg-boss outbox PDF job ONLY if pack defines a template (Milestone 1B.2).
       if (this.boss && pack.resolveDocumentTemplate && docType === "invoice") {
         await this.boss.send(
           "pdf.render",
@@ -405,15 +455,25 @@ export class PostingOrchestrator {
             orgId: input.orgId,
             entityId: input.entityId,
             packId: pack.id,
-            docKind: regime.taxRegime === "vat_registered" ? "tax_invoice_receipt" : "invoice",
+            documentId,
+            ...(issuedTaxDocumentId ? { taxDocumentId: issuedTaxDocumentId } : {}),
+            docKind: issuedTaxDocumentId ? "tax_invoice_receipt" : "invoice",
             data: {
-              docNumber: seq.formatted,
+              docNumber: issuedTaxDocNumber ?? seq.formatted,
               issueDate: taxDate,
               issueDateBe: pack.formatters.formatLegalDate(taxDate, "th"),
-              issuerName: preRead.entity.legal_name,
-              issuerTaxId: preRead.entity.tax_id ?? "-",
+              issuerName: issuerSnapshot.legalName,
+              issuerNameLocal: issuerSnapshot.legalNameLocal,
+              issuerTaxId: issuerSnapshot.taxId ?? "-",
+              issuerBranch: issuerSnapshot.branchCode,
+              issuerBranchLabel:
+                pack.formatters.formatSubUnitCode?.(issuerSnapshot.branchCode, "th") ??
+                "สำนักงานใหญ่",
               counterpartyName: contact.name,
               counterpartyTaxId: contact.tax_id ?? "-",
+              counterpartyBranchLabel:
+                pack.formatters.formatSubUnitCode?.(contact.sub_unit_code ?? "00000", "th") ??
+                "สำนักงานใหญ่",
               currency,
               subtotalTx: taxResult.subtotalTx,
               taxTotalTx: taxResult.taxTotalTx,
@@ -446,15 +506,6 @@ export class PostingOrchestrator {
           })
           .onConflict((oc) => oc.columns(["org_id", "scope", "key"]).doNothing())
           .execute();
-      }
-
-      // Enqueue transactional pg-boss outbox PDF job ONLY if pack defines a template (Milestone 1B.2).
-      if (this.boss && pack.resolveDocumentTemplate) {
-        await this.boss.send(
-          "pdf.render",
-          { orgId: input.orgId, entityId: input.entityId, documentId, docKind: "invoice" },
-          { db: toPgBossDb(tx) },
-        );
       }
 
       return result;

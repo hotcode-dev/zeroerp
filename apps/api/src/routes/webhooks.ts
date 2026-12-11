@@ -315,7 +315,7 @@ export function createWebhookRoutes(
             externalEventId: extEventId,
             rawPayload: ev as unknown as Record<string, unknown>,
           });
-          if (rec.inserted && boss) {
+          if (rec.inserted && boss && ev.message) {
             await boss.send(
               "ocr.extract",
               {
@@ -324,9 +324,14 @@ export function createWebhookRoutes(
                 sourceChannel: "line",
                 externalMessageId: extEventId,
                 externalChatId: ev.source?.groupId ?? extUserId,
+                lineMessageId: ev.message.id,
                 replyToken: ev.replyToken,
                 replyTokenIssuedAtMs: Date.now(),
-                mimeType: ev.message?.type === "image" ? "image/jpeg" : "application/pdf",
+                mimeType: ev.message.type === "image" ? "image/jpeg" : "application/pdf",
+                filename:
+                  ev.message.type === "image"
+                    ? `line-${ev.message.id}.jpg`
+                    : `line-${ev.message.id}.pdf`,
                 traceId: c.get("traceId"),
               },
               { db: toPgBossDb(tx) },

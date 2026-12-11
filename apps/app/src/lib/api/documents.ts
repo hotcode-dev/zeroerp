@@ -32,6 +32,12 @@ export interface NewDocumentSubmitInput {
     fxRate?: string;
     amount: string;
     description: string;
+    taxPoint?: "cash" | "accrual";
+    taxDeductibility?: "deductible" | "non_deductible" | "exempt";
+    isReverseCharge?: boolean;
+    taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
+    isContinuousContract?: boolean;
+    whtIncomeType?: string;
   };
 }
 

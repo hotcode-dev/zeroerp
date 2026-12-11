@@ -9,7 +9,7 @@ import {
   type OpsDomainEvent,
   type TaxRegime,
 } from "@zeroerp/contracts";
-import { runInOrgTx } from "@zeroerp/db";
+import { type PgBoss, runInOrgTx, toPgBossDb } from "@zeroerp/db";
 import { LedgerDomainError, LedgerQueryService } from "@zeroerp/ledger";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
@@ -22,7 +22,7 @@ import {
   toHumanPostingActor,
 } from "../middleware/auth.ts";
 
-export function createDocumentRoutes(runtime: ZeroErpRuntime | null) {
+export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBoss) {
   const app = new OpenAPIHono<ApiEnv>();
   if (!runtime) return app;
   const db = runtime.db.db;
@@ -379,6 +379,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null) {
 
         // If paid VAT portion > 0, issue §86/10 sequential Tax Credit Note
         let taxCreditNoteNo: string | undefined;
+        let taxCreditNoteId: string | undefined;
         if (body.paidPortionVatBase && new Decimal(body.paidPortionVatBase).gt(0)) {
           const tcnSeq = await runtime.sequences.nextNumber(tx, {
             orgId: p.orgId,
@@ -388,7 +389,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null) {
             docDate: body.issueDate,
           });
           taxCreditNoteNo = tcnSeq.formatted;
-          await runtime.documents.issueTaxDocument(tx, {
+          const issuedTcn = await runtime.documents.issueTaxDocument(tx, {
             orgId: p.orgId,
             entityId,
             docType: "tax_credit_note",
@@ -399,6 +400,21 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null) {
               ? JSON.parse(parent.issuer_snapshot_jsonb)
               : parent.issuer_snapshot_jsonb) as Record<string, unknown>,
           });
+          taxCreditNoteId = issuedTcn.id;
+          if (boss && pack.resolveDocumentTemplate) {
+            await boss.send(
+              "pdf.render",
+              {
+                orgId: p.orgId,
+                entityId,
+                packId: parent.pack_id,
+                documentId: cnId,
+                taxDocumentId: issuedTcn.id,
+                docKind: "credit_note",
+              },
+              { db: toPgBossDb(tx) },
+            );
+          }
         }
 
         await runtime.ledgerPosting.postEntry(tx, plan);
@@ -408,6 +424,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null) {
           taxRegime: parent.tax_regime,
           journalEntryId: plan.entryId,
           ...(taxCreditNoteNo ? { taxCreditNoteNo } : {}),
+          ...(taxCreditNoteId ? { taxCreditNoteId } : {}),
         };
       });
       return c.json(res, 201);

@@ -25,7 +25,7 @@
 
   interface PaymentRow {
     id: string;
-    direction: "inbound_receipt" | "outbound_payment";
+    direction: "inbound" | "outbound";
     contact_id: string;
     payment_date: string;
     currency: string;
@@ -69,7 +69,7 @@
   let submitting = $state(false);
   let formError = $state("");
 
-  let direction = $state<"inbound_receipt" | "outbound_payment">("inbound_receipt");
+  let direction = $state<"inbound" | "outbound">("inbound");
   let contactId = $state("");
   let documentId = $state("");
   let cashAccountId = $state("");
@@ -78,12 +78,13 @@
   let grossAmountTx = $state("");
   let bankFeeTx = $state("0");
   let whtDeductedTx = $state("0");
+  let taxBorneBy = $state<"payee" | "payer_one_time" | "payer_recurring">("payee");
   let settlementFxRate = $state("");
 
   const contactById = $derived(new Map(contacts.map((c) => [c.id, c])));
   const cashAccounts = $derived(accounts.filter((a) => a.is_active && a.account_type === "asset"));
   const candidateDocs = $derived.by(() => {
-    const wantType = direction === "inbound_receipt" ? "invoice" : "bill";
+    const wantType = direction === "inbound" ? "invoice" : "bill";
     return openDocs.filter((d) => {
       const openUnits = parseDecimalUnits(String(d.open_balance_tx ?? "0")) ?? 0n;
       return openUnits > 0n && d.doc_type === wantType && (!contactId || d.contact_id === contactId);
@@ -95,10 +96,10 @@
     const fee = parseDecimalUnits(bankFeeTx);
     const wht = parseDecimalUnits(whtDeductedTx);
     if (gross === null || fee === null || wht === null) return null;
-    if (direction === "inbound_receipt") {
+    if (direction === "inbound") {
       return gross - fee - wht;
     }
-    return gross + fee - wht;
+    return taxBorneBy === "payee" ? gross + fee - wht : gross + fee;
   });
 
   const canSubmit = $derived(
@@ -137,7 +138,7 @@
 
   function openDialog() {
     formError = "";
-    direction = "inbound_receipt";
+    direction = "inbound";
     contactId = contacts[0]?.id ?? "";
     documentId = "";
     cashAccountId = cashAccounts[0]?.id ?? "";
@@ -146,6 +147,7 @@
     grossAmountTx = "";
     bankFeeTx = "0";
     whtDeductedTx = "0";
+    taxBorneBy = "payee";
     settlementFxRate = "";
     dialogOpen = true;
   }
@@ -185,6 +187,7 @@
           bankFeeTx: fee,
           whtDeductedTx: wht,
           netCashTx: net,
+          ...(direction === "outbound" ? { taxBorneBy } : {}),
           ...(ccy !== funcCcy && settlementFxRate.trim()
             ? { settlementFxRate: settlementFxRate.trim(), settlementFxType: "execution" }
             : {}),
@@ -275,8 +278,8 @@
                 <Table.Row>
                   <Table.Cell class="font-numeric text-xs font-medium">{p.payment_date}</Table.Cell>
                   <Table.Cell>
-                    <Badge variant={p.direction === "inbound_receipt" ? "success" : "outline"}>
-                      {#if p.direction === "inbound_receipt"}
+                    <Badge variant={p.direction === "inbound" ? "success" : "outline"}>
+                      {#if p.direction === "inbound"}
                         <ArrowDownLeftIcon data-icon="inline-start" />
                         {workspace.t.settlements.inbound}
                       {:else}
@@ -339,7 +342,7 @@
               type="single"
               value={direction}
               onValueChange={(v) => {
-                if (v === "inbound_receipt" || v === "outbound_payment") {
+                if (v === "inbound" || v === "outbound") {
                   direction = v;
                   documentId = "";
                 }
@@ -348,10 +351,10 @@
               class="bg-muted w-full rounded-lg p-1"
               aria-label={workspace.t.settlements.directionLabel}
             >
-              <ToggleGroup.Item value="inbound_receipt" class="flex-1 text-xs">
+              <ToggleGroup.Item value="inbound" class="flex-1 text-xs">
                 {workspace.t.settlements.inboundAr}
               </ToggleGroup.Item>
-              <ToggleGroup.Item value="outbound_payment" class="flex-1 text-xs">
+              <ToggleGroup.Item value="outbound" class="flex-1 text-xs">
                 {workspace.t.settlements.outboundAp}
               </ToggleGroup.Item>
             </ToggleGroup.Root>
@@ -457,6 +460,50 @@
               />
             </Field.Field>
           </div>
+
+          {#if direction === "outbound" && (parseDecimalUnits(whtDeductedTx) ?? 0n) > 0n}
+            <Field.Field>
+              <Field.FieldLabel for="settle-tax-borne">
+                {workspace.t.documents.taxBorneByLabel}
+              </Field.FieldLabel>
+              <Select.Root
+                type="single"
+                value={taxBorneBy}
+                onValueChange={(v) => {
+                  if (v === "payee" || v === "payer_one_time" || v === "payer_recurring") {
+                    taxBorneBy = v;
+                  }
+                }}
+              >
+                <Select.Trigger id="settle-tax-borne" class="w-full text-xs">
+                  <span class="truncate">
+                    {taxBorneBy === "payer_one_time"
+                      ? workspace.t.documents.taxBornePayerOneTime
+                      : taxBorneBy === "payer_recurring"
+                        ? workspace.t.documents.taxBornePayerRecurring
+                        : workspace.t.documents.taxBornePayee}
+                  </span>
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="payee" label={workspace.t.documents.taxBornePayee}>
+                    {workspace.t.documents.taxBornePayee}
+                  </Select.Item>
+                  <Select.Item
+                    value="payer_one_time"
+                    label={workspace.t.documents.taxBornePayerOneTime}
+                  >
+                    {workspace.t.documents.taxBornePayerOneTime}
+                  </Select.Item>
+                  <Select.Item
+                    value="payer_recurring"
+                    label={workspace.t.documents.taxBornePayerRecurring}
+                  >
+                    {workspace.t.documents.taxBornePayerRecurring}
+                  </Select.Item>
+                </Select.Content>
+              </Select.Root>
+            </Field.Field>
+          {/if}
 
           {#if currency.trim().toUpperCase() !== (workspace.activeEntity?.functionalCurrency ?? "THB").toUpperCase()}
             <Field.Field>

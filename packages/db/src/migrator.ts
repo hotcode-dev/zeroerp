@@ -24,6 +24,7 @@ export async function runMigrations(migratorUrl: string): Promise<MigrationResul
 
   const applied: string[] = [];
   const skipped: string[] = [];
+  const preservedLegacyJobs: Array<{ name: string; data: Record<string, unknown> | null }> = [];
 
   try {
     await client.query(`
@@ -70,6 +71,54 @@ export async function runMigrations(migratorUrl: string): Promise<MigrationResul
         throw err;
       }
     }
+
+    // pg-boss v12 requires starting schema version >= 25 (v10 installs sit at version 24).
+    // When a pre-v12 `jobs` schema is detected with no currently active jobs, preserve any
+    // queued (`created`/`retry`) jobs, recreate the ephemeral `jobs` schema so pg-boss v12
+    // initializes cleanly, and re-enqueue preserved jobs after startup.
+    const jobsVersionTable = await client.query<{ reg: string | null }>(
+      "SELECT to_regclass('jobs.version')::text AS reg",
+    );
+    if (jobsVersionTable.rows[0]?.reg) {
+      const verRes = await client.query<{ version: number }>(
+        "SELECT version::int AS version FROM jobs.version LIMIT 1",
+      );
+      const currentVersion = verRes.rows[0]?.version;
+      if (typeof currentVersion === "number" && currentVersion > 0 && currentVersion < 25) {
+        const jobTable = await client.query<{ reg: string | null }>(
+          "SELECT to_regclass('jobs.job')::text AS reg",
+        );
+        if (jobTable.rows[0]?.reg) {
+          const activeRes = await client.query<{ cnt: number }>(
+            "SELECT COUNT(*)::int AS cnt FROM jobs.job WHERE state = 'active'",
+          );
+          const activeCount = activeRes.rows[0]?.cnt ?? 0;
+          if (activeCount > 0) {
+            throw new Error(
+              `Legacy pg-boss schema in 'jobs' is at version ${currentVersion} (< 25) with ${activeCount} active jobs. Wait for active workers to finish before upgrading to pg-boss v12.`,
+            );
+          }
+          const queuedRes = await client.query<{
+            name: string;
+            data: Record<string, unknown> | null;
+          }>(
+            "SELECT name, data FROM jobs.job WHERE state IN ('created', 'retry') ORDER BY created_on ASC",
+          );
+          for (const row of queuedRes.rows) {
+            preservedLegacyJobs.push({ name: row.name, data: row.data });
+          }
+        }
+        await client.query(`
+          DROP SCHEMA jobs CASCADE;
+          CREATE SCHEMA jobs;
+          GRANT USAGE ON SCHEMA jobs TO zeroerp_app, zeroerp_worker_ro_draft;
+          ALTER DEFAULT PRIVILEGES FOR ROLE zeroerp_migrator IN SCHEMA jobs
+            GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO zeroerp_app, zeroerp_worker_ro_draft;
+          ALTER DEFAULT PRIVILEGES FOR ROLE zeroerp_migrator IN SCHEMA jobs
+            GRANT USAGE, SELECT ON SEQUENCES TO zeroerp_app, zeroerp_worker_ro_draft;
+        `);
+      }
+    }
   } finally {
     await client.end();
   }
@@ -83,6 +132,10 @@ export async function runMigrations(migratorUrl: string): Promise<MigrationResul
   });
   await boss.start();
   await ensurePgBossQueues(boss);
+  for (const job of preservedLegacyJobs) {
+    await boss.createQueue(job.name);
+    await boss.send(job.name, job.data ?? {});
+  }
   await boss.stop({ graceful: true });
 
   // Ensure existing jobs.* tables/sequences have grants even on pre-existing pg-boss installs.

@@ -205,4 +205,94 @@ describe("@zeroerp/channels Telegram adapter", () => {
     expect((carousel.contents as { type: string; contents: unknown[] }).type).toBe("carousel");
     expect((carousel.contents as { type: string; contents: unknown[] }).contents).toHaveLength(2);
   });
+
+  test("Telegram downloadFile fetches getFile + bytes and enforces 15 MB limit", async () => {
+    const sampleBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    const calls: string[] = [];
+    const mockFetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("/getFile?")) {
+        return Response.json({
+          ok: true,
+          result: { file_path: "photos/file_42.jpg", file_size: sampleBytes.byteLength },
+        });
+      }
+      return new Response(sampleBytes, { status: 200 });
+    }) as typeof fetch;
+
+    const tg = new TelegramChannelAdapter({
+      botToken: "123456:test-token",
+      webhookSecret: "sec",
+      fetchFn: mockFetch,
+    });
+    const res = await tg.downloadFile("AgACAgIAAxk");
+    expect(res.filePath).toBe("photos/file_42.jpg");
+    expect(Array.from(res.bytes)).toEqual(Array.from(sampleBytes));
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toContain("/bot123456:test-token/getFile?file_id=AgACAgIAAxk");
+    expect(calls[1]).toContain("/file/bot123456:test-token/photos/file_42.jpg");
+
+    await expect(tg.downloadFile("AgACAgIAAxk", 4)).rejects.toThrow("exceeds");
+  });
+
+  test("LINE downloadMessageContent and sendDraftCardsBatch use replyToken fast-path and push fallback", async () => {
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+    const requests: Array<{ url: string; body?: Record<string, unknown> }> = [];
+    const mockFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/content")) {
+        requests.push({ url });
+        return new Response(pdfBytes, {
+          status: 200,
+          headers: { "content-type": "application/pdf; charset=binary" },
+        });
+      }
+      requests.push({
+        url,
+        ...(init?.body ? { body: JSON.parse(String(init.body)) as Record<string, unknown> } : {}),
+      });
+      return Response.json({});
+    }) as typeof fetch;
+
+    const line = new LineChannelAdapter({
+      channelSecret: "sec",
+      channelAccessToken: "line-access-token",
+      fetchFn: mockFetch,
+    });
+
+    const dl = await line.downloadMessageContent("msg-999");
+    expect(dl.contentType).toBe("application/pdf");
+    expect(Array.from(dl.bytes)).toEqual(Array.from(pdfBytes));
+
+    // Fresh replyToken (<55s) uses /message/reply with coalesced carousel
+    const d1 = makeDraft();
+    const d2 = makeDraft();
+    await line.sendDraftCardsBatch({
+      externalChatId: "U1234",
+      items: [
+        { draft: d1, editUrl: "https://app.example.com/drafts/1" },
+        { draft: d2, editUrl: "https://app.example.com/drafts/2" },
+      ],
+      replyToken: "fresh-reply-token",
+      replyTokenIssuedAtMs: Date.now() - 5_000,
+    });
+    expect(requests[1]?.url).toBe("https://api.line.me/v2/bot/message/reply");
+    expect(requests[1]?.body?.replyToken).toBe("fresh-reply-token");
+    const messages = requests[1]?.body?.messages as Array<{
+      contents: { type: string; contents: unknown[] };
+    }>;
+    expect(messages[0]?.contents.type).toBe("carousel");
+    expect(messages[0]?.contents.contents).toHaveLength(2);
+
+    // Expired replyToken (>=55s) falls back to /message/push
+    await line.sendDraftCardsBatch({
+      externalChatId: "U1234",
+      items: [{ draft: d1, editUrl: "https://app.example.com/drafts/1" }],
+      replyToken: "stale-reply-token",
+      replyTokenIssuedAtMs: Date.now() - 60_000,
+    });
+    expect(requests[2]?.url).toBe("https://api.line.me/v2/bot/message/push");
+    expect(requests[2]?.body?.to).toBe("U1234");
+  });
 });

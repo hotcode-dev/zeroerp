@@ -137,6 +137,12 @@ describe("NewDocumentDialog", () => {
       target: { value: "Monthly server invoice" },
     });
 
+    // Toggle PP 36 reverse charge & continuous contract before saving expense draft
+    await fireEvent.click(screen.getByLabelText("Foreign Service Reverse Charge (PP 36 / 7%)"));
+    await fireEvent.click(
+      screen.getByLabelText("Continuous contract (apply WHT even under 1,000 THB)"),
+    );
+
     const draftBtn = screen.getByRole("button", { name: "Save as Draft" });
     expect((draftBtn as HTMLButtonElement).disabled).toBe(false);
     await fireEvent.click(draftBtn);
@@ -154,10 +160,15 @@ describe("NewDocumentDialog", () => {
         currency: "THB",
         amount: "500.00",
         description: "Monthly server invoice",
+        taxPoint: "accrual",
+        taxDeductibility: "deductible",
+        isReverseCharge: true,
+        taxBorneBy: "payee",
+        isContinuousContract: true,
       },
     });
 
-    // Switch to Sales Invoice and click Create & Post
+    // Switch to Sales Invoice (resets taxPoint to cash & clears expense-only reverse charge) and click Create & Post
     await fireEvent.click(screen.getByRole("radio", { name: "Sales Invoice" }));
     await fireEvent.click(screen.getByRole("button", { name: "Create & Post" }));
 
@@ -170,6 +181,8 @@ describe("NewDocumentDialog", () => {
         contactId: CONTACTS[0]?.id,
         accountId: ACCOUNTS[1]?.id,
         amount: "500.00",
+        taxPoint: "cash",
+        isReverseCharge: false,
       },
     });
   });

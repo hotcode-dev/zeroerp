@@ -28,7 +28,7 @@ import { createImportRoutes } from "./routes/imports.ts";
 import { createItemRoutes } from "./routes/items.ts";
 import { createLedgerRoutes } from "./routes/ledger.ts";
 import { createModuleRoutes } from "./routes/modules.ts";
-import { createReportRoutes } from "./routes/reports.ts";
+import { createReportRoutes, createTaxDocumentPdfRoutes } from "./routes/reports.ts";
 import { createSettlementRoutes } from "./routes/settlements.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
 import { AuthService } from "./services/auth.service.ts";
@@ -268,18 +268,12 @@ export function createApiApp(deps: {
   app.route("/api/v1/items", createItemRoutes(deps.runtime));
   app.route("/api/v1/attachments", createAttachmentRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/drafts", createDraftRoutes(deps.runtime));
-  app.route("/api/v1/documents", createDocumentRoutes(deps.runtime));
-  app.route("/api/v1/settlements", createSettlementRoutes(deps.runtime));
+  app.route("/api/v1/documents", createDocumentRoutes(deps.runtime, deps.boss));
+  app.route("/api/v1/settlements", createSettlementRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/ledger", createLedgerRoutes(deps.runtime));
   app.route("/api/v1/imports", createImportRoutes(deps.runtime));
-  const reportRoutes = createReportRoutes(deps.runtime);
-  app.route("/api/v1/reports", reportRoutes);
-  app.get("/api/v1/tax-documents/:id/pdf", (c) => {
-    const id = c.req.param("id");
-    const url = new URL(c.req.url);
-    url.pathname = `/tax-documents/${id}/pdf`;
-    return reportRoutes.fetch(new Request(url.toString(), c.req.raw), c.env);
-  });
+  app.route("/api/v1/reports", createReportRoutes(deps.runtime));
+  app.route("/api/v1/tax-documents", createTaxDocumentPdfRoutes(deps.runtime));
 
   // Dynamic optional-module router mount: ALL /api/v1/m/:moduleId/*
   if (deps.runtime) {

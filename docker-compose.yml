@@ -52,6 +52,7 @@ services:
         required: false
     environment:
       DATABASE_WORKER_URL: postgres://zeroerp_worker_ro_draft:${ZEROERP_WORKER_PASSWORD:-zeroerp_worker_dev}@postgres:5432/${POSTGRES_DB:-zeroerp}
+      ZEROERP_API_INTERNAL_URL: http://api:3000
       ZEROERP_BLOB_LOCAL_DIR: /data/blobs
     volumes:
       - zeroerp_blobs:/data/blobs

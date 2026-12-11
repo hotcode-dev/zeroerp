@@ -5,11 +5,13 @@ import {
   constantTimeEqual,
   encodeTelegramCallback,
   isInlineApproveAllowed,
+  MAX_CHANNEL_MEDIA_BYTES,
 } from "./telegram.ts";
 
 export interface LineAdapterConfig {
   channelSecret: string;
   channelAccessToken: string;
+  fetchFn?: typeof fetch;
 }
 
 /**
@@ -145,8 +147,11 @@ export function buildCoalescedLineFlexMessage(
 
 export class LineChannelAdapter implements ChannelAdapter {
   readonly channel = "line" as const;
+  private readonly fetchFn: typeof fetch;
 
-  constructor(private readonly config: LineAdapterConfig) {}
+  constructor(private readonly config: LineAdapterConfig) {
+    this.fetchFn = config.fetchFn ?? globalThis.fetch;
+  }
 
   async verifyWebhook(req: Request, rawBody: ArrayBuffer): Promise<boolean> {
     return verifyLineSignature(
@@ -156,6 +161,75 @@ export class LineChannelAdapter implements ChannelAdapter {
     );
   }
 
+  /**
+   * Downloads media bytes (receipt photo / PDF) for a LINE message via LINE Content API,
+   * enforcing the 15 MB attachment ceiling.
+   */
+  async downloadMessageContent(
+    messageId: string,
+    maxBytes = MAX_CHANNEL_MEDIA_BYTES,
+  ): Promise<{ bytes: Uint8Array; contentType?: string }> {
+    if (!this.config.channelAccessToken) {
+      throw new Error("LINE_ACCESS_TOKEN_MISSING: cannot download LINE media.");
+    }
+    const res = await this.fetchFn(
+      `https://api-data.line.me/v2/bot/message/${encodeURIComponent(messageId)}/content`,
+      {
+        headers: {
+          authorization: `Bearer ${this.config.channelAccessToken}`,
+        },
+      },
+    );
+    if (!res.ok) {
+      throw new Error(`LINE media download failed with HTTP ${res.status}`);
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.byteLength === 0 || bytes.byteLength > maxBytes) {
+      throw new Error(`LINE media byte size (${bytes.byteLength}) out of allowed range`);
+    }
+    const contentType = res.headers.get("content-type")?.split(";")[0]?.trim();
+    return { bytes, ...(contentType ? { contentType } : {}) };
+  }
+
+  async sendDraftCardsBatch(input: {
+    externalChatId: string;
+    items: ReadonlyArray<{ draft: DraftEnvelope; editUrl: string }>;
+    replyToken?: string;
+    replyTokenIssuedAtMs?: number;
+  }): Promise<void> {
+    if (!this.config.channelAccessToken || input.items.length === 0) return;
+
+    const canUseReply =
+      Boolean(input.replyToken) &&
+      input.replyTokenIssuedAtMs !== undefined &&
+      Date.now() - input.replyTokenIssuedAtMs < 55_000;
+
+    // LINE Flex Carousel holds at most 10 bubbles per message; chunk if larger.
+    for (let i = 0; i < input.items.length; i += 10) {
+      const chunk = input.items.slice(i, i + 10);
+      const msg = buildCoalescedLineFlexMessage(chunk);
+      const useReply = canUseReply && i === 0;
+      const endpoint = useReply
+        ? "https://api.line.me/v2/bot/message/reply"
+        : "https://api.line.me/v2/bot/message/push";
+      const body = useReply
+        ? { replyToken: input.replyToken, messages: [msg] }
+        : { to: input.externalChatId, messages: [msg] };
+
+      const res = await this.fetchFn(endpoint, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${this.config.channelAccessToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        throw new Error(`LINE message send failed with HTTP ${res.status}`);
+      }
+    }
+  }
+
   async sendDraftCard(input: {
     externalChatId: string;
     draft: DraftEnvelope;
@@ -163,27 +237,13 @@ export class LineChannelAdapter implements ChannelAdapter {
     replyToken?: string;
     replyTokenIssuedAtMs?: number;
   }): Promise<void> {
-    if (!this.config.channelAccessToken) return;
-    const msg = buildCoalescedLineFlexMessage([{ draft: input.draft, editUrl: input.editUrl }]);
-    const useReply =
-      Boolean(input.replyToken) &&
-      input.replyTokenIssuedAtMs !== undefined &&
-      Date.now() - input.replyTokenIssuedAtMs < 55_000;
-
-    const endpoint = useReply
-      ? "https://api.line.me/v2/bot/message/reply"
-      : "https://api.line.me/v2/bot/message/push";
-    const body = useReply
-      ? { replyToken: input.replyToken, messages: [msg] }
-      : { to: input.externalChatId, messages: [msg] };
-
-    await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${this.config.channelAccessToken}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
+    await this.sendDraftCardsBatch({
+      externalChatId: input.externalChatId,
+      items: [{ draft: input.draft, editUrl: input.editUrl }],
+      ...(input.replyToken ? { replyToken: input.replyToken } : {}),
+      ...(input.replyTokenIssuedAtMs !== undefined
+        ? { replyTokenIssuedAtMs: input.replyTokenIssuedAtMs }
+        : {}),
     });
   }
 
