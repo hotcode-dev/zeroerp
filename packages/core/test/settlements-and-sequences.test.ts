@@ -9,8 +9,10 @@ import {
   type ZeroErpDb,
 } from "@zeroerp/db";
 import Decimal from "decimal.js";
+import { z } from "zod";
 import { ContactService } from "../src/contacts.service.ts";
 import { DocumentService } from "../src/documents.service.ts";
+import { ModuleRecordsService } from "../src/module-records.service.ts";
 import { SequenceDateRegressionError, SequenceService } from "../src/sequences.service.ts";
 import { computeAllocationFx, SettlementService } from "../src/settlements.service.ts";
 import { TaxRegistrationService } from "../src/tax-registrations.service.ts";
@@ -503,5 +505,37 @@ describe("@zeroerp/core sequences, multi-currency settlements & regime inheritan
     expect(t2.allocations[0]?.bookedFunctionalCcy).toBe("16.66");
     expect(t2.allocations[0]?.realizedFxGainLoss).toBe("0.01");
     expect(t2.allocations[0]?.remainingOpenBalanceBase).toBe("0.00");
+  });
+  test("ModuleStoragePort enforces module scoping and runs schema_version upcasters", async () => {
+    const dealSchemas = {
+      deal: {
+        currentVersion: 2,
+        schema: z.object({ title: z.string(), stage: z.string() }),
+        upcasters: {
+          1: (raw: unknown) => ({ ...(raw as Record<string, unknown>), stage: "new" }),
+        },
+      },
+    };
+    const modA = new ModuleRecordsService(
+      zdb.db,
+      { orgId, entityId, moduleId: "ext.crm" },
+      dealSchemas,
+    );
+    const modB = new ModuleRecordsService(zdb.db, { orgId, entityId, moduleId: "ext.other" });
+
+    const saved = await modA.put({
+      recordType: "deal",
+      schemaVersion: 1,
+      uniqueKey: "deal-001",
+      sortKey: "2026-12-08",
+      data: { title: "Enterprise ERP" },
+    });
+    expect(saved.schemaVersion).toBe(2);
+    expect(saved.data).toEqual({ title: "Enterprise ERP", stage: "new" });
+
+    // Other module cannot read ext.crm's record
+    expect(await modB.get("deal", saved.id)).toBeNull();
+    await expect(modB.put({ ...saved, recordId: saved.id })).rejects.toThrow();
+    expect(await modA.get("deal", saved.id)).not.toBeNull();
   });
 });

@@ -69,6 +69,7 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
     const pack = runtime.packRegistry.get(body.activePackId);
 
     await runInOrgTx(db, p.orgId, async (tx) => {
+      await runtime.moduleRegistry.enableEntityPack(tx, p.orgId, pack.id);
       await tx
         .insertInto("sys.entities")
         .values({
@@ -136,12 +137,16 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
 
     const updated = await runInOrgTx(db, p.orgId, async (tx) => {
       if (Object.keys(patch).length > 0) {
-        return tx
+        const row = await tx
           .updateTable("sys.entities")
           .set(patch)
           .where("id", "=", entityId)
           .returningAll()
           .executeTakeFirst();
+        if (row && body.isActive === true) {
+          await runtime.moduleRegistry.enableEntityPack(tx, p.orgId, row.active_pack_id);
+        }
+        return row;
       }
       return tx
         .selectFrom("sys.entities")
@@ -178,6 +183,7 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
 
     const pack = runtime.packRegistry.get(body.activePackId);
     const res = await runInOrgTx(db, p.orgId, async (tx) => {
+      await runtime.moduleRegistry.enableEntityPack(tx, p.orgId, pack.id);
       const cut = await runtime.cutover.incorporateEntity(tx, {
         orgId: p.orgId,
         sourceEntityId,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { apiFetch } from "#lib/api/client.ts";
+  import { ApiClientError, apiFetch } from "#lib/api/client.ts";
   import SettingsSystemTabs from "$lib/components/SettingsSystemTabs.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
@@ -9,23 +9,36 @@
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
   import { Separator } from "$lib/components/ui/separator";
+  import { Skeleton } from "$lib/components/ui/skeleton";
   import { Spinner } from "$lib/components/ui/spinner";
+  import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
   import * as Tabs from "$lib/components/ui/tabs";
   import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
+  import BlocksIcon from "@lucide/svelte/icons/blocks";
   import Building2Icon from "@lucide/svelte/icons/building-2";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
   import CheckIcon from "@lucide/svelte/icons/check";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import GlobeIcon from "@lucide/svelte/icons/globe";
   import KeyRoundIcon from "@lucide/svelte/icons/key-round";
+  import LockIcon from "@lucide/svelte/icons/lock";
   import MessageSquareIcon from "@lucide/svelte/icons/message-square";
   import ReceiptPercentIcon from "@lucide/svelte/icons/percent";
   import ShieldIcon from "@lucide/svelte/icons/shield";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
+
+  interface OrgModuleRow {
+    moduleId: string;
+    version: string;
+    kind: string;
+    builtin: boolean;
+    enabled: boolean;
+    requires: Record<string, string>;
+  }
 
   interface EntityPackSummary {
     id: string;
@@ -44,8 +57,12 @@
     branch_code: string;
   }
 
+  let modules = $state<OrgModuleRow[]>([]);
   let entities = $state<EntityPackSummary[]>([]);
   let taxRegs = $state<TaxRegistrationRow[]>([]);
+  let loadingModules = $state(true);
+  let moduleError = $state("");
+  let togglingModuleId = $state("");
   let pairingToken = $state("");
   let issuingToken = $state(false);
   let copiedToken = $state(false);
@@ -83,9 +100,52 @@
     }
   }
 
+  async function loadModules() {
+    try {
+      const res = await apiFetch<{ items: OrgModuleRow[] }>("/api/v1/modules");
+      modules = res.items;
+    } catch (err) {
+      moduleError = err instanceof Error ? err.message : workspace.t.toasts.loadFailed;
+    } finally {
+      loadingModules = false;
+    }
+  }
+
   onMount(() => {
     void loadSettingsData();
+    void loadModules();
   });
+
+  async function toggle(m: OrgModuleRow, nextEnabled: boolean) {
+    moduleError = "";
+    togglingModuleId = m.moduleId;
+    try {
+      const { changedModules } = await apiFetch<{ changedModules: string[] }>(`/api/v1/modules/${m.moduleId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          enabled: nextEnabled,
+          enableWithDependencies: nextEnabled,
+          cascadeDisable: !nextEnabled,
+        }),
+      });
+      for (const row of modules) {
+        if (changedModules.includes(row.moduleId)) row.enabled = nextEnabled;
+      }
+      toast.success(
+        `${m.moduleId} ${nextEnabled ? workspace.t.toasts.moduleEnabled : workspace.t.toasts.moduleDisabled}`,
+      );
+    } catch (err) {
+      m.enabled = !nextEnabled;
+      if (err instanceof ApiClientError) {
+        const prefix = `${err.code}: `;
+        moduleError = err.message.startsWith(prefix) ? err.message : `${prefix}${err.message}`;
+      } else {
+        moduleError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+      }
+    } finally {
+      togglingModuleId = "";
+    }
+  }
 
   async function issuePairingToken() {
     issuingToken = true;
@@ -203,6 +263,10 @@
           <Building2Icon data-icon="inline-start" class="hidden sm:inline" />
           {workspace.t.settings.tabEntities}
         </Tabs.Trigger>
+        <Tabs.Trigger value="modules" class="px-2 text-xs sm:px-3 sm:text-sm">
+          <BlocksIcon data-icon="inline-start" class="hidden sm:inline" />
+          {workspace.t.settings.tabModules}
+        </Tabs.Trigger>
         <Tabs.Trigger value="apikeys" class="px-2 text-xs sm:px-3 sm:text-sm">
           <ShieldIcon data-icon="inline-start" class="hidden sm:inline" />
           {workspace.t.settings.tabApiKeys}
@@ -217,6 +281,80 @@
         </Tabs.Trigger>
       </Tabs.List>
     </div>
+
+    <!-- Module Manager Tab -->
+    <Tabs.Content value="modules">
+      <Card.Root>
+        <Card.Header>
+          <Card.Title class="text-base">{workspace.t.settings.modulesTitle}</Card.Title>
+          <Card.Description>
+            {workspace.t.settings.modulesDesc}
+          </Card.Description>
+        </Card.Header>
+
+        <Card.Content class="flex flex-col gap-4">
+          {#if moduleError}
+            <Alert.Root variant="destructive">
+              <AlertCircleIcon />
+              <Alert.Title>{workspace.t.settings.moduleBlocked}</Alert.Title>
+              <Alert.Description>{moduleError}</Alert.Description>
+            </Alert.Root>
+          {/if}
+
+          {#if loadingModules}
+            <div class="flex flex-col gap-3">
+              <Skeleton class="h-14 w-full" />
+              <Skeleton class="h-14 w-full" />
+              <Skeleton class="h-14 w-full" />
+            </div>
+          {:else}
+            <div class="flex flex-col rounded-lg border">
+              {#each modules as m, idx (m.moduleId)}
+                {#if idx > 0}
+                  <Separator />
+                {/if}
+                <div class="flex flex-wrap items-center justify-between gap-4 p-4">
+                  <div class="flex flex-col gap-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-numeric text-sm font-semibold">{m.moduleId}</span>
+                      <Badge variant="outline" class="font-numeric text-[11px]">v{m.version}</Badge>
+                      <Badge variant="secondary" class="text-[11px]">
+                        {translateCode(workspace.t, m.kind)}
+                      </Badge>
+                    </div>
+                    {#if Object.keys(m.requires).length > 0}
+                      <p class="text-muted-foreground font-numeric text-xs">
+                        {workspace.t.settings.requiresPrefix} {Object.entries(m.requires)
+                          .map(([k, v]) => `${k}@${v}`)
+                          .join(", ")}
+                      </p>
+                    {/if}
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    {#if m.builtin}
+                      <Badge variant="secondary">
+                        <LockIcon data-icon="inline-start" />
+                        {workspace.t.settings.builtinLocked}
+                      </Badge>
+                    {:else}
+                      <Switch
+                        bind:checked={m.enabled}
+                        disabled={!!togglingModuleId}
+                        onCheckedChange={(nextEnabled) => toggle(m, nextEnabled)}
+                        aria-label={workspace.locale === "th"
+                          ? `สลับสถานะ ${m.moduleId}`
+                          : `Toggle ${m.moduleId}`}
+                      />
+                    {/if}
+                  </div>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </Card.Content>
+      </Card.Root>
+    </Tabs.Content>
 
     <SettingsSystemTabs />
 

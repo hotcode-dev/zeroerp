@@ -1,6 +1,5 @@
-import type { z } from "zod";
 import type { JournalEntryPlan, OpsDomainEvent } from "./events.ts";
-import type { McpToolDefinition, McpToolRegistrationContext } from "./module.ts";
+import type { ZeroErpModule } from "./module.ts";
 import type {
   FxRateProviderPort,
   PaymentProofExtractorPort,
@@ -13,7 +12,6 @@ import type {
   DecimalString,
   FiscalDate,
   FxRateType,
-  ModuleSlug,
   SystemAccountRole,
   TaxBorneBy,
   TaxDeductibility,
@@ -170,15 +168,10 @@ export interface TaxReminderItem {
   readonly severity: "info" | "action_required";
 }
 
-export interface LocalizationPack {
-  readonly id: ModuleSlug;
-  readonly version: string;
-  readonly packageName?: string;
+export interface LocalizationPack extends ZeroErpModule {
   readonly kind: "localization";
   readonly packApiVersion: 1;
   readonly countryCode: string;
-  readonly partyExtensionSchema?: z.ZodType;
-  readonly documentExtensionSchema?: z.ZodType;
   coaTemplate(): CoaSeedPlan;
   computeDocumentTaxes(ctx: TaxContext, asOfDate: FiscalDate): TaxComputationResult;
   computeSettlementDeductions(ctx: SettlementTaxContext, asOfDate: FiscalDate): DeductionResult;
@@ -198,7 +191,6 @@ export interface LocalizationPack {
   resolveDefaultFxRateType?(side: "ar" | "ap"): Exclude<FxRateType, "identity">;
   computeTaxReminders?(ctx: TaxReminderContext): readonly TaxReminderItem[];
   resolveDocumentTemplate?(kind: StatutoryDocKind): DocumentTemplateSpec;
-  registerMcpTools?(ctx: McpToolRegistrationContext): readonly McpToolDefinition[];
   paymentProofExtractor?: PaymentProofExtractorPort;
   paymentProofVerifier?: PaymentProofVerifierPort;
   fxRateProvider?: FxRateProviderPort;

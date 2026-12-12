@@ -552,15 +552,9 @@ describe("PostgreSQL 5-role security, fail-closed RLS, immutability, and account
     ).rejects.toThrow(/permission denied/i);
   });
 
-  test("greenfield schema omits sys.org_modules and ops.module_records and protects locked_currency & manual_override FX", async () => {
-    const pruned = await migrator.query<{
-      org_modules: string | null;
-      module_records: string | null;
-    }>(
-      "SELECT to_regclass('sys.org_modules')::text AS org_modules, to_regclass('ops.module_records')::text AS module_records",
-    );
-    expect(pruned.rows[0]?.org_modules).toBeNull();
-    expect(pruned.rows[0]?.module_records).toBeNull();
+  test("module and bank tables fail closed; locked_currency & manual_override FX are protected", async () => {
+    expect((await sql`SELECT module_id FROM sys.org_modules`.execute(zdb.db)).rows).toHaveLength(0);
+    expect((await sql`SELECT id FROM ops.module_records`.execute(zdb.db)).rows).toHaveLength(0);
 
     // New Phase 2 bank tables enforce fail-closed FORCE RLS (0 rows without app.current_org_id)
     const bareBanks = await sql`SELECT id FROM ops.bank_accounts`.execute(zdb.db);

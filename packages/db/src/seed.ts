@@ -5,6 +5,14 @@ export const DEMO_ORG_SLUG = "hotcode-demo";
 export const DEMO_OWNER_EMAIL = "founder@zeroerp.local";
 export const DEMO_OWNER_PASSWORD = "zeroerp-demo-password";
 
+const BUILTIN_MODULES = [
+  "core.ledger",
+  "core.parties",
+  "core.invoicing",
+  "core.expenses",
+  "core.settlements",
+] as const;
+
 /**
  * Idempotently seeds a demo pre-incorporation Non-VAT workspace using `zeroerp_migrator`
  * (or superuser bootstrap) for `<2 min` local evaluation.
@@ -53,6 +61,21 @@ export async function seedDemoWorkspace(migratorUrl: string): Promise<{
        VALUES ($1, $2, $3, 'owner', true)
        ON CONFLICT (org_id, user_id) DO NOTHING`,
       [newUuidV7(), orgId, userId],
+    );
+
+    for (const moduleId of BUILTIN_MODULES) {
+      await client.query(
+        `INSERT INTO sys.org_modules (org_id, module_id, builtin, enabled, enabled_at)
+         VALUES ($1, $2, true, true, now())
+         ON CONFLICT (org_id, module_id) DO NOTHING`,
+        [orgId, moduleId],
+      );
+    }
+    await client.query(
+      `INSERT INTO sys.org_modules (org_id, module_id, builtin, enabled, enabled_at)
+       VALUES ($1, 'pack.th', false, true, now())
+       ON CONFLICT (org_id, module_id) DO NOTHING`,
+      [orgId],
     );
 
     const existingEntity = await client.query<{ id: string }>(

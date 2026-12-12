@@ -420,6 +420,25 @@ export function buildZeroErpMcpTools(
       },
     },
     {
+      name: "list_modules",
+      description: "Read-only list of organization modules and enabled states.",
+      readOnly: true,
+      inputSchema: z.object({}),
+      async execute() {
+        const mods = await gateway.listModules();
+        return {
+          markdown: toMarkdownTable(
+            ["Module ID", "Built-in", "Enabled"],
+            mods.map((m) => [
+              String(m.module_id ?? ""),
+              String(m.builtin ?? false),
+              String(m.enabled ?? false),
+            ]),
+          ),
+        };
+      },
+    },
+    {
       name: "list_pending_drafts",
       description:
         "Read-only bounded list of pending drafts (optionally including soft-rejected drafts for restoration).",

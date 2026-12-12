@@ -372,6 +372,21 @@ export interface OpsItems {
   unit_price: Numeric | null;
 }
 
+export interface OpsModuleRecords {
+  created_at: Generated<Timestamp>;
+  data_jsonb: Json;
+  deleted_at: Timestamp | null;
+  entity_id: string;
+  id: string;
+  module_id: string;
+  org_id: string;
+  record_type: string;
+  schema_version: Generated<number>;
+  sort_key: string | null;
+  unique_key: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface OpsPaymentAllocations {
   allocated_doc_ccy: Numeric;
   booked_functional_ccy: Numeric;
@@ -557,6 +572,15 @@ export interface SysOrgMemberships {
   user_id: string;
 }
 
+export interface SysOrgModules {
+  builtin: Generated<boolean>;
+  config_jsonb: Generated<Json>;
+  enabled: Generated<boolean>;
+  enabled_at: Timestamp | null;
+  module_id: string;
+  org_id: string;
+}
+
 export interface SysOrgs {
   created_at: Generated<Timestamp>;
   id: string;
@@ -621,6 +645,7 @@ export interface DB {
   "ops.entity_tax_registrations": OpsEntityTaxRegistrations;
   "ops.external_events": OpsExternalEvents;
   "ops.items": OpsItems;
+  "ops.module_records": OpsModuleRecords;
   "ops.payment_allocations": OpsPaymentAllocations;
   "ops.payment_proof_fingerprints": OpsPaymentProofFingerprints;
   "ops.payments": OpsPayments;
@@ -633,6 +658,7 @@ export interface DB {
   "sys.entities": SysEntities;
   "sys.idempotency_keys": SysIdempotencyKeys;
   "sys.org_memberships": SysOrgMemberships;
+  "sys.org_modules": SysOrgModules;
   "sys.org_usage_ledger": SysOrgUsageLedger;
   "sys.orgs": SysOrgs;
   "sys.sessions": SysSessions;

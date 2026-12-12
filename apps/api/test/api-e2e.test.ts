@@ -80,9 +80,25 @@ describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", ()
       db: zdb,
       blobStore: new LocalFsBlobStore(blobDir),
       packs: [thaiLocalizationPack],
+      modules: [
+        {
+          id: "ext.echo",
+          moduleApiVersion: 1,
+          kind: "feature",
+          builtin: false,
+          version: "1.0.0",
+          registerRoutes: () => ({
+            async fetch(req) {
+              const url = new URL(req.url);
+              return Response.json([url.pathname, url.search, req.method, await req.text()]);
+            },
+          }),
+        },
+      ],
     });
 
     await runInOrgTx(zdb.db, orgId, async (tx) => {
+      await runtime.moduleRegistry.enableEntityPack(tx, orgId, thaiLocalizationPack.id);
       const seeded = await runtime.accounts.seedCoa(tx, {
         orgId,
         entityId,
@@ -468,11 +484,42 @@ describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", ()
     expect(patchedDraft.version).toBe(editDraft.version + 1);
     expect(patchedDraft.payload.dueDate).toBe("2027-01-11");
 
-    // Removed Phase 1 module routes return 404; /api/v1/entities exposes activePackVersion
-    const modRemoved = await api.request("/api/v1/modules", {
-      headers: authHeaders,
+    const modules = await api.request("/api/v1/modules", { headers: authHeaders });
+    expect(modules.status).toBe(200);
+    expect(await modules.json()).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({ moduleId: "core.ledger", builtin: true, enabled: true }),
+        expect.objectContaining({ moduleId: "pack.th", enabled: true }),
+      ]),
     });
-    expect(modRemoved.status).toBe(404);
+    const echo = () =>
+      api.request("/api/v1/m/ext.echo/check?q=1", {
+        method: "POST",
+        headers: authHeaders,
+        body: "hello",
+      });
+    expect((await echo()).status).toBe(404);
+    const enable = await api.request("/api/v1/modules/ext.echo", {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({ enabled: true }),
+    });
+    expect(enable.status).toBe(200);
+    expect(await (await echo()).json()).toEqual(["/check", "?q=1", "POST", "hello"]);
+
+    const modBuiltin = await api.request("/api/v1/modules/core.ledger", {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({ enabled: false }),
+    });
+    expect(modBuiltin.status).toBe(400);
+
+    const modPack = await api.request("/api/v1/modules/pack.th", {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({ enabled: false }),
+    });
+    expect(modPack.status).toBe(409);
 
     const entsRes = await api.request("/api/v1/entities", {
       headers: authHeaders,

@@ -53,6 +53,43 @@ export interface LedgerQueryPort {
   ): Promise<{ rate: DecimalString; rateDate: FiscalDate; source: string } | null>;
 }
 
+// 2. Scoped storage port for optional ZeroErpModule records (never exposes raw DbTx).
+export interface ModuleRecord {
+  id: UUIDv7;
+  moduleId: ModuleSlug;
+  recordType: string;
+  schemaVersion: number;
+  uniqueKey?: string;
+  sortKey?: string;
+  data: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ModuleStoragePort {
+  put(input: {
+    recordType: string;
+    recordId?: UUIDv7;
+    schemaVersion: number;
+    uniqueKey?: string;
+    sortKey?: string;
+    data: Record<string, unknown>;
+  }): Promise<ModuleRecord>;
+  get(
+    recordType: string,
+    recordId: UUIDv7,
+    opts?: { includeDeleted?: boolean },
+  ): Promise<ModuleRecord | null>;
+  list(input: {
+    recordType: string;
+    limit: number;
+    afterSortKey?: string;
+    includeDeleted?: boolean;
+  }): Promise<ModuleRecord[]>;
+  delete(recordType: string, recordId: UUIDv7): Promise<boolean>;
+  restore(recordType: string, recordId: UUIDv7): Promise<boolean>;
+}
+
 // 2. Tenant-namespaced content-addressed BlobStore (<orgId>/<entityId>/<sha256>).
 export interface BlobPutResult {
   blobKey: string;
@@ -174,6 +211,7 @@ export interface McpGatewayPort {
     asOfDate?: FiscalDate;
   }): Promise<Record<string, unknown>[]>;
   listTaxRegistrations(): Promise<Record<string, unknown>[]>;
+  listModules(): Promise<Record<string, unknown>[]>;
   listPendingDrafts(input: { limit: number; includeRejected?: boolean }): Promise<DraftEnvelope[]>;
   getDraft(draftId: UUIDv7): Promise<DraftEnvelope | null>;
   stageDraft(input: {

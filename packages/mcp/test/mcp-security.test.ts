@@ -68,6 +68,9 @@ function makeMockGateway(): McpGatewayPort {
     async listSettlements() {
       return [];
     },
+    async listModules() {
+      return [{ module_id: "core.ledger", builtin: true, enabled: true }];
+    },
     async listBankAccounts() {
       return [
         {
@@ -236,7 +239,10 @@ describe("@zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards
 
     expect(names).toContain("list_bank_accounts");
     expect(names).toContain("get_reconciliation_status");
-    expect(names).not.toContain("list_modules");
+    const modules = await tools
+      .find((t) => t.name === "list_modules")!
+      .execute({}, { gateway: gw });
+    expect(modules.markdown).toContain("core.ledger");
     expect(names).not.toContain("record_fx_rate");
 
     const listBanksTool = tools.find((t) => t.name === "list_bank_accounts")!;

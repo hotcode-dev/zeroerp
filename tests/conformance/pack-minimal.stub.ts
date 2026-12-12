@@ -25,6 +25,14 @@ function r2(d: Decimal, scale: number): string {
  */
 export const minimalStubPack: LocalizationPack = {
   packApiVersion: 1,
+  moduleApiVersion: 1,
+  builtin: false,
+  requires: {
+    "core.ledger": "^0.1.0",
+    "core.invoicing": "^0.1.0",
+    "core.expenses": "^0.1.0",
+    "core.settlements": "^0.1.0",
+  },
   id: "pack.minimal",
   packageName: "@zeroerp/pack-minimal-stub",
   version: "0.1.0",

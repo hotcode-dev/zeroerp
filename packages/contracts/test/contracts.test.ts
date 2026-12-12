@@ -56,7 +56,13 @@ describe("@zeroerp/contracts root (browser-safe) schemas", () => {
     expect(OpsEventTypeSchema.options).toHaveLength(12);
     expect(OpsEventTypeSchema.options).toContain("TaxInvoiceAttached");
     expect(OpsEventTypeSchema.options).toContain("BankTransactionPosted");
-    expect(DraftStatusSchema.options).toEqual(["pending", "posted", "rejected", "superseded"]);
+    expect(DraftStatusSchema.options).toEqual([
+      "pending",
+      "posted",
+      "rejected",
+      "superseded",
+      "module_disabled",
+    ]);
     expect(LedgerErrorCodeSchema.options).toContain("BANK_GL_CURRENCY_MISMATCH");
     expect(LedgerErrorCodeSchema.options).toContain("FX_MANUAL_OVERRIDE_PROTECTED");
     expect(LedgerErrorCodeSchema.options).toContain("RECONCILIATION_LOCKED");

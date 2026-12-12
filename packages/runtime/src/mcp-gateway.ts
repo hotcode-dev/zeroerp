@@ -502,6 +502,20 @@ export class DbMcpGateway implements McpGatewayPort {
     );
   }
 
+  async listModules(): Promise<Record<string, unknown>[]> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      (tx) =>
+        tx
+          .selectFrom("sys.org_modules")
+          .select(["module_id", "builtin", "enabled", "enabled_at"])
+          .orderBy("module_id", "asc")
+          .execute(),
+      { entityId: this.entityId },
+    );
+  }
+
   async listPendingDrafts(input: {
     limit: number;
     includeRejected?: boolean;

@@ -7,6 +7,8 @@ function makePack(overrides: Partial<LocalizationPack> & { id: string }): Locali
     version: "1.0.0",
     kind: "localization",
     packApiVersion: 1,
+    moduleApiVersion: 1,
+    builtin: false,
     countryCode: "XX",
     coaTemplate: () => ({ accounts: [] }),
     computeDocumentTaxes: () => ({

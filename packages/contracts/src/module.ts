@@ -1,5 +1,43 @@
 import type { z } from "zod";
-import type { McpGatewayPort, TaxSnapshotQueryPort } from "./ports.ts";
+import type { McpGatewayPort, ModuleStoragePort, TaxSnapshotQueryPort } from "./ports.ts";
+import type { ModuleSlug, RbacRole, UUIDv7 } from "./primitives.ts";
+
+export interface ModuleServiceAccessor {
+  getService<T = Record<string, unknown>>(moduleId: ModuleSlug): T;
+}
+
+export interface ModuleServiceContext {
+  readonly orgId: UUIDv7;
+  readonly modules: ModuleServiceAccessor;
+  readonly storage: ModuleStoragePort;
+}
+
+export interface ModuleRouteHandler {
+  fetch(request: Request): Response | Promise<Response>;
+}
+
+export interface ModuleRouteContext {
+  readonly orgId: UUIDv7;
+  readonly entityId: UUIDv7;
+  readonly userId: UUIDv7;
+  readonly role: RbacRole;
+  readonly modules: ModuleServiceAccessor;
+  readonly storage: ModuleStoragePort;
+}
+
+export interface ModuleDraftContext {
+  readonly orgId: UUIDv7;
+  readonly entityId: UUIDv7;
+  readonly modules: ModuleServiceAccessor;
+  readonly storage: ModuleStoragePort;
+}
+
+export type DraftHandlerMap = Readonly<
+  Record<
+    string,
+    (payload: Record<string, unknown>, ctx: ModuleDraftContext) => Promise<Record<string, unknown>>
+  >
+>;
 
 export interface McpToolRegistrationContext {
   readonly gateway: McpGatewayPort;
@@ -15,4 +53,55 @@ export interface McpToolDefinition {
     args: unknown,
     ctx: McpToolRegistrationContext,
   ): Promise<{ markdown: string; approvalUrl?: string }>;
+}
+
+export interface ModuleNavSlot {
+  readonly id: string;
+  readonly labelEn: string;
+  readonly labelLocal?: string;
+  readonly href: string;
+}
+
+// Non-normative Phase 2A/2C placeholder seams.
+export interface Tier1UiSchema {
+  readonly schemaVersion: 1;
+  readonly id: string;
+  readonly definition: Record<string, unknown>;
+}
+
+export interface Tier2HtmlJsPage {
+  readonly id: string;
+  readonly subpath: string;
+  readonly esmUrl: string;
+  readonly integritySha256: string;
+}
+
+export interface ModuleRecordSchemaSpec {
+  readonly currentVersion: number;
+  readonly schema: z.ZodType;
+  readonly upcasters?: Readonly<Record<number, (raw: unknown) => unknown>>;
+}
+
+export interface ZeroErpModule {
+  readonly moduleApiVersion: 1;
+  readonly id: ModuleSlug;
+  readonly packageName?: string;
+  readonly version: string;
+  readonly kind: "system" | "feature" | "localization" | "connector";
+  readonly builtin: boolean;
+  readonly requires?: Readonly<Record<ModuleSlug, string>>;
+  readonly optionalRequires?: Readonly<Record<ModuleSlug, string>>;
+  readonly configSchema?: z.ZodType;
+  readonly partyExtensionSchema?: z.ZodType;
+  readonly documentExtensionSchema?: z.ZodType;
+  readonly recordSchemas?: Readonly<Record<string, ModuleRecordSchemaSpec>>;
+  provideServices?(ctx: ModuleServiceContext): Record<string, unknown>;
+  registerRoutes?(ctx: ModuleRouteContext): ModuleRouteHandler;
+  registerDraftHandlers?(ctx: ModuleDraftContext): DraftHandlerMap;
+  registerMcpTools?(ctx: McpToolRegistrationContext): readonly McpToolDefinition[];
+  readonly ui?: {
+    navItems?: readonly ModuleNavSlot[];
+    tier1Schemas?: readonly Tier1UiSchema[];
+    tier2Pages?: readonly Tier2HtmlJsPage[];
+  };
 }

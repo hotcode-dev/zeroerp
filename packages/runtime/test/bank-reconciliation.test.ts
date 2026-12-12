@@ -26,6 +26,8 @@ function r2(d: Decimal): string {
 
 const reconTestPack: LocalizationPack = {
   packApiVersion: 1,
+  moduleApiVersion: 1,
+  builtin: false,
   id: "pack.recon",
   version: "1.0.0",
   kind: "localization",

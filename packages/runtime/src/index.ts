@@ -7,10 +7,12 @@ import type {
   PersistedTaxLineSnapshot,
   TaxSnapshotQueryPort,
   UsageQuotaPort,
+  ZeroErpModule,
 } from "@zeroerp/contracts/server";
 import {
   AttachmentService,
   BankAccountsService,
+  CORE_BUILTIN_MODULES,
   ContactService,
   DbAttachmentDedupeAdapter,
   DocumentService,
@@ -24,6 +26,7 @@ import {
 import { type PgBoss, runInOrgTx, sql, type ZeroErpDb } from "@zeroerp/db";
 import {
   AccountService,
+  coreLedgerModule,
   FiscalPeriodService,
   FxRateService,
   LedgerIntegrityAuditor,
@@ -41,6 +44,7 @@ import {
 } from "./fx-resolver.service.ts";
 import { IntegrityWatchdogService } from "./integrity-watchdog.service.ts";
 import { DbMcpGateway } from "./mcp-gateway.ts";
+import { ModuleRegistry } from "./module-registry.ts";
 import { LocalizationPackRegistry } from "./pack-registry.ts";
 import { PostingOrchestrator } from "./posting.orchestrator.ts";
 import { UpcasterRegistry } from "./upcasters.ts";
@@ -52,6 +56,7 @@ export * from "./drafts.service.ts";
 export * from "./fx-resolver.service.ts";
 export * from "./integrity-watchdog.service.ts";
 export * from "./mcp-gateway.ts";
+export * from "./module-registry.ts";
 export * from "./pack-registry.ts";
 export * from "./posting.orchestrator.ts";
 export * from "./telemetry.ts";
@@ -63,7 +68,8 @@ const DEFAULT_WHT_MATCH_RATES: readonly DecimalString[] = ["0.01", "0.02", "0.03
 export interface CreateRuntimeInput {
   db: ZeroErpDb;
   blobStore: BlobStore;
-  packs: readonly LocalizationPack[];
+  packs?: readonly LocalizationPack[];
+  modules?: readonly ZeroErpModule[];
   boss?: PgBoss;
   monthlyVisionCap?: number;
   fxTransport?: CentralBankFxTransport;
@@ -71,7 +77,17 @@ export interface CreateRuntimeInput {
 }
 
 export function createZeroErpRuntime(input: CreateRuntimeInput) {
-  const packRegistry = new LocalizationPackRegistry(input.packs);
+  const moduleRegistry = new ModuleRegistry([
+    coreLedgerModule,
+    ...CORE_BUILTIN_MODULES,
+    ...(input.packs ?? []),
+    ...(input.modules ?? []),
+  ]);
+  const packRegistry = new LocalizationPackRegistry(
+    moduleRegistry
+      .getAllModules()
+      .filter((mod): mod is LocalizationPack => mod.kind === "localization"),
+  );
   const upcasters = new UpcasterRegistry();
   const drafts = new DraftService(upcasters);
   const taxRegistrations = new TaxRegistrationService();
@@ -289,8 +305,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     db: input.db,
     blobStore: input.blobStore,
     packRegistry,
-    /** Alias to static `packRegistry` for untouched Phase 1 route callers. */
-    moduleRegistry: packRegistry,
+    moduleRegistry,
     upcasters,
     drafts,
     orchestrator,

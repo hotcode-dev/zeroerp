@@ -2,7 +2,7 @@ import type { LocalizationPack } from "@zeroerp/contracts/server";
 
 /**
  * Static, immutable in-memory registry of LocalizationPacks (`packApiVersion: 1`).
- * Replaces the Phase 1 dynamic plugin/module dependency graph and `LISTEN/NOTIFY` listener.
+ * Validates the localization subset of the runtime module graph.
  */
 export class LocalizationPackRegistry {
   private readonly packs: ReadonlyMap<string, LocalizationPack>;

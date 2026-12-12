@@ -23,6 +23,8 @@ const mcpUrl = process.env.DATABASE_MCP_URL!;
 // Minimal local test LocalizationPack (keeps packages/runtime free of pack-th import per Layer 3 DAG).
 const stubPack: LocalizationPack = {
   packApiVersion: 1,
+  moduleApiVersion: 1,
+  builtin: false,
   id: "pack.stub",
   version: "1.0.0",
   kind: "localization",

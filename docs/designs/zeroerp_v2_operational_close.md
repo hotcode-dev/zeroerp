@@ -4,6 +4,16 @@
 *   **Status:** Ready for Implementation (EGM Reviewed & Re-Audited)
 *   **Date:** 2026-12-12
 
+> **Module restoration (supersedes the architecture prune below):** Migration
+> `0005_modules.sql` restores organization module state, soft-deletable scoped
+> records, and `module_disabled` drafts without rewriting migrations 0001–0004.
+> `ModuleRegistry` resolves dependencies and reads enablement from PostgreSQL
+> without a pooled `LISTEN` connection. `LocalizationPackRegistry` still validates
+> packs for accounting. Settings → Modules, `GET /api/v1/modules`,
+> `PATCH /api/v1/modules/:moduleId`, and the read-only MCP `list_modules` tool
+> are available again. Enabled module routers receive paths relative to
+> `/api/v1/m/:moduleId/`. The original removal plan below is historical.
+
 ---
 
 ## Overview

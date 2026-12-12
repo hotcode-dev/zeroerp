@@ -8,9 +8,28 @@ describe("Settings workspace & Legal Entity Settings", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders active Localization Pack metadata from /api/v1/entities without calling /api/v1/modules", async () => {
+  it("keeps active pack metadata and lets admins toggle optional modules", async () => {
     const entityId = "01950000-0000-7000-8000-000000000001";
     const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url === "/api/v1/modules") {
+        return Promise.resolve(
+          Response.json({
+            items: [
+              {
+                moduleId: "ext.crm",
+                version: "1.0.0",
+                kind: "feature",
+                enabled: false,
+                builtin: false,
+                requires: {},
+              },
+            ],
+          }),
+        );
+      }
+      if (url === "/api/v1/modules/ext.crm" && init?.method === "PATCH") {
+        return Promise.resolve(Response.json({ changedModules: ["ext.crm"] }));
+      }
       if (url === "/api/v1/entities" && (!init?.method || init.method === "GET")) {
         return Promise.resolve(
           new Response(
@@ -50,9 +69,21 @@ describe("Settings workspace & Legal Entity Settings", () => {
     render(SettingsPage);
 
     expect(await screen.findByText("v0.1.0")).toBeTruthy();
-    expect(screen.queryByRole("tab", { name: "Modules" })).toBeNull();
-    const calledModules = fetchMock.mock.calls.some(([url]) => String(url).includes("/modules"));
-    expect(calledModules).toBe(false);
+    await fireEvent.click(screen.getByRole("tab", { name: "Modules" }));
+    await fireEvent.click(await screen.findByRole("switch", { name: "Toggle ext.crm" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/modules/ext.crm",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({
+            enabled: true,
+            enableWithDependencies: true,
+            cascadeDisable: false,
+          }),
+        }),
+      ),
+    );
   });
 
   it("loads Legal Entity Settings and saves updates via PATCH /api/v1/entities/:id", async () => {

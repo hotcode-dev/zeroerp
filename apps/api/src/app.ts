@@ -3,6 +3,7 @@ import { extname, join, resolve } from "node:path";
 import { httpInstrumentationMiddleware } from "@hono/otel";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { newUuidV7 } from "@zeroerp/contracts";
+import { ModuleRecordsService } from "@zeroerp/core";
 import { type PgBoss, sql } from "@zeroerp/db";
 import { handleStatelessMcpHttpRequest } from "@zeroerp/mcp";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
@@ -12,7 +13,11 @@ import {
   type ApiEnv,
   clientVersionGuard,
   csrfOriginGuard,
+  getEntityId,
+  getPrincipal,
   requireAuth,
+  requireEntity,
+  requireHuman,
 } from "./middleware/auth.ts";
 import { createAttachmentRoutes } from "./routes/attachments.ts";
 import { createAuthRoutes } from "./routes/auth.ts";
@@ -29,6 +34,7 @@ import { createDraftRoutes } from "./routes/drafts.ts";
 import { createEntityRoutes } from "./routes/entities.ts";
 import { createItemRoutes } from "./routes/items.ts";
 import { createLedgerRoutes } from "./routes/ledger.ts";
+import { createModuleRoutes } from "./routes/modules.ts";
 import { createReportRoutes, createTaxDocumentPdfRoutes } from "./routes/reports.ts";
 import { createSettlementRoutes } from "./routes/settlements.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
@@ -331,6 +337,53 @@ export function createApiApp(deps: {
     ),
   );
 
+  // Dynamic optional-module router mount: ALL /api/v1/m/:moduleId/*
+  if (deps.runtime) {
+    const rt = deps.runtime;
+    app.all("/api/v1/m/:moduleId/*", requireHuman("member"), requireEntity(rt.db.db), async (c) => {
+      const p = getPrincipal(c);
+      const entityId = getEntityId(c);
+      const moduleId = c.req.param("moduleId");
+      const enabled = await rt.moduleRegistry.isEnabled(rt.db.db, p.orgId, moduleId);
+      if (!enabled) {
+        return c.json(
+          { code: "MODULE_DISABLED", message: `Module '${moduleId}' is not enabled.` },
+          404,
+        );
+      }
+      const mod = rt.moduleRegistry.getModule(moduleId);
+      if (!mod?.registerRoutes) {
+        return c.json(
+          { code: "MODULE_NO_ROUTES", message: `Module '${moduleId}' exposes no HTTP routes.` },
+          404,
+        );
+      }
+      const accessor = await rt.moduleRegistry.createServiceAccessor(
+        rt.db.db,
+        p.orgId,
+        entityId,
+        moduleId,
+      );
+      const storage = new ModuleRecordsService(
+        rt.db.db,
+        { orgId: p.orgId, entityId, moduleId },
+        mod.recordSchemas,
+      );
+      const handler = mod.registerRoutes({
+        orgId: p.orgId,
+        entityId,
+        userId: p.userId,
+        role: p.role,
+        modules: accessor,
+        storage,
+      });
+      const url = new URL(c.req.url);
+      url.pathname = url.pathname.replace(/^\/api\/v1\/m\/[^/]+/, "") || "/";
+      return handler.fetch(new Request(url.href, c.req.raw));
+    });
+  }
+
+  app.route("/api/v1/modules", createModuleRoutes(deps.runtime));
   app.route("/api/v1/entities", createEntityRoutes(deps.runtime));
   app.route("/api/v1/dashboard", createDashboardRoutes(deps.runtime));
   app.route("/api/v1/contacts", createContactRoutes(deps.runtime));
@@ -376,17 +429,18 @@ export function createApiApp(deps: {
     );
     const taxSnapshots = deps.runtime.createTaxSnapshotPort(principal.orgId);
 
-    // Load read-only MCP tools from the entity's active LocalizationPack.
+    // Only the bound entity's pack may provide localization tools.
     const entity = await gateway.getEntity();
     const activePackId = typeof entity?.active_pack_id === "string" ? entity.active_pack_id : null;
-    const extraTools =
-      activePackId && deps.runtime.packRegistry.has(activePackId)
-        ? [
-            ...(deps.runtime.packRegistry
-              .get(activePackId)
-              .registerMcpTools?.({ gateway, taxSnapshots }) ?? []),
-          ]
-        : [];
+    const registry = deps.runtime.moduleRegistry;
+    const enabled = new Set(
+      (await gateway.listModules()).filter((row) => row.enabled).map((row) => row.module_id),
+    );
+    const extraTools = registry.getAllModules().flatMap((mod) => {
+      if (!mod.builtin && !enabled.has(mod.id)) return [];
+      if (mod.kind === "localization" && mod.id !== activePackId) return [];
+      return mod.registerMcpTools?.({ gateway, taxSnapshots }) ?? [];
+    });
 
     return handleStatelessMcpHttpRequest(
       c.req.raw,

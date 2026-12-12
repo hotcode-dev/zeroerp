@@ -1,0 +1,492 @@
+import { type ModuleSlug, ModuleSlugSchema, type UUIDv7 } from "@zeroerp/contracts";
+import type {
+  LocalizationPack,
+  ModuleServiceAccessor,
+  ZeroErpModule,
+} from "@zeroerp/contracts/server";
+import { ModuleRecordsService } from "@zeroerp/core";
+import { type DbTx, runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
+import semver from "semver";
+
+export type ModuleRegistryErrorCode =
+  | "MODULE_NOT_FOUND"
+  | "MODULE_BUILTIN_LOCKED"
+  | "MODULE_DEPENDENCY_CYCLE"
+  | "MODULE_DEPENDENCY_MISSING"
+  | "MODULE_VERSION_INCOMPATIBLE"
+  | "MODULE_DEPENDENCIES_DISABLED"
+  | "MODULE_DEPENDENCY_CONFLICT"
+  | "MODULE_IN_USE_BY_ENTITY"
+  | "MODULE_UNDECLARED_DEPENDENCY"
+  | "MODULE_DISABLED";
+
+export class ModuleRegistryError extends Error {
+  readonly code: ModuleRegistryErrorCode;
+  readonly details: Record<string, unknown>;
+
+  constructor(
+    code: ModuleRegistryErrorCode,
+    message: string,
+    details: Record<string, unknown> = {},
+  ) {
+    super(`${code}: ${message}`);
+    this.name = "ModuleRegistryError";
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export interface OrgModuleState {
+  moduleId: ModuleSlug;
+  version: string;
+  kind: ZeroErpModule["kind"];
+  builtin: boolean;
+  enabled: boolean;
+  requires: Readonly<Record<ModuleSlug, string>>;
+  optionalRequires: Readonly<Record<ModuleSlug, string>>;
+  config: Record<string, unknown>;
+}
+
+interface ModuleChange {
+  orgId: UUIDv7;
+  moduleId: ModuleSlug;
+  enabled: boolean;
+  enableWithDependencies?: boolean;
+  cascadeDisable?: boolean;
+  config?: Record<string, unknown>;
+}
+
+/**
+ * Manages the unified built-in + optional chained `ZeroErpModule` graph:
+ * - Validates URL-safe single-segment slugs, semver ranges, and topological order via Kahn's algorithm.
+ * - Enforces `builtin: true` lock, active-entity pack lock, explicit `enableWithDependencies`,
+ *   and transitive reverse-closure `cascadeDisable` (marking orphaned drafts `module_disabled`).
+ * - Proxies per-org `ctx.modules.getService()` using live organization state.
+ */
+export class ModuleRegistry {
+  private readonly modules = new Map<ModuleSlug, ZeroErpModule>();
+  private readonly topologicalOrder: ModuleSlug[];
+
+  constructor(registeredModules: readonly ZeroErpModule[]) {
+    for (const mod of registeredModules) {
+      ModuleSlugSchema.parse(mod.id);
+      if (mod.moduleApiVersion !== 1 || !semver.valid(mod.version)) {
+        throw new ModuleRegistryError(
+          "MODULE_VERSION_INCOMPATIBLE",
+          `Invalid module version for '${mod.id}'`,
+        );
+      }
+      if (this.modules.has(mod.id)) {
+        throw new Error(`Duplicate module registration: ${mod.id}`);
+      }
+      this.modules.set(mod.id, mod);
+    }
+    this.topologicalOrder = this.validateAndSortGraph();
+  }
+
+  private validateAndSortGraph(): ModuleSlug[] {
+    const inDegree = new Map<ModuleSlug, number>();
+    const dependents = new Map<ModuleSlug, ModuleSlug[]>();
+
+    for (const id of this.modules.keys()) {
+      inDegree.set(id, 0);
+      dependents.set(id, []);
+    }
+
+    for (const [id, mod] of this.modules) {
+      for (const [depId, range] of Object.entries(mod.requires ?? {})) {
+        const dep = this.modules.get(depId);
+        if (!dep) {
+          throw new ModuleRegistryError(
+            "MODULE_DEPENDENCY_MISSING",
+            `Module '${id}' requires missing module '${depId}@${range}'`,
+            {
+              moduleId: id,
+              missingDependency: depId,
+              requiredRange: range,
+              path: `${id} -> ${depId}@${range}`,
+            },
+          );
+        }
+        if (!semver.satisfies(dep.version, range)) {
+          throw new ModuleRegistryError(
+            "MODULE_VERSION_INCOMPATIBLE",
+            `Module '${id}' requires '${depId}@${range}' but found '${dep.version}'`,
+            { moduleId: id, dependency: depId, requiredRange: range, actualVersion: dep.version },
+          );
+        }
+        dependents.get(depId)!.push(id);
+        inDegree.set(id, (inDegree.get(id) ?? 0) + 1);
+      }
+
+      for (const [optId, range] of Object.entries(mod.optionalRequires ?? {})) {
+        const opt = this.modules.get(optId);
+        if (opt && !semver.satisfies(opt.version, range)) {
+          throw new ModuleRegistryError(
+            "MODULE_VERSION_INCOMPATIBLE",
+            `Module '${id}' optionalRequires '${optId}@${range}' but found '${opt.version}'`,
+            { moduleId: id, dependency: optId, requiredRange: range, actualVersion: opt.version },
+          );
+        }
+      }
+    }
+
+    // Kahn's topological sort (built-ins prioritized first).
+    const queue: ModuleSlug[] = [...this.modules.keys()]
+      .filter((id) => (inDegree.get(id) ?? 0) === 0)
+      .sort((a, b) => Number(this.modules.get(b)!.builtin) - Number(this.modules.get(a)!.builtin));
+
+    const order: ModuleSlug[] = [];
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      order.push(curr);
+      for (const next of dependents.get(curr) ?? []) {
+        const deg = (inDegree.get(next) ?? 0) - 1;
+        inDegree.set(next, deg);
+        if (deg === 0) queue.push(next);
+      }
+    }
+
+    if (order.length !== this.modules.size) {
+      const cycleNodes = [...this.modules.keys()].filter((id) => !order.includes(id));
+      throw new ModuleRegistryError(
+        "MODULE_DEPENDENCY_CYCLE",
+        `Circular module dependency detected involving: ${cycleNodes.join(", ")}`,
+        { cycleNodes },
+      );
+    }
+
+    return order;
+  }
+
+  getOrder(): readonly ModuleSlug[] {
+    return this.topologicalOrder;
+  }
+
+  getModule(id: ModuleSlug): ZeroErpModule | undefined {
+    return this.modules.get(id);
+  }
+
+  getLocalizationPack(packId: ModuleSlug): LocalizationPack {
+    const mod = this.modules.get(packId);
+    if (mod?.kind !== "localization") {
+      throw new ModuleRegistryError(
+        "MODULE_NOT_FOUND",
+        `Localization pack '${packId}' is not registered`,
+      );
+    }
+    return mod as LocalizationPack;
+  }
+
+  getAllModules(): ZeroErpModule[] {
+    return this.topologicalOrder.map((id) => this.modules.get(id)!);
+  }
+
+  async isEnabled(db: ZeroErpKysely, orgId: UUIDv7, moduleId: ModuleSlug): Promise<boolean> {
+    const enabled = await this.getEnabledSet(db, orgId);
+    return enabled.has(moduleId);
+  }
+
+  async seedBuiltinsForOrg(tx: DbTx, orgId: UUIDv7): Promise<void> {
+    for (const mod of this.getAllModules()) {
+      if (!mod.builtin) continue;
+      await tx
+        .insertInto("sys.org_modules")
+        .values({
+          org_id: orgId,
+          module_id: mod.id,
+          builtin: true,
+          enabled: true,
+          enabled_at: new Date(),
+        })
+        .onConflict((oc) => oc.columns(["org_id", "module_id"]).doNothing())
+        .execute();
+    }
+  }
+
+  async getEnabledSet(db: ZeroErpKysely, orgId: UUIDv7): Promise<Set<ModuleSlug>> {
+    const rows = await runInOrgTx(db, orgId, (tx) =>
+      tx
+        .selectFrom("sys.org_modules")
+        .select(["module_id", "enabled"])
+        .where("enabled", "=", true)
+        .execute(),
+    );
+
+    const set = new Set<ModuleSlug>();
+    for (const mod of this.modules.values()) {
+      if (mod.builtin) set.add(mod.id);
+    }
+    for (const r of rows) {
+      if (r.enabled) set.add(r.module_id);
+    }
+    return set;
+  }
+
+  async listOrgModules(db: ZeroErpKysely, orgId: UUIDv7): Promise<OrgModuleState[]> {
+    const rows = await runInOrgTx(db, orgId, (tx) =>
+      tx.selectFrom("sys.org_modules").selectAll().execute(),
+    );
+    const byId = new Map(rows.map((r) => [r.module_id, r]));
+
+    return this.getAllModules().map((mod) => {
+      const row = byId.get(mod.id);
+      const rawCfg = row?.config_jsonb;
+      const config = (typeof rawCfg === "string" ? JSON.parse(rawCfg) : (rawCfg ?? {})) as Record<
+        string,
+        unknown
+      >;
+      return {
+        moduleId: mod.id,
+        version: mod.version,
+        kind: mod.kind,
+        builtin: mod.builtin,
+        enabled: mod.builtin ? true : Boolean(row?.enabled),
+        requires: mod.requires ?? {},
+        optionalRequires: mod.optionalRequires ?? {},
+        config,
+      };
+    });
+  }
+
+  private getTransitiveDeps(targetId: ModuleSlug): ModuleSlug[] {
+    const visited = new Set<ModuleSlug>();
+    const ordered: ModuleSlug[] = [];
+    const dfs = (id: ModuleSlug) => {
+      const mod = this.modules.get(id);
+      if (!mod) return;
+      for (const depId of Object.keys(mod.requires ?? {})) {
+        if (!visited.has(depId)) {
+          visited.add(depId);
+          dfs(depId);
+          ordered.push(depId);
+        }
+      }
+    };
+    dfs(targetId);
+    return ordered;
+  }
+
+  private getTransitiveDependents(targetId: ModuleSlug): ModuleSlug[] {
+    const visited = new Set<ModuleSlug>();
+    const ordered: ModuleSlug[] = [];
+    const dfs = (id: ModuleSlug) => {
+      for (const mod of this.modules.values()) {
+        if (mod.requires && Object.hasOwn(mod.requires, id) && !visited.has(mod.id)) {
+          visited.add(mod.id);
+          dfs(mod.id);
+          ordered.push(mod.id);
+        }
+      }
+    };
+    dfs(targetId);
+    return ordered;
+  }
+
+  setModuleEnabled(db: ZeroErpKysely, input: ModuleChange) {
+    return runInOrgTx(db, input.orgId, (tx) => this.applyChange(tx, input));
+  }
+
+  async enableEntityPack(tx: DbTx, orgId: UUIDv7, moduleId: ModuleSlug) {
+    this.getLocalizationPack(moduleId);
+    await this.applyChange(tx, { orgId, moduleId, enabled: true, enableWithDependencies: true });
+  }
+
+  private async applyChange(tx: DbTx, input: ModuleChange) {
+    const target = this.modules.get(input.moduleId);
+    if (!target) {
+      throw new ModuleRegistryError("MODULE_NOT_FOUND", `Unknown module '${input.moduleId}'`);
+    }
+
+    if (input.config && target.configSchema) {
+      target.configSchema.parse(input.config);
+    }
+
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${input.orgId}, 0))`.execute(tx);
+    await this.seedBuiltinsForOrg(tx, input.orgId);
+
+    const rows = await tx
+      .selectFrom("sys.org_modules")
+      .select(["module_id", "enabled"])
+      .where("enabled", "=", true)
+      .execute();
+    const enabledNow = new Set<ModuleSlug>(rows.map((r) => r.module_id));
+    for (const m of this.modules.values()) {
+      if (m.builtin) enabledNow.add(m.id);
+    }
+
+    if (input.enabled) {
+      const deps = this.getTransitiveDeps(input.moduleId);
+      const disabledDeps = deps.filter((d) => !enabledNow.has(d));
+
+      if (disabledDeps.length > 0 && !input.enableWithDependencies) {
+        throw new ModuleRegistryError(
+          "MODULE_DEPENDENCIES_DISABLED",
+          `Cannot enable '${input.moduleId}': dependencies disabled [${disabledDeps.join(", ")}]`,
+          { disabledDependencies: disabledDeps },
+        );
+      }
+
+      const toEnable = [...disabledDeps, input.moduleId];
+      for (const id of toEnable) {
+        const mod = this.modules.get(id)!;
+        await tx
+          .insertInto("sys.org_modules")
+          .values({
+            org_id: input.orgId,
+            module_id: id,
+            builtin: mod.builtin,
+            enabled: true,
+            config_jsonb:
+              id === input.moduleId && input.config ? JSON.stringify(input.config) : "{}",
+            enabled_at: new Date(),
+          })
+          .onConflict((oc) =>
+            oc.columns(["org_id", "module_id"]).doUpdateSet({
+              enabled: true,
+              enabled_at: new Date(),
+              ...(id === input.moduleId && input.config
+                ? { config_jsonb: JSON.stringify(input.config) }
+                : {}),
+            }),
+          )
+          .execute();
+      }
+
+      return { changedModules: toEnable, disabledDraftCount: 0 };
+    }
+
+    // Disabling a module
+    if (target.builtin) {
+      throw new ModuleRegistryError(
+        "MODULE_BUILTIN_LOCKED",
+        `Built-in module '${input.moduleId}' cannot be disabled`,
+      );
+    }
+
+    const reverseClosure = this.getTransitiveDependents(input.moduleId);
+    const enabledDependents = reverseClosure.filter((d) => enabledNow.has(d));
+
+    if (enabledDependents.length > 0 && !input.cascadeDisable) {
+      throw new ModuleRegistryError(
+        "MODULE_DEPENDENCY_CONFLICT",
+        `Cannot disable '${input.moduleId}': enabled dependents [${enabledDependents.join(", ")}]`,
+        { enabledDependents },
+      );
+    }
+
+    const toDisable = [...enabledDependents, input.moduleId];
+    for (const id of toDisable) {
+      if (this.modules.get(id)?.builtin) {
+        throw new ModuleRegistryError(
+          "MODULE_BUILTIN_LOCKED",
+          `Cascade disable blocked by built-in module '${id}'`,
+        );
+      }
+    }
+
+    // Entity-vs-org guard: block disabling any localization pack referenced by an active entity.
+    const boundEntities = await tx
+      .selectFrom("sys.entities")
+      .select(["id", "active_pack_id"])
+      .where("is_active", "=", true)
+      .where("active_pack_id", "in", toDisable)
+      .execute();
+
+    if (boundEntities.length > 0) {
+      throw new ModuleRegistryError(
+        "MODULE_IN_USE_BY_ENTITY",
+        "Cannot disable localization module in use by active entities",
+        { entities: boundEntities },
+      );
+    }
+
+    for (const id of toDisable) {
+      await tx
+        .updateTable("sys.org_modules")
+        .set({ enabled: false })
+        .where("module_id", "=", id)
+        .execute();
+    }
+
+    // Transition pending drafts owned by disabled modules to `module_disabled` (never deleting ledger history).
+    const disabledDrafts = await tx
+      .updateTable("sys.drafts")
+      .set({ status: "module_disabled", updated_at: new Date() })
+      .where("module_id", "in", toDisable)
+      .where("status", "=", "pending")
+      .returning("id")
+      .execute();
+
+    return { changedModules: toDisable, disabledDraftCount: disabledDrafts.length };
+  }
+
+  /**
+   * Builds a per-org, per-caller scoped `ModuleServiceAccessor` verifying both static
+   * dependency declarations (`requires`/`optionalRequires`) and live per-org enablement.
+   */
+  async createServiceAccessor(
+    db: ZeroErpKysely,
+    orgId: UUIDv7,
+    entityId: UUIDv7,
+    callerModuleId: ModuleSlug,
+  ): Promise<ModuleServiceAccessor> {
+    const caller = this.modules.get(callerModuleId);
+    if (!caller) {
+      throw new ModuleRegistryError(
+        "MODULE_NOT_FOUND",
+        `Caller module '${callerModuleId}' not found`,
+      );
+    }
+    const enabledSet = await this.getEnabledSet(db, orgId);
+    const cache = new Map<ModuleSlug, Record<string, unknown>>();
+    const modulesMap = this.modules;
+
+    const makeAccessorFor = (ownerId: ModuleSlug): ModuleServiceAccessor => ({
+      getService<T = Record<string, unknown>>(targetId: ModuleSlug): T {
+        const owner = modulesMap.get(ownerId);
+        if (!owner) {
+          throw new ModuleRegistryError("MODULE_NOT_FOUND", `Module '${ownerId}' not found`);
+        }
+        const declared =
+          Boolean(owner.requires && Object.hasOwn(owner.requires, targetId)) ||
+          Boolean(owner.optionalRequires && Object.hasOwn(owner.optionalRequires, targetId));
+        if (!declared) {
+          throw new ModuleRegistryError(
+            "MODULE_UNDECLARED_DEPENDENCY",
+            `Module '${ownerId}' attempted to call undeclared dependency '${targetId}'`,
+          );
+        }
+        if (!enabledSet.has(targetId)) {
+          throw new ModuleRegistryError(
+            "MODULE_DISABLED",
+            `Dependency '${targetId}' is disabled for org '${orgId}'`,
+          );
+        }
+        if (!cache.has(targetId)) {
+          const targetMod = modulesMap.get(targetId);
+          if (!targetMod?.provideServices) {
+            cache.set(targetId, {});
+          } else {
+            const storage = new ModuleRecordsService(
+              db,
+              { orgId, entityId, moduleId: targetId },
+              targetMod.recordSchemas,
+            );
+            cache.set(
+              targetId,
+              targetMod.provideServices({
+                orgId,
+                modules: makeAccessorFor(targetId),
+                storage,
+              }),
+            );
+          }
+        }
+        return cache.get(targetId) as T;
+      },
+    });
+
+    return makeAccessorFor(callerModuleId);
+  }
+}

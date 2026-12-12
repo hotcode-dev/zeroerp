@@ -5,6 +5,8 @@ export * from "./cutover.service.ts";
 export * from "./documents.service.ts";
 export * from "./external-events.service.ts";
 export * from "./items.service.ts";
+export * from "./module-records.service.ts";
+export * from "./modules/builtin-modules.ts";
 export * from "./sequences.service.ts";
 export * from "./settlements.service.ts";
 export * from "./statement-parser.ts";
