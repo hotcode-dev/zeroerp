@@ -25,7 +25,7 @@
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import SaveIcon from "@lucide/svelte/icons/save";
   import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { toast } from "svelte-sonner";
 
   interface EntityAddress {
@@ -126,6 +126,17 @@
     editCountry = addr.country ?? "";
     editPhone = addr.phone ?? "";
     editEmail = addr.email ?? "";
+  }
+
+  async function editEntity(ent: EntityRow) {
+    populateEntityEditor(ent);
+    await tick();
+    const input = document.getElementById("edit-ent-name") as HTMLInputElement | null;
+    if (!input) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    input.closest("form")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    input.focus({ preventScroll: true });
+    input.select();
   }
 
   function syncWorkspaceEntities(rows: EntityRow[]) {
@@ -661,7 +672,7 @@
                     <Button
                       variant={ent.id === editingEntityId ? "secondary" : "ghost"}
                       size="xs"
-                      onclick={() => populateEntityEditor(ent)}
+                      onclick={() => editEntity(ent)}
                     >
                       <PencilIcon data-icon="inline-start" />
                       {workspace.t.common.edit}
