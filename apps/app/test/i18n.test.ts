@@ -125,8 +125,8 @@ describe("Thai UI rendering when workspace.locale === 'th'", () => {
     render(SettingsPage);
 
     expect(await screen.findByText(th.settings.title)).toBeTruthy();
-    expect(screen.getByRole("tab", { name: th.settings.tabModules })).toBeTruthy();
     expect(screen.getByRole("tab", { name: th.settings.tabEntities })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: th.settings.tabApiKeys })).toBeTruthy();
     expect(screen.getByRole("tab", { name: th.settings.tabPairing })).toBeTruthy();
     expect(screen.getByRole("tab", { name: th.settings.tabTax })).toBeTruthy();
   });

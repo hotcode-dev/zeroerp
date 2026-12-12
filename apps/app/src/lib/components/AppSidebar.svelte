@@ -16,6 +16,8 @@
   import ChevronsUpDownIcon from "@lucide/svelte/icons/chevrons-up-down";
   import FileTextIcon from "@lucide/svelte/icons/file-text";
   import InboxIcon from "@lucide/svelte/icons/inbox";
+  import LandmarkIcon from "@lucide/svelte/icons/landmark";
+  import LayoutDashboardIcon from "@lucide/svelte/icons/layout-dashboard";
   import LogOutIcon from "@lucide/svelte/icons/log-out";
   import PackageIcon from "@lucide/svelte/icons/package";
   import Settings2Icon from "@lucide/svelte/icons/settings-2";
@@ -26,6 +28,13 @@
   const pathname = $derived(page.url.pathname);
 
   const workspaceNav = $derived([
+    {
+      href: "/",
+      label: workspace.t.nav.closeCockpit,
+      icon: LayoutDashboardIcon,
+      active: pathname === "/",
+      badge: null,
+    },
     {
       href: "/inbox",
       label: workspace.t.nav.inbox,
@@ -45,6 +54,13 @@
       label: workspace.t.nav.settlements,
       icon: ArrowLeftRightIcon,
       active: pathname.startsWith("/settlements"),
+      badge: null,
+    },
+    {
+      href: "/reconciliation",
+      label: workspace.t.nav.reconciliation,
+      icon: LandmarkIcon,
+      active: pathname.startsWith("/reconciliation"),
       badge: null,
     },
   ]);
@@ -102,7 +118,7 @@
       <Sidebar.MenuItem>
         <Sidebar.MenuButton size="lg" tooltipContent={workspace.t.appName}>
           {#snippet child({ props })}
-            <a href="/inbox" {...props}>
+            <a href="/" {...props}>
               <ZeroLogo />
               <div class="grid flex-1 text-left text-sm leading-tight">
                 <span class="truncate font-semibold tracking-tight">{workspace.t.appName}</span>

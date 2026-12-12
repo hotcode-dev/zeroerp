@@ -2,13 +2,21 @@ import type {
   PersistedTaxLineSnapshot,
   StatutoryReportDefinition,
 } from "@zeroerp/contracts/server";
+import Decimal from "decimal.js";
 import ExcelJS from "exceljs";
 
 const UTF8_BOM = "\uFEFF";
+const SIGNED_NUMERIC_RE = /^[+-]?\d+(?:\.\d+)?$/;
 
-function csvCell(val: string | number | undefined | null): string {
-  const s = String(val ?? "");
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+/**
+ * RFC 4180 CSV cell formatter with spreadsheet formula-injection neutralization.
+ * Prefixes non-numeric strings starting with `=`, `+`, `-`, or `@` with a leading `'`,
+ * explicitly exempting signed numeric values (e.g., `-100.00`).
+ */
+export function csvCell(val: string | number | undefined | null): string {
+  const raw = String(val ?? "");
+  const safe = /^[=+\-@]/.test(raw) && !SIGNED_NUMERIC_RE.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 function buildCsv(headers: readonly string[], rows: ReadonlyArray<readonly string[]>): string {
@@ -80,7 +88,16 @@ const PND_HEADERS = [
   "tax_borne_by_code",
 ] as const;
 
-function mapPndRows(rows: readonly PersistedTaxLineSnapshot[], form: "pnd3" | "pnd53"): string[][] {
+function mapTaxBorneByCode(taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring"): string {
+  if (taxBorneBy === "payer_recurring") return "2";
+  if (taxBorneBy === "payer_one_time") return "3";
+  return "1";
+}
+
+function mapPndRows(
+  rows: readonly PersistedTaxLineSnapshot[],
+  form: "pnd3" | "pnd53" | "pnd54",
+): string[][] {
   return rows
     .filter((r) => r.taxType === "wht_payable" && r.pndForm === form)
     .map((r, idx) => [
@@ -91,10 +108,10 @@ function mapPndRows(rows: readonly PersistedTaxLineSnapshot[], form: "pnd3" | "p
       r.counterpartyBranch ?? "00000",
       r.counterpartyName,
       r.whtIncomeType ?? "service_professional",
-      (Number(r.taxRate) * 100).toFixed(2),
+      new Decimal(r.taxRate).mul(100).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
       r.taxableBaseBaseCcy,
       r.taxAmountBaseCcy,
-      "1",
+      mapTaxBorneByCode(r.taxBorneBy),
     ]);
 }
 
@@ -120,9 +137,9 @@ function mapPp36Rows(rows: readonly PersistedTaxLineSnapshot[]): string[][] {
       r.docNumber,
       r.counterpartyName,
       "FOREIGN",
-      "THB",
-      r.taxableBaseBaseCcy,
-      "1.0000",
+      r.currency ?? "THB",
+      r.taxableBaseTx ?? r.taxableBaseBaseCcy,
+      r.fxRate ?? "1.0000",
       r.taxableBaseBaseCcy,
       r.taxAmountBaseCcy,
     ]);
@@ -175,6 +192,13 @@ export const THAI_STATUTORY_REPORTS: readonly StatutoryReportDefinition[] = [
     titleLocal: "แบบแสดงรายการภาษีหัก ณ ที่จ่าย นิติบุคคล (ภ.ง.ด. 53)",
     formatCsv: (rows) => buildCsv(PND_HEADERS, mapPndRows(rows, "pnd53")),
     formatXlsx: (rows) => buildXlsx("PND53", PND_HEADERS, mapPndRows(rows, "pnd53")),
+  },
+  {
+    id: "pnd54",
+    titleEn: "PND 54 Foreign Corporate WHT Filing",
+    titleLocal: "แบบแสดงรายการภาษีหัก ณ ที่จ่าย บริษัทต่างประเทศ (ภ.ง.ด. 54)",
+    formatCsv: (rows) => buildCsv(PND_HEADERS, mapPndRows(rows, "pnd54")),
+    formatXlsx: (rows) => buildXlsx("PND54", PND_HEADERS, mapPndRows(rows, "pnd54")),
   },
   {
     id: "pp36",

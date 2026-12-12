@@ -5,7 +5,10 @@ import ts from "typescript";
 const TARGET_GLOBS = [
   "packages/ledger/src/**/*.ts",
   "packages/core/src/settlements.service.ts",
+  "packages/core/src/statement-parser.ts",
+  "packages/runtime/src/bank-reconciliation.service.ts",
   "packages/pack-th/src/tax-calculator.ts",
+  "packages/pack-th/src/bot-fx.ts",
 ];
 
 const files: string[] = [];

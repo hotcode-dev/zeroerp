@@ -1,18 +1,22 @@
 #!/usr/bin/env bun
 import { cpSync, existsSync, mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { newUuidV7 } from "@zeroerp/contracts";
 import {
   createBlobStoreFromEnv,
   createZeroErpDb,
+  LocalFsBlobStore,
   runInOrgTx,
   runMigrations,
   seedDemoWorkspace,
   sql,
 } from "@zeroerp/db";
-import { LedgerQueryService } from "@zeroerp/ledger";
+import { LedgerIntegrityAuditor, LedgerQueryService } from "@zeroerp/ledger";
 import { runMcpStdio } from "@zeroerp/mcp";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
-import { createZeroErpRuntime } from "@zeroerp/runtime";
+import { createZeroErpRuntime, IntegrityWatchdogService } from "@zeroerp/runtime";
 import { defineCommand, runMain } from "citty";
 
 function emit(data: unknown, asJson: boolean) {
@@ -131,7 +135,7 @@ export async function runLedgerVerify(opts: { orgId?: string; entityId?: string 
   const runtime = createZeroErpRuntime({
     db: zdb,
     blobStore,
-    modules: [thaiLocalizationPack],
+    packs: [thaiLocalizationPack],
   });
 
   try {
@@ -178,9 +182,34 @@ function toContainerLocalUrl(connUrl: string): string {
   return u.toString();
 }
 
+async function assertMigratorBypassRls(connUrl: string): Promise<{
+  rolname: string;
+  rolbypassrls: boolean;
+  rolsuper: boolean;
+}> {
+  const probe = createZeroErpDb({ appUrl: connUrl });
+  try {
+    const res = await sql<{ rolname: string; rolbypassrls: boolean; rolsuper: boolean }>`
+      SELECT rolname, rolbypassrls, rolsuper
+      FROM pg_roles
+      WHERE rolname = current_user
+    `.execute(probe.db);
+    const role = res.rows[0];
+    if (!role || (!role.rolbypassrls && !role.rolsuper)) {
+      throw new Error(
+        `BACKUP_ROLE_NO_BYPASSRLS: Role '${role?.rolname ?? "unknown"}' lacks BYPASSRLS/SUPERUSER and would produce a silent 0-row dump under FORCE ROW LEVEL SECURITY.`,
+      );
+    }
+    return role;
+  } finally {
+    await probe.close();
+  }
+}
+
 export async function runBackupCreate(outFile: string) {
   const migratorUrl = process.env.DATABASE_MIGRATOR_URL;
   if (!migratorUrl) throw new Error("DATABASE_MIGRATOR_URL is required for backup");
+  await assertMigratorBypassRls(migratorUrl);
 
   const absOut = resolve(outFile);
   mkdirSync(resolve(absOut, ".."), { recursive: true });
@@ -219,7 +248,9 @@ export async function runBackupCreate(outFile: string) {
   return { ok: true, backupFile: absOut, blobsCopiedTo };
 }
 
-export async function runBackupVerify(opts: { file: string; orgId?: string; entityId?: string }) {
+export async function runBackupVerify(
+  opts: { file?: string; orgId?: string; entityId?: string } = {},
+) {
   const migratorUrl = process.env.DATABASE_MIGRATOR_URL;
   const superuserUrl =
     process.env.DATABASE_SUPERUSER_URL ??
@@ -235,20 +266,54 @@ export async function runBackupVerify(opts: { file: string; orgId?: string; enti
     throw new Error("DATABASE_MIGRATOR_URL is required for backup verify");
   }
 
-  const absFile = resolve(opts.file);
-  if (!existsSync(absFile)) {
-    throw new Error(`Backup file not found: ${absFile}`);
+  // 1. Abort immediately unless DATABASE_MIGRATOR_URL holds BYPASSRLS or SUPERUSER.
+  const roleCheck = await assertMigratorBypassRls(migratorUrl);
+
+  let createdTempDump = false;
+  let absFile: string;
+  if (opts.file && opts.file.trim().length > 0) {
+    absFile = resolve(opts.file);
+    if (!existsSync(absFile)) {
+      throw new Error(`Backup file not found: ${absFile}`);
+    }
+  } else {
+    absFile = join(tmpdir(), `zeroerp-backup-verify-${Date.now()}.dump`);
+    await runBackupCreate(absFile);
+    createdTempDump = true;
   }
 
   const tempDb = `zeroerp_verify_${Date.now()}`;
   const adminDb = createZeroErpDb({ appUrl: superuserUrl });
   const liveDb = createZeroErpDb({ appUrl: migratorUrl });
 
+  const countCoreTables = async (dbConn: ReturnType<typeof createZeroErpDb>["db"]) => {
+    const res = await sql<{
+      journal_entries: string;
+      commercial_documents: string;
+      bank_statement_lines: string;
+    }>`
+      SELECT
+        (SELECT COUNT(*)::text FROM ledger.journal_entries) AS journal_entries,
+        (SELECT COUNT(*)::text FROM ops.commercial_documents) AS commercial_documents,
+        (SELECT COUNT(*)::text FROM ops.bank_statement_lines) AS bank_statement_lines
+    `.execute(dbConn);
+    const row = res.rows[0];
+    return {
+      journalEntries: Number.parseInt(row?.journal_entries ?? "0", 10),
+      commercialDocuments: Number.parseInt(row?.commercial_documents ?? "0", 10),
+      bankStatementLines: Number.parseInt(row?.bank_statement_lines ?? "0", 10),
+    };
+  };
+
   try {
-    // 1. Compute live Trial Balance digests per entity
-    const entities = await sql<{ org_id: string; id: string }>`
-      SELECT org_id, id FROM sys.entities WHERE is_active = true ORDER BY id ASC
-    `.execute(liveDb.db);
+    // 2. Compute live counts & Trial Balance digests per entity
+    const [liveCounts, entities] = await Promise.all([
+      countCoreTables(liveDb.db),
+      sql<{ org_id: string; id: string }>`
+        SELECT org_id, id FROM sys.entities WHERE is_active = true ORDER BY id ASC
+      `.execute(liveDb.db),
+    ]);
+
     const filtered = entities.rows.filter(
       (e) => (!opts.orgId || e.org_id === opts.orgId) && (!opts.entityId || e.id === opts.entityId),
     );
@@ -261,7 +326,7 @@ export async function runBackupVerify(opts: { file: string; orgId?: string; enti
       liveDigests[e.id] = tb.sha256Digest;
     }
 
-    // 2. Create clean temp database and restore custom-format pg_dump (-Fc)
+    // 3. Create isolated scratch database and restore custom-format pg_dump (-Fc)
     await sql.raw(`CREATE DATABASE "${tempDb}"`).execute(adminDb.db);
     const tempConnUrl = withDbName(superuserUrl, tempDb);
     const restore = Bun.spawnSync([
@@ -296,10 +361,28 @@ export async function runBackupVerify(opts: { file: string; orgId?: string; enti
       }
     }
 
-    // 3. Recompute Trial Balance digests from restored DB and compare
+    // 4. Verify row-count parity, Trial Balance digests, and Watchdog (+ .blobs when present)
     const restoredDb = createZeroErpDb({ appUrl: tempConnUrl });
+    const blobsDir = `${absFile}.blobs`;
+    const hasBlobsArchive = existsSync(blobsDir);
+    const blobStore = hasBlobsArchive ? new LocalFsBlobStore(blobsDir) : createBlobStoreFromEnv();
+    const watchdog = new IntegrityWatchdogService(
+      restoredDb.db,
+      new LedgerIntegrityAuditor(),
+      blobStore,
+    );
+
     const mismatches: Array<{ entityId: string; live: string; restored: string }> = [];
+    const watchdogFailures: Array<{
+      entityId: string;
+      arVariance: string;
+      apVariance: string;
+      missingBlobs: number;
+    }> = [];
+    let restoredCounts = { journalEntries: 0, commercialDocuments: 0, bankStatementLines: 0 };
+
     try {
+      restoredCounts = await countCoreTables(restoredDb.db);
       for (const e of filtered) {
         const tb = await runInOrgTx(restoredDb.db, e.org_id, (tx) =>
           new LedgerQueryService(tx).getTrialBalance(e.id, "1900-01-01", "2099-12-31"),
@@ -311,15 +394,72 @@ export async function runBackupVerify(opts: { file: string; orgId?: string; enti
             restored: tb.sha256Digest,
           });
         }
+        const wd = await watchdog.verifyEntity(e.org_id, e.id, {
+          checkBlobs: hasBlobsArchive,
+        });
+        if (!wd.ok) {
+          watchdogFailures.push({
+            entityId: e.id,
+            arVariance: wd.arVariance,
+            apVariance: wd.apVariance,
+            missingBlobs: wd.missingBlobs.length,
+          });
+        }
       }
     } finally {
       await restoredDb.close();
     }
 
+    const rowCountParityOk =
+      liveCounts.journalEntries === restoredCounts.journalEntries &&
+      liveCounts.commercialDocuments === restoredCounts.commercialDocuments &&
+      liveCounts.bankStatementLines === restoredCounts.bankStatementLines;
+
+    const ok = rowCountParityOk && mismatches.length === 0 && watchdogFailures.length === 0;
+
+    // 5. Record advisory backup.verified audit_log per verified entity
+    const verifiedAt = new Date().toISOString();
+    if (ok) {
+      const traceId = newUuidV7();
+      for (const e of filtered) {
+        await runInOrgTx(liveDb.db, e.org_id, (tx) =>
+          tx
+            .insertInto("sys.audit_log")
+            .values({
+              id: newUuidV7(),
+              org_id: e.org_id,
+              entity_id: e.id,
+              actor_type: "system_cli",
+              actor_id: "zeroerp-backup-verify",
+              action: "backup.verified",
+              target_type: "entity",
+              target_id: e.id,
+              trace_id: traceId,
+              metadata_jsonb: JSON.stringify({
+                verifiedAt,
+                trialBalanceSha256: liveDigests[e.id],
+                rowCounts: restoredCounts,
+                blobsVerified: hasBlobsArchive,
+              }),
+            })
+            .execute(),
+        );
+      }
+    }
+
     return {
-      ok: mismatches.length === 0,
+      ok,
+      role: roleCheck,
       verifiedEntities: filtered.length,
+      rowCountParity: {
+        ok: rowCountParityOk,
+        live: liveCounts,
+        restored: restoredCounts,
+      },
+      blobsVerified: hasBlobsArchive,
       mismatches,
+      watchdogFailures,
+      verifiedAt: ok ? verifiedAt : null,
     };
   } finally {
     await sql
@@ -332,6 +472,10 @@ export async function runBackupVerify(opts: { file: string; orgId?: string; enti
       .raw(`DROP DATABASE IF EXISTS "${tempDb}"`)
       .execute(adminDb.db)
       .catch(() => undefined);
+    if (createdTempDump) {
+      await rm(absFile, { force: true }).catch(() => undefined);
+      await rm(`${absFile}.blobs`, { recursive: true, force: true }).catch(() => undefined);
+    }
     await liveDb.close();
     await adminDb.close();
   }
@@ -427,14 +571,26 @@ const main = defineCommand({
         const runtime = createZeroErpRuntime({
           db: zdb,
           blobStore: createBlobStoreFromEnv(),
-          modules: [thaiLocalizationPack],
+          packs: [thaiLocalizationPack],
         });
         const gateway = runtime.createMcpGateway(orgId, entityId, apiKeyId);
         const taxSnapshots = runtime.createTaxSnapshotPort(orgId);
+        const entity = await gateway.getEntity();
+        const activePackId =
+          typeof entity?.active_pack_id === "string" ? entity.active_pack_id : null;
+        const extraTools =
+          activePackId && runtime.packRegistry.has(activePackId)
+            ? [
+                ...(runtime.packRegistry
+                  .get(activePackId)
+                  .registerMcpTools?.({ gateway, taxSnapshots }) ?? []),
+              ]
+            : [];
         await runMcpStdio({
           gateway,
           taxSnapshots,
           publicOrigin: process.env.ZEROERP_PUBLIC_ORIGIN ?? "http://localhost:3000",
+          extraTools,
         });
       },
     }),
@@ -483,17 +639,19 @@ const main = defineCommand({
         verify: defineCommand({
           meta: {
             description:
-              "Restore backup into clean temp DB and verify Trial Balance SHA-256 digest",
+              "Restore backup into isolated temp DB, check BYPASSRLS, row-count parity, Watchdog, and Trial Balance SHA-256 digests",
           },
           args: {
-            file: { type: "string", required: true },
+            file: { type: "string", required: false },
             orgId: { type: "string" },
             entityId: { type: "string" },
             json: { type: "boolean", default: false },
           },
           async run({ args }) {
             const report = await runBackupVerify({
-              file: String(args.file ?? ""),
+              ...(typeof args.file === "string" && args.file.trim().length > 0
+                ? { file: args.file }
+                : {}),
               ...(typeof args.orgId === "string" ? { orgId: args.orgId } : {}),
               ...(typeof args.entityId === "string" ? { entityId: args.entityId } : {}),
             });

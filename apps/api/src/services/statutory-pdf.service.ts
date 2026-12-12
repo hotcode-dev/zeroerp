@@ -154,7 +154,7 @@ export async function loadTaxDocumentPdfPayload(
 
   if (!loaded) return null;
 
-  const pack = runtime.moduleRegistry.getLocalizationPack(loaded.doc.pack_id);
+  const pack = runtime.packRegistry.get(loaded.doc.pack_id);
   if (!pack.resolveDocumentTemplate) {
     return null;
   }

@@ -28,6 +28,7 @@ export interface NewDocumentSubmitInput {
     vendorName?: string;
     accountId: string;
     docDate: string;
+    dueDate?: string;
     currency: string;
     fxRate?: string;
     amount: string;

@@ -2,26 +2,34 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/sv
 import { afterEach, describe, expect, it, vi } from "vitest";
 import SettingsPage from "../src/routes/settings/+page.svelte";
 
-describe("Settings module manager", () => {
+describe("Settings workspace & Legal Entity Settings", () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
   });
 
-  it("reverts switch state and avoids duplicate error prefix when module disable is blocked", async () => {
+  it("renders active Localization Pack metadata from /api/v1/entities without calling /api/v1/modules", async () => {
+    const entityId = "01950000-0000-7000-8000-000000000001";
     const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-      if (url === "/api/v1/modules" && (!init?.method || init.method === "GET")) {
+      if (url === "/api/v1/entities" && (!init?.method || init.method === "GET")) {
         return Promise.resolve(
           new Response(
             JSON.stringify({
               items: [
                 {
-                  moduleId: "pack.th",
-                  version: "0.1.0",
-                  kind: "localization",
-                  builtin: false,
-                  enabled: true,
-                  requires: {},
+                  id: entityId,
+                  legal_name: "ZeroERP Demo Co., Ltd.",
+                  legal_name_local: "บริษัท ซีโร่อีอาร์พี เดโม จำกัด",
+                  legal_type: "thai_co_ltd",
+                  timezone: "Asia/Bangkok",
+                  functional_currency: "THB",
+                  functional_currency_scale: 2,
+                  active_pack_id: "pack.th",
+                  activePackVersion: "0.1.0",
+                  tax_id: "0105560000018",
+                  branch_code: "00000",
+                  address_jsonb: {},
+                  is_active: true,
                 },
               ],
             }),
@@ -30,48 +38,21 @@ describe("Settings module manager", () => {
         );
       }
 
-      if (url === "/api/v1/modules/pack.th" && init?.method === "PATCH") {
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              code: "MODULE_IN_USE_BY_ENTITY",
-              message:
-                "MODULE_IN_USE_BY_ENTITY: Cannot disable localization module in use by active entities",
-            }),
-            { status: 409, headers: { "content-type": "application/json" } },
-          ),
-        );
-      }
-
-      return Promise.resolve(new Response("{}", { status: 200 }));
+      return Promise.resolve(
+        new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
     });
     vi.stubGlobal("fetch", fetchMock);
 
     render(SettingsPage);
 
-    const toggle = await screen.findByRole("switch", { name: "Toggle pack.th" });
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
-
-    await fireEvent.click(toggle);
-
-    const alertText = await screen.findByText(
-      "MODULE_IN_USE_BY_ENTITY: Cannot disable localization module in use by active entities",
-    );
-    expect(alertText).toBeTruthy();
-
-    await waitFor(() => {
-      expect(toggle.getAttribute("aria-checked")).toBe("true");
-    });
-
-    const patchCall = fetchMock.mock.calls.find(
-      ([url, init]) => url === "/api/v1/modules/pack.th" && init?.method === "PATCH",
-    );
-    expect(patchCall).toBeTruthy();
-    expect(JSON.parse(String(patchCall?.[1]?.body))).toEqual({
-      enabled: false,
-      enableWithDependencies: false,
-      cascadeDisable: true,
-    });
+    expect(await screen.findByText("v0.1.0")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Modules" })).toBeNull();
+    const calledModules = fetchMock.mock.calls.some(([url]) => String(url).includes("/modules"));
+    expect(calledModules).toBe(false);
   });
 
   it("loads Legal Entity Settings and saves updates via PATCH /api/v1/entities/:id", async () => {

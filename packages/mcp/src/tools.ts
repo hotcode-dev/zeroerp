@@ -328,6 +328,76 @@ export function buildZeroErpMcpTools(
       },
     },
     {
+      name: "list_bank_accounts",
+      description:
+        "Read-only list of configured bank and payout accounts mapped to leaf GL accounts.",
+      readOnly: true,
+      inputSchema: z.object({}),
+      async execute() {
+        const items = await gateway.listBankAccounts();
+        return {
+          markdown: toMarkdownTable(
+            ["ID", "Name", "Institution", "Currency", "GL Code", "Opening Balance", "Active"],
+            items.map((b) => [
+              String(b.id ?? ""),
+              String(b.name ?? ""),
+              String(b.institution_code ?? ""),
+              String(b.currency ?? ""),
+              String(b.gl_account_code ?? ""),
+              String(b.opening_balance_tx ?? "0.00"),
+              String(b.is_active ?? true),
+            ]),
+          ),
+        };
+      },
+    },
+    {
+      name: "get_reconciliation_status",
+      description:
+        "Read-only bank statement reconciliation status (unmatched counts and native-currency balances) as of a date.",
+      readOnly: true,
+      inputSchema: z.object({
+        bankAccountId: UuidSchema.optional(),
+        asOfDate: FiscalDateSchema.optional(),
+      }),
+      async execute(rawArgs) {
+        const args = z
+          .object({
+            bankAccountId: UuidSchema.optional(),
+            asOfDate: FiscalDateSchema.optional(),
+          })
+          .parse(rawArgs);
+        const rows = await gateway.getReconciliationStatus({
+          ...(args.bankAccountId ? { bankAccountId: args.bankAccountId } : {}),
+          ...(args.asOfDate ? { asOfDate: args.asOfDate } : {}),
+        });
+        return {
+          markdown: toMarkdownTable(
+            [
+              "Bank Account",
+              "Currency",
+              "As Of",
+              "Statement Closing",
+              "Ledger Closing",
+              "Unmatched",
+              "Partially Matched",
+              "Matched",
+            ],
+            rows.map((r) => [
+              String(r.name ?? ""),
+              String(r.currency ?? ""),
+              String(r.as_of_date ?? ""),
+              String(r.statement_closing_tx ?? "0.00"),
+              String(r.ledger_cash_closing_tx ?? "0.00"),
+              String(r.unmatched_count ?? 0),
+              String(r.partially_matched_count ?? 0),
+              String(r.matched_count ?? 0),
+            ]),
+          ),
+        };
+      },
+    },
+    {
       name: "list_tax_registrations",
       description: "Read-only list of effective-dated entity tax registrations (VAT/non-VAT).",
       readOnly: true,
@@ -344,25 +414,6 @@ export function buildZeroErpMcpTools(
               String(r.effective_to ?? "open"),
               String(r.branch_code ?? ""),
               String(r.registration_number ?? "-"),
-            ]),
-          ),
-        };
-      },
-    },
-    {
-      name: "list_modules",
-      description: "Read-only list of organization modules and enabled states.",
-      readOnly: true,
-      inputSchema: z.object({}),
-      async execute() {
-        const mods = await gateway.listModules();
-        return {
-          markdown: toMarkdownTable(
-            ["Module ID", "Built-in", "Enabled"],
-            mods.map((m) => [
-              String(m.module_id ?? ""),
-              String(m.builtin ?? false),
-              String(m.enabled ?? false),
             ]),
           ),
         };
@@ -1080,35 +1131,6 @@ export function buildZeroErpMcpTools(
         const { accountId } = z.object({ accountId: UuidSchema }).parse(rawArgs);
         await gateway.setAccountArchived(accountId, false);
         return { markdown: `Restored account \`${accountId}\`.` };
-      },
-    },
-    {
-      name: "record_fx_rate",
-      description: "Records or updates an exchange rate for a currency pair and date.",
-      readOnly: false,
-      inputSchema: z.object({
-        baseCurrency: CurrencyCodeSchema,
-        quoteCurrency: CurrencyCodeSchema,
-        rateDate: FiscalDateSchema,
-        rateType: z.enum(["central_bank_buy", "central_bank_sell", "mid", "execution"]),
-        rate: DecimalStringSchema,
-        source: z.string().min(1).default("mcp_manual"),
-      }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            baseCurrency: CurrencyCodeSchema,
-            quoteCurrency: CurrencyCodeSchema,
-            rateDate: FiscalDateSchema,
-            rateType: z.enum(["central_bank_buy", "central_bank_sell", "mid", "execution"]),
-            rate: DecimalStringSchema,
-            source: z.string().min(1).default("mcp_manual"),
-          })
-          .parse(rawArgs);
-        await gateway.recordFxRate(args);
-        return {
-          markdown: `Recorded FX rate ${args.baseCurrency}/${args.quoteCurrency} = ${args.rate} (${args.rateType}) on ${args.rateDate}.`,
-        };
       },
     },
   ];

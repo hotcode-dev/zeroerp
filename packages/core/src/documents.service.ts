@@ -10,6 +10,7 @@ import {
 } from "@zeroerp/contracts";
 import type { ComputedTaxLine } from "@zeroerp/contracts/server";
 import type { DbTx } from "@zeroerp/db";
+import Decimal from "decimal.js";
 import type { TaxRegistrationService } from "./tax-registrations.service.ts";
 
 export interface CreateCommercialDocInput {
@@ -25,6 +26,8 @@ export interface CreateCommercialDocInput {
   currency: CurrencyCode;
   fxRate: DecimalString;
   fxRateType: FxRateType;
+  fxRateDate?: FiscalDate;
+  fxRateSource?: string;
   subtotalTx: DecimalString;
   taxTotalTx: DecimalString;
   grandTotalTx: DecimalString;
@@ -137,11 +140,14 @@ export class DocumentService {
         currency: input.currency,
         fx_rate: input.fxRate,
         fx_rate_type: input.fxRateType,
+        fx_rate_date: input.fxRateDate ?? input.taxDate,
+        fx_rate_source: input.fxRateSource ?? "system",
         subtotal_tx: input.subtotalTx,
         tax_total_tx: input.taxTotalTx,
         grand_total_tx: input.grandTotalTx,
         open_balance_tx: input.grandTotalTx,
         grand_total_base: input.grandTotalBase,
+        open_balance_base: input.grandTotalBase,
         pack_id: resolved.packId,
         pack_version: resolved.packVersion,
         tax_regime: resolved.taxRegime,
@@ -224,11 +230,26 @@ export class DocumentService {
       cancelReason?: string;
     },
   ): Promise<void> {
+    const existing = await tx
+      .selectFrom("ops.commercial_documents")
+      .select(["id", "open_balance_tx", "grand_total_tx"])
+      .where("entity_id", "=", input.entityId)
+      .where("id", "=", input.documentId)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+
+    if (!new Decimal(existing.open_balance_tx).eq(new Decimal(existing.grand_total_tx))) {
+      throw new Error(
+        `Document ${existing.id} cannot be ${input.status} while active unreversed payments exist (open_balance_tx=${existing.open_balance_tx}, grand_total_tx=${existing.grand_total_tx})`,
+      );
+    }
+
     await tx
       .updateTable("ops.commercial_documents")
       .set({
         status: input.status,
         open_balance_tx: "0",
+        open_balance_base: "0",
         reversal_journal_entry_id: input.reversalJournalEntryId,
       })
       .where("entity_id", "=", input.entityId)

@@ -27,7 +27,6 @@
   import { Switch } from "$lib/components/ui/switch";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
-  import FileSpreadsheetIcon from "@lucide/svelte/icons/file-spreadsheet";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
@@ -55,15 +54,11 @@
   let accounts = $state<DocumentAccountOption[]>([]);
   let refsLoaded = $state(false);
 
-  // Upload Receipt (OCR) & CSV Import dialogs
+  // Upload Receipt (OCR) dialog
   let uploadOpen = $state(false);
   let uploadFile = $state<File | null>(null);
   let uploadExtract = $state(true);
   let uploading = $state(false);
-  let csvOpen = $state(false);
-  let csvFile = $state<File | null>(null);
-  let csvProvider = $state("csv_payout");
-  let importingCsv = $state(false);
 
   const totalPending = $derived(routine.length + needsAttention.length);
 
@@ -98,7 +93,11 @@
     ledgerError = null;
     conflict = null;
     try {
-      const res = await apiFetch<{ docNumber: string }>(`/api/v1/drafts/${draft.id}/approve`, {
+      const res = await apiFetch<{
+        docNumber?: string;
+        paymentId?: string;
+        journalEntryId: string;
+      }>(`/api/v1/drafts/${draft.id}/approve`, {
         method: "POST",
         idempotencyKey: `web-approve-${draft.id}-v${draft.version}`,
         body: JSON.stringify({
@@ -106,8 +105,9 @@
           contentSha256: draft.contentSha256,
         }),
       });
-      statusBanner = `${workspace.t.toasts.postedPrefix} ${res.docNumber}`;
-      toast.success(`${workspace.t.toasts.postedPrefix} ${res.docNumber}`);
+      const postedRef = res.docNumber ?? (res.paymentId ? `Payment ${res.paymentId.slice(0, 8)}` : res.journalEntryId.slice(0, 8));
+      statusBanner = `${workspace.t.toasts.postedPrefix} ${postedRef}`;
+      toast.success(`${workspace.t.toasts.postedPrefix} ${postedRef}`);
       await refresh();
     } catch (err) {
       if (err instanceof DraftConflictApiError) {
@@ -202,33 +202,6 @@
     }
   }
 
-  async function handleImportCsv(e: SubmitEvent) {
-    e.preventDefault();
-    if (!csvFile || importingCsv) return;
-    importingCsv = true;
-    try {
-      const fd = new FormData();
-      fd.set("file", csvFile);
-      fd.set("provider", csvProvider.trim() || "csv_payout");
-      const res = await apiFetch<{
-        importedCount: number;
-        skippedDuplicates: number;
-      }>("/api/v1/imports/csv", { method: "POST", body: fd });
-      toast.success(
-        workspace.locale === "th"
-          ? `นำเข้ารายการร่างจาก CSV แล้ว ${res.importedCount} รายการ (ข้ามรายการซ้ำ ${res.skippedDuplicates} รายการ)`
-          : `Staged ${res.importedCount} draft(s) from CSV (${res.skippedDuplicates} duplicates skipped).`,
-      );
-      csvOpen = false;
-      csvFile = null;
-      await refresh();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.csvImportFailed);
-    } finally {
-      importingCsv = false;
-    }
-  }
-
   async function openNewDocument() {
     newDocError = "";
     newDocOpen = true;
@@ -286,7 +259,7 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (newDocOpen || uploadOpen || csvOpen) return;
+    if (newDocOpen || uploadOpen) return;
     const target = e.target as HTMLElement | null;
     if (
       target &&
@@ -354,10 +327,6 @@
       <Button variant="outline" size="sm" onclick={() => (uploadOpen = true)}>
         <UploadIcon data-icon="inline-start" />
         {workspace.t.inbox.uploadReceipt}
-      </Button>
-      <Button variant="outline" size="sm" onclick={() => (csvOpen = true)}>
-        <FileSpreadsheetIcon data-icon="inline-start" />
-        {workspace.t.inbox.importCsv}
       </Button>
       <Button variant="outline" size="sm" onclick={refresh} disabled={refreshing}>
         <RefreshCwIcon data-icon="inline-start" class={refreshing ? "animate-spin" : ""} />
@@ -579,63 +548,6 @@
             {:else}
               <UploadIcon data-icon="inline-start" />
               {workspace.t.inbox.uploadAction}
-            {/if}
-          </Button>
-        </Dialog.Footer>
-      </form>
-    </Dialog.Content>
-  </Dialog.Root>
-
-  <!-- Import CSV Dialog -->
-  <Dialog.Root
-    open={csvOpen}
-    onOpenChange={(next) => {
-      if (!next) csvOpen = false;
-    }}
-  >
-    <Dialog.Content class="sm:max-w-md">
-      <Dialog.Header>
-        <Dialog.Title>{workspace.t.inbox.csvTitle}</Dialog.Title>
-        <Dialog.Description>
-          {workspace.t.inbox.csvDesc}
-        </Dialog.Description>
-      </Dialog.Header>
-      <form class="flex flex-col gap-4" onsubmit={handleImportCsv}>
-        <Field.FieldGroup>
-          <Field.Field>
-            <Field.FieldLabel for="csv-provider">{workspace.t.inbox.csvProviderLabel}</Field.FieldLabel>
-            <Input
-              id="csv-provider"
-              bind:value={csvProvider}
-              placeholder="e.g. stripe, kbank, csv_payout"
-              required
-            />
-          </Field.Field>
-          <Field.Field>
-            <Field.FieldLabel for="csv-file">{workspace.t.inbox.csvFileLabel}</Field.FieldLabel>
-            <Input
-              id="csv-file"
-              type="file"
-              accept=".csv,text/csv"
-              onchange={(e) => {
-                const target = e.currentTarget as HTMLInputElement;
-                csvFile = target.files?.[0] ?? null;
-              }}
-              required
-            />
-          </Field.Field>
-        </Field.FieldGroup>
-        <Dialog.Footer>
-          <Button type="button" variant="outline" onclick={() => (csvOpen = false)}>
-            {workspace.t.common.cancel}
-          </Button>
-          <Button type="submit" disabled={importingCsv || !csvFile}>
-            {#if importingCsv}
-              <Spinner data-icon="inline-start" />
-              {workspace.t.inbox.csvImporting}
-            {:else}
-              <FileSpreadsheetIcon data-icon="inline-start" />
-              {workspace.t.inbox.csvAction}
             {/if}
           </Button>
         </Dialog.Footer>

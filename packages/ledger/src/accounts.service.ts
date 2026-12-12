@@ -1,4 +1,4 @@
-import { newUuidV7, type SystemAccountRole } from "@zeroerp/contracts";
+import { type CurrencyCode, newUuidV7, type SystemAccountRole } from "@zeroerp/contracts";
 import type { CoaSeedPlan } from "@zeroerp/contracts/server";
 import type { DbTx } from "@zeroerp/db";
 
@@ -95,6 +95,7 @@ export class AccountService {
       accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
       normalBalance: "debit" | "credit";
       isControlAccount?: boolean;
+      lockedCurrency?: CurrencyCode;
     },
   ): Promise<{ id: string }> {
     const id = newUuidV7();
@@ -110,6 +111,7 @@ export class AccountService {
         account_type: input.accountType,
         normal_balance: input.normalBalance,
         is_control_account: input.isControlAccount ?? false,
+        locked_currency: input.lockedCurrency ?? null,
         is_active: true,
       })
       .execute();

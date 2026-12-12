@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/svelte";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import LedgerAdminDialogs from "../src/lib/components/LedgerAdminDialogs.svelte";
 import ManualJournalDialog from "../src/lib/components/ManualJournalDialog.svelte";
 import NewDocumentDialog from "../src/lib/components/NewDocumentDialog.svelte";
 import { formatDecimalUnits, parseDecimalUnits } from "../src/lib/utils.ts";
@@ -36,6 +37,11 @@ const CONTACTS = [
     legal_type: "company",
   },
 ];
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("decimal micro-unit helpers", () => {
   it("computes exact decimal sums without floating-point drift", () => {
@@ -184,6 +190,109 @@ describe("NewDocumentDialog", () => {
         taxPoint: "cash",
         isReverseCharge: false,
       },
+    });
+  });
+
+  it("displays auto-quoted BOT rate with staleness warning and accepts 10-decimal normalized FX rates", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          rate: "0.2315000000",
+          rateType: "central_bank_sell",
+          rateDate: "2026-12-10",
+          source: "bot_carry_forward",
+          lagWeekdays: 5,
+          staleWarning: true,
+          botFetchDegraded: false,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const onSubmit = vi.fn();
+    render(NewDocumentDialog, {
+      props: {
+        open: true,
+        contacts: CONTACTS,
+        accounts: ACCOUNTS,
+        defaultCurrency: "THB",
+        onClose: vi.fn(),
+        onSubmit,
+      },
+    });
+
+    await fireEvent.input(screen.getByLabelText("Currency"), { target: { value: "JPY" } });
+    await fireEvent.input(screen.getByLabelText("Amount"), { target: { value: "10000" } });
+    await fireEvent.input(screen.getByLabelText("Description"), {
+      target: { value: "Tokyo cloud hosting" },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Auto-quoted BOT rate: 0\.2315000000/)).toBeTruthy();
+      expect(screen.getByText(/FX rate is 4–7 weekdays old/)).toBeTruthy();
+    });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/ledger/fx-rates/quote?currency=JPY"),
+      expect.any(Object),
+    );
+
+    // 11 fractional digits should be rejected
+    const fxInput = screen.getByLabelText("FX Rate (optional)");
+    const postBtn = screen.getByRole("button", { name: "Create & Post" }) as HTMLButtonElement;
+    await fireEvent.input(fxInput, { target: { value: "0.22451234567" } });
+    expect(postBtn.disabled).toBe(true);
+
+    // 10 fractional digits (normalized JPY/IDR/KRW/VND rate) must be accepted
+    await fireEvent.input(fxInput, { target: { value: "0.2245123456" } });
+    expect(postBtn.disabled).toBe(false);
+
+    await fireEvent.click(postBtn);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({
+      payload: {
+        currency: "JPY",
+        fxRate: "0.2245123456",
+      },
+    });
+  });
+});
+
+describe("LedgerAdminDialogs — manual FX override", () => {
+  it("defaults FX rate entry source to manual_override on submit", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, applied: true }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const onClose = vi.fn();
+    const onSuccess = vi.fn();
+    render(LedgerAdminDialogs, {
+      props: {
+        mode: "fx",
+        defaultCurrency: "THB",
+        onClose,
+        onSuccess,
+      },
+    });
+
+    const sourceInput = screen.getByLabelText("Source") as HTMLInputElement;
+    expect(sourceInput.value).toBe("manual_override");
+
+    await fireEvent.input(screen.getByLabelText("Rate"), { target: { value: "35.1250" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Record Rate" }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe("/api/v1/ledger/fx-rates");
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      baseCurrency: "USD",
+      quoteCurrency: "THB",
+      rate: "35.1250",
+      source: "manual_override",
     });
   });
 });

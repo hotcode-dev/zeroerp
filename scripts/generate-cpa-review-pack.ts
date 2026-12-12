@@ -128,6 +128,8 @@ async function main() {
       currency: "USD",
       fxRate: cuj4Fixture.invoice.bookingFxRate,
       fxRateType: "central_bank_buy",
+      fxRateDate: "2027-08-05",
+      fxRateSource: "bot_v2_api",
       subtotalTx: cuj4Fixture.invoice.netTx,
       taxTotalTx: cuj4Fixture.invoice.vatTx,
       grandTotalTx: cuj4Fixture.invoice.grandTx,
@@ -176,6 +178,8 @@ async function main() {
       netCashTx: "520.00",
       settlementFxRate: "35.0000",
       settlementFxType: "central_bank_buy",
+      settlementFxDate: "2027-08-05",
+      settlementFxSource: "bot_v2_api",
       cashAccountId: sysAccounts.CASH_DEFAULT,
       allocations: [
         {
@@ -216,6 +220,8 @@ async function main() {
       netCashTx: cuj4Fixture.settlement2.netCashTx,
       settlementFxRate: cuj4Fixture.settlement2.settlementFxRate,
       settlementFxType: "central_bank_buy",
+      settlementFxDate: "2027-08-20",
+      settlementFxSource: "bot_v2_api",
       cashAccountId: sysAccounts.CASH_DEFAULT,
       allocations: [
         {

@@ -2,7 +2,7 @@ import type { CoaSeedPlan } from "@zeroerp/contracts/server";
 
 /**
  * Thai TFAC / NPAEs Chart of Accounts seed with bilingual labels (`nameEn`, `nameLocal`)
- * and all 21 `SystemAccountRole` bindings (VAT accounts start inactive in Non-VAT mode).
+ * and all 22 `SystemAccountRole` bindings (VAT accounts start inactive in Non-VAT mode).
  */
 export function buildThaiCoaTemplate(): CoaSeedPlan {
   return {
@@ -15,6 +15,15 @@ export function buildThaiCoaTemplate(): CoaSeedPlan {
         normalBalance: "debit",
         isControlAccount: true,
         systemRole: "CASH_DEFAULT",
+      },
+      {
+        code: "1119",
+        nameEn: "Cash in Transit",
+        nameLocal: "เงินระหว่างโอน",
+        accountType: "asset",
+        normalBalance: "debit",
+        isControlAccount: true,
+        systemRole: "PAYOUT_CLEARING",
       },
       {
         code: "1120",

@@ -208,7 +208,7 @@ async function main() {
         const verified = await runBackupVerify({ file: tmpDump });
         backupDrill = {
           ok: verified.ok,
-          detail: `Verified ${verified.verifiedEntities} entities with identical Trial Balance SHA-256 digests`,
+          detail: `Verified ${verified.verifiedEntities} entities (rowCountParity=${verified.rowCountParity.ok}, watchdogFailures=${verified.watchdogFailures.length}, digests matched)`,
         };
       } finally {
         await rm(tmpDump, { force: true });

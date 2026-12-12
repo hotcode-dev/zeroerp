@@ -38,7 +38,13 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
     const rows = await runInOrgTx(db, p.orgId, (tx) =>
       tx.selectFrom("sys.entities").selectAll().orderBy("created_at", "asc").execute(),
     );
-    return c.json({ items: rows });
+    const items = rows.map((row) => ({
+      ...row,
+      activePackVersion: runtime.packRegistry.has(row.active_pack_id)
+        ? runtime.packRegistry.get(row.active_pack_id).version
+        : null,
+    }));
+    return c.json({ items });
   });
 
   app.post("/", requireHuman("admin"), async (c) => {
@@ -60,7 +66,7 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
       .parse(await c.req.json());
 
     const entityId = newUuidV7();
-    const pack = runtime.moduleRegistry.getLocalizationPack(body.activePackId);
+    const pack = runtime.packRegistry.get(body.activePackId);
 
     await runInOrgTx(db, p.orgId, async (tx) => {
       await tx
@@ -170,7 +176,7 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
       })
       .parse(await c.req.json());
 
-    const pack = runtime.moduleRegistry.getLocalizationPack(body.activePackId);
+    const pack = runtime.packRegistry.get(body.activePackId);
     const res = await runInOrgTx(db, p.orgId, async (tx) => {
       const cut = await runtime.cutover.incorporateEntity(tx, {
         orgId: p.orgId,

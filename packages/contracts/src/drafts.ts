@@ -19,7 +19,7 @@ export const CoreDraftKinds = [
 ] as const;
 
 export const DraftStatusSchema = z
-  .enum(["pending", "posted", "rejected", "superseded", "module_disabled"])
+  .enum(["pending", "posted", "rejected", "superseded"])
   .meta({ id: "DraftStatus" });
 export type DraftStatus = z.infer<typeof DraftStatusSchema>;
 

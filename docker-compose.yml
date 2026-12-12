@@ -35,6 +35,8 @@ services:
       DATABASE_MCP_URL: postgres://zeroerp_mcp_ro_draft:${ZEROERP_MCP_PASSWORD:-zeroerp_mcp_dev}@postgres:5432/${POSTGRES_DB:-zeroerp}
       DATABASE_WORKER_URL: postgres://zeroerp_worker_ro_draft:${ZEROERP_WORKER_PASSWORD:-zeroerp_worker_dev}@postgres:5432/${POSTGRES_DB:-zeroerp}
       ZEROERP_BLOB_LOCAL_DIR: /data/blobs
+      ZEROERP_BOT_FX_MODE: ${ZEROERP_BOT_FX_MODE:-}
+      ZEROERP_BOT_API_KEY: ${ZEROERP_BOT_API_KEY:-}
     ports:
       - "${ZEROERP_PORT:-3000}:3000"
     volumes:

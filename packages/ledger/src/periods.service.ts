@@ -1,5 +1,5 @@
 import { type FiscalDate, type FiscalPeriodStatus, newUuidV7 } from "@zeroerp/contracts";
-import type { DbTx } from "@zeroerp/db";
+import { type DbTx, sql } from "@zeroerp/db";
 import { LedgerDomainError, mapPgErrorToStructured } from "./posting.service.ts";
 
 export class FiscalPeriodService {
@@ -29,6 +29,29 @@ export class FiscalPeriodService {
     return { id };
   }
 
+  /**
+   * Computes an O(1) snapshot token `"${count}:${maxId}"` over the append-only
+   * `ledger.journal_entries` in `[startDate, endDate]`. Any concurrent insert strictly
+   * advances both `COUNT(*)` and `MAX(id)`.
+   */
+  async computePeriodSnapshotToken(
+    tx: DbTx,
+    entityId: string,
+    startDate: FiscalDate,
+    endDate: FiscalDate,
+  ): Promise<string> {
+    const res = await sql<{ cnt: string; max_id: string }>`
+      SELECT
+        COUNT(*)::text AS cnt,
+        COALESCE(MAX(id::text), '') AS max_id
+      FROM ledger.journal_entries
+      WHERE entity_id = ${entityId}::uuid
+        AND entry_date BETWEEN ${startDate}::date AND ${endDate}::date
+    `.execute(tx);
+    const row = res.rows[0];
+    return `${row?.cnt ?? "0"}:${row?.max_id ?? ""}`;
+  }
+
   async transitionStatus(
     tx: DbTx,
     input: {
@@ -36,12 +59,14 @@ export class FiscalPeriodService {
       periodId: string;
       nextStatus: FiscalPeriodStatus;
       actorUserId: string;
+      expectedPeriodSnapshotToken?: string;
     },
-  ): Promise<{ id: string; status: FiscalPeriodStatus }> {
-    // Acquire FOR UPDATE row lock serializing against concurrent FOR SHARE journal inserts.
+  ): Promise<{ id: string; status: FiscalPeriodStatus; periodSnapshotToken: string }> {
+    // Acquire FOR UPDATE row lock serializing against concurrent FOR SHARE journal inserts
+    // for both open -> soft_closed and soft_closed -> locked transitions.
     const current = await tx
       .selectFrom("ledger.fiscal_periods")
-      .select(["id", "status"])
+      .select(["id", "status", "start_date", "end_date"])
       .where("entity_id", "=", input.entityId)
       .where("id", "=", input.periodId)
       .forUpdate()
@@ -53,6 +78,29 @@ export class FiscalPeriodService {
         userMessage: "Fiscal period not found.",
         technicalDetail: `periodId=${input.periodId}`,
         recoveryHint: "Select an existing fiscal period.",
+        fixTarget: "open_period_picker",
+      });
+    }
+
+    const currentToken = await this.computePeriodSnapshotToken(
+      tx,
+      input.entityId,
+      current.start_date as FiscalDate,
+      current.end_date as FiscalDate,
+    );
+
+    if (
+      input.nextStatus === "locked" &&
+      input.expectedPeriodSnapshotToken !== undefined &&
+      input.expectedPeriodSnapshotToken !== currentToken
+    ) {
+      throw new LedgerDomainError({
+        code: "PERIOD_CONCURRENT_POSTING",
+        userMessage:
+          "New journal entries were posted into this period since you reviewed the close summary.",
+        technicalDetail: `expectedPeriodSnapshotToken=${input.expectedPeriodSnapshotToken}, actual=${currentToken}`,
+        recoveryHint:
+          "Reload the Close Cockpit or Fiscal Periods view and verify updated balances before locking.",
         fixTarget: "open_period_picker",
       });
     }
@@ -72,7 +120,7 @@ export class FiscalPeriodService {
       throw new LedgerDomainError(mapPgErrorToStructured(err));
     }
 
-    return { id: input.periodId, status: input.nextStatus };
+    return { id: input.periodId, status: input.nextStatus, periodSnapshotToken: currentToken };
   }
 
   async findEarliestOpenPeriod(

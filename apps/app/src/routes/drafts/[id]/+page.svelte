@@ -9,38 +9,125 @@
   import * as Card from "$lib/components/ui/card";
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
+  import * as Select from "$lib/components/ui/select";
   import { Separator } from "$lib/components/ui/separator";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import { Spinner } from "$lib/components/ui/spinner";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import CheckIcon from "@lucide/svelte/icons/check";
+  import PlusIcon from "@lucide/svelte/icons/plus";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import SaveIcon from "@lucide/svelte/icons/save";
+  import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import XIcon from "@lucide/svelte/icons/x";
   import type { DraftConflictDiff, DraftEnvelope, StructuredLedgerError } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
+  interface ContactOption {
+    id: string;
+    name: string;
+  }
+
+  interface AccountOption {
+    id: string;
+    code: string;
+    name_en: string;
+    account_type: string;
+    is_active: boolean;
+  }
+
+  interface BankAccountOption {
+    id: string;
+    name: string;
+    currency: string;
+    glAccountId: string;
+    glAccountCode: string;
+    isActive: boolean;
+  }
+
+  interface OpenDocOption {
+    id: string;
+    doc_number: string;
+    doc_type: string;
+    currency: string;
+    open_balance_tx: string;
+  }
+
+  interface AllocationRow {
+    documentId: string;
+    allocatedDocCcy: string;
+  }
+
   let draft = $state<DraftEnvelope | null>(null);
+  let contacts = $state<ContactOption[]>([]);
+  let accounts = $state<AccountOption[]>([]);
+  let bankAccounts = $state<BankAccountOption[]>([]);
+  let openDocs = $state<OpenDocOption[]>([]);
   let loading = $state(true);
   let saving = $state(false);
   let approving = $state(false);
-  let amount = $state("");
+
+  // Editable draft fields
+  let contactId = $state("");
+  let accountId = $state("");
+  let cashAccountId = $state("");
   let docDate = $state("");
+  let dueDate = $state("");
+  let amount = $state("");
+  let currency = $state("THB");
+  let fxRate = $state("");
   let description = $state("");
+  let allocations = $state<AllocationRow[]>([]);
+
   let conflict = $state<DraftConflictDiff | null>(null);
   let ledgerError = $state<StructuredLedgerError | null>(null);
+
+  const isPaymentDraft = $derived(draft?.kind === "core.payment");
+  const activeAccounts = $derived(accounts.filter((a) => a.is_active));
+  const activeBanks = $derived(bankAccounts.filter((b) => b.isActive));
+
+  function hydrateFields(d: DraftEnvelope) {
+    contactId = String(d.payload.contactId ?? "");
+    accountId = String(d.payload.accountId ?? "");
+    cashAccountId = String(d.payload.cashAccountId ?? "");
+    docDate = String(d.payload.paymentDate ?? d.payload.docDate ?? "");
+    dueDate = String(d.payload.dueDate ?? "");
+    amount = String(d.payload.netCashTx ?? d.payload.amount ?? "");
+    currency = String(d.payload.currency ?? workspace.activeEntity?.functionalCurrency ?? "THB");
+    fxRate = String(d.payload.settlementFxRate ?? d.payload.fxRate ?? "");
+    description = String(d.payload.description ?? "");
+    const rawAllocs = Array.isArray(d.payload.allocations)
+      ? (d.payload.allocations as Array<Record<string, unknown>>)
+      : [];
+    allocations = rawAllocs.map((a) => ({
+      documentId: String(a.documentId ?? ""),
+      allocatedDocCcy: String(a.allocatedDocCcy ?? ""),
+    }));
+  }
 
   async function load() {
     loading = true;
     try {
       const id = page.params.id;
-      const d = await apiFetch<DraftEnvelope>(`/api/v1/drafts/${id}`);
+      const [d, cRes, aRes, bRes, docsRes] = await Promise.all([
+        apiFetch<DraftEnvelope>(`/api/v1/drafts/${id}`),
+        apiFetch<{ items: ContactOption[] }>("/api/v1/contacts?includeArchived=true").catch(() => ({
+          items: [],
+        })),
+        apiFetch<{ items: AccountOption[] }>("/api/v1/ledger/accounts").catch(() => ({ items: [] })),
+        apiFetch<{ items: BankAccountOption[] }>("/api/v1/bank-accounts").catch(() => ({
+          items: [],
+        })),
+        apiFetch<{ items: OpenDocOption[] }>("/api/v1/documents").catch(() => ({ items: [] })),
+      ]);
       draft = d;
-      amount = String(d.payload.amount ?? "");
-      docDate = String(d.payload.docDate ?? "");
-      description = String(d.payload.description ?? "");
+      contacts = cRes.items;
+      accounts = aRes.items;
+      bankAccounts = bRes.items;
+      openDocs = docsRes.items;
+      hydrateFields(d);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
@@ -52,19 +139,67 @@
     void load();
   });
 
+  function addAllocationRow() {
+    const firstDoc = openDocs[0];
+    allocations = [
+      ...allocations,
+      {
+        documentId: firstDoc?.id ?? "",
+        allocatedDocCcy: firstDoc?.open_balance_tx ?? "",
+      },
+    ];
+  }
+
+  function removeAllocationRow(idx: number) {
+    allocations = allocations.filter((_, i) => i !== idx);
+  }
+
   async function saveChanges(e: SubmitEvent) {
     e.preventDefault();
     if (!draft) return;
     conflict = null;
     saving = true;
     try {
+      const normalizedCcy = currency.trim().toUpperCase();
+      const nextPayload: Record<string, unknown> = {
+        ...draft.payload,
+        ...(contactId ? { contactId } : {}),
+        docDate,
+        currency: normalizedCcy,
+        amount,
+        description,
+      };
+      if (fxRate.trim()) {
+        nextPayload.fxRate = fxRate.trim();
+        if (isPaymentDraft) nextPayload.settlementFxRate = fxRate.trim();
+      } else {
+        delete nextPayload.fxRate;
+        delete nextPayload.settlementFxRate;
+      }
+
+      if (isPaymentDraft) {
+        nextPayload.paymentDate = docDate;
+        nextPayload.netCashTx = amount;
+        if (cashAccountId) nextPayload.cashAccountId = cashAccountId;
+        const validAllocs = allocations.filter(
+          (a) => a.documentId.trim().length > 0 && a.allocatedDocCcy.trim().length > 0,
+        );
+        if (validAllocs.length > 0) {
+          nextPayload.allocations = validAllocs;
+        }
+      } else {
+        if (accountId) nextPayload.accountId = accountId;
+        if (dueDate) nextPayload.dueDate = dueDate;
+      }
+
       draft = await apiFetch<DraftEnvelope>(`/api/v1/drafts/${draft.id}`, {
         method: "PATCH",
         body: JSON.stringify({
           expectedVersion: draft.version,
-          payload: { ...draft.payload, amount, docDate, description },
+          payload: nextPayload,
         }),
       });
+      hydrateFields(draft);
       toast.success(`${workspace.t.toasts.revisionSavedPrefix} v${draft.version}`);
     } catch (err) {
       if (err instanceof DraftConflictApiError) {
@@ -120,6 +255,7 @@
       draft = await apiFetch<DraftEnvelope>(`/api/v1/drafts/${draft.id}/restore`, {
         method: "POST",
       });
+      hydrateFields(draft);
       toast.success(workspace.t.inbox.draftRestoredToast);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : workspace.t.toasts.restoreFailed);
@@ -193,34 +329,178 @@
           <form id="draft-editor-form" class="flex flex-col gap-4" onsubmit={saveChanges}>
             <Field.FieldGroup>
               <Field.Field>
-                <Field.FieldLabel for="draft-date">{workspace.t.draftDetail.docDateLabel}</Field.FieldLabel>
-                <Input
-                  id="draft-date"
-                  name="docDate"
-                  type="date"
-                  class="font-numeric"
-                  bind:value={docDate}
-                />
-              </Field.Field>
-
-              <Field.Field>
-                <Field.FieldLabel for="draft-amount">
-                  {workspace.t.draftDetail.amountLabel} ({String(draft.payload.currency ?? "THB")})
+                <Field.FieldLabel for="draft-contact">
+                  {workspace.t.draftDetail.contactLabel}
                 </Field.FieldLabel>
-                <Input
-                  id="draft-amount"
-                  name="amount"
-                  type="text"
-                  inputmode="decimal"
-                  autocomplete="off"
-                  spellcheck={false}
-                  class="font-numeric"
-                  bind:value={amount}
-                />
+                <Select.Root
+                  type="single"
+                  value={contactId}
+                  onValueChange={(v) => {
+                    contactId = v;
+                  }}
+                >
+                  <Select.Trigger id="draft-contact" class="w-full">
+                    <span class="truncate">
+                      {contacts.find((c) => c.id === contactId)?.name ??
+                        workspace.t.documents.selectCounterparty}
+                    </span>
+                  </Select.Trigger>
+                  <Select.Content class="max-h-60">
+                    {#each contacts as c (c.id)}
+                      <Select.Item value={c.id} label={c.name}>{c.name}</Select.Item>
+                    {/each}
+                  </Select.Content>
+                </Select.Root>
               </Field.Field>
 
+              {#if isPaymentDraft}
+                <Field.Field>
+                  <Field.FieldLabel for="draft-bank-account">
+                    {workspace.t.draftDetail.bankAccountLabel}
+                  </Field.FieldLabel>
+                  <Select.Root
+                    type="single"
+                    value={cashAccountId}
+                    onValueChange={(v) => {
+                      cashAccountId = v;
+                    }}
+                  >
+                    <Select.Trigger id="draft-bank-account" class="w-full">
+                      <span class="truncate">
+                        {activeBanks.find((b) => b.glAccountId === cashAccountId)
+                          ? `${activeBanks.find((b) => b.glAccountId === cashAccountId)?.glAccountCode} · ${activeBanks.find((b) => b.glAccountId === cashAccountId)?.name}`
+                          : workspace.t.settlements.selectCashAccount}
+                      </span>
+                    </Select.Trigger>
+                    <Select.Content class="max-h-60">
+                      {#each activeBanks as bank (bank.id)}
+                        <Select.Item
+                          value={bank.glAccountId}
+                          label={`${bank.glAccountCode} · ${bank.name} (${bank.currency})`}
+                        >
+                          <span class="font-numeric text-muted-foreground mr-2 text-xs">
+                            {bank.glAccountCode}
+                          </span>
+                          <span class="truncate">{bank.name} ({bank.currency})</span>
+                        </Select.Item>
+                      {/each}
+                    </Select.Content>
+                  </Select.Root>
+                </Field.Field>
+              {:else}
+                <Field.Field>
+                  <Field.FieldLabel for="draft-account">
+                    {workspace.t.draftDetail.accountLabel}
+                  </Field.FieldLabel>
+                  <Select.Root
+                    type="single"
+                    value={accountId}
+                    onValueChange={(v) => {
+                      accountId = v;
+                    }}
+                  >
+                    <Select.Trigger id="draft-account" class="w-full">
+                      <span class="truncate">
+                        {activeAccounts.find((a) => a.id === accountId)
+                          ? `${activeAccounts.find((a) => a.id === accountId)?.code} · ${activeAccounts.find((a) => a.id === accountId)?.name_en}`
+                          : workspace.t.documents.selectAccount}
+                      </span>
+                    </Select.Trigger>
+                    <Select.Content class="max-h-60">
+                      {#each activeAccounts as acct (acct.id)}
+                        <Select.Item value={acct.id} label={`${acct.code} · ${acct.name_en}`}>
+                          <span class="font-numeric text-muted-foreground mr-2 text-xs">
+                            {acct.code}
+                          </span>
+                          <span class="truncate">{acct.name_en}</span>
+                        </Select.Item>
+                      {/each}
+                    </Select.Content>
+                  </Select.Root>
+                </Field.Field>
+              {/if}
+
+              <div class="grid gap-3 sm:grid-cols-2">
+                <Field.Field>
+                  <Field.FieldLabel for="draft-date">
+                    {workspace.t.draftDetail.docDateLabel}
+                  </Field.FieldLabel>
+                  <Input
+                    id="draft-date"
+                    name="docDate"
+                    type="date"
+                    class="font-numeric"
+                    bind:value={docDate}
+                  />
+                </Field.Field>
+
+                {#if !isPaymentDraft}
+                  <Field.Field>
+                    <Field.FieldLabel for="draft-due-date">
+                      {workspace.t.draftDetail.dueDateLabel}
+                    </Field.FieldLabel>
+                    <Input
+                      id="draft-due-date"
+                      name="dueDate"
+                      type="date"
+                      class="font-numeric"
+                      bind:value={dueDate}
+                    />
+                  </Field.Field>
+                {/if}
+              </div>
+
+              <div class="grid gap-3 sm:grid-cols-3">
+                <Field.Field>
+                  <Field.FieldLabel for="draft-amount">
+                    {workspace.t.draftDetail.amountLabel}
+                  </Field.FieldLabel>
+                  <Input
+                    id="draft-amount"
+                    name="amount"
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    spellcheck={false}
+                    class="font-numeric"
+                    bind:value={amount}
+                  />
+                </Field.Field>
+
+                <Field.Field>
+                  <Field.FieldLabel for="draft-currency">
+                    {workspace.t.draftDetail.currencyLabel}
+                  </Field.FieldLabel>
+                  <Input
+                    id="draft-currency"
+                    name="currency"
+                    type="text"
+                    maxlength={3}
+                    class="font-numeric uppercase"
+                    bind:value={currency}
+                  />
+                </Field.Field>
+
+                <Field.Field>
+                  <Field.FieldLabel for="draft-fx">
+                    {workspace.t.draftDetail.fxRateLabel}
+                  </Field.FieldLabel>
+                  <Input
+                    id="draft-fx"
+                    name="fxRate"
+                    type="text"
+                    inputmode="decimal"
+                    class="font-numeric"
+                    placeholder="Auto"
+                    bind:value={fxRate}
+                  />
+                </Field.Field>
+              </div>
+
               <Field.Field>
-                <Field.FieldLabel for="draft-desc">{workspace.t.draftDetail.descLabel}</Field.FieldLabel>
+                <Field.FieldLabel for="draft-desc">
+                  {workspace.t.draftDetail.descLabel}
+                </Field.FieldLabel>
                 <Input
                   id="draft-desc"
                   name="description"
@@ -230,6 +510,62 @@
                   placeholder={workspace.t.draftDetail.descPlaceholder}
                 />
               </Field.Field>
+
+              {#if isPaymentDraft}
+                <div class="bg-muted/30 flex flex-col gap-2.5 rounded-lg border p-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium">
+                      {workspace.t.draftDetail.allocationsLabel}
+                    </span>
+                    <Button type="button" size="xs" variant="outline" onclick={addAllocationRow}>
+                      <PlusIcon data-icon="inline-start" />
+                      {workspace.t.draftDetail.addAllocation}
+                    </Button>
+                  </div>
+                  {#each allocations as alloc, idx (idx)}
+                    <div class="grid grid-cols-[1fr_7rem_auto] items-center gap-2">
+                      <Select.Root
+                        type="single"
+                        value={alloc.documentId}
+                        onValueChange={(v) => {
+                          alloc.documentId = v;
+                        }}
+                      >
+                        <Select.Trigger class="h-8 text-xs">
+                          <span class="truncate">
+                            {openDocs.find((d) => d.id === alloc.documentId)?.doc_number ??
+                              alloc.documentId.slice(0, 8)}
+                          </span>
+                        </Select.Trigger>
+                        <Select.Content class="max-h-48">
+                          {#each openDocs as doc (doc.id)}
+                            <Select.Item
+                              value={doc.id}
+                              label={`${doc.doc_number} (${doc.currency} ${doc.open_balance_tx})`}
+                            >
+                              {doc.doc_number} · {doc.currency} {doc.open_balance_tx}
+                            </Select.Item>
+                          {/each}
+                        </Select.Content>
+                      </Select.Root>
+                      <Input
+                        type="text"
+                        inputmode="decimal"
+                        class="font-numeric h-8 text-xs"
+                        bind:value={alloc.allocatedDocCcy}
+                      />
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        onclick={() => removeAllocationRow(idx)}
+                      >
+                        <Trash2Icon class="size-3.5" />
+                      </Button>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
             </Field.FieldGroup>
 
             {#if workspace.viewMode === "cpa"}
@@ -238,7 +574,11 @@
                 <div>
                   <dt class="text-muted-foreground">{workspace.t.draftDetail.accountId}</dt>
                   <dd class="font-numeric mt-0.5 font-medium">
-                    {String(draft.payload.accountId ?? workspace.t.inbox.unmapped)}
+                    {String(
+                      draft.payload.cashAccountId ??
+                        draft.payload.accountId ??
+                        workspace.t.inbox.unmapped,
+                    )}
                   </dd>
                 </div>
                 <div>
@@ -300,10 +640,9 @@
   </div>
 {:else}
   <Card.Root>
-    <Card.Content class="py-10 text-center">
+    <Card.Content class="py-12 text-center">
       <p class="text-muted-foreground text-sm">{workspace.t.draftDetail.notFound}</p>
       <Button href="/inbox" variant="outline" size="sm" class="mt-4">
-        <ArrowLeftIcon data-icon="inline-start" />
         {workspace.t.draftDetail.backToInbox}
       </Button>
     </Card.Content>

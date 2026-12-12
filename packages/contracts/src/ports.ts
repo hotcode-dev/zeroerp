@@ -1,5 +1,6 @@
 import type { DraftEnvelope, DraftWarning } from "./drafts.ts";
 import type {
+  CommercialDocType,
   CounterpartyLegalType,
   CurrencyCode,
   DecimalString,
@@ -52,44 +53,7 @@ export interface LedgerQueryPort {
   ): Promise<{ rate: DecimalString; rateDate: FiscalDate; source: string } | null>;
 }
 
-// 2. Scoped storage port for optional ZeroErpModule records (never exposes raw DbTx).
-export interface ModuleRecord {
-  id: UUIDv7;
-  moduleId: ModuleSlug;
-  recordType: string;
-  schemaVersion: number;
-  uniqueKey?: string;
-  sortKey?: string;
-  data: Record<string, unknown>;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ModuleStoragePort {
-  put(input: {
-    recordType: string;
-    recordId?: UUIDv7;
-    schemaVersion: number;
-    uniqueKey?: string;
-    sortKey?: string;
-    data: Record<string, unknown>;
-  }): Promise<ModuleRecord>;
-  get(
-    recordType: string,
-    recordId: UUIDv7,
-    opts?: { includeDeleted?: boolean },
-  ): Promise<ModuleRecord | null>;
-  list(input: {
-    recordType: string;
-    limit: number;
-    afterSortKey?: string;
-    includeDeleted?: boolean;
-  }): Promise<ModuleRecord[]>;
-  delete(recordType: string, recordId: UUIDv7): Promise<boolean>;
-  restore(recordType: string, recordId: UUIDv7): Promise<boolean>;
-}
-
-// 3. Tenant-namespaced content-addressed BlobStore (<orgId>/<entityId>/<sha256>).
+// 2. Tenant-namespaced content-addressed BlobStore (<orgId>/<entityId>/<sha256>).
 export interface BlobPutResult {
   blobKey: string;
   sha256: string;
@@ -197,14 +161,6 @@ export interface McpGatewayPort {
   listJournalEntries(input: { limit: number }): Promise<Record<string, unknown>[]>;
   listFiscalPeriods(): Promise<Record<string, unknown>[]>;
   listFxRates(input: { limit: number }): Promise<Record<string, unknown>[]>;
-  recordFxRate(input: {
-    baseCurrency: CurrencyCode;
-    quoteCurrency: CurrencyCode;
-    rateDate: FiscalDate;
-    rateType: Exclude<FxRateType, "identity">;
-    rate: DecimalString;
-    source: string;
-  }): Promise<{ ok: true }>;
   listDocuments(input: {
     docType?: string;
     status?: string;
@@ -212,8 +168,12 @@ export interface McpGatewayPort {
   }): Promise<Record<string, unknown>[]>;
   getDocument(documentId: UUIDv7): Promise<Record<string, unknown> | null>;
   listSettlements(input: { limit: number }): Promise<Record<string, unknown>[]>;
+  listBankAccounts(): Promise<Record<string, unknown>[]>;
+  getReconciliationStatus(input: {
+    bankAccountId?: UUIDv7;
+    asOfDate?: FiscalDate;
+  }): Promise<Record<string, unknown>[]>;
   listTaxRegistrations(): Promise<Record<string, unknown>[]>;
-  listModules(): Promise<Record<string, unknown>[]>;
   listPendingDrafts(input: { limit: number; includeRejected?: boolean }): Promise<DraftEnvelope[]>;
   getDraft(draftId: UUIDv7): Promise<DraftEnvelope | null>;
   stageDraft(input: {
@@ -297,7 +257,11 @@ export interface OpenDocumentMatchPort {
     Array<{
       documentId: UUIDv7;
       docNumber: string;
+      docType?: CommercialDocType;
+      contactId?: UUIDv7;
       openBalanceTx: DecimalString;
+      subtotalTx?: DecimalString;
+      impliedWhtTx?: DecimalString;
       issueDate: FiscalDate;
     }>
   >;
@@ -340,11 +304,15 @@ export interface PersistedTaxLineSnapshot {
   taxDocumentStatus?: "issued" | "cancelled";
   taxType: string;
   taxRate: DecimalString;
+  currency?: CurrencyCode;
+  taxableBaseTx?: DecimalString;
+  fxRate?: DecimalString;
   taxableBaseBaseCcy: DecimalString;
   taxAmountBaseCcy: DecimalString;
   taxPointDate: FiscalDate;
   taxMonth: string;
   taxReportingAction: "normal" | "prior_period_amendment";
+  taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
   whtIncomeType?: string;
   pndForm?: "pnd3" | "pnd53" | "pnd54";
   counterpartyTaxId?: string;
@@ -371,4 +339,13 @@ export interface FxRateProviderPort {
     rate: DecimalString;
     source: string;
   }>;
+  parseCentralBankRatesJson?(payload: unknown): Array<{
+    baseCurrency: CurrencyCode;
+    quoteCurrency: CurrencyCode;
+    rateDate: FiscalDate;
+    rateType: "central_bank_buy" | "central_bank_sell" | "mid";
+    rate: DecimalString;
+    source: string;
+  }>;
+  per100Currencies?: readonly CurrencyCode[];
 }

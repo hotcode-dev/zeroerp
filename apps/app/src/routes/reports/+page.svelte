@@ -6,6 +6,7 @@
   import * as Empty from "$lib/components/ui/empty";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
+  import * as Select from "$lib/components/ui/select";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import * as Table from "$lib/components/ui/table";
   import * as Tabs from "$lib/components/ui/tabs";
@@ -15,9 +16,12 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import DownloadIcon from "@lucide/svelte/icons/download";
+  import FileArchiveIcon from "@lucide/svelte/icons/file-archive";
   import FileSpreadsheetIcon from "@lucide/svelte/icons/file-spreadsheet";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import ScaleIcon from "@lucide/svelte/icons/scale";
+  import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert";
+  import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -49,6 +53,22 @@
     totalEquity: string;
   }
 
+  interface PeriodOption {
+    id: string;
+    name: string;
+    start_date: string;
+    end_date: string;
+    status: string;
+  }
+
+  interface IntegrityReport {
+    ok: boolean;
+    arVariance: string;
+    apVariance: string;
+    sequenceGaps: Array<{ docType: string; periodKey: string; expected: number; actualCount: number }>;
+    missingBlobs: string[];
+  }
+
   const currentYear = new Date().getUTCFullYear();
   let fromDate = $state(`${currentYear}-01-01`);
   let toDate = $state(`${currentYear}-12-31`);
@@ -56,6 +76,11 @@
 
   let tbRows = $state<TbRow[]>([]);
   let tbDigest = $state("");
+  let periods = $state<PeriodOption[]>([]);
+  let selectedPackPeriodId = $state("");
+  let watchdog = $state<IntegrityReport | null>(null);
+  let checkingWatchdog = $state(false);
+  let downloadingCpaPack = $state(false);
   let pnl = $state<PnlStatement>({
     revenue: [],
     expenses: [],
@@ -81,9 +106,41 @@
     { id: "pp30", code: "ภ.พ. 30", label: workspace.t.reports.pp30Label },
     { id: "pnd3", code: "ภ.ง.ด. 3", label: workspace.t.reports.pnd3Label },
     { id: "pnd53", code: "ภ.ง.ด. 53", label: workspace.t.reports.pnd53Label },
+    { id: "pnd54", code: "ภ.ง.ด. 54", label: workspace.t.reports.pnd54Label },
     { id: "pp36", code: "ภ.พ. 36", label: workspace.t.reports.pp36Label },
     { id: "amendments", code: "AMD", label: workspace.t.reports.amendmentsLabel },
   ]);
+
+  async function downloadCpaPack() {
+    if (!selectedPackPeriodId || downloadingCpaPack) return;
+    downloadingCpaPack = true;
+    const periodName = periods.find((p) => p.id === selectedPackPeriodId)?.name ?? "period";
+    try {
+      const filename = await apiDownload(
+        `/api/v1/reports/cpa-pack?periodId=${encodeURIComponent(selectedPackPeriodId)}`,
+        `zeroerp-cpa-pack-${periodName}.zip`,
+        { entityId: workspace.selectedEntityId || undefined },
+      );
+      toast.success(`${workspace.t.toasts.downloadedPrefix} ${filename}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.downloadFailed);
+    } finally {
+      downloadingCpaPack = false;
+    }
+  }
+
+  async function runWatchdog(checkBlobs: boolean) {
+    checkingWatchdog = true;
+    try {
+      watchdog = await apiFetch<IntegrityReport>(
+        `/api/v1/reports/integrity?checkBlobs=${checkBlobs ? "true" : "false"}`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+    } finally {
+      checkingWatchdog = false;
+    }
+  }
 
   async function downloadReport(reportId: string, format: "xlsx" | "csv") {
     const key = `${reportId}:${format}`;
@@ -119,7 +176,7 @@
   async function loadReports() {
     loading = true;
     try {
-      const [tb, pnlRes, bsRes] = await Promise.all([
+      const [tb, pnlRes, bsRes, pRes, wdRes] = await Promise.all([
         apiFetch<{ rows: TbRow[]; sha256Digest: string }>(
           `/api/v1/ledger/trial-balance?fromDate=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}`,
         ),
@@ -129,11 +186,18 @@
         apiFetch<BalanceSheetStatement>(
           `/api/v1/ledger/balance-sheet?asOfDate=${encodeURIComponent(asOfDate)}`,
         ),
+        apiFetch<{ items: PeriodOption[] }>("/api/v1/ledger/periods"),
+        apiFetch<IntegrityReport>("/api/v1/reports/integrity?checkBlobs=false"),
       ]);
       tbRows = tb.rows;
       tbDigest = tb.sha256Digest;
       pnl = pnlRes;
       balanceSheet = bsRes;
+      periods = pRes.items;
+      if (!selectedPackPeriodId && pRes.items.length > 0) {
+        selectedPackPeriodId = pRes.items[pRes.items.length - 1]?.id ?? "";
+      }
+      watchdog = wdRes;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
@@ -244,6 +308,104 @@
       </Card.Header>
       <Card.Content class="pt-0">
         <p class="text-muted-foreground text-xs">{workspace.t.reports.tbSha256Note}</p>
+      </Card.Content>
+    </Card.Root>
+  </div>
+
+  <!-- Streaming CPA Review Pack & Integrity Watchdog -->
+  <div class="grid gap-4 lg:grid-cols-2">
+    <Card.Root>
+      <Card.Header>
+        <div class="flex items-center gap-2">
+          <FileArchiveIcon class="text-muted-foreground size-4" />
+          <Card.Title class="text-base">{workspace.t.reports.cpaPackTitle}</Card.Title>
+        </div>
+        <Card.Description>{workspace.t.reports.cpaPackDesc}</Card.Description>
+      </Card.Header>
+      <Card.Content class="flex flex-wrap items-center gap-3">
+        <Select.Root
+          type="single"
+          value={selectedPackPeriodId}
+          onValueChange={(v) => {
+            if (v) selectedPackPeriodId = v;
+          }}
+        >
+          <Select.Trigger class="h-9 w-48 text-xs" aria-label={workspace.t.reports.selectPeriod}>
+            {periods.find((p) => p.id === selectedPackPeriodId)?.name ??
+              workspace.t.reports.selectPeriod}
+          </Select.Trigger>
+          <Select.Content>
+            {#each periods as p (p.id)}
+              <Select.Item value={p.id} label={p.name}>
+                {p.name} ({translateCode(workspace.t, p.status)})
+              </Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Root>
+        <Button
+          size="sm"
+          disabled={!selectedPackPeriodId || downloadingCpaPack}
+          onclick={downloadCpaPack}
+        >
+          <DownloadIcon data-icon="inline-start" />
+          {downloadingCpaPack
+            ? workspace.t.reports.downloadingPack
+            : workspace.t.reports.downloadCpaPack}
+        </Button>
+      </Card.Content>
+    </Card.Root>
+
+    <Card.Root>
+      <Card.Header class="flex flex-row items-start justify-between gap-2">
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center gap-2">
+            {#if watchdog?.ok}
+              <ShieldCheckIcon class="size-4 text-emerald-600" />
+            {:else}
+              <ShieldAlertIcon class="text-destructive size-4" />
+            {/if}
+            <Card.Title class="text-base">{workspace.t.reports.watchdogTitle}</Card.Title>
+            {#if watchdog}
+              <Badge variant={watchdog.ok ? "success" : "destructive"}>
+                {watchdog.ok ? workspace.t.reports.watchdogPass : workspace.t.reports.watchdogIssues}
+              </Badge>
+            {/if}
+          </div>
+          <Card.Description>{workspace.t.reports.watchdogDesc}</Card.Description>
+        </div>
+        <Button
+          variant="outline"
+          size="xs"
+          disabled={checkingWatchdog}
+          onclick={() => void runWatchdog(true)}
+        >
+          <RefreshCwIcon data-icon="inline-start" class={checkingWatchdog ? "animate-spin" : ""} />
+          {workspace.t.reports.watchdogRunCheck}
+        </Button>
+      </Card.Header>
+      <Card.Content>
+        {#if watchdog}
+          <div class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+            <div class="bg-muted/30 rounded border p-2">
+              <div class="text-muted-foreground">{workspace.t.reports.arVariance}</div>
+              <div class="font-numeric font-semibold">{watchdog.arVariance}</div>
+            </div>
+            <div class="bg-muted/30 rounded border p-2">
+              <div class="text-muted-foreground">{workspace.t.reports.apVariance}</div>
+              <div class="font-numeric font-semibold">{watchdog.apVariance}</div>
+            </div>
+            <div class="bg-muted/30 rounded border p-2">
+              <div class="text-muted-foreground">{workspace.t.reports.sequenceGaps}</div>
+              <div class="font-numeric font-semibold">{watchdog.sequenceGaps.length}</div>
+            </div>
+            <div class="bg-muted/30 rounded border p-2">
+              <div class="text-muted-foreground">{workspace.t.reports.missingBlobs}</div>
+              <div class="font-numeric font-semibold">{watchdog.missingBlobs.length}</div>
+            </div>
+          </div>
+        {:else}
+          <Skeleton class="h-14 w-full" />
+        {/if}
       </Card.Content>
     </Card.Root>
   </div>

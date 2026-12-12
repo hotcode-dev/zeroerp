@@ -3,35 +3,38 @@ import { extname, join, resolve } from "node:path";
 import { httpInstrumentationMiddleware } from "@hono/otel";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { newUuidV7 } from "@zeroerp/contracts";
-import { ModuleRecordsService } from "@zeroerp/core";
-import type { PgBoss } from "@zeroerp/db";
+import { type PgBoss, sql } from "@zeroerp/db";
 import { handleStatelessMcpHttpRequest } from "@zeroerp/mcp";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
-import pino from "pino";
 import { ZodError } from "zod";
+import { apiLogger } from "./logger.ts";
 import {
   type ApiEnv,
   clientVersionGuard,
   csrfOriginGuard,
-  getEntityId,
-  getPrincipal,
   requireAuth,
-  requireEntity,
 } from "./middleware/auth.ts";
 import { createAttachmentRoutes } from "./routes/attachments.ts";
 import { createAuthRoutes } from "./routes/auth.ts";
+import {
+  createBankAccountRoutes,
+  createBankImportRoutes,
+  createBankReconciliationLinkRoutes,
+  createBankTransactionRoutes,
+} from "./routes/bank-accounts.ts";
 import { createContactRoutes } from "./routes/contacts.ts";
+import { createDashboardRoutes } from "./routes/dashboard.ts";
 import { createDocumentRoutes } from "./routes/documents.ts";
 import { createDraftRoutes } from "./routes/drafts.ts";
 import { createEntityRoutes } from "./routes/entities.ts";
-import { createImportRoutes } from "./routes/imports.ts";
 import { createItemRoutes } from "./routes/items.ts";
 import { createLedgerRoutes } from "./routes/ledger.ts";
-import { createModuleRoutes } from "./routes/modules.ts";
 import { createReportRoutes, createTaxDocumentPdfRoutes } from "./routes/reports.ts";
 import { createSettlementRoutes } from "./routes/settlements.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
 import { AuthService } from "./services/auth.service.ts";
+
+export { apiLogger } from "./logger.ts";
 
 export interface ApiAppConfig {
   publicOrigin: string;
@@ -81,31 +84,6 @@ export function loadApiConfigFromEnv(): ApiAppConfig {
   };
 }
 
-/**
- * Allowlist + PII redacting Pino logger (masks Thai 13-digit National IDs, bank accounts, salaries, OCR text).
- */
-export const apiLogger = pino({
-  level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === "test" ? "silent" : "info"),
-  redact: {
-    paths: [
-      "password",
-      "passwordHash",
-      "token",
-      "accessToken",
-      "refreshToken",
-      "taxId",
-      "tax_id",
-      "bankAccountNo",
-      "bank_account_no",
-      "salary",
-      "rawOcrText",
-      "headers.authorization",
-      "headers.cookie",
-    ],
-    censor: "[REDACTED]",
-  },
-});
-
 const MIME_BY_EXT: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
@@ -138,6 +116,54 @@ const compatibilityRoute = createRoute({
     },
   },
 });
+
+const readinessRoute = createRoute({
+  method: "get",
+  path: "/api/v1/health/ready",
+  tags: ["Meta"],
+  responses: {
+    200: {
+      description: "PostgreSQL reachable; reports degraded when pg-boss jobs failed in last 15m",
+      content: {
+        "application/json": {
+          schema: z.object({
+            ok: z.literal(true),
+            status: z.enum(["ok", "degraded"]),
+            dbOk: z.literal(true),
+            failedJobs15m: z.number().int().nonnegative(),
+          }),
+        },
+      },
+    },
+    503: {
+      description: "PostgreSQL database unreachable",
+      content: {
+        "application/json": {
+          schema: z.object({
+            ok: z.literal(false),
+            status: z.literal("unavailable"),
+            dbOk: z.literal(false),
+            failedJobs15m: z.number().int().nonnegative(),
+          }),
+        },
+      },
+    },
+  },
+});
+
+const PUBLIC_API_EXACT_PATHS = new Set([
+  "/api/v1/health",
+  "/api/v1/health/ready",
+  "/api/v1/meta/compatibility",
+]);
+const PUBLIC_API_PREFIXES = ["/api/v1/auth/", "/api/v1/webhooks/"];
+
+function isPublicApiPath(path: string): boolean {
+  return (
+    PUBLIC_API_EXACT_PATHS.has(path) ||
+    PUBLIC_API_PREFIXES.some((prefix) => path.startsWith(prefix))
+  );
+}
 
 export function createApiApp(deps: {
   runtime: ZeroErpRuntime | null;
@@ -188,7 +214,25 @@ export function createApiApp(deps: {
     }),
   );
 
-  // Public runtime-config & meta compatibility endpoints
+  // Default-protect all /api/v1/* routes with auth + CSRF guard except the explicit public allowlist.
+  if (authService) {
+    const authMw = requireAuth(authService);
+    const csrfMw = csrfOriginGuard([config.publicOrigin, ...config.mcpAllowedOrigins]);
+    app.use("/api/v1/*", async (c, next) => {
+      if (isPublicApiPath(c.req.path)) {
+        return next();
+      }
+      return authMw(c, next);
+    });
+    app.use("/api/v1/*", async (c, next) => {
+      if (isPublicApiPath(c.req.path)) {
+        return next();
+      }
+      return csrfMw(c, next);
+    });
+  }
+
+  // Public runtime-config, compatibility, liveness & readiness endpoints
   app.get("/runtime-config.json", (c) =>
     c.json({
       apiBaseUrl: "/api/v1",
@@ -211,6 +255,56 @@ export function createApiApp(deps: {
   );
 
   app.get("/api/v1/health", (c) => c.json({ ok: true, version: config.serverVersion }));
+
+  app.openapi(readinessRoute, async (c) => {
+    if (!deps.runtime) {
+      return c.json(
+        {
+          ok: false as const,
+          status: "unavailable" as const,
+          dbOk: false as const,
+          failedJobs15m: 0,
+        },
+        503,
+      );
+    }
+    try {
+      await sql`SELECT 1`.execute(deps.runtime.db.db);
+    } catch {
+      return c.json(
+        {
+          ok: false as const,
+          status: "unavailable" as const,
+          dbOk: false as const,
+          failedJobs15m: 0,
+        },
+        503,
+      );
+    }
+
+    let failedJobs15m = 0;
+    try {
+      const failedRes = await sql<{ cnt: string }>`
+        SELECT COUNT(*)::text AS cnt
+        FROM jobs.job
+        WHERE state = 'failed'
+          AND completed_on >= now() - interval '15 minutes'
+      `.execute(deps.runtime.db.db);
+      failedJobs15m = Number.parseInt(failedRes.rows[0]?.cnt ?? "0", 10);
+    } catch {
+      failedJobs15m = 0;
+    }
+
+    return c.json(
+      {
+        ok: true as const,
+        status: failedJobs15m > 0 ? ("degraded" as const) : ("ok" as const),
+        dbOk: true as const,
+        failedJobs15m,
+      },
+      200,
+    );
+  });
 
   // Public auth + webhook routes
   app.route(
@@ -237,33 +331,8 @@ export function createApiApp(deps: {
     ),
   );
 
-  // Authenticated + CSRF-protected API routes
-  const protectedPaths = [
-    "/api/v1/entities",
-    "/api/v1/modules",
-    "/api/v1/m",
-    "/api/v1/contacts",
-    "/api/v1/items",
-    "/api/v1/attachments",
-    "/api/v1/drafts",
-    "/api/v1/documents",
-    "/api/v1/settlements",
-    "/api/v1/ledger",
-    "/api/v1/imports",
-    "/api/v1/reports",
-    "/api/v1/tax-documents",
-  ];
-  if (authService) {
-    const authMw = requireAuth(authService);
-    const csrfMw = csrfOriginGuard([config.publicOrigin, ...config.mcpAllowedOrigins]);
-    for (const p of protectedPaths) {
-      app.use(`${p}`, authMw, csrfMw);
-      app.use(`${p}/*`, authMw, csrfMw);
-    }
-  }
-
   app.route("/api/v1/entities", createEntityRoutes(deps.runtime));
-  app.route("/api/v1/modules", createModuleRoutes(deps.runtime));
+  app.route("/api/v1/dashboard", createDashboardRoutes(deps.runtime));
   app.route("/api/v1/contacts", createContactRoutes(deps.runtime));
   app.route("/api/v1/items", createItemRoutes(deps.runtime));
   app.route("/api/v1/attachments", createAttachmentRoutes(deps.runtime, deps.boss));
@@ -271,53 +340,12 @@ export function createApiApp(deps: {
   app.route("/api/v1/documents", createDocumentRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/settlements", createSettlementRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/ledger", createLedgerRoutes(deps.runtime));
-  app.route("/api/v1/imports", createImportRoutes(deps.runtime));
+  app.route("/api/v1/bank-accounts", createBankAccountRoutes(deps.runtime));
+  app.route("/api/v1/bank-imports", createBankImportRoutes(deps.runtime));
+  app.route("/api/v1/bank-reconciliation-links", createBankReconciliationLinkRoutes(deps.runtime));
+  app.route("/api/v1/bank-transactions", createBankTransactionRoutes(deps.runtime));
   app.route("/api/v1/reports", createReportRoutes(deps.runtime));
   app.route("/api/v1/tax-documents", createTaxDocumentPdfRoutes(deps.runtime));
-
-  // Dynamic optional-module router mount: ALL /api/v1/m/:moduleId/*
-  if (deps.runtime) {
-    const rt = deps.runtime;
-    app.all("/api/v1/m/:moduleId/*", requireEntity(rt.db.db), async (c) => {
-      const p = getPrincipal(c);
-      const entityId = getEntityId(c);
-      const moduleId = c.req.param("moduleId");
-      const enabled = await rt.moduleRegistry.isEnabled(rt.db.db, p.orgId, moduleId);
-      if (!enabled) {
-        return c.json(
-          { code: "MODULE_DISABLED", message: `Module '${moduleId}' is not enabled.` },
-          404,
-        );
-      }
-      const mod = rt.moduleRegistry.getModule(moduleId);
-      if (!mod?.registerRoutes) {
-        return c.json(
-          { code: "MODULE_NO_ROUTES", message: `Module '${moduleId}' exposes no HTTP routes.` },
-          404,
-        );
-      }
-      const accessor = await rt.moduleRegistry.createServiceAccessor(
-        rt.db.db,
-        p.orgId,
-        entityId,
-        moduleId,
-      );
-      const storage = new ModuleRecordsService(
-        rt.db.db,
-        { orgId: p.orgId, entityId, moduleId },
-        mod.recordSchemas,
-      );
-      const handler = mod.registerRoutes({
-        orgId: p.orgId,
-        entityId,
-        userId: p.userId,
-        role: p.role,
-        modules: accessor,
-        storage,
-      });
-      return handler.fetch(c.req.raw);
-    });
-  }
 
   // Stateless Streamable HTTP MCP endpoint: POST /mcp (agent_mcp PAT + Host/Origin allowlists)
   app.post("/mcp", async (c) => {
@@ -348,19 +376,17 @@ export function createApiApp(deps: {
     );
     const taxSnapshots = deps.runtime.createTaxSnapshotPort(principal.orgId);
 
-    // Gather MCP tools registered by enabled modules
-    const enabledModules = await deps.runtime.moduleRegistry.listOrgModules(
-      deps.runtime.db.db,
-      principal.orgId,
-    );
-    const extraTools = [];
-    for (const m of enabledModules) {
-      if (!m.enabled) continue;
-      const mod = deps.runtime.moduleRegistry.getModule(m.moduleId);
-      if (mod?.registerMcpTools) {
-        extraTools.push(...mod.registerMcpTools({ gateway, taxSnapshots }));
-      }
-    }
+    // Load read-only MCP tools from the entity's active LocalizationPack.
+    const entity = await gateway.getEntity();
+    const activePackId = typeof entity?.active_pack_id === "string" ? entity.active_pack_id : null;
+    const extraTools =
+      activePackId && deps.runtime.packRegistry.has(activePackId)
+        ? [
+            ...(deps.runtime.packRegistry
+              .get(activePackId)
+              .registerMcpTools?.({ gateway, taxSnapshots }) ?? []),
+          ]
+        : [];
 
     return handleStatelessMcpHttpRequest(
       c.req.raw,

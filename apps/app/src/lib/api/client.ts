@@ -29,8 +29,11 @@ export class DraftConflictApiError extends ApiClientError {
 }
 
 export class StructuredLedgerApiError extends ApiClientError {
-  constructor(readonly structured: StructuredLedgerError) {
-    super(422, structured.code, structured.userMessage, structured);
+  constructor(
+    readonly structured: StructuredLedgerError,
+    status = 422,
+  ) {
+    super(status, structured.code, structured.userMessage, structured);
   }
 }
 
@@ -131,8 +134,11 @@ export async function apiFetch<T>(
   if (res.status === 409 && data.code === "DRAFT_VERSION_CONFLICT") {
     throw new DraftConflictApiError(data as unknown as DraftConflictDiff);
   }
+  if (res.status === 409 && typeof data.fixTarget === "string") {
+    throw new StructuredLedgerApiError(data as unknown as StructuredLedgerError, 409);
+  }
   if (res.status === 422 && typeof data.fixTarget === "string") {
-    throw new StructuredLedgerApiError(data as unknown as StructuredLedgerError);
+    throw new StructuredLedgerApiError(data as unknown as StructuredLedgerError, 422);
   }
   if (!res.ok) {
     throw new ApiClientError(

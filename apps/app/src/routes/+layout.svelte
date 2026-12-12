@@ -30,6 +30,7 @@
 
   const currentBreadcrumb = $derived.by(() => {
     const p = page.url.pathname;
+    if (p === "/") return { parent: null, current: workspace.t.nav.closeCockpit };
     if (p === "/inbox") return { parent: null, current: workspace.t.nav.inbox };
     if (p.startsWith("/drafts/")) {
       return {
@@ -39,6 +40,9 @@
     }
     if (p.startsWith("/documents")) return { parent: null, current: workspace.t.nav.documents };
     if (p.startsWith("/settlements")) return { parent: null, current: workspace.t.nav.settlements };
+    if (p.startsWith("/reconciliation")) {
+      return { parent: null, current: workspace.t.nav.reconciliation };
+    }
     if (p.startsWith("/contacts")) return { parent: null, current: workspace.t.nav.contacts };
     if (p.startsWith("/items")) return { parent: null, current: workspace.t.nav.items };
     if (p.startsWith("/ledger")) return { parent: null, current: workspace.t.nav.ledger };

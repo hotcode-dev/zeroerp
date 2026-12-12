@@ -1,4 +1,5 @@
 import type { LineChannelAdapter, TelegramChannelAdapter } from "@zeroerp/channels";
+import type { CurrencyCode, DraftWarning, FiscalDate } from "@zeroerp/contracts";
 import type {
   BlobStore,
   DocumentExtractorPort,
@@ -7,6 +8,7 @@ import type {
 } from "@zeroerp/contracts/server";
 import { runInOrgTx, type ZeroErpDb } from "@zeroerp/db";
 import { type ZeroErpRuntime, zeroerpMetrics } from "@zeroerp/runtime";
+import Decimal from "decimal.js";
 import { loadTaxDocumentPdfPayload } from "./statutory-pdf.service.ts";
 
 export interface OcrExtractJobData {
@@ -144,28 +146,101 @@ export async function handleOcrExtractJob(deps: WorkerHandlerDeps, d: OcrExtract
     has_warnings: String(extracted.warnings.length > 0),
   });
 
+  // When OCR has high confidence (>= 0.85) and uniquely matches an open vendor bill,
+  // stage a `core.payment` draft instead of `core.expense`.
+  let moduleId = "core.expenses";
+  let kind = "core.expense";
+  let draftPayload: Record<string, unknown> = {
+    vendorName: extracted.vendorName,
+    vendorTaxId: extracted.vendorTaxId,
+    docDate: extracted.docDate,
+    docNumber: extracted.docNumber,
+    currency: extracted.currency,
+    amount: extracted.amount,
+    matchedOpenDocumentId: extracted.matchedOpenDocumentId,
+    ...extracted.rawFields,
+  };
+  const draftWarnings: DraftWarning[] = [...extracted.warnings];
+
+  if (extracted.confidence >= 0.85 && extracted.amount && extracted.currency && extracted.docDate) {
+    const candidates = await deps.runtime.openDocumentMatcher.findCandidateMatches({
+      orgId: d.orgId,
+      entityId: d.entityId,
+      amount: extracted.amount,
+      currency: extracted.currency as CurrencyCode,
+      slipDate: extracted.docDate as FiscalDate,
+    });
+    const billCandidates = candidates.filter((c) => c.docType === "bill");
+    if (billCandidates.length === 1) {
+      const matched = billCandidates[0]!;
+      const matchingBanks = await runInOrgTx(workerDb, d.orgId, (tx) =>
+        tx
+          .selectFrom("ops.bank_accounts")
+          .select(["id", "gl_account_id"])
+          .where("entity_id", "=", d.entityId)
+          .where("currency", "=", extracted.currency!)
+          .where("is_active", "=", true)
+          .execute(),
+      );
+
+      const impliedWht = new Decimal(matched.impliedWhtTx ?? "0");
+      const netCash = new Decimal(extracted.amount);
+      const grossAmt = netCash.plus(impliedWht);
+
+      const defaultCashAccountId =
+        matchingBanks.length === 1 ? matchingBanks[0]!.gl_account_id : undefined;
+      if (!defaultCashAccountId) {
+        draftWarnings.push({
+          code: "NEW_OR_CHANGED_BANK_ACCOUNT",
+          field: "cashAccountId",
+          message:
+            matchingBanks.length === 0
+              ? `No active ${extracted.currency} bank account found; select a bank account before approving.`
+              : `Multiple active ${extracted.currency} bank accounts exist; select the bank account used for this payment.`,
+        });
+      }
+
+      moduleId = "core.settlements";
+      kind = "core.payment";
+      draftPayload = {
+        direction: "outbound",
+        contactId: matched.contactId,
+        paymentDate: extracted.docDate,
+        docDate: extracted.docDate,
+        currency: extracted.currency,
+        grossAmountTx: grossAmt.toFixed(2),
+        bankFeeTx: "0.00",
+        whtDeductedTx: impliedWht.toFixed(2),
+        netCashTx: netCash.toFixed(2),
+        amount: netCash.toFixed(2),
+        ...(defaultCashAccountId ? { cashAccountId: defaultCashAccountId } : {}),
+        allocations: [
+          {
+            documentId: matched.documentId,
+            allocatedDocCcy: grossAmt.toFixed(2),
+          },
+        ],
+        matchedOpenDocumentId: matched.documentId,
+        vendorName: extracted.vendorName,
+        docNumber: matched.docNumber,
+        ...extracted.rawFields,
+      };
+    }
+  }
+
   const draft = await deps.runtime.drafts.createDraft(workerDb, {
     orgId: d.orgId,
     entityId: d.entityId,
-    moduleId: "core.expenses",
-    kind: "core.expense",
-    payload: {
-      vendorName: extracted.vendorName,
-      vendorTaxId: extracted.vendorTaxId,
-      docDate: extracted.docDate,
-      docNumber: extracted.docNumber,
-      currency: extracted.currency,
-      amount: extracted.amount,
-      matchedOpenDocumentId: extracted.matchedOpenDocumentId,
-      ...extracted.rawFields,
-    },
+    moduleId,
+    kind,
+    payload: draftPayload,
     sourceActor: "system_worker",
     actorId: "worker:ocr",
     sourceChannel: d.sourceChannel,
     ...(d.externalMessageId ? { externalMessageId: d.externalMessageId } : {}),
     attachmentSha256: finalSha256,
     confidence: extracted.confidence,
-    initialWarnings: extracted.warnings,
+    initialWarnings: draftWarnings,
   });
 
   if (d.externalChatId && (d.sourceChannel === "telegram" || d.sourceChannel === "line")) {
@@ -266,9 +341,7 @@ export async function handlePdfRenderJob(
   const workerDb = deps.zdb.workerDb ?? deps.zdb.db;
 
   let templateSpec: ReturnType<
-    NonNullable<
-      ReturnType<ZeroErpRuntime["moduleRegistry"]["getLocalizationPack"]>["resolveDocumentTemplate"]
-    >
+    NonNullable<ReturnType<ZeroErpRuntime["packRegistry"]["get"]>["resolveDocumentTemplate"]>
   > | null = null;
   let templateData: Record<string, unknown> | null = null;
 
@@ -284,7 +357,7 @@ export async function handlePdfRenderJob(
     templateSpec = loaded.spec;
     templateData = loaded.data;
   } else if (d.packId && d.docKind && d.data) {
-    const pack = deps.runtime.moduleRegistry.getLocalizationPack(d.packId);
+    const pack = deps.runtime.packRegistry.get(d.packId);
     if (!pack.resolveDocumentTemplate) return null;
     templateSpec = pack.resolveDocumentTemplate(d.docKind);
     templateData = d.data;

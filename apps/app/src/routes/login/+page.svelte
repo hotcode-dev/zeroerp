@@ -56,7 +56,7 @@
         });
       }
       toast.success(workspace.t.login.signedInToast);
-      await goto("/inbox");
+      await goto("/");
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : workspace.t.login.signInFailed;
     } finally {

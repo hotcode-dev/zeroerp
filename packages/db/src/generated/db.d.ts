@@ -34,6 +34,7 @@ export interface LedgerAccounts {
   id: string;
   is_active: Generated<boolean>;
   is_control_account: Generated<boolean>;
+  locked_currency: string | null;
   name_en: string;
   name_local: string | null;
   normal_balance: string;
@@ -122,6 +123,90 @@ export interface OpsAttachments {
   uploaded_by_actor: string;
 }
 
+export interface OpsBankAccounts {
+  account_number_last4: string | null;
+  created_at: Generated<Timestamp>;
+  currency: string;
+  custom_mapper_jsonb: Json | null;
+  entity_id: string;
+  gl_account_id: string;
+  id: string;
+  institution_code: string;
+  is_active: Generated<boolean>;
+  name: string;
+  opening_balance_date: string;
+  opening_balance_tx: Generated<Numeric>;
+  org_id: string;
+  preset_id: string | null;
+}
+
+export interface OpsBankReconciliationLinks {
+  allocated_amount_tx: Numeric;
+  entity_id: string;
+  id: string;
+  journal_line_id: string;
+  link_status: Generated<string>;
+  org_id: string;
+  reconciled_at: Generated<Timestamp>;
+  reconciled_by_user_id: string;
+  statement_line_id: string;
+  unreconcile_reason: string | null;
+  unreconciled_at: Timestamp | null;
+  unreconciled_by_user_id: string | null;
+}
+
+export interface OpsBankStatementImports {
+  bank_account_id: string;
+  created_at: Generated<Timestamp>;
+  entity_id: string;
+  file_sha256: string;
+  id: string;
+  imported_by_user_id: string;
+  org_id: string;
+  original_filename: string;
+  period_end: string | null;
+  period_start: string | null;
+  preset_used: string;
+  rolled_back_at: Timestamp | null;
+  row_count: number;
+  source_format: string;
+  statement_closing_tx: Numeric | null;
+  statement_opening_tx: Numeric | null;
+  status: Generated<string>;
+}
+
+export interface OpsBankStatementLines {
+  bank_account_id: string;
+  created_at: Generated<Timestamp>;
+  currency: string;
+  description: string;
+  entity_id: string;
+  id: string;
+  ignore_reason: string | null;
+  import_id: string;
+  line_fingerprint: string;
+  org_id: string;
+  raw_row_jsonb: Json;
+  reference: string | null;
+  row_no: number;
+  running_balance_tx: Numeric | null;
+  signed_amount_tx: Numeric;
+  status: Generated<string>;
+  txn_date: string;
+  value_date: string | null;
+}
+
+export interface OpsClearingLotLinks {
+  clearing_journal_entry_id: string;
+  created_at: Generated<Timestamp>;
+  entity_id: string;
+  id: string;
+  org_id: string;
+  originating_journal_line_id: string;
+  reversed_at: Timestamp | null;
+  status: Generated<string>;
+}
+
 export interface OpsCommercialDocumentLines {
   account_id: string;
   description: string;
@@ -153,6 +238,8 @@ export interface OpsCommercialDocuments {
   entity_id: string;
   ext: Generated<Json>;
   fx_rate: Generated<Numeric>;
+  fx_rate_date: string;
+  fx_rate_source: Generated<string>;
   fx_rate_type: Generated<string>;
   grand_total_base: Numeric;
   grand_total_tx: Numeric;
@@ -160,6 +247,7 @@ export interface OpsCommercialDocuments {
   issue_date: string;
   issuer_snapshot_jsonb: Json;
   journal_entry_id: string;
+  open_balance_base: Numeric;
   open_balance_tx: Numeric;
   org_id: string;
   pack_id: string;
@@ -284,23 +372,9 @@ export interface OpsItems {
   unit_price: Numeric | null;
 }
 
-export interface OpsModuleRecords {
-  created_at: Generated<Timestamp>;
-  data_jsonb: Json;
-  deleted_at: Timestamp | null;
-  entity_id: string;
-  id: string;
-  module_id: string;
-  org_id: string;
-  record_type: string;
-  schema_version: Generated<number>;
-  sort_key: string | null;
-  unique_key: string | null;
-  updated_at: Generated<Timestamp>;
-}
-
 export interface OpsPaymentAllocations {
   allocated_doc_ccy: Numeric;
+  booked_functional_ccy: Numeric;
   document_id: string;
   entity_id: string;
   id: string;
@@ -338,8 +412,12 @@ export interface OpsPayments {
   net_cash_tx: Numeric;
   org_id: string;
   payment_date: string;
+  reversal_journal_entry_id: string | null;
+  settlement_fx_date: string;
   settlement_fx_rate: Generated<Numeric>;
+  settlement_fx_source: Generated<string>;
   settlement_fx_type: Generated<string>;
+  status: Generated<string>;
   wht_deducted_tx: Generated<Numeric>;
 }
 
@@ -479,15 +557,6 @@ export interface SysOrgMemberships {
   user_id: string;
 }
 
-export interface SysOrgModules {
-  builtin: Generated<boolean>;
-  config_jsonb: Generated<Json>;
-  enabled: Generated<boolean>;
-  enabled_at: Timestamp | null;
-  module_id: string;
-  org_id: string;
-}
-
 export interface SysOrgs {
   created_at: Generated<Timestamp>;
   id: string;
@@ -538,6 +607,11 @@ export interface DB {
   "ledger.journal_entries": LedgerJournalEntries;
   "ledger.journal_lines": LedgerJournalLines;
   "ops.attachments": OpsAttachments;
+  "ops.bank_accounts": OpsBankAccounts;
+  "ops.bank_reconciliation_links": OpsBankReconciliationLinks;
+  "ops.bank_statement_imports": OpsBankStatementImports;
+  "ops.bank_statement_lines": OpsBankStatementLines;
+  "ops.clearing_lot_links": OpsClearingLotLinks;
   "ops.commercial_document_lines": OpsCommercialDocumentLines;
   "ops.commercial_documents": OpsCommercialDocuments;
   "ops.contacts": OpsContacts;
@@ -547,7 +621,6 @@ export interface DB {
   "ops.entity_tax_registrations": OpsEntityTaxRegistrations;
   "ops.external_events": OpsExternalEvents;
   "ops.items": OpsItems;
-  "ops.module_records": OpsModuleRecords;
   "ops.payment_allocations": OpsPaymentAllocations;
   "ops.payment_proof_fingerprints": OpsPaymentProofFingerprints;
   "ops.payments": OpsPayments;
@@ -560,7 +633,6 @@ export interface DB {
   "sys.entities": SysEntities;
   "sys.idempotency_keys": SysIdempotencyKeys;
   "sys.org_memberships": SysOrgMemberships;
-  "sys.org_modules": SysOrgModules;
   "sys.org_usage_ledger": SysOrgUsageLedger;
   "sys.orgs": SysOrgs;
   "sys.sessions": SysSessions;

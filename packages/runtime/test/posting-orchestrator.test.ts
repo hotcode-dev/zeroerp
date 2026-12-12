@@ -14,7 +14,7 @@ import {
 } from "@zeroerp/db";
 import Decimal from "decimal.js";
 import { DraftConflictError } from "../src/drafts.service.ts";
-import { createZeroErpRuntime } from "../src/index.ts";
+import { createZeroErpRuntime, matchPreVatWhtAmount } from "../src/index.ts";
 
 const migratorUrl = process.env.DATABASE_MIGRATOR_URL!;
 const appUrl = process.env.DATABASE_URL!;
@@ -22,13 +22,13 @@ const mcpUrl = process.env.DATABASE_MCP_URL!;
 
 // Minimal local test LocalizationPack (keeps packages/runtime free of pack-th import per Layer 3 DAG).
 const stubPack: LocalizationPack = {
-  moduleApiVersion: 1,
   packApiVersion: 1,
   id: "pack.stub",
   version: "1.0.0",
   kind: "localization",
-  builtin: false,
   countryCode: "XX",
+  whtMatchRates: ["0.01", "0.02", "0.03", "0.05"],
+  resolveDefaultFxRateType: (side) => (side === "ar" ? "central_bank_buy" : "central_bank_sell"),
   coaTemplate: () => ({
     accounts: [
       {
@@ -40,12 +40,44 @@ const stubPack: LocalizationPack = {
         systemRole: "CASH_DEFAULT",
       },
       {
+        code: "1119",
+        nameEn: "Payout Clearing",
+        accountType: "asset",
+        normalBalance: "debit",
+        isControlAccount: true,
+        systemRole: "PAYOUT_CLEARING",
+      },
+      {
         code: "1120",
         nameEn: "AR",
         accountType: "asset",
         normalBalance: "debit",
         isControlAccount: true,
         systemRole: "AR_CONTROL",
+      },
+      {
+        code: "1151",
+        nameEn: "Input VAT",
+        accountType: "asset",
+        normalBalance: "debit",
+        isControlAccount: true,
+        systemRole: "VAT_INPUT",
+      },
+      {
+        code: "1152",
+        nameEn: "Deferred Input VAT",
+        accountType: "asset",
+        normalBalance: "debit",
+        isControlAccount: true,
+        systemRole: "VAT_INPUT_DEFERRED",
+      },
+      {
+        code: "1155",
+        nameEn: "WHT Receivable",
+        accountType: "asset",
+        normalBalance: "debit",
+        isControlAccount: true,
+        systemRole: "WHT_RECEIVABLE",
       },
       {
         code: "2110",
@@ -55,8 +87,60 @@ const stubPack: LocalizationPack = {
         isControlAccount: true,
         systemRole: "AP_CONTROL",
       },
+      {
+        code: "2151",
+        nameEn: "Output VAT",
+        accountType: "liability",
+        normalBalance: "credit",
+        isControlAccount: true,
+        systemRole: "VAT_OUTPUT",
+      },
+      {
+        code: "2152",
+        nameEn: "Deferred Output VAT",
+        accountType: "liability",
+        normalBalance: "credit",
+        isControlAccount: true,
+        systemRole: "VAT_OUTPUT_DEFERRED",
+      },
+      {
+        code: "2155",
+        nameEn: "WHT Payable",
+        accountType: "liability",
+        normalBalance: "credit",
+        isControlAccount: true,
+        systemRole: "WHT_PAYABLE",
+      },
       { code: "4100", nameEn: "Revenue", accountType: "revenue", normalBalance: "credit" },
+      {
+        code: "4910",
+        nameEn: "FX Gain Realized",
+        accountType: "revenue",
+        normalBalance: "credit",
+        systemRole: "FX_GAIN_REALIZED",
+      },
       { code: "5210", nameEn: "Expense", accountType: "expense", normalBalance: "debit" },
+      {
+        code: "5220",
+        nameEn: "Bank Fees",
+        accountType: "expense",
+        normalBalance: "debit",
+        systemRole: "BANK_FEES_EXPENSE",
+      },
+      {
+        code: "5230",
+        nameEn: "WHT Absorbed",
+        accountType: "expense",
+        normalBalance: "debit",
+        systemRole: "WHT_ABSORBED_EXPENSE",
+      },
+      {
+        code: "5910",
+        nameEn: "FX Loss Realized",
+        accountType: "expense",
+        normalBalance: "debit",
+        systemRole: "FX_LOSS_REALIZED",
+      },
       {
         code: "5990",
         nameEn: "Rounding",
@@ -68,11 +152,27 @@ const stubPack: LocalizationPack = {
   }),
   computeDocumentTaxes: (ctx) => {
     const sub = ctx.lines.reduce((s, l) => s.plus(l.lineAmountTx), new Decimal(0));
+    const vat =
+      ctx.taxRegime === "vat_registered"
+        ? sub.mul("0.07").toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+        : new Decimal(0);
+    const fx = new Decimal(ctx.fxRate);
     return {
       subtotalTx: sub.toFixed(2),
-      taxTotalTx: "0.00",
-      grandTotalTx: sub.toFixed(2),
-      taxLines: [],
+      taxTotalTx: vat.toFixed(2),
+      grandTotalTx: sub.plus(vat).toFixed(2),
+      taxLines: vat.gt(0)
+        ? [
+            {
+              taxType: ctx.docType === "bill" ? "vat_input" : "vat_output",
+              taxRate: "0.07",
+              taxableBaseTx: sub.toFixed(2),
+              taxAmountTx: vat.toFixed(2),
+              taxableBaseBaseCcy: sub.mul(fx).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
+              taxAmountBaseCcy: vat.mul(fx).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
+            },
+          ]
+        : [],
     };
   },
   computeSettlementDeductions: (ctx) => ({
@@ -84,52 +184,257 @@ const stubPack: LocalizationPack = {
     whtAbsorbedBase: "0.00",
   }),
   buildPostingPlan: (event, accounts, fx) => {
+    const scale = fx.functionalScale;
+    const funcCcy = fx.functionalCurrency;
+    const baseHeader = {
+      entryId: newUuidV7(),
+      orgId: event.orgId,
+      entityId: event.entityId,
+      entryDate: event.accountingDate,
+      entryType: "standard" as const,
+      sourceModule: "pack.stub",
+      sourceType: event.eventType,
+      sourceEventId: event.eventId,
+      postedByActorType: "human" as const,
+      postedByUserId: event.actor.userId,
+      traceId: event.correlationId,
+      orchestratorAuthorized: true,
+    };
+
+    if (event.eventType === "SalesInvoicePosted") {
+      const p = event.payload;
+      const rate = new Decimal(p.fxRate);
+      const sub = new Decimal(p.subtotalTx);
+      const tax = new Decimal(p.taxTotalTx);
+      const grand = new Decimal(p.grandTotalTx);
+      const lines = [
+        {
+          accountId: accounts.AR_CONTROL,
+          txCurrency: p.currency,
+          txDebit: grand.toFixed(scale),
+          txCredit: "0",
+          fxRate: p.fxRate,
+          fxRateType: p.fxRateType,
+          fxRateSource: p.fxRateSource,
+          fxRateDate: p.fxRateDate,
+          baseDebit: grand.mul(rate).toDecimalPlaces(scale, Decimal.ROUND_HALF_UP).toFixed(scale),
+          baseCredit: "0",
+          isFunctionalAdjustment: false,
+        },
+        {
+          accountId: p.lines[0]!.accountId,
+          txCurrency: p.currency,
+          txDebit: "0",
+          txCredit: sub.toFixed(scale),
+          fxRate: p.fxRate,
+          fxRateType: p.fxRateType,
+          fxRateSource: p.fxRateSource,
+          fxRateDate: p.fxRateDate,
+          baseDebit: "0",
+          baseCredit: sub.mul(rate).toDecimalPlaces(scale, Decimal.ROUND_HALF_UP).toFixed(scale),
+          isFunctionalAdjustment: false,
+        },
+      ];
+      if (tax.gt(0)) {
+        lines.push({
+          accountId: accounts.VAT_OUTPUT,
+          txCurrency: p.currency,
+          txDebit: "0",
+          txCredit: tax.toFixed(scale),
+          fxRate: p.fxRate,
+          fxRateType: p.fxRateType,
+          fxRateSource: p.fxRateSource,
+          fxRateDate: p.fxRateDate,
+          baseDebit: "0",
+          baseCredit: tax.mul(rate).toDecimalPlaces(scale, Decimal.ROUND_HALF_UP).toFixed(scale),
+          isFunctionalAdjustment: false,
+        });
+      }
+      return { ...baseHeader, lines };
+    }
+
     if (event.eventType === "PurchaseBillPosted") {
       const p = event.payload;
-      const amt = new Decimal(p.grandTotalTx).mul(p.fxRate).toFixed(fx.functionalScale);
-      return {
-        entryId: newUuidV7(),
-        orgId: event.orgId,
-        entityId: event.entityId,
-        entryDate: event.accountingDate,
-        entryType: "standard",
-        sourceModule: "pack.stub",
-        sourceType: event.eventType,
-        sourceEventId: event.eventId,
-        postedByActorType: "human",
-        postedByUserId: event.actor.userId,
-        traceId: event.correlationId,
-        orchestratorAuthorized: true,
-        lines: [
-          {
-            accountId: p.lines[0]!.accountId,
-            txCurrency: p.currency,
-            txDebit: p.grandTotalTx,
-            txCredit: "0",
-            fxRate: p.fxRate,
-            fxRateType: p.fxRateType,
-            fxRateSource: "doc",
-            fxRateDate: p.taxDate,
-            baseDebit: amt,
-            baseCredit: "0",
-            isFunctionalAdjustment: false,
-          },
-          {
-            accountId: accounts.AP_CONTROL,
+      const rate = new Decimal(p.fxRate);
+      const sub = new Decimal(p.subtotalTx);
+      const tax = new Decimal(p.taxTotalTx);
+      const grand = new Decimal(p.grandTotalTx);
+      const lines = [
+        {
+          accountId: p.lines[0]!.accountId,
+          txCurrency: p.currency,
+          txDebit: sub.toFixed(scale),
+          txCredit: "0",
+          fxRate: p.fxRate,
+          fxRateType: p.fxRateType,
+          fxRateSource: p.fxRateSource,
+          fxRateDate: p.fxRateDate,
+          baseDebit: sub.mul(rate).toDecimalPlaces(scale, Decimal.ROUND_HALF_UP).toFixed(scale),
+          baseCredit: "0",
+          isFunctionalAdjustment: false,
+        },
+      ];
+      if (tax.gt(0)) {
+        lines.push({
+          accountId: accounts.VAT_INPUT,
+          txCurrency: p.currency,
+          txDebit: tax.toFixed(scale),
+          txCredit: "0",
+          fxRate: p.fxRate,
+          fxRateType: p.fxRateType,
+          fxRateSource: p.fxRateSource,
+          fxRateDate: p.fxRateDate,
+          baseDebit: tax.mul(rate).toDecimalPlaces(scale, Decimal.ROUND_HALF_UP).toFixed(scale),
+          baseCredit: "0",
+          isFunctionalAdjustment: false,
+        });
+      }
+      lines.push({
+        accountId: accounts.AP_CONTROL,
+        txCurrency: p.currency,
+        txDebit: "0",
+        txCredit: grand.toFixed(scale),
+        fxRate: p.fxRate,
+        fxRateType: p.fxRateType,
+        fxRateSource: p.fxRateSource,
+        fxRateDate: p.fxRateDate,
+        baseDebit: "0",
+        baseCredit: grand.mul(rate).toDecimalPlaces(scale, Decimal.ROUND_HALF_UP).toFixed(scale),
+        isFunctionalAdjustment: false,
+      });
+      return { ...baseHeader, lines };
+    }
+
+    if (event.eventType === "SettlementPosted") {
+      const p = event.payload;
+      const settleFx = new Decimal(p.settlementFxRate);
+      const netCashTx = new Decimal(p.netCashTx);
+      const whtTx = new Decimal(p.whtDeductedTx);
+      const totalAllocTx = p.allocations.reduce(
+        (acc, a) => acc.plus(a.allocatedDocCcy),
+        new Decimal(0),
+      );
+      const totalBookedBase = p.allocations.reduce((acc, a) => {
+        const s = new Decimal(a.settledFunctionalCcy);
+        const fxDelta = new Decimal(a.realizedFxGainLoss);
+        return acc.plus(p.direction === "inbound" ? s.minus(fxDelta) : s.plus(fxDelta));
+      }, new Decimal(0));
+      const totalFxNet = p.allocations.reduce(
+        (acc, a) => acc.plus(a.realizedFxGainLoss),
+        new Decimal(0),
+      );
+      const lines = [];
+      if (p.direction === "outbound") {
+        lines.push({
+          accountId: accounts.AP_CONTROL,
+          txCurrency: p.currency,
+          txDebit: totalAllocTx.toFixed(scale),
+          txCredit: "0",
+          fxRate: p.currency === funcCcy ? "1" : totalBookedBase.div(totalAllocTx).toFixed(10),
+          fxRateType: p.settlementFxType,
+          fxRateSource: "booking",
+          fxRateDate: p.settlementFxDate,
+          baseDebit: totalBookedBase.toFixed(scale),
+          baseCredit: "0",
+          isFunctionalAdjustment: false,
+        });
+        if (whtTx.gt(0)) {
+          lines.push({
+            accountId: accounts.WHT_PAYABLE,
             txCurrency: p.currency,
             txDebit: "0",
-            txCredit: p.grandTotalTx,
-            fxRate: p.fxRate,
-            fxRateType: p.fxRateType,
-            fxRateSource: "doc",
-            fxRateDate: p.taxDate,
+            txCredit: whtTx.toFixed(scale),
+            fxRate: p.settlementFxRate,
+            fxRateType: p.settlementFxType,
+            fxRateSource: p.settlementFxSource,
+            fxRateDate: p.settlementFxDate,
             baseDebit: "0",
-            baseCredit: amt,
+            baseCredit: whtTx
+              .mul(settleFx)
+              .toDecimalPlaces(scale, Decimal.ROUND_HALF_UP)
+              .toFixed(scale),
             isFunctionalAdjustment: false,
-          },
-        ],
-      };
+          });
+        }
+        lines.push({
+          accountId: p.cashAccountId,
+          txCurrency: p.currency,
+          txDebit: "0",
+          txCredit: netCashTx.toFixed(scale),
+          fxRate: p.settlementFxRate,
+          fxRateType: p.settlementFxType,
+          fxRateSource: p.settlementFxSource,
+          fxRateDate: p.settlementFxDate,
+          baseDebit: "0",
+          baseCredit: netCashTx
+            .mul(settleFx)
+            .toDecimalPlaces(scale, Decimal.ROUND_HALF_UP)
+            .toFixed(scale),
+          isFunctionalAdjustment: false,
+        });
+      } else {
+        lines.push({
+          accountId: p.cashAccountId,
+          txCurrency: p.currency,
+          txDebit: netCashTx.toFixed(scale),
+          txCredit: "0",
+          fxRate: p.settlementFxRate,
+          fxRateType: p.settlementFxType,
+          fxRateSource: p.settlementFxSource,
+          fxRateDate: p.settlementFxDate,
+          baseDebit: netCashTx
+            .mul(settleFx)
+            .toDecimalPlaces(scale, Decimal.ROUND_HALF_UP)
+            .toFixed(scale),
+          baseCredit: "0",
+          isFunctionalAdjustment: false,
+        });
+        lines.push({
+          accountId: accounts.AR_CONTROL,
+          txCurrency: p.currency,
+          txDebit: "0",
+          txCredit: totalAllocTx.toFixed(scale),
+          fxRate: p.currency === funcCcy ? "1" : totalBookedBase.div(totalAllocTx).toFixed(10),
+          fxRateType: p.settlementFxType,
+          fxRateSource: "booking",
+          fxRateDate: p.settlementFxDate,
+          baseDebit: "0",
+          baseCredit: totalBookedBase.toFixed(scale),
+          isFunctionalAdjustment: false,
+        });
+      }
+      if (totalFxNet.gt(0)) {
+        lines.push({
+          accountId: accounts.FX_GAIN_REALIZED,
+          txCurrency: funcCcy,
+          txDebit: "0",
+          txCredit: totalFxNet.toFixed(scale),
+          fxRate: "1",
+          fxRateType: "identity" as const,
+          fxRateSource: "system",
+          fxRateDate: event.accountingDate,
+          baseDebit: "0",
+          baseCredit: totalFxNet.toFixed(scale),
+          isFunctionalAdjustment: false,
+        });
+      } else if (totalFxNet.lt(0)) {
+        lines.push({
+          accountId: accounts.FX_LOSS_REALIZED,
+          txCurrency: funcCcy,
+          txDebit: totalFxNet.abs().toFixed(scale),
+          txCredit: "0",
+          fxRate: "1",
+          fxRateType: "identity" as const,
+          fxRateSource: "system",
+          fxRateDate: event.accountingDate,
+          baseDebit: totalFxNet.abs().toFixed(scale),
+          baseCredit: "0",
+          isFunctionalAdjustment: false,
+        });
+      }
+      return { ...baseHeader, lines };
     }
+
     throw new Error(`Unexpected event ${event.eventType}`);
   },
   formatters: {
@@ -167,7 +472,7 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
     const rt = createZeroErpRuntime({
       db: zdb,
       blobStore: new LocalFsBlobStore(blobDir),
-      modules: [stubPack],
+      packs: [stubPack],
     });
     await runInOrgTx(zdb.db, orgId, async (tx) => {
       const seeded = await rt.accounts.seedCoa(tx, {
@@ -216,7 +521,7 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
     const rt = createZeroErpRuntime({
       db: zdb,
       blobStore: new LocalFsBlobStore(blobDir),
-      modules: [stubPack],
+      packs: [stubPack],
     });
 
     const draft = await rt.drafts.createDraft(zdb.db, {
@@ -322,7 +627,7 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
     const rt = createZeroErpRuntime({
       db: zdb,
       blobStore: new LocalFsBlobStore(blobDir),
-      modules: [stubPack],
+      packs: [stubPack],
     });
 
     const flagged = await rt.drafts.createDraft(zdb.db, {
@@ -360,5 +665,282 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
     expect(contacts).toHaveLength(1);
     expect(contacts[0]?.taxIdMasked).toBe("*********0018");
     expect(contacts[0]?.bankAccountLast4).toBe("****7890");
+  });
+
+  test("postSettlement enforces per-allocation WHT, cash conservation, domain_events emission, and Watchdog handles Month 1 + Month 2 + vendor tax invoices", async () => {
+    const org2 = newUuidV7();
+    const ent2 = newUuidV7();
+    const rt = createZeroErpRuntime({
+      db: zdb,
+      blobStore: new LocalFsBlobStore(blobDir),
+      packs: [stubPack],
+    });
+    const actor = { type: "human" as const, userId, authSurface: "web_cookie" as const };
+
+    await sql`INSERT INTO sys.orgs (id, slug, name) VALUES (${org2}, ${`rt2-${org2.slice(-12)}`}, 'Runtime Org 2')`.execute(
+      migratorDb.db,
+    );
+    await sql`
+      INSERT INTO sys.entities (id, org_id, legal_name, legal_type, timezone, functional_currency, functional_currency_scale, active_pack_id, branch_code)
+      VALUES (${ent2}, ${org2}, 'Runtime Entity 2', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.stub', '00000')
+    `.execute(migratorDb.db);
+
+    let ent2Exp = "";
+    let ent2Rev = "";
+    let ent2Cash = "";
+    let ent2Vendor = "";
+    let ent2Cust = "";
+
+    await runInOrgTx(zdb.db, org2, async (tx) => {
+      const seeded = await rt.accounts.seedCoa(tx, {
+        orgId: org2,
+        entityId: ent2,
+        plan: stubPack.coaTemplate(),
+        isVatRegistered: true,
+      });
+      ent2Exp = seeded["5210"]!;
+      ent2Rev = seeded["4100"]!;
+      ent2Cash = seeded["1110"]!;
+
+      await rt.taxRegistrations.addRegistration(tx, {
+        orgId: org2,
+        entityId: ent2,
+        taxRegime: "vat_registered",
+        effectiveFrom: "2026-01-01",
+      });
+      await rt.periods.createPeriod(tx, {
+        orgId: org2,
+        entityId: ent2,
+        name: "2026-11",
+        startDate: "2026-11-01",
+        endDate: "2026-11-30",
+      });
+      await rt.periods.createPeriod(tx, {
+        orgId: org2,
+        entityId: ent2,
+        name: "2026-12",
+        startDate: "2026-12-01",
+        endDate: "2026-12-31",
+      });
+      ent2Vendor = (
+        await rt.contacts.createContact(tx, {
+          orgId: org2,
+          entityId: ent2,
+          contactType: "vendor",
+          legalType: "corporate",
+          name: "Mixed Vendor Co.",
+          taxId: "0105560000018",
+        })
+      ).id;
+      ent2Cust = (
+        await rt.contacts.createContact(tx, {
+          orgId: org2,
+          entityId: ent2,
+          contactType: "customer",
+          legalType: "corporate",
+          name: "VAT Customer Co.",
+          taxId: "0105561111111",
+        })
+      ).id;
+    });
+
+    // Month 1 (2026-11) & Month 2 (2026-12) accrual VAT invoices issue statutory tax_invoices across 2 periods
+    for (const [m, date] of [
+      ["m1", "2026-11-15"],
+      ["m2", "2026-12-10"],
+    ] as const) {
+      const d = await rt.drafts.createDraft(zdb.db, {
+        orgId: org2,
+        entityId: ent2,
+        moduleId: "core.invoicing",
+        kind: "core.invoice",
+        payload: {
+          contactId: ent2Cust,
+          accountId: ent2Rev,
+          docDate: date,
+          currency: "THB",
+          amount: "1000.00",
+          taxPoint: "accrual",
+          description: `Goods sale ${m}`,
+        },
+        sourceActor: "human",
+        actorId: userId,
+        sourceChannel: "web",
+      });
+      await rt.orchestrator.approveAndPostDraft({
+        orgId: org2,
+        entityId: ent2,
+        draftId: d.id,
+        expectedVersion: 1,
+        contentSha256OrPrefix: d.contentSha256,
+        actor,
+        correlationId: `inv-${m}`,
+      });
+    }
+
+    // Two bills: 0%-goods (no whtIncomeType) + 3%-services (10,000 + 7% VAT = 10,700)
+    const goodsDraft = await rt.drafts.createDraft(zdb.db, {
+      orgId: org2,
+      entityId: ent2,
+      moduleId: "core.expenses",
+      kind: "core.expense",
+      payload: {
+        contactId: ent2Vendor,
+        accountId: ent2Exp,
+        docDate: "2026-12-05",
+        currency: "THB",
+        amount: "5000.00",
+        description: "Office Goods (0% WHT)",
+      },
+      sourceActor: "human",
+      actorId: userId,
+      sourceChannel: "web",
+    });
+    const goodsBill = await rt.orchestrator.approveAndPostDraft({
+      orgId: org2,
+      entityId: ent2,
+      draftId: goodsDraft.id,
+      expectedVersion: 1,
+      contentSha256OrPrefix: goodsDraft.contentSha256,
+      actor,
+      correlationId: "goods-bill",
+    });
+
+    const svcDraft = await rt.drafts.createDraft(zdb.db, {
+      orgId: org2,
+      entityId: ent2,
+      moduleId: "core.expenses",
+      kind: "core.expense",
+      payload: {
+        contactId: ent2Vendor,
+        accountId: ent2Exp,
+        docDate: "2026-12-06",
+        currency: "THB",
+        amount: "10000.00",
+        whtIncomeType: "service_professional",
+        description: "Consulting Services (3% WHT)",
+      },
+      sourceActor: "human",
+      actorId: userId,
+      sourceChannel: "web",
+    });
+    const svcBill = await rt.orchestrator.approveAndPostDraft({
+      orgId: org2,
+      entityId: ent2,
+      draftId: svcDraft.id,
+      expectedVersion: 1,
+      contentSha256OrPrefix: svcDraft.contentSha256,
+      actor,
+      correlationId: "svc-bill",
+    });
+
+    // Attach an inbound vendor tax invoice to goodsBill -> MUST NOT cause Watchdog sequence gap!
+    await runInOrgTx(zdb.db, org2, (tx) =>
+      rt.documents.attachVendorTaxInvoice(tx, {
+        orgId: org2,
+        entityId: ent2,
+        documentId: goodsBill.documentId!,
+        vendorTaxInvoiceNo: "VND-TIV-999",
+        claimDate: "2026-12-07",
+        inputVatBase: "350.00",
+        taxableBaseBaseCcy: "5000.00",
+        packId: "pack.stub",
+        packVersion: "1.0.0",
+      }),
+    );
+
+    // Pre-VAT 3% WHT matcher matches svcBill (subtotal 10,000 + 700 VAT = 10,700 - 300 WHT = 10,400 net)
+    const pureMatch = matchPreVatWhtAmount({
+      amountTx: "10400.00",
+      openBalanceTx: "10700.00",
+      subtotalTx: "10000.00",
+      whtMatchRates: ["0.01", "0.02", "0.03", "0.05"],
+    });
+    expect(pureMatch).toEqual({ matched: true, impliedWhtTx: "300.00" });
+
+    const candidates = await rt.openDocumentMatcher.findCandidateMatches({
+      orgId: org2,
+      entityId: ent2,
+      amount: "10400.00",
+      currency: "THB",
+      slipDate: "2026-12-08",
+    });
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]?.documentId).toBe(svcBill.documentId);
+    expect(candidates[0]?.docType).toBe("bill");
+    expect(candidates[0]?.contactId).toBe(ent2Vendor);
+    expect(candidates[0]?.impliedWhtTx).toBe("300.00");
+
+    // Cash conservation violation rejected
+    await expect(
+      rt.orchestrator.postSettlement({
+        orgId: org2,
+        entityId: ent2,
+        direction: "outbound",
+        contactId: ent2Vendor,
+        paymentDate: "2026-12-12",
+        currency: "THB",
+        grossAmountTx: "16050.00",
+        bankFeeTx: "0.00",
+        whtDeductedTx: "300.00",
+        netCashTx: "16000.00",
+        cashAccountId: ent2Cash,
+        allocations: [
+          { documentId: goodsBill.documentId!, allocatedDocCcy: "5350.00" },
+          { documentId: svcBill.documentId!, allocatedDocCcy: "10700.00" },
+        ],
+        actor,
+        correlationId: "bad-cash",
+      }),
+    ).rejects.toThrow(/SETTLEMENT_CASH_CONSERVATION_FAILED/);
+
+    // Valid mixed settlement attributes 300.00 WHT exclusively to svcBill (0% goods gets 0 WHT)
+    const settled = await rt.orchestrator.postSettlement({
+      orgId: org2,
+      entityId: ent2,
+      direction: "outbound",
+      contactId: ent2Vendor,
+      paymentDate: "2026-12-12",
+      currency: "THB",
+      grossAmountTx: "16050.00",
+      bankFeeTx: "0.00",
+      whtDeductedTx: "300.00",
+      netCashTx: "15750.00",
+      cashAccountId: ent2Cash,
+      allocations: [
+        { documentId: goodsBill.documentId!, allocatedDocCcy: "5350.00" },
+        { documentId: svcBill.documentId!, allocatedDocCcy: "10700.00" },
+      ],
+      actor,
+      correlationId: "mixed-settle",
+    });
+    expect(settled.taxDocumentIds).toHaveLength(1);
+    expect(settled.cashJournalLineId).toBeTruthy();
+
+    // Verify WHT certificate linked strictly to svcBill & ops.domain_events SettlementPosted persisted
+    const [whtDoc, domainEvt] = await runInOrgTx(zdb.db, org2, async (tx) => {
+      const td = await tx
+        .selectFrom("ops.tax_documents")
+        .select(["commercial_document_id", "doc_type"])
+        .where("id", "=", settled.taxDocumentIds![0]!)
+        .executeTakeFirstOrThrow();
+      const evt = await tx
+        .selectFrom("ops.domain_events")
+        .select(["event_type"])
+        .where("entity_id", "=", ent2)
+        .where("event_type", "=", "SettlementPosted")
+        .executeTakeFirst();
+      return [td, evt] as const;
+    });
+    expect(whtDoc.doc_type).toBe("wht_certificate");
+    expect(whtDoc.commercial_document_id).toBe(svcBill.documentId!);
+    expect(domainEvt?.event_type).toBe("SettlementPosted");
+
+    // IntegrityWatchdogService passes Month-1 + Month-2 sequences + inbound vendor tax invoice + 0.00 AR/AP variance!
+    const report = await rt.watchdog.verifyEntity(org2, ent2);
+    expect(report.sequenceGaps).toEqual([]);
+    expect(report.arVariance).toBe("0.00");
+    expect(report.apVariance).toBe("0.00");
+    expect(report.ok).toBe(true);
   });
 });

@@ -24,20 +24,12 @@ function r2(d: Decimal, scale: number): string {
  * proving Goal G7: Core + Ledger + Runtime operate with zero Thailand-specific coupling.
  */
 export const minimalStubPack: LocalizationPack = {
-  moduleApiVersion: 1,
   packApiVersion: 1,
   id: "pack.minimal",
   packageName: "@zeroerp/pack-minimal-stub",
   version: "0.1.0",
   kind: "localization",
-  builtin: false,
   countryCode: "XX",
-  requires: {
-    "core.ledger": "^0.1.0",
-    "core.invoicing": "^0.1.0",
-    "core.expenses": "^0.1.0",
-    "core.settlements": "^0.1.0",
-  },
   coaTemplate(): CoaSeedPlan {
     return {
       accounts: [
@@ -47,6 +39,14 @@ export const minimalStubPack: LocalizationPack = {
           accountType: "asset",
           normalBalance: "debit",
           systemRole: "CASH_DEFAULT",
+        },
+        {
+          code: "1090",
+          nameEn: "Payout Clearing",
+          accountType: "asset",
+          normalBalance: "debit",
+          isControlAccount: true,
+          systemRole: "PAYOUT_CLEARING",
         },
         {
           code: "1100",
@@ -276,8 +276,8 @@ export const minimalStubPack: LocalizationPack = {
           txCredit: "0",
           fxRate: p.fxRate,
           fxRateType: p.fxRateType,
-          fxRateSource: "doc",
-          fxRateDate: p.taxDate,
+          fxRateSource: p.fxRateSource,
+          fxRateDate: p.fxRateDate,
           baseDebit: r2(grand.mul(rate), scale),
           baseCredit: "0",
           isFunctionalAdjustment: false,
@@ -289,8 +289,8 @@ export const minimalStubPack: LocalizationPack = {
           txCredit: r2(new Decimal(l.lineAmountTx), scale),
           fxRate: p.fxRate,
           fxRateType: p.fxRateType,
-          fxRateSource: "doc",
-          fxRateDate: p.taxDate,
+          fxRateSource: p.fxRateSource,
+          fxRateDate: p.fxRateDate,
           baseDebit: "0",
           baseCredit: r2(new Decimal(l.lineAmountTx).mul(rate), scale),
           isFunctionalAdjustment: false,
@@ -305,8 +305,8 @@ export const minimalStubPack: LocalizationPack = {
           txCredit: r2(tax, scale),
           fxRate: p.fxRate,
           fxRateType: p.fxRateType,
-          fxRateSource: "doc",
-          fxRateDate: p.taxDate,
+          fxRateSource: p.fxRateSource,
+          fxRateDate: p.fxRateDate,
           baseDebit: "0",
           baseCredit: r2(tax.mul(rate), scale),
           isFunctionalAdjustment: false,
@@ -327,8 +327,8 @@ export const minimalStubPack: LocalizationPack = {
           txCredit: "0",
           fxRate: p.fxRate,
           fxRateType: p.fxRateType,
-          fxRateSource: "doc",
-          fxRateDate: p.taxDate,
+          fxRateSource: p.fxRateSource,
+          fxRateDate: p.fxRateDate,
           baseDebit: r2(new Decimal(l.lineAmountTx).mul(rate), scale),
           baseCredit: "0",
           isFunctionalAdjustment: false,
@@ -343,8 +343,8 @@ export const minimalStubPack: LocalizationPack = {
           txCredit: "0",
           fxRate: p.fxRate,
           fxRateType: p.fxRateType,
-          fxRateSource: "doc",
-          fxRateDate: p.taxDate,
+          fxRateSource: p.fxRateSource,
+          fxRateDate: p.fxRateDate,
           baseDebit: r2(tax.mul(rate), scale),
           baseCredit: "0",
           isFunctionalAdjustment: false,
@@ -357,8 +357,8 @@ export const minimalStubPack: LocalizationPack = {
         txCredit: r2(grand, scale),
         fxRate: p.fxRate,
         fxRateType: p.fxRateType,
-        fxRateSource: "doc",
-        fxRateDate: p.taxDate,
+        fxRateSource: p.fxRateSource,
+        fxRateDate: p.fxRateDate,
         baseDebit: "0",
         baseCredit: r2(grand.mul(rate), scale),
         isFunctionalAdjustment: false,
@@ -371,6 +371,31 @@ export const minimalStubPack: LocalizationPack = {
   formatters: {
     formatLegalDate: (d) => d,
     formatAmountInWords: (a, c) => `${c} ${a}`,
+  },
+  computeTaxReminders: (ctx) => {
+    if (ctx.taxRegime !== "vat_registered") return [];
+    let total = new Decimal(0);
+    let count = 0;
+    for (const s of ctx.snapshots) {
+      if (s.taxType === "vat_output") {
+        total = total.plus(s.taxAmountBaseCcy);
+        count += 1;
+      } else if (s.taxType === "vat_input") {
+        total = total.minus(s.taxAmountBaseCcy);
+        count += 1;
+      }
+    }
+    return [
+      {
+        id: "generic_vat",
+        code: "VAT",
+        titleEn: "Periodic VAT Return",
+        dueDate: `${ctx.taxMonth}-28`,
+        amountBase: total.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
+        itemCount: count,
+        severity: count > 0 ? "action_required" : "info",
+      },
+    ];
   },
   statutoryReports: [],
 };

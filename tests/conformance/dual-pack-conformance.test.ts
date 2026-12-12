@@ -83,13 +83,7 @@ describe("Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures", () => {
       const rt = createZeroErpRuntime({
         db: zdb,
         blobStore: new LocalFsBlobStore(blobDir),
-        modules: [pack],
-      });
-      await runInOrgTx(zdb.db, orgId, (tx) => rt.moduleRegistry.seedBuiltinsForOrg(tx, orgId));
-      await rt.moduleRegistry.setModuleEnabled(zdb.db, {
-        orgId,
-        moduleId: pack.id,
-        enabled: true,
+        packs: [pack],
       });
 
       let revAcctId = "";
@@ -307,6 +301,7 @@ describe("Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures", () => {
     // Fixture 3: cuj4-usd-service-wht-fx.json
     const fakeAccounts = {
       CASH_DEFAULT: newUuidV7(),
+      PAYOUT_CLEARING: newUuidV7(),
       AR_CONTROL: newUuidV7(),
       AP_CONTROL: newUuidV7(),
       VAT_OUTPUT: newUuidV7(),
@@ -360,6 +355,8 @@ describe("Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures", () => {
           netCashTx: s2.netCashTx,
           settlementFxRate: s2.settlementFxRate,
           settlementFxType: "execution",
+          settlementFxDate: "2027-08-20",
+          settlementFxSource: "manual_override",
           cashAccountId: fakeAccounts.CASH_DEFAULT,
           allocations: [
             {
@@ -455,6 +452,8 @@ describe("Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures", () => {
           currency: "THB",
           fxRate: "1",
           fxRateType: "identity",
+          fxRateDate: "2027-08-15",
+          fxRateSource: "system",
           subtotalTx: nonDedTax.subtotalTx,
           taxTotalTx: nonDedTax.taxTotalTx,
           grandTotalTx: nonDedTax.grandTotalTx,
@@ -533,10 +532,8 @@ describe("Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures", () => {
     const rt = createZeroErpRuntime({
       db: zdb,
       blobStore: new LocalFsBlobStore(blobDir),
-      modules: [thaiLocalizationPack],
+      packs: [thaiLocalizationPack],
     });
-    await runInOrgTx(zdb.db, orgId, (tx) => rt.moduleRegistry.seedBuiltinsForOrg(tx, orgId));
-    await rt.moduleRegistry.setModuleEnabled(zdb.db, { orgId, moduleId: "pack.th", enabled: true });
 
     let contactAId = "";
     let itemAId = "";

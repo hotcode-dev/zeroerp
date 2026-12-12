@@ -1,13 +1,14 @@
 import { createBlobStoreFromEnv, createZeroErpDb, type PgBoss, type ZeroErpDb } from "@zeroerp/db";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
 import { createZeroErpRuntime } from "@zeroerp/runtime";
-import { apiLogger, createApiApp, loadApiConfigFromEnv } from "./app.ts";
+import { createApiApp, loadApiConfigFromEnv } from "./app.ts";
+import { apiLogger } from "./logger.ts";
+import { BotFxClient } from "./services/bot-fx-client.ts";
 
 interface ApiHotState {
   zdb: ZeroErpDb;
   boss: PgBoss;
   server: Bun.Server<undefined>;
-  stopListener: (() => Promise<void>) | undefined;
 }
 
 const hotGlobal = globalThis as typeof globalThis & { __zeroerpApiState?: ApiHotState };
@@ -26,9 +27,6 @@ let boss: PgBoss;
 if (existing) {
   zdb = existing.zdb;
   boss = existing.boss;
-  const prevStop = existing.stopListener;
-  existing.stopListener = undefined;
-  await prevStop?.();
 } else {
   zdb = createZeroErpDb({
     appUrl,
@@ -42,15 +40,14 @@ if (existing) {
 }
 
 const blobStore = createBlobStoreFromEnv();
+const botFxClient = new BotFxClient();
 const runtime = createZeroErpRuntime({
   db: zdb,
   blobStore,
-  modules: [thaiLocalizationPack],
+  packs: [thaiLocalizationPack],
   boss,
+  fxTransport: botFxClient,
 });
-
-// Subscribe to PostgreSQL LISTEN/NOTIFY for multi-replica org module cache invalidation.
-const stopListener = await runtime.moduleRegistry.startInvalidationListener(zdb.appPool);
 
 const { app } = createApiApp({
   runtime,
@@ -59,7 +56,6 @@ const { app } = createApiApp({
 });
 
 if (existing) {
-  existing.stopListener = stopListener;
   existing.server.reload({ fetch: app.fetch });
   apiLogger.info({ port: existing.server.port }, "ZeroERP API server hot-reloaded");
 } else {
@@ -68,7 +64,7 @@ if (existing) {
     fetch: app.fetch,
   });
 
-  const state: ApiHotState = { zdb, boss, server, stopListener };
+  const state: ApiHotState = { zdb, boss, server };
   hotGlobal.__zeroerpApiState = state;
 
   apiLogger.info({ port: server.port }, "ZeroERP API server started");
@@ -76,7 +72,6 @@ if (existing) {
   const shutdown = async () => {
     apiLogger.info("Shutting down ZeroERP API server...");
     state.server.stop();
-    await state.stopListener?.();
     await state.boss.stop();
     await state.zdb.close();
     process.exit(0);

@@ -80,6 +80,7 @@ export const SystemAccountRoleSchema = z
     "AR_CONTROL",
     "AP_CONTROL",
     "CASH_DEFAULT",
+    "PAYOUT_CLEARING",
     "BANK_FEES_EXPENSE",
     "ADVANCE_DEPOSIT_LIABILITY",
     "VENDOR_ADVANCES",

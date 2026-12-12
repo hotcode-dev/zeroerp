@@ -162,7 +162,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
           .select(["functional_currency", "functional_currency_scale", "active_pack_id"])
           .where("id", "=", entityId)
           .executeTakeFirstOrThrow();
-        const pack = runtime.moduleRegistry.getLocalizationPack(entity.active_pack_id);
+        const pack = runtime.packRegistry.get(entity.active_pack_id);
         const attached = await runtime.documents.attachVendorTaxInvoice(tx, {
           orgId: p.orgId,
           entityId,
@@ -255,7 +255,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
           .where("id", "=", parent.contact_id)
           .executeTakeFirstOrThrow();
 
-        const pack = runtime.moduleRegistry.getLocalizationPack(parent.pack_id);
+        const pack = runtime.packRegistry.get(parent.pack_id);
         const firstLine = parentLines[0]!;
         const cnLines = [
           {
@@ -319,6 +319,8 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
             currency: parent.currency as CurrencyCode,
             fxRate: parent.fx_rate,
             fxRateType: parent.fx_rate_type as FxRateType,
+            fxRateDate: parent.fx_rate_date,
+            fxRateSource: parent.fx_rate_source,
             subtotalTx: taxRes.subtotalTx,
             taxTotalTx: taxRes.taxTotalTx,
             grandTotalTx: taxRes.grandTotalTx,
@@ -357,6 +359,8 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
           currency: parent.currency as CurrencyCode,
           fxRate: parent.fx_rate,
           fxRateType: parent.fx_rate_type as FxRateType,
+          fxRateDate: parent.fx_rate_date,
+          fxRateSource: parent.fx_rate_source,
           subtotalTx: taxRes.subtotalTx,
           taxTotalTx: taxRes.taxTotalTx,
           grandTotalTx: taxRes.grandTotalTx,
@@ -416,6 +420,49 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
             );
           }
         }
+
+        // Decrement parent document's open_balance_tx & open_balance_base to maintain AR/AP subledger parity.
+        const scale = entity.functional_currency_scale;
+        const parentOpenTx = new Decimal(parent.open_balance_tx);
+        const parentOpenBase = new Decimal(parent.open_balance_base);
+        const cnGrandTx = new Decimal(taxRes.grandTotalTx);
+        const cnGrandBase = new Decimal(grandBase);
+        const nextParentOpenTx = Decimal.max(new Decimal(0), parentOpenTx.minus(cnGrandTx));
+        const nextParentOpenBase = nextParentOpenTx.isZero()
+          ? new Decimal(0)
+          : Decimal.max(new Decimal(0), parentOpenBase.minus(cnGrandBase));
+        const nextParentStatus = nextParentOpenTx.isZero()
+          ? "paid"
+          : nextParentOpenTx.lt(new Decimal(parent.grand_total_tx))
+            ? "partially_paid"
+            : parent.status;
+
+        await tx
+          .updateTable("ops.commercial_documents")
+          .set({
+            open_balance_tx: nextParentOpenTx.toFixed(scale),
+            open_balance_base: nextParentOpenBase.toFixed(scale),
+            status: nextParentStatus,
+          })
+          .where("entity_id", "=", entityId)
+          .where("id", "=", originalDocumentId)
+          .execute();
+
+        await tx
+          .insertInto("ops.domain_events")
+          .values({
+            id: event.eventId,
+            org_id: p.orgId,
+            entity_id: entityId,
+            event_type: event.eventType,
+            schema_version: 1,
+            accounting_date: body.issueDate,
+            actor_jsonb: JSON.stringify(event.actor),
+            correlation_id: event.correlationId,
+            idempotency_key: event.idempotencyKey,
+            payload_jsonb: JSON.stringify(event.payload),
+          })
+          .execute();
 
         await runtime.ledgerPosting.postEntry(tx, plan);
         return {

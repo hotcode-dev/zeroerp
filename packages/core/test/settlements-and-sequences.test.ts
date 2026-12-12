@@ -9,10 +9,8 @@ import {
   type ZeroErpDb,
 } from "@zeroerp/db";
 import Decimal from "decimal.js";
-import { z } from "zod";
 import { ContactService } from "../src/contacts.service.ts";
 import { DocumentService } from "../src/documents.service.ts";
-import { ModuleRecordsService } from "../src/module-records.service.ts";
 import { SequenceDateRegressionError, SequenceService } from "../src/sequences.service.ts";
 import { computeAllocationFx, SettlementService } from "../src/settlements.service.ts";
 import { TaxRegistrationService } from "../src/tax-registrations.service.ts";
@@ -20,7 +18,7 @@ import { TaxRegistrationService } from "../src/tax-registrations.service.ts";
 const migratorUrl = process.env.DATABASE_MIGRATOR_URL!;
 const appUrl = process.env.DATABASE_URL!;
 
-describe("@zeroerp/core sequences, multi-currency settlements, regime inheritance & ModuleStoragePort", () => {
+describe("@zeroerp/core sequences, multi-currency settlements & regime inheritance", () => {
   let zdb: ZeroErpDb;
   let migratorDb: ZeroErpDb;
 
@@ -184,6 +182,8 @@ describe("@zeroerp/core sequences, multi-currency settlements, regime inheritanc
         currency: "USD",
         fxRate: "35.00",
         fxRateType: "central_bank_buy",
+        fxRateDate: "2026-12-01",
+        fxRateSource: "bot_v2_api",
         subtotalTx: "1000.00",
         taxTotalTx: "0.00",
         grandTotalTx: "1000.00",
@@ -228,6 +228,8 @@ describe("@zeroerp/core sequences, multi-currency settlements, regime inheritanc
         netCashTx: "400.00",
         settlementFxRate: "34.50",
         settlementFxType: "execution",
+        settlementFxDate: "2026-12-05",
+        settlementFxSource: "manual_override",
         cashAccountId: acctCash,
         journalEntryId: jeId,
         allocations: [{ documentId: invId, allocatedDocCcy: "400.00" }],
@@ -253,6 +255,8 @@ describe("@zeroerp/core sequences, multi-currency settlements, regime inheritanc
         netCashTx: "580.00",
         settlementFxRate: "35.80",
         settlementFxType: "execution",
+        settlementFxDate: "2026-12-10",
+        settlementFxSource: "manual_override",
         cashAccountId: acctCash,
         journalEntryId: jeId,
         allocations: [{ documentId: invId, allocatedDocCcy: "600.00" }],
@@ -261,6 +265,7 @@ describe("@zeroerp/core sequences, multi-currency settlements, regime inheritanc
       return res;
     });
     expect(p2.allocations[0]?.remainingOpenBalanceTx).toBe("0.00");
+    expect(p2.allocations[0]?.remainingOpenBalanceBase).toBe("0.00");
     expect(p2.allocations[0]?.nextDocStatus).toBe("paid");
   });
 
@@ -356,35 +361,147 @@ describe("@zeroerp/core sequences, multi-currency settlements, regime inheritanc
     });
   });
 
-  test("ModuleStoragePort enforces module scoping and runs schema_version upcasters", async () => {
-    const dealSchemas = {
-      deal: {
-        currentVersion: 2,
-        schema: z.object({ title: z.string(), stage: z.string() }),
-        upcasters: {
-          1: (raw: unknown) => ({ ...(raw as Record<string, unknown>), stage: "new" }),
-        },
-      },
+  test("final-tranche settlement clamps open_balance_base to 0.00 and markSupersededOrVoided rejects settled docs", async () => {
+    const postDummy = async (
+      tx: Parameters<typeof withLedgerWriterRole>[0],
+      entryId: string,
+      amt: string,
+    ) => {
+      await withLedgerWriterRole(tx, async (ltx) => {
+        await sql`
+          INSERT INTO ledger.journal_entries
+            (id, org_id, entity_id, entry_date, entry_type, source_module, source_type, source_event_id, posted_by_actor_type, posted_by_user_id, trace_id)
+          VALUES (${entryId}, ${orgId}, ${entityId}, '2026-12-08', 'standard', 'core.invoicing', 'SalesInvoicePosted', ${newUuidV7()}, 'human', ${userId}, 'clamp')
+        `.execute(ltx);
+        await sql`
+          INSERT INTO ledger.journal_lines
+            (id, org_id, entity_id, entry_id, account_id, tx_currency, tx_debit, tx_credit, fx_rate, fx_rate_type, fx_rate_source, fx_rate_date, base_debit, base_credit)
+          VALUES
+            (${newUuidV7()}, ${orgId}, ${entityId}, ${entryId}, ${acctAr}, 'THB', ${amt}, '0', '1', 'identity', 'system', '2026-12-08', ${amt}, '0'),
+            (${newUuidV7()}, ${orgId}, ${entityId}, ${entryId}, ${acctRev}, 'THB', '0', ${amt}, '1', 'identity', 'system', '2026-12-08', '0', ${amt})
+        `.execute(ltx);
+      });
     };
-    const modA = new ModuleRecordsService(
-      zdb.db,
-      { orgId, entityId, moduleId: "ext.crm" },
-      dealSchemas,
-    );
-    const modB = new ModuleRecordsService(zdb.db, { orgId, entityId, moduleId: "ext.other" });
 
-    const saved = await modA.put({
-      recordType: "deal",
-      schemaVersion: 1,
-      uniqueKey: "deal-001",
-      sortKey: "2026-12-08",
-      data: { title: "Enterprise ERP" },
+    // Invoice of 100.00 USD @ 33.3333 -> grand_total_base = 3333.33.
+    // Three tranches of 33.33, 33.33, 33.34:
+    // 33.33 * 33.3333 = 1111.00, 33.33 * 33.3333 = 1111.00, 33.34 * 33.3333 = 1111.33 -> exact 3333.33.
+    // Test a ±0.01 rounding residual: 1.00 USD @ 33.335 -> grand_total_base = 33.34;
+    // tranche 1 (0.50 USD): 0.50 * 33.335 = 16.6675 -> rounds to 16.67;
+    // tranche 2 (0.50 USD): un-clamped 16.67 -> 16.67 + 16.67 = 33.34;
+    // Now try 1.00 USD @ 33.334 -> grand_total_base = 33.33;
+    // tranche 1 (0.50 USD): 0.50 * 33.334 = 16.667 -> rounds to 16.67; remaining open_balance_base = 16.66;
+    // tranche 2 (0.50 USD): un-clamped = 16.67, clamped = 16.66 -> open_balance_base = 0.00!
+    const docId = await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const jeId = newUuidV7();
+      const doc = await docSvc.createPostedDocument(tx, {
+        orgId,
+        entityId,
+        docType: "invoice",
+        docNumber: "INV-202612-CLAMP",
+        contactId,
+        issueDate: "2026-12-02",
+        taxDate: "2026-12-02",
+        currency: "USD",
+        fxRate: "33.334",
+        fxRateType: "central_bank_buy",
+        fxRateDate: "2026-12-02",
+        fxRateSource: "bot_v2_api",
+        subtotalTx: "1.00",
+        taxTotalTx: "0.00",
+        grandTotalTx: "1.00",
+        grandTotalBase: "33.33",
+        packId: "pack.th",
+        packVersion: "0.1.0",
+        journalEntryId: jeId,
+        issuerSnapshot: { legalName: "Core Test Entity" },
+        counterpartySnapshot: { name: "Acme Client Co., Ltd." },
+        lines: [
+          {
+            lineNo: 1,
+            description: "Rounding clamp test",
+            accountId: acctRev,
+            quantity: "1",
+            unitPriceTx: "1.00",
+            lineAmountTx: "1.00",
+            taxPoint: "cash",
+            taxDeductibility: "exempt",
+            isReverseCharge: false,
+            taxBorneBy: "payee",
+            isContinuousContract: false,
+          },
+        ],
+      });
+      await postDummy(tx, jeId, "33.33");
+      return doc.id;
     });
-    expect(saved.schemaVersion).toBe(2);
-    expect(saved.data).toEqual({ title: "Enterprise ERP", stage: "new" });
 
-    // Other module cannot read ext.crm's record
-    expect(await modB.get("deal", saved.id)).toBeNull();
-    expect(await modA.get("deal", saved.id)).not.toBeNull();
+    const t1 = await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const jeId = newUuidV7();
+      const res = await settleSvc.recordSettlement(tx, {
+        orgId,
+        entityId,
+        direction: "inbound",
+        contactId,
+        paymentDate: "2026-12-03",
+        currency: "USD",
+        grossAmountTx: "0.50",
+        bankFeeTx: "0.00",
+        whtDeductedTx: "0.00",
+        netCashTx: "0.50",
+        settlementFxRate: "33.334",
+        settlementFxType: "execution",
+        settlementFxDate: "2026-12-03",
+        settlementFxSource: "manual_override",
+        cashAccountId: acctCash,
+        journalEntryId: jeId,
+        allocations: [{ documentId: docId, allocatedDocCcy: "0.50" }],
+      });
+      await postDummy(tx, jeId, "16.67");
+      return res;
+    });
+    expect(t1.allocations[0]?.bookedFunctionalCcy).toBe("16.67");
+    expect(t1.allocations[0]?.remainingOpenBalanceBase).toBe("16.66");
+
+    // Voiding a partially-paid document MUST be rejected
+    await expect(
+      runInOrgTx(zdb.db, orgId, (tx) =>
+        docSvc.markSupersededOrVoided(tx, {
+          entityId,
+          documentId: docId,
+          status: "voided",
+          reversalJournalEntryId: newUuidV7(),
+        }),
+      ),
+    ).rejects.toThrow(/active unreversed payments/i);
+
+    const t2 = await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const jeId = newUuidV7();
+      const res = await settleSvc.recordSettlement(tx, {
+        orgId,
+        entityId,
+        direction: "inbound",
+        contactId,
+        paymentDate: "2026-12-04",
+        currency: "USD",
+        grossAmountTx: "0.50",
+        bankFeeTx: "0.00",
+        whtDeductedTx: "0.00",
+        netCashTx: "0.50",
+        settlementFxRate: "33.334",
+        settlementFxType: "execution",
+        settlementFxDate: "2026-12-04",
+        settlementFxSource: "manual_override",
+        cashAccountId: acctCash,
+        journalEntryId: jeId,
+        allocations: [{ documentId: docId, allocatedDocCcy: "0.50" }],
+      });
+      await postDummy(tx, jeId, "16.66");
+      return res;
+    });
+    // Final tranche clamped from 16.67 to exact remaining open_balance_base 16.66 (absorbing +0.01 into FX gain)
+    expect(t2.allocations[0]?.bookedFunctionalCcy).toBe("16.66");
+    expect(t2.allocations[0]?.realizedFxGainLoss).toBe("0.01");
+    expect(t2.allocations[0]?.remainingOpenBalanceBase).toBe("0.00");
   });
 });

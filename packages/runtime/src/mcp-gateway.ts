@@ -4,14 +4,13 @@ import {
   type DecimalString,
   type DraftEnvelope,
   type FiscalDate,
-  type FxRateType,
   type ModuleSlug,
   newUuidV7,
   type UUIDv7,
 } from "@zeroerp/contracts";
 import type { McpGatewayPort, TrialBalanceRow } from "@zeroerp/contracts/server";
 import { ContactService, ItemService } from "@zeroerp/core";
-import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
+import { runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import { AccountService, LedgerQueryService } from "@zeroerp/ledger";
 import {
   computeDraftContentSha256,
@@ -260,43 +259,6 @@ export class DbMcpGateway implements McpGatewayPort {
     );
   }
 
-  async recordFxRate(input: {
-    baseCurrency: CurrencyCode;
-    quoteCurrency: CurrencyCode;
-    rateDate: FiscalDate;
-    rateType: Exclude<FxRateType, "identity">;
-    rate: DecimalString;
-    source: string;
-  }): Promise<{ ok: true }> {
-    await runInOrgTx(
-      this.mcpDb,
-      this.orgId,
-      async (tx) => {
-        await tx
-          .insertInto("ledger.fx_rates")
-          .values({
-            id: newUuidV7(),
-            org_id: this.orgId,
-            entity_id: this.entityId,
-            base_currency: input.baseCurrency,
-            quote_currency: input.quoteCurrency,
-            rate_date: input.rateDate,
-            rate_type: input.rateType,
-            rate: input.rate,
-            source: input.source,
-          })
-          .onConflict((oc) =>
-            oc
-              .columns(["entity_id", "base_currency", "quote_currency", "rate_date", "rate_type"])
-              .doUpdateSet({ rate: input.rate, source: input.source }),
-          )
-          .execute();
-      },
-      { entityId: this.entityId },
-    );
-    return { ok: true };
-  }
-
   async listDocuments(input: {
     docType?: string;
     status?: string;
@@ -418,6 +380,106 @@ export class DbMcpGateway implements McpGatewayPort {
     );
   }
 
+  async listBankAccounts(): Promise<Record<string, unknown>[]> {
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      (tx) =>
+        tx
+          .selectFrom("ops.bank_accounts as ba")
+          .innerJoin("ledger.accounts as a", (join) =>
+            join.onRef("a.entity_id", "=", "ba.entity_id").onRef("a.id", "=", "ba.gl_account_id"),
+          )
+          .select([
+            "ba.id",
+            "ba.name",
+            "ba.institution_code",
+            "ba.account_number_last4",
+            "ba.currency",
+            "ba.gl_account_id",
+            "a.code as gl_account_code",
+            "ba.preset_id",
+            "ba.opening_balance_tx",
+            "ba.opening_balance_date",
+            "ba.is_active",
+          ])
+          .where("ba.entity_id", "=", this.entityId)
+          .orderBy("a.code", "asc")
+          .execute(),
+      { entityId: this.entityId },
+    );
+  }
+
+  async getReconciliationStatus(input: {
+    bankAccountId?: UUIDv7;
+    asOfDate?: FiscalDate;
+  }): Promise<Record<string, unknown>[]> {
+    const asOfDate = (input.asOfDate ?? new Date().toISOString().slice(0, 10)) as FiscalDate;
+    return runInOrgTx(
+      this.mcpDb,
+      this.orgId,
+      async (tx) => {
+        const res = await sql<Record<string, unknown>>`
+          SELECT
+            ba.id AS bank_account_id,
+            ba.name,
+            ba.currency,
+            ${asOfDate}::text AS as_of_date,
+            (CASE WHEN ba.opening_balance_date <= ${asOfDate}::date THEN ba.opening_balance_tx ELSE 0 END
+              + COALESCE((
+                SELECT SUM(bsl.signed_amount_tx)
+                FROM ops.bank_statement_lines bsl
+                WHERE bsl.entity_id = ba.entity_id
+                  AND bsl.bank_account_id = ba.id
+                  AND bsl.status NOT IN ('ignored', 'rolled_back')
+                  AND bsl.txn_date <= ${asOfDate}::date
+              ), 0))::numeric(20,2)::text AS statement_closing_tx,
+            COALESCE((
+              SELECT SUM(jl.tx_debit - jl.tx_credit)
+              FROM ledger.journal_lines jl
+              JOIN ledger.journal_entries je
+                ON je.entity_id = jl.entity_id AND je.id = jl.entry_id
+              WHERE jl.entity_id = ba.entity_id
+                AND jl.account_id = ba.gl_account_id
+                AND jl.tx_currency = ba.currency
+                AND jl.is_functional_adjustment = false
+                AND je.entry_date <= ${asOfDate}::date
+            ), 0)::numeric(20,2)::text AS ledger_cash_closing_tx,
+            COALESCE((
+              SELECT COUNT(*)
+              FROM ops.bank_statement_lines bsl
+              WHERE bsl.entity_id = ba.entity_id
+                AND bsl.bank_account_id = ba.id
+                AND bsl.status = 'unmatched'
+                AND bsl.txn_date <= ${asOfDate}::date
+            ), 0)::int AS unmatched_count,
+            COALESCE((
+              SELECT COUNT(*)
+              FROM ops.bank_statement_lines bsl
+              WHERE bsl.entity_id = ba.entity_id
+                AND bsl.bank_account_id = ba.id
+                AND bsl.status = 'partially_matched'
+                AND bsl.txn_date <= ${asOfDate}::date
+            ), 0)::int AS partially_matched_count,
+            COALESCE((
+              SELECT COUNT(*)
+              FROM ops.bank_statement_lines bsl
+              WHERE bsl.entity_id = ba.entity_id
+                AND bsl.bank_account_id = ba.id
+                AND bsl.status = 'matched'
+                AND bsl.txn_date <= ${asOfDate}::date
+            ), 0)::int AS matched_count
+          FROM ops.bank_accounts ba
+          WHERE ba.entity_id = ${this.entityId}::uuid
+            AND (${input.bankAccountId ?? null}::uuid IS NULL OR ba.id = ${input.bankAccountId ?? null}::uuid)
+          ORDER BY ba.created_at ASC
+        `.execute(tx);
+        return res.rows;
+      },
+      { entityId: this.entityId },
+    );
+  }
+
   async listTaxRegistrations(): Promise<Record<string, unknown>[]> {
     return runInOrgTx(
       this.mcpDb,
@@ -435,20 +497,6 @@ export class DbMcpGateway implements McpGatewayPort {
           ])
           .where("entity_id", "=", this.entityId)
           .orderBy("effective_from", "desc")
-          .execute(),
-      { entityId: this.entityId },
-    );
-  }
-
-  async listModules(): Promise<Record<string, unknown>[]> {
-    return runInOrgTx(
-      this.mcpDb,
-      this.orgId,
-      (tx) =>
-        tx
-          .selectFrom("sys.org_modules")
-          .select(["module_id", "builtin", "enabled", "enabled_at"])
-          .orderBy("module_id", "asc")
           .execute(),
       { entityId: this.entityId },
     );

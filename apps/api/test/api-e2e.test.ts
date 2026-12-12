@@ -15,6 +15,7 @@ import {
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
 import { createZeroErpRuntime } from "@zeroerp/runtime";
 import { createApiApp } from "../src/app.ts";
+import { scrubThaiIdPii } from "../src/logger.ts";
 
 const migratorUrl =
   process.env.DATABASE_MIGRATOR_URL ??
@@ -78,13 +79,7 @@ describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", ()
     const runtime = createZeroErpRuntime({
       db: zdb,
       blobStore: new LocalFsBlobStore(blobDir),
-      modules: [thaiLocalizationPack],
-    });
-    await runInOrgTx(zdb.db, orgId, (tx) => runtime.moduleRegistry.seedBuiltinsForOrg(tx, orgId));
-    await runtime.moduleRegistry.setModuleEnabled(zdb.db, {
-      orgId,
-      moduleId: "pack.th",
-      enabled: true,
+      packs: [thaiLocalizationPack],
     });
 
     await runInOrgTx(zdb.db, orgId, async (tx) => {
@@ -340,59 +335,221 @@ describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", ()
     expect(arRow?.closingDebit).toBe("0.00");
     expect(arRow?.closingCredit).toBe("0.00");
 
-    // CUJ 3: CSV import idempotency + cross-channel duplicate warning matching settled 1000 USD payment
-    const csvContent =
-      "id,date,amount,currency,description\nwise_001,2026-12-10,1000.00,USD,Wise Payout\n";
-    const fd1 = new FormData();
-    fd1.append("provider", "wise");
-    fd1.append("file", new File([csvContent], "wise.csv", { type: "text/csv" }));
-    const imp1 = await api.request("/api/v1/imports/csv", {
+    // CUJ 3 (Phase 2.1): Bank accounts, CSV statement preview + commit + duplicate SHA-256 409,
+    // reconciliation summary, draft field editing (PATCH /api/v1/drafts/:id), and settlement reversal.
+    const removedImportRes = await api.request("/api/v1/imports/csv", {
       method: "POST",
-      headers: { authorization: `Bearer ${accessToken}`, "X-ZeroERP-Entity-Id": entityId },
-      body: fd1,
+      headers: authHeaders,
     });
-    expect(imp1.status).toBe(200);
-    const imp1Body = (await imp1.json()) as { importedCount: number; stagedDraftIds: string[] };
-    expect(imp1Body.importedCount).toBe(1);
+    expect(removedImportRes.status).toBe(404);
 
-    // Check cross-channel duplicate warning was attached
-    const csvDraftRes = await api.request(`/api/v1/drafts/${imp1Body.stagedDraftIds[0]}`, {
-      headers: { authorization: `Bearer ${accessToken}`, "X-ZeroERP-Entity-Id": entityId },
+    const createBankRes = await api.request("/api/v1/bank-accounts", {
+      method: "POST",
+      headers: { ...authHeaders, "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Wise USD Operating",
+        institutionCode: "WISE",
+        currency: "USD",
+        presetId: "wise_csv",
+        openingBalanceTx: "0.00",
+        openingBalanceDate: "2026-12-01",
+      }),
     });
-    const csvDraft = (await csvDraftRes.json()) as {
-      riskTier: string;
-      warnings: Array<{ code: string }>;
+    expect(createBankRes.status).toBe(201);
+    const createdBank = (await createBankRes.json()) as {
+      id: string;
+      glAccountCode: string;
+      glAccountId: string;
     };
-    expect(csvDraft.riskTier).toBe("needs_attention");
-    expect(csvDraft.warnings.some((w) => w.code === "POSSIBLE_CSV_DUPLICATE")).toBe(true);
+    expect(createdBank.glAccountCode).toBe("11101");
 
-    // Re-importing the exact same CSV yields 0 new drafts
-    const fd2 = new FormData();
-    fd2.append("provider", "wise");
-    fd2.append("file", new File([csvContent], "wise.csv", { type: "text/csv" }));
-    const imp2 = await api.request("/api/v1/imports/csv", {
+    const wiseCsv =
+      "Date,Amount,Currency,Description,Payment Reference,Running Balance\n10-12-2026,1000.00,USD,Wise Client Payout,WISE-001,1000.00\n";
+    const fdPreview = new FormData();
+    fdPreview.append("presetId", "wise_csv");
+    fdPreview.append("file", new File([wiseCsv], "wise-dec.csv", { type: "text/csv" }));
+    const previewRes = await api.request(
+      `/api/v1/bank-accounts/${createdBank.id}/imports/preview`,
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${accessToken}`, "X-ZeroERP-Entity-Id": entityId },
+        body: fdPreview,
+      },
+    );
+    expect(previewRes.status).toBe(200);
+    const previewBody = (await previewRes.json()) as {
+      rows: Array<{ txnDate: string; signedAmountTx: string }>;
+      errors: unknown[];
+    };
+    expect(previewBody.errors).toEqual([]);
+    expect(previewBody.rows).toHaveLength(1);
+    expect(previewBody.rows[0]!.txnDate).toBe("2026-12-10");
+
+    const fdCommit1 = new FormData();
+    fdCommit1.append("presetId", "wise_csv");
+    fdCommit1.append("file", new File([wiseCsv], "wise-dec.csv", { type: "text/csv" }));
+    const commit1 = await api.request(`/api/v1/bank-accounts/${createdBank.id}/imports`, {
       method: "POST",
       headers: { authorization: `Bearer ${accessToken}`, "X-ZeroERP-Entity-Id": entityId },
-      body: fd2,
+      body: fdCommit1,
     });
-    const imp2Body = (await imp2.json()) as { importedCount: number; skippedDuplicates: number };
-    expect(imp2Body.importedCount).toBe(0);
-    expect(imp2Body.skippedDuplicates).toBe(1);
+    expect(commit1.status).toBe(201);
+    const commit1Body = (await commit1.json()) as {
+      importId: string;
+      importedCount: number;
+      skippedDuplicates: number;
+    };
+    expect(commit1Body.importedCount).toBe(1);
+    expect(commit1Body.skippedDuplicates).toBe(0);
 
-    // Built-in module disable -> 400 MODULE_BUILTIN_LOCKED; active pack disable -> 409 MODULE_IN_USE_BY_ENTITY
-    const modBuiltin = await api.request("/api/v1/modules/core.ledger", {
-      method: "PATCH",
-      headers: authHeaders,
-      body: JSON.stringify({ enabled: false }),
+    // Re-importing the exact same CSV file SHA-256 returns 409 duplicate file
+    const fdCommit2 = new FormData();
+    fdCommit2.append("presetId", "wise_csv");
+    fdCommit2.append("file", new File([wiseCsv], "wise-dec.csv", { type: "text/csv" }));
+    const commit2 = await api.request(`/api/v1/bank-accounts/${createdBank.id}/imports`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${accessToken}`, "X-ZeroERP-Entity-Id": entityId },
+      body: fdCommit2,
     });
-    expect(modBuiltin.status).toBe(400);
+    expect(commit2.status).toBe(409);
 
-    const modPack = await api.request("/api/v1/modules/pack.th", {
-      method: "PATCH",
-      headers: authHeaders,
-      body: JSON.stringify({ enabled: false }),
+    // Reconciliation view lists the imported statement line and atomic rollback succeeds while unlinked
+    const reconRes = await api.request(
+      `/api/v1/bank-accounts/${createdBank.id}/reconciliation?asOfDate=2026-12-31`,
+      { headers: authHeaders },
+    );
+    expect(reconRes.status).toBe(200);
+    const reconBody = (await reconRes.json()) as {
+      summary: { unmatchedCount: number; varianceTx: string };
+      unmatchedLines: Array<{ id: string }>;
+    };
+    expect(reconBody.summary.unmatchedCount).toBe(1);
+    expect(reconBody.unmatchedLines).toHaveLength(1);
+
+    const rollbackRes = await api.request(`/api/v1/bank-imports/${commit1Body.importId}/rollback`, {
+      method: "POST",
+      headers: { ...authHeaders, "content-type": "application/json" },
+      body: JSON.stringify({}),
     });
-    expect(modPack.status).toBe(409);
+    expect(rollbackRes.status).toBe(200);
+
+    // PATCH /api/v1/drafts/:id validates partial per-kind fields cleanly (including dueDate & fxRate)
+    const editDraftCreate = await api.request("/api/v1/drafts", {
+      method: "POST",
+      headers: { ...authHeaders, "content-type": "application/json" },
+      body: JSON.stringify({
+        moduleId: "core.expenses",
+        kind: "core.expense",
+        payload: { docDate: "2026-12-12", currency: "USD", amount: "250.00", description: "Draft" },
+      }),
+    });
+    expect(editDraftCreate.status).toBe(201);
+    const editDraft = (await editDraftCreate.json()) as { id: string; version: number };
+    const patchDraftRes = await api.request(`/api/v1/drafts/${editDraft.id}`, {
+      method: "PATCH",
+      headers: { ...authHeaders, "content-type": "application/json" },
+      body: JSON.stringify({
+        expectedVersion: editDraft.version,
+        payload: {
+          docDate: "2026-12-12",
+          dueDate: "2027-01-11",
+          currency: "USD",
+          fxRate: "34.50",
+          amount: "250.00",
+          description: "Edited draft fields",
+        },
+      }),
+    });
+    expect(patchDraftRes.status).toBe(200);
+    const patchedDraft = (await patchDraftRes.json()) as {
+      version: number;
+      payload: Record<string, unknown>;
+    };
+    expect(patchedDraft.version).toBe(editDraft.version + 1);
+    expect(patchedDraft.payload.dueDate).toBe("2027-01-11");
+
+    // Removed Phase 1 module routes return 404; /api/v1/entities exposes activePackVersion
+    const modRemoved = await api.request("/api/v1/modules", {
+      headers: authHeaders,
+    });
+    expect(modRemoved.status).toBe(404);
+
+    const entsRes = await api.request("/api/v1/entities", {
+      headers: authHeaders,
+    });
+    expect(entsRes.status).toBe(200);
+    const entsBody = (await entsRes.json()) as {
+      items: Array<{ id: string; active_pack_id: string; activePackVersion: string | null }>;
+    };
+    const activeEnt = entsBody.items.find((e) => e.id === entityId);
+    expect(activeEnt?.active_pack_id).toBe("pack.th");
+    expect(activeEnt?.activePackVersion).toBe("0.1.0");
+
+    // GET /api/v1/reports/integrity reports 0.00 AR/AP variance and ok=true
+    const integrityRes = await api.request("/api/v1/reports/integrity?checkBlobs=false", {
+      headers: authHeaders,
+    });
+    expect(integrityRes.status).toBe(200);
+    const integrityBody = (await integrityRes.json()) as {
+      ok: boolean;
+      arVariance: string;
+      apVariance: string;
+    };
+    expect(integrityBody.ok).toBe(true);
+    expect(integrityBody.arVariance).toBe("0.00");
+    expect(integrityBody.apVariance).toBe("0.00");
+  });
+
+  test("Readiness probe (/api/v1/health/ready) and PII-redacting logger", async () => {
+    // Healthy DB with 0 failed jobs -> 200 status=ok
+    const readyOk = await api.request("/api/v1/health/ready");
+    expect(readyOk.status).toBe(200);
+    const okBody = (await readyOk.json()) as {
+      ok: boolean;
+      status: string;
+      dbOk: boolean;
+      failedJobs15m: number;
+    };
+    expect(okBody.ok).toBe(true);
+    expect(okBody.dbOk).toBe(true);
+    expect(okBody.status).toBe("ok");
+
+    // Failed pg-boss job within last 15m -> 200 status=degraded
+    const failedJobId = newUuidV7();
+    await sql`
+      INSERT INTO jobs.job (id, name, state, completed_on)
+      VALUES (${failedJobId}::uuid, 'ocr.extract', 'failed', now())
+    `.execute(migratorDb.db);
+    try {
+      const readyDeg = await api.request("/api/v1/health/ready");
+      expect(readyDeg.status).toBe(200);
+      const degBody = (await readyDeg.json()) as {
+        ok: boolean;
+        status: string;
+        dbOk: boolean;
+        failedJobs15m: number;
+      };
+      expect(degBody.ok).toBe(true);
+      expect(degBody.dbOk).toBe(true);
+      expect(degBody.status).toBe("degraded");
+      expect(degBody.failedJobs15m).toBeGreaterThanOrEqual(1);
+    } finally {
+      await sql`DELETE FROM jobs.job WHERE id = ${failedJobId}::uuid`.execute(migratorDb.db);
+    }
+
+    // Unreachable DB / null runtime -> 503 status=unavailable
+    const offlineApi = createApiApp({ runtime: null }).app;
+    const ready503 = await offlineApi.request("/api/v1/health/ready");
+    expect(ready503.status).toBe(503);
+    const downBody = (await ready503.json()) as { ok: boolean; status: string; dbOk: boolean };
+    expect(downBody.ok).toBe(false);
+    expect(downBody.dbOk).toBe(false);
+    expect(downBody.status).toBe("unavailable");
+
+    // Shared logger scrubs 13-digit Thai IDs from message/error strings
+    expect(scrubThaiIdPii("Tax ID 0105560000018 and 1-1007-00000-01-9 leaked")).toBe(
+      "Tax ID [REDACTED_THAI_ID] and [REDACTED_THAI_ID] leaked",
+    );
   });
 
   test("CUJ 1 & 7: Telegram webhook security + sync approve, MCP PAT 403 on approve & /mcp Host guard", async () => {

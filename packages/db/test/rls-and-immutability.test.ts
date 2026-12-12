@@ -552,8 +552,121 @@ describe("PostgreSQL 5-role security, fail-closed RLS, immutability, and account
     ).rejects.toThrow(/permission denied/i);
   });
 
-  test("zeroerp_worker_ro_draft cannot assume ledger_writer or write commercial_documents", async () => {
+  test("greenfield schema omits sys.org_modules and ops.module_records and protects locked_currency & manual_override FX", async () => {
+    const pruned = await migrator.query<{
+      org_modules: string | null;
+      module_records: string | null;
+    }>(
+      "SELECT to_regclass('sys.org_modules')::text AS org_modules, to_regclass('ops.module_records')::text AS module_records",
+    );
+    expect(pruned.rows[0]?.org_modules).toBeNull();
+    expect(pruned.rows[0]?.module_records).toBeNull();
+
+    // New Phase 2 bank tables enforce fail-closed FORCE RLS (0 rows without app.current_org_id)
+    const bareBanks = await sql`SELECT id FROM ops.bank_accounts`.execute(zdb.db);
+    expect(bareBanks.rows).toHaveLength(0);
+    const bareLines = await sql`SELECT id FROM ops.bank_statement_lines`.execute(zdb.db);
+    expect(bareLines.rows).toHaveLength(0);
+
+    // locked_currency blocks wrong-currency journal lines under zeroerp_ledger_writer
+    const usdBankAcct = newUuidV7();
+    await runInOrgTx(zdb.db, orgA, async (tx) => {
+      await sql`
+        INSERT INTO ledger.accounts (id, org_id, entity_id, code, name_en, account_type, normal_balance, locked_currency)
+        VALUES (${usdBankAcct}, ${orgA}, ${entityA1}, '11102', 'Wise USD', 'asset', 'debit', 'USD')
+      `.execute(tx);
+    });
+
+    await expect(
+      runInOrgTx(zdb.db, orgA, async (tx) => {
+        await withLedgerWriterRole(tx, async (ltx) => {
+          const eid = newUuidV7();
+          await sql`
+            INSERT INTO ledger.journal_entries
+              (id, org_id, entity_id, entry_date, entry_type, source_module, source_type, source_event_id, posted_by_actor_type, posted_by_user_id, trace_id)
+            VALUES (${eid}, ${orgA}, ${entityA1}, '2026-12-08', 'standard', 'core.ledger', 'ManualJournalPosted', ${newUuidV7()}, 'human', ${userA}, 'locked-ccy')
+          `.execute(ltx);
+          await sql`
+            INSERT INTO ledger.journal_lines
+              (id, org_id, entity_id, entry_id, account_id, tx_currency, tx_debit, tx_credit, fx_rate, fx_rate_type, fx_rate_source, fx_rate_date, base_debit, base_credit)
+            VALUES
+              (${newUuidV7()}, ${orgA}, ${entityA1}, ${eid}, ${usdBankAcct}, 'THB', '100.00', '0', '1', 'identity', 'system', '2026-12-08', '100.00', '0'),
+              (${newUuidV7()}, ${orgA}, ${entityA1}, ${eid}, ${acctCashA1}, 'THB', '0', '100.00', '1', 'identity', 'system', '2026-12-08', '0', '100.00')
+          `.execute(ltx);
+        });
+      }),
+    ).rejects.toThrow(/BANK_GL_CURRENCY_MISMATCH/);
+
+    // manual_override FX rate trigger protects against automated overwrite
+    const fxId = newUuidV7();
+    await runInOrgTx(zdb.db, orgA, async (tx) => {
+      await sql`
+        INSERT INTO ledger.fx_rates (id, org_id, entity_id, base_currency, quote_currency, rate_date, rate_type, rate, source)
+        VALUES (${fxId}, ${orgA}, ${entityA1}, 'USD', 'THB', '2026-12-10', 'central_bank_buy', '34.5000000000', 'manual_override')
+      `.execute(tx);
+    });
+    await expect(
+      runInOrgTx(zdb.db, orgA, async (tx) => {
+        await sql`
+          UPDATE ledger.fx_rates SET rate = '35.0000000000', source = 'bot_v2_api' WHERE id = ${fxId}
+        `.execute(tx);
+      }),
+    ).rejects.toThrow(/FX_MANUAL_OVERRIDE_PROTECTED/);
+  });
+
+  test("zeroerp_worker_ro_draft and zeroerp_mcp_ro_draft cannot write ledger.fx_rates, ledger.journal_entries, or ledger.journal_lines", async () => {
     const workerDb = zdb.workerDb!;
+    const mcpDb = zdb.mcpDb!;
+
+    for (const [roleLabel, dbConn, txOpts] of [
+      ["worker", workerDb, undefined],
+      ["mcp", mcpDb, { entityId: entityA1 }],
+    ] as const) {
+      await expect(
+        runInOrgTx(
+          dbConn,
+          orgA,
+          async (tx) => {
+            await sql`
+              INSERT INTO ledger.fx_rates (id, org_id, entity_id, base_currency, quote_currency, rate_date, rate_type, rate, source)
+              VALUES (${newUuidV7()}, ${orgA}, ${entityA1}, 'EUR', 'THB', '2026-12-11', 'central_bank_buy', '36.00', ${roleLabel})
+            `.execute(tx);
+          },
+          txOpts,
+        ),
+      ).rejects.toThrow(/permission denied/i);
+
+      await expect(
+        runInOrgTx(
+          dbConn,
+          orgA,
+          async (tx) => {
+            await sql`
+              INSERT INTO ledger.journal_entries
+                (id, org_id, entity_id, entry_date, entry_type, source_module, source_type, source_event_id, posted_by_actor_type, posted_by_user_id, trace_id)
+              VALUES (${newUuidV7()}, ${orgA}, ${entityA1}, '2026-12-11', 'standard', 'core.ledger', 'ManualJournalPosted', ${newUuidV7()}, 'human', ${userA}, ${roleLabel})
+            `.execute(tx);
+          },
+          txOpts,
+        ),
+      ).rejects.toThrow(/permission denied/i);
+
+      await expect(
+        runInOrgTx(
+          dbConn,
+          orgA,
+          async (tx) => {
+            await sql`
+              INSERT INTO ledger.journal_lines
+                (id, org_id, entity_id, entry_id, account_id, tx_currency, tx_debit, tx_credit, fx_rate, fx_rate_type, fx_rate_source, fx_rate_date, base_debit, base_credit)
+              VALUES (${newUuidV7()}, ${orgA}, ${entityA1}, ${newUuidV7()}, ${acctCashA1}, 'THB', '10.00', '0', '1', 'identity', 'system', '2026-12-11', '10.00', '0')
+            `.execute(tx);
+          },
+          txOpts,
+        ),
+      ).rejects.toThrow(/permission denied/i);
+    }
+
     await expect(
       runInOrgTx(workerDb, orgA, async (tx) => {
         await sql`SET LOCAL ROLE zeroerp_ledger_writer`.execute(tx);

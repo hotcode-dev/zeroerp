@@ -9,9 +9,12 @@
   import { Badge, type BadgeVariant } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
+  import * as Dialog from "$lib/components/ui/dialog";
   import * as Empty from "$lib/components/ui/empty";
+  import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
   import { Skeleton } from "$lib/components/ui/skeleton";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
@@ -28,6 +31,7 @@
   import PlusIcon from "@lucide/svelte/icons/plus";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import SearchIcon from "@lucide/svelte/icons/search";
+  import UploadIcon from "@lucide/svelte/icons/upload";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -46,6 +50,7 @@
     start_date: string;
     end_date: string;
     status: string;
+    periodSnapshotToken?: string;
   }
 
   interface JournalLineRow {
@@ -88,6 +93,11 @@
   let journalError = $state("");
   let adminDialogMode = $state<LedgerAdminDialogMode>(null);
   let busyId = $state("");
+  let fxCsvDialogOpen = $state(false);
+  let fxCsvFile = $state<File | null>(null);
+  let fxCsvText = $state("");
+  let importingFxCsv = $state(false);
+  let fxCsvError = $state("");
 
   const accountById = $derived(new Map(accounts.map((a) => [a.id, a])));
 
@@ -168,12 +178,20 @@
     }
   }
 
-  async function transitionPeriodStatus(period: PeriodRow, nextStatus: "soft_closed" | "locked") {
+  async function transitionPeriodStatus(
+    period: PeriodRow,
+    nextStatus: "open" | "soft_closed" | "locked",
+  ) {
     busyId = period.id;
     try {
       await apiFetch(`/api/v1/ledger/periods/${period.id}/status`, {
         method: "POST",
-        body: JSON.stringify({ status: nextStatus }),
+        body: JSON.stringify({
+          status: nextStatus,
+          ...(nextStatus === "locked" && period.periodSnapshotToken
+            ? { expectedPeriodSnapshotToken: period.periodSnapshotToken }
+            : {}),
+        }),
       });
       toast.success(`${period.name}: ${translateCode(workspace.t, nextStatus)}`);
       await loadLedger();
@@ -203,6 +221,50 @@
       }
     } finally {
       postingJournal = false;
+    }
+  }
+
+  async function submitBotCsvImport(e: SubmitEvent) {
+    e.preventDefault();
+    if (importingFxCsv || (!fxCsvFile && !fxCsvText.trim())) return;
+    fxCsvError = "";
+    importingFxCsv = true;
+    try {
+      let res: { imported: number; skippedManualOverrides: number };
+      if (fxCsvFile) {
+        const form = new FormData();
+        form.append("file", fxCsvFile);
+        res = await apiFetch<{ imported: number; skippedManualOverrides: number }>(
+          "/api/v1/ledger/fx-rates/import-csv",
+          {
+            method: "POST",
+            body: form,
+          },
+        );
+      } else {
+        res = await apiFetch<{ imported: number; skippedManualOverrides: number }>(
+          "/api/v1/ledger/fx-rates/import-csv",
+          {
+            method: "POST",
+            body: JSON.stringify({ csvText: fxCsvText }),
+          },
+        );
+      }
+      const skipSuffix =
+        res.skippedManualOverrides > 0
+          ? ` (${res.skippedManualOverrides} ${workspace.t.ledger.importBotCsvSkipped})`
+          : "";
+      toast.success(
+        `${workspace.t.toasts.fxCsvImportedPrefix} ${res.imported} ${workspace.t.toasts.fxCsvImportedRatesSuffix}${skipSuffix}`,
+      );
+      fxCsvDialogOpen = false;
+      fxCsvFile = null;
+      fxCsvText = "";
+      await loadLedger();
+    } catch (err) {
+      fxCsvError = err instanceof Error ? err.message : workspace.t.toasts.fxCsvImportFailed;
+    } finally {
+      importingFxCsv = false;
     }
   }
 
@@ -374,16 +436,26 @@
                     >
                       {workspace.t.ledger.softClose}
                     </Button>
+                  {:else if p.status === "soft_closed"}
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={busyId === p.id}
+                      onclick={() => transitionPeriodStatus(p, "open")}
+                    >
+                      <LockOpenIcon data-icon="inline-start" />
+                      {workspace.t.ledger.reopenPeriod}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      disabled={busyId === p.id || !p.periodSnapshotToken}
+                      onclick={() => transitionPeriodStatus(p, "locked")}
+                    >
+                      <LockIcon data-icon="inline-start" />
+                      {workspace.t.ledger.lock}
+                    </Button>
                   {/if}
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    disabled={busyId === p.id}
-                    onclick={() => transitionPeriodStatus(p, "locked")}
-                  >
-                    <LockIcon data-icon="inline-start" />
-                    {workspace.t.ledger.lock}
-                  </Button>
                 </div>
               {/if}
             </div>
@@ -406,10 +478,25 @@
           {workspace.t.ledger.fxRatesDesc}
         </Card.Description>
       </div>
-      <Button variant="outline" size="xs" onclick={() => (adminDialogMode = "fx")}>
-        <PlusIcon data-icon="inline-start" />
-        {workspace.t.ledger.addFxRate}
-      </Button>
+      <div class="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          size="xs"
+          onclick={() => {
+            fxCsvError = "";
+            fxCsvFile = null;
+            fxCsvText = "";
+            fxCsvDialogOpen = true;
+          }}
+        >
+          <UploadIcon data-icon="inline-start" />
+          {workspace.t.ledger.importBotCsv}
+        </Button>
+        <Button variant="outline" size="xs" onclick={() => (adminDialogMode = "fx")}>
+          <PlusIcon data-icon="inline-start" />
+          {workspace.t.ledger.addFxRate}
+        </Button>
+      </div>
     </Card.Header>
 
     <Card.Content>
@@ -447,7 +534,11 @@
                   <Table.Cell class="text-muted-foreground text-xs">
                     {translateCode(workspace.t, fx.rate_type)}
                   </Table.Cell>
-                  <Table.Cell class="text-muted-foreground text-xs">{fx.source}</Table.Cell>
+                  <Table.Cell class="text-xs">
+                    <Badge variant={fx.source === "manual_override" ? "secondary" : "outline"}>
+                      {translateCode(workspace.t, fx.source)}
+                    </Badge>
+                  </Table.Cell>
                   <Table.Cell class="font-numeric text-right font-medium">{fx.rate}</Table.Cell>
                 </Table.Row>
               {/each}
@@ -612,4 +703,69 @@
     onClose={() => (adminDialogMode = null)}
     onSuccess={loadLedger}
   />
+
+  <Dialog.Root
+    open={fxCsvDialogOpen}
+    onOpenChange={(next) => {
+      if (!next) fxCsvDialogOpen = false;
+    }}
+  >
+    <Dialog.Content class="sm:max-w-md">
+      <Dialog.Header>
+        <Dialog.Title>{workspace.t.ledger.importBotCsvTitle}</Dialog.Title>
+        <Dialog.Description>{workspace.t.ledger.importBotCsvDesc}</Dialog.Description>
+      </Dialog.Header>
+      <form class="flex flex-col gap-4" onsubmit={submitBotCsvImport}>
+        {#if fxCsvError}
+          <div class="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-xs">
+            {fxCsvError}
+          </div>
+        {/if}
+        <Field.FieldGroup>
+          <Field.Field>
+            <Field.FieldLabel for="bot-csv-file">{workspace.t.ledger.importBotCsvFile}</Field.FieldLabel>
+            <input
+              id="bot-csv-file"
+              type="file"
+              accept=".csv,text/csv"
+              class="border-input bg-background file:text-foreground placeholder:text-muted-foreground flex h-9 w-full rounded-md border px-3 py-1 text-xs shadow-xs file:border-0 file:bg-transparent file:text-xs file:font-medium"
+              onchange={(e) => {
+                const target = e.currentTarget as HTMLInputElement;
+                fxCsvFile = target.files?.[0] ?? null;
+              }}
+            />
+          </Field.Field>
+          <Field.Field>
+            <Field.FieldLabel for="bot-csv-text">{workspace.t.ledger.importBotCsvPaste}</Field.FieldLabel>
+            <textarea
+              id="bot-csv-text"
+              rows={5}
+              class="border-input bg-background placeholder:text-muted-foreground font-numeric w-full rounded-md border px-3 py-2 text-xs shadow-xs"
+              placeholder="date,currency,buying_transfer,selling&#10;2026-12-15,USD,34.8000,35.2000"
+              bind:value={fxCsvText}
+            ></textarea>
+          </Field.Field>
+        </Field.FieldGroup>
+        <Dialog.Footer>
+          <Button
+            type="button"
+            variant="outline"
+            onclick={() => (fxCsvDialogOpen = false)}
+            disabled={importingFxCsv}
+          >
+            {workspace.t.common.cancel}
+          </Button>
+          <Button type="submit" disabled={importingFxCsv || (!fxCsvFile && !fxCsvText.trim())}>
+            {#if importingFxCsv}
+              <Spinner data-icon="inline-start" />
+              {workspace.t.ledger.importBotCsvImporting}
+            {:else}
+              <UploadIcon data-icon="inline-start" />
+              {workspace.t.ledger.importBotCsvAction}
+            {/if}
+          </Button>
+        </Dialog.Footer>
+      </form>
+    </Dialog.Content>
+  </Dialog.Root>
 </div>

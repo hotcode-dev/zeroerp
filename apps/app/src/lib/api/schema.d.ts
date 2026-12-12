@@ -45,6 +45,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description PostgreSQL reachable; reports degraded when pg-boss jobs failed in last 15m */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                            /** @enum {string} */
+                            status: "ok" | "degraded";
+                            /** @enum {boolean} */
+                            dbOk: true;
+                            failedJobs15m: number;
+                        };
+                    };
+                };
+                /** @description PostgreSQL database unreachable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: false;
+                            /** @enum {string} */
+                            status: "unavailable";
+                            /** @enum {boolean} */
+                            dbOk: false;
+                            failedJobs15m: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -146,6 +206,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    periodId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Stateless monthly Close Cockpit summary derived live from PostgreSQL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DashboardSummary"];
+                    };
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drafts": {
         parameters: {
             query?: never;
@@ -179,6 +283,77 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PatchDraftRequest"];
+                };
+            };
+            responses: {
+                /** @description Updated draft */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+                /** @description Payload validation failed */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Draft not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Draft version conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/api/v1/drafts/{id}/approve": {
@@ -243,6 +418,1271 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of settlements for the active entity */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                [key: string]: unknown;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PostSettlementRequest"];
+                };
+            };
+            responses: {
+                /** @description Settlement posted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PostSettlementResponse"];
+                    };
+                };
+                /** @description Ledger or settlement validation error */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settlements/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReverseSettlementRequest"];
+                };
+            };
+            responses: {
+                /** @description Settlement reversed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReverseSettlementResponse"];
+                    };
+                };
+                /** @description Payment not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Period soft-closed, locked tax document, or already reversed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/periods/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PeriodStatusTransitionRequest"];
+                };
+            };
+            responses: {
+                /** @description Fiscal period status transitioned cleanly */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PeriodStatusTransitionResponse"];
+                    };
+                };
+                /** @description PERIOD_CONCURRENT_POSTING — snapshot token stale */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description CLOSE_GATE_FAILED or LEDGER_PERIOD_LOCKED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/fx-rates/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    currency: string;
+                    date: string;
+                    side: "ar" | "ap";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Resolved central-bank FX quote */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FxQuoteResponse"];
+                    };
+                };
+                /** @description Invalid currency or date outside [today - 2 years, today] */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description FX rate missing or stale (> 7 weekdays) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Per-org quote rate limit exceeded */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/fx-rates/import-csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["FxImportCsvJsonRequest"];
+                    "multipart/form-data": components["schemas"]["FxImportCsvMultipartRequest"];
+                };
+            };
+            responses: {
+                /** @description BOT CSV rates imported while protecting manual overrides */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FxImportCsvResponse"];
+                    };
+                };
+                /** @description Missing or oversized CSV payload */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Pack FX provider unavailable or invalid CSV */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of bank accounts and available statement presets */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["BankAccount"][];
+                            presets?: {
+                                [key: string]: unknown;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateBankAccountRequest"];
+                };
+            };
+            responses: {
+                /** @description Bank account created with 1:1 leaf GL account */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BankAccount"];
+                    };
+                };
+                /** @description Approver role required for non-zero opening balance */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Validation or fiscal period error */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateBankAccountRequest"];
+                };
+            };
+            responses: {
+                /** @description Updated bank account */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BankAccount"];
+                    };
+                };
+                /** @description Bank account not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/bank-accounts/{id}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of statement imports for bank account */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                [key: string]: unknown;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Statement batch imported atomically */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            importId: string;
+                            importedCount: number;
+                            skippedDuplicates: number;
+                            presetUsed: string;
+                            periodStart: components["schemas"]["FiscalDate"] & unknown;
+                            periodEnd: components["schemas"]["FiscalDate"] & unknown;
+                        };
+                    };
+                };
+                /** @description Bank account not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Duplicate file SHA-256 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Row validation or locked period error */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-accounts/{id}/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Parsed statement preview with duplicate and validation diagnostics */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+                /** @description Bank account not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description CSV parsing or mapping error */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-accounts/{id}/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    asOfDate?: components["schemas"]["FiscalDate"];
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Period-bounded reconciliation summary, unmatched lines, and Tier 1-4 proposals */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            summary: {
+                                [key: string]: unknown;
+                            };
+                            unmatchedLines: {
+                                [key: string]: unknown;
+                            }[];
+                            proposals: {
+                                [key: string]: unknown;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Bank account not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-accounts/{id}/reconciliation/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LinkStatementLinesRequest"];
+                };
+            };
+            responses: {
+                /** @description Reconciliation link(s) created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            linkIds: string[];
+                        };
+                    };
+                };
+                /** @description Reconciliation constraint violation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-accounts/{id}/reconciliation/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReconciliationSettleRequest"];
+                };
+            };
+            responses: {
+                /** @description Settlement posted and reconciled to statement line */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            linkId: string;
+                            /** Format: uuid */
+                            paymentId: string;
+                            /** Format: uuid */
+                            journalEntryId: string;
+                        };
+                    };
+                };
+                /** @description Bank account not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Settlement or reconciliation error */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-accounts/{id}/reconciliation/bank-transaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReconciliationBankTransactionRequest"];
+                };
+            };
+            responses: {
+                /** @description Standalone bank transaction posted and reconciled to statement line */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            linkId: string;
+                            /** Format: uuid */
+                            journalEntryId: string;
+                            /** Format: uuid */
+                            clearingLotLinkId?: string;
+                        };
+                    };
+                };
+                /** @description Bank account not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bank transaction or reconciliation error */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-accounts/{id}/reconciliation/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["IgnoreStatementLineRequest"];
+                };
+            };
+            responses: {
+                /** @description Statement line marked ignored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Statement line not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Cannot ignore linked statement line */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-imports/{importId}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    importId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Statement import rolled back */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            rolledBack: true;
+                            linesCount: number;
+                        };
+                    };
+                };
+                /** @description Import not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Import has active reconciliation links */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-reconciliation-links/{linkId}/unreconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    linkId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReversalReasonRequest"];
+                };
+            };
+            responses: {
+                /** @description Reconciliation link unreconciled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                        };
+                    };
+                };
+                /** @description Link not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description RECONCILIATION_LOCKED or domain error */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-transactions/{entryId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReversalReasonRequest"];
+                };
+            };
+            responses: {
+                /** @description Bank transaction reversed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            reversalJournalEntryId: string;
+                            effectiveDate: components["schemas"]["FiscalDate"];
+                            unreconciledLinksCount: number;
+                        };
+                    };
+                };
+                /** @description Bank transaction not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Period soft-closed, locked, or cleared lot error */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    checkBlobs?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Entity ledger, AR/AP parity, sequence, and attachment integrity report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FullIntegrityReport"];
+                    };
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/cpa-pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    periodId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Streaming 3-phase CPA Review Pack ZIP archive */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/zip": unknown;
+                    };
+                };
+                /** @description Fiscal period not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Domain validation error */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -287,6 +1727,90 @@ export interface components {
              */
             surface: "web_cookie" | "jwt_bearer";
         };
+        DashboardSummary: {
+            /** @enum {string} */
+            mode: "day0" | "active";
+            /** Format: uuid */
+            entityId: string;
+            legalName: string;
+            functionalCurrency: string;
+            /** @enum {string} */
+            taxRegime: "non_vat" | "vat_registered";
+            activePeriod: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                startDate: string;
+                endDate: string;
+                /** @enum {string} */
+                status: "open" | "soft_closed" | "locked";
+            } | null;
+            periods: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                startDate: string;
+                endDate: string;
+                /** @enum {string} */
+                status: "open" | "soft_closed" | "locked";
+            }[];
+            bankAccounts: {
+                /** Format: uuid */
+                bankAccountId: string;
+                name: string;
+                institutionCode: string;
+                currency: string;
+                /** Format: uuid */
+                glAccountId: string;
+                glAccountCode: string;
+                ledgerBalanceTx: string;
+                statementClosingTx: string;
+                unmatchedCount: number;
+                inTransitBookCount: number;
+                inTransitBookTx: string;
+                varianceTx: string;
+            }[];
+            arAging: {
+                current: string;
+                days1To30: string;
+                days31To60: string;
+                days61To90: string;
+                days90Plus: string;
+                totalBase: string;
+                openCount: number;
+            };
+            apAging: {
+                current: string;
+                days1To30: string;
+                days31To60: string;
+                days61To90: string;
+                days90Plus: string;
+                totalBase: string;
+                openCount: number;
+            };
+            taxReminders: {
+                id: string;
+                code: string;
+                titleEn: string;
+                titleLocal?: string;
+                dueDate: string;
+                amountBase: string;
+                itemCount: number;
+                /** @enum {string} */
+                severity: "info" | "action_required";
+            }[];
+            readiness: {
+                pendingDraftsCount: number;
+                unmatchedStatementLinesCount: number;
+                maxBankVarianceTx: string;
+                watchdogOk: boolean;
+                periodSnapshotToken: string;
+                isNilMonth: boolean;
+                canSoftClose: boolean;
+                canLock: boolean;
+                lastBackupVerifiedAt: string | null;
+            };
+        };
         DraftInboxResponse: {
             routine: {
                 [key: string]: unknown;
@@ -298,14 +1822,258 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        PatchDraftRequest: {
+            expectedVersion: number;
+            payload: {
+                [key: string]: unknown;
+            };
+        };
         ApproveDraftResponse: {
-            documentId: string;
             journalEntryId: string;
-            docNumber: string;
+            documentId?: string;
+            docNumber?: string;
+            paymentId?: string;
         };
         ApproveDraftRequest: {
             expectedVersion: number;
             contentSha256: string;
+        };
+        PostSettlementResponse: {
+            /** Format: uuid */
+            paymentId: string;
+            /** Format: uuid */
+            journalEntryId: string;
+            realizedFxTotalBase: components["schemas"]["DecimalString"];
+            taxDocumentIds?: string[];
+            /** Format: uuid */
+            cashJournalLineId?: string;
+        };
+        DecimalString: string;
+        PostSettlementRequest: {
+            /** @enum {string} */
+            direction: "inbound" | "outbound";
+            /** Format: uuid */
+            contactId: string;
+            paymentDate: components["schemas"]["FiscalDate"];
+            currency: components["schemas"]["CurrencyCode"];
+            grossAmountTx: components["schemas"]["DecimalString"];
+            bankFeeTx?: components["schemas"]["DecimalString"];
+            whtDeductedTx?: components["schemas"]["DecimalString"];
+            netCashTx: components["schemas"]["DecimalString"];
+            /** @enum {string} */
+            taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
+            whtIncomeType?: string;
+            settlementFxRate?: components["schemas"]["DecimalString"];
+            settlementFxType?: components["schemas"]["FxRateType"];
+            settlementFxDate?: components["schemas"]["FiscalDate"];
+            settlementFxSource?: string;
+            /** Format: uuid */
+            cashAccountId: string;
+            attachmentSha256?: string;
+            allocations: {
+                /** Format: uuid */
+                documentId: string;
+                allocatedDocCcy: components["schemas"]["DecimalString"];
+                whtDeductedTx?: components["schemas"]["DecimalString"];
+                whtIncomeType?: string;
+                /** @enum {string} */
+                taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
+            }[];
+        };
+        FiscalDate: string;
+        CurrencyCode: string;
+        /** @enum {string} */
+        FxRateType: "identity" | "central_bank_buy" | "central_bank_sell" | "mid" | "execution";
+        ReverseSettlementResponse: {
+            /** Format: uuid */
+            reversalJournalEntryId: string;
+            effectiveDate: components["schemas"]["FiscalDate"];
+            unreconciledLinksCount: number;
+        };
+        ReverseSettlementRequest: {
+            reason: string;
+        };
+        PeriodStatusTransitionResponse: {
+            /** @enum {boolean} */
+            ok: true;
+            /** @enum {string} */
+            status: "open" | "soft_closed" | "locked";
+            periodSnapshotToken: string;
+        };
+        PeriodStatusTransitionRequest: {
+            /** @enum {string} */
+            status: "open" | "soft_closed" | "locked";
+            expectedPeriodSnapshotToken?: string;
+            nilMonthConfirmed?: boolean;
+        };
+        FxQuoteResponse: {
+            rate: string;
+            /** @enum {string} */
+            rateType: "central_bank_buy" | "central_bank_sell" | "mid" | "execution" | "identity";
+            rateDate: string;
+            source: string;
+            lagWeekdays: number;
+            staleWarning: boolean;
+            botFetchDegraded: boolean;
+        };
+        FxImportCsvResponse: {
+            imported: number;
+            skippedManualOverrides: number;
+        };
+        FxImportCsvJsonRequest: {
+            csvText: string;
+        };
+        FxImportCsvMultipartRequest: {
+            file?: unknown;
+        };
+        BankAccount: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            entityId: string;
+            name: string;
+            institutionCode: string;
+            accountNumberLast4: string | null;
+            currency: components["schemas"]["CurrencyCode"];
+            /** Format: uuid */
+            glAccountId: string;
+            glAccountCode: string;
+            glAccountName: string;
+            presetId: string | null;
+            customMapper: components["schemas"]["StatementCustomMapper"];
+            openingBalanceTx: components["schemas"]["DecimalString"];
+            openingBalanceDate: components["schemas"]["FiscalDate"];
+            isActive: boolean;
+            createdAt: string;
+            /** Format: uuid */
+            openingJournalEntryId?: string;
+        };
+        StatementCustomMapper: {
+            /** @default 0 */
+            headerRowIndex: number;
+            dateColumn: string;
+            valueDateColumn?: string;
+            /**
+             * @default ISO
+             * @enum {string}
+             */
+            dateFormat: "ISO" | "DMY" | "MDY" | "D_MMM_Y";
+            yearOffset?: number;
+            /**
+             * @default utf-8
+             * @enum {string}
+             */
+            fallbackEncoding: "utf-8" | "windows-874" | "windows-1252";
+            descriptionColumn: string;
+            referenceColumn?: string;
+            /**
+             * @default signed
+             * @enum {string}
+             */
+            amountMode: "signed" | "split_debit_credit";
+            amountColumn?: string;
+            debitColumn?: string;
+            creditColumn?: string;
+            balanceColumn?: string;
+            currencyColumn?: string;
+        } | null;
+        CreateBankAccountRequest: {
+            name: string;
+            institutionCode: string;
+            currency: components["schemas"]["CurrencyCode"];
+            accountNumberLast4?: string;
+            presetId?: string;
+            customMapper?: components["schemas"]["StatementCustomMapper"];
+            openingBalanceTx?: components["schemas"]["DecimalString"];
+            openingBalanceDate: components["schemas"]["FiscalDate"];
+            openingFxRate?: components["schemas"]["DecimalString"];
+            allowOverdraft?: boolean;
+        };
+        UpdateBankAccountRequest: {
+            name?: string;
+            accountNumberLast4?: string | null;
+            presetId?: string | null;
+            customMapper?: components["schemas"]["StatementCustomMapper"];
+            isActive?: boolean;
+        };
+        LinkStatementLinesRequest: {
+            links: {
+                /** Format: uuid */
+                statementLineId: string;
+                /** Format: uuid */
+                journalLineId: string;
+                allocatedAmountTx: components["schemas"]["DecimalString"];
+            }[];
+        };
+        ReconciliationSettleRequest: {
+            /** Format: uuid */
+            statementLineId: string;
+            /** @enum {string} */
+            direction: "inbound" | "outbound";
+            /** Format: uuid */
+            contactId: string;
+            paymentDate: components["schemas"]["FiscalDate"];
+            grossAmountTx: components["schemas"]["DecimalString"];
+            bankFeeTx?: components["schemas"]["DecimalString"];
+            whtDeductedTx?: components["schemas"]["DecimalString"];
+            netCashTx: components["schemas"]["DecimalString"];
+            /** @enum {string} */
+            taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
+            whtIncomeType?: string;
+            settlementFxRate?: components["schemas"]["DecimalString"];
+            allocations: {
+                /** Format: uuid */
+                documentId: string;
+                allocatedDocCcy: components["schemas"]["DecimalString"];
+                whtDeductedTx?: components["schemas"]["DecimalString"];
+                whtIncomeType?: string;
+                /** @enum {string} */
+                taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
+            }[];
+        };
+        ReconciliationBankTransactionRequest: {
+            /** Format: uuid */
+            statementLineId: string;
+            txnDate: components["schemas"]["FiscalDate"];
+            /** @enum {string} */
+            direction: "inbound" | "outbound";
+            amountTx: components["schemas"]["DecimalString"];
+            bankFeeTx?: components["schemas"]["DecimalString"];
+            /** Format: uuid */
+            counterAccountId: string;
+            fxRate?: components["schemas"]["DecimalString"];
+            /** Format: uuid */
+            clearsJournalLineId?: string;
+            memo: string;
+        };
+        IgnoreStatementLineRequest: {
+            /** Format: uuid */
+            statementLineId: string;
+            reason: string;
+        };
+        ReversalReasonRequest: {
+            reason: string;
+        };
+        FullIntegrityReport: {
+            ok: boolean;
+            ledger: {
+                ok: boolean;
+                unbalancedEntries: string[];
+                controlBalances: {
+                    [key: string]: string;
+                };
+                issues: string[];
+            };
+            arVariance: string;
+            apVariance: string;
+            sequenceGaps: {
+                docType: string;
+                branchCode: string;
+                periodKey: string;
+                expected: number;
+                actualCount: number;
+            }[];
+            missingBlobs: string[];
         };
     };
     responses: never;

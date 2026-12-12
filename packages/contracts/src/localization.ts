@@ -1,5 +1,6 @@
+import type { z } from "zod";
 import type { JournalEntryPlan, OpsDomainEvent } from "./events.ts";
-import type { ZeroErpModule } from "./module.ts";
+import type { McpToolDefinition, McpToolRegistrationContext } from "./module.ts";
 import type {
   FxRateProviderPort,
   PaymentProofExtractorPort,
@@ -11,6 +12,8 @@ import type {
   CurrencyCode,
   DecimalString,
   FiscalDate,
+  FxRateType,
+  ModuleSlug,
   SystemAccountRole,
   TaxBorneBy,
   TaxDeductibility,
@@ -130,19 +133,52 @@ export interface StatutoryReportDefinition {
   formatXlsx?(rows: readonly PersistedTaxLineSnapshot[]): Promise<Uint8Array>;
 }
 
-// Phase 2C non-normative e-invoicing placeholders.
-export interface EInvoiceSerializerPort {
-  serialize(doc: Record<string, unknown>): Promise<Uint8Array>;
+export interface StatementImportPreset {
+  readonly id: string;
+  readonly label: string;
+  readonly institutionCode: string;
+  readonly headerRowIndex: number;
+  readonly dateColumn: string;
+  readonly dateFormat: "ISO" | "DMY" | "MDY" | "D_MMM_Y";
+  readonly yearOffset?: number;
+  readonly fallbackEncoding: "utf-8" | "windows-874" | "windows-1252";
+  readonly descriptionColumn: string;
+  readonly referenceColumn?: string;
+  readonly amountMode: "signed" | "split_debit_credit";
+  readonly amountColumn?: string;
+  readonly debitColumn?: string;
+  readonly creditColumn?: string;
+  readonly balanceColumn?: string;
 }
 
-export interface DocumentSignerPort {
-  sign(pdfBytes: Uint8Array): Promise<Uint8Array>;
+export interface TaxReminderContext {
+  readonly taxRegime: TaxRegime;
+  readonly taxMonth: string;
+  readonly snapshots: readonly PersistedTaxLineSnapshot[];
+  readonly deferredInputVatDocCount: number;
+  readonly deferredInputVatBase: DecimalString;
 }
 
-export interface LocalizationPack extends ZeroErpModule {
+export interface TaxReminderItem {
+  readonly id: string;
+  readonly code: string;
+  readonly titleEn: string;
+  readonly titleLocal?: string;
+  readonly dueDate: FiscalDate;
+  readonly amountBase: DecimalString;
+  readonly itemCount: number;
+  readonly severity: "info" | "action_required";
+}
+
+export interface LocalizationPack {
+  readonly id: ModuleSlug;
+  readonly version: string;
+  readonly packageName?: string;
   readonly kind: "localization";
   readonly packApiVersion: 1;
   readonly countryCode: string;
+  readonly partyExtensionSchema?: z.ZodType;
+  readonly documentExtensionSchema?: z.ZodType;
   coaTemplate(): CoaSeedPlan;
   computeDocumentTaxes(ctx: TaxContext, asOfDate: FiscalDate): TaxComputationResult;
   computeSettlementDeductions(ctx: SettlementTaxContext, asOfDate: FiscalDate): DeductionResult;
@@ -157,35 +193,13 @@ export interface LocalizationPack extends ZeroErpModule {
     formatSubUnitCode?(code: string, locale: string): string;
   };
   statutoryReports: readonly StatutoryReportDefinition[];
+  statementPresets?: readonly StatementImportPreset[];
+  whtMatchRates?: readonly DecimalString[];
+  resolveDefaultFxRateType?(side: "ar" | "ap"): Exclude<FxRateType, "identity">;
+  computeTaxReminders?(ctx: TaxReminderContext): readonly TaxReminderItem[];
   resolveDocumentTemplate?(kind: StatutoryDocKind): DocumentTemplateSpec;
+  registerMcpTools?(ctx: McpToolRegistrationContext): readonly McpToolDefinition[];
   paymentProofExtractor?: PaymentProofExtractorPort;
   paymentProofVerifier?: PaymentProofVerifierPort;
   fxRateProvider?: FxRateProviderPort;
-  eInvoiceSerializer?: EInvoiceSerializerPort;
-  documentSigner?: DocumentSignerPort;
-}
-
-export interface ConnectorSyncContext {
-  readonly orgId: UUIDv7;
-  readonly entityId: UUIDv7;
-  readonly sinceIso?: string;
-}
-
-export interface ExternalEventBatch {
-  readonly provider: string;
-  readonly events: readonly {
-    externalEventId: string;
-    eventDate?: FiscalDate;
-    amountTx?: DecimalString;
-    currency?: CurrencyCode;
-    rawPayload: Record<string, unknown>;
-  }[];
-}
-
-export interface ExternalConnector extends ZeroErpModule {
-  readonly kind: "connector";
-  readonly connectorApiVersion: 1;
-  readonly providerKey: string;
-  syncExternalEvents(ctx: ConnectorSyncContext): Promise<ExternalEventBatch>;
-  handleWebhook?(req: Request): Promise<Response>;
 }

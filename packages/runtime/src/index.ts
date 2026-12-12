@@ -1,16 +1,16 @@
-import type { UUIDv7 } from "@zeroerp/contracts";
+import type { CommercialDocType, DecimalString, UUIDv7 } from "@zeroerp/contracts";
 import type {
   BlobStore,
   ChatBindingRbacPort,
+  LocalizationPack,
   OpenDocumentMatchPort,
   PersistedTaxLineSnapshot,
   TaxSnapshotQueryPort,
   UsageQuotaPort,
-  ZeroErpModule,
 } from "@zeroerp/contracts/server";
 import {
   AttachmentService,
-  CORE_BUILTIN_MODULES,
+  BankAccountsService,
   ContactService,
   DbAttachmentDedupeAdapter,
   DocumentService,
@@ -24,45 +24,54 @@ import {
 import { type PgBoss, runInOrgTx, sql, type ZeroErpDb } from "@zeroerp/db";
 import {
   AccountService,
-  coreLedgerModule,
   FiscalPeriodService,
   FxRateService,
   LedgerIntegrityAuditor,
   LedgerPostingService,
   LedgerQueryService,
 } from "@zeroerp/ledger";
+import { BankReconciliationService, matchPreVatWhtAmount } from "./bank-reconciliation.service.ts";
+import { CloseCockpitService, listTaxSnapshotsInTx } from "./close-cockpit.service.ts";
+import { CpaPackService } from "./cpa-pack.service.ts";
 import { DraftService } from "./drafts.service.ts";
+import {
+  type CentralBankFxTransport,
+  type FxResolverOptions,
+  FxResolverService,
+} from "./fx-resolver.service.ts";
 import { IntegrityWatchdogService } from "./integrity-watchdog.service.ts";
 import { DbMcpGateway } from "./mcp-gateway.ts";
-import { ModuleRegistry } from "./module-registry.ts";
+import { LocalizationPackRegistry } from "./pack-registry.ts";
 import { PostingOrchestrator } from "./posting.orchestrator.ts";
 import { UpcasterRegistry } from "./upcasters.ts";
 
+export * from "./bank-reconciliation.service.ts";
+export * from "./close-cockpit.service.ts";
+export * from "./cpa-pack.service.ts";
 export * from "./drafts.service.ts";
+export * from "./fx-resolver.service.ts";
 export * from "./integrity-watchdog.service.ts";
 export * from "./mcp-gateway.ts";
-export * from "./module-registry.ts";
+export * from "./pack-registry.ts";
 export * from "./posting.orchestrator.ts";
 export * from "./telemetry.ts";
 export * from "./typst-renderer.ts";
 export * from "./upcasters.ts";
 
+const DEFAULT_WHT_MATCH_RATES: readonly DecimalString[] = ["0.01", "0.02", "0.03", "0.05"];
+
 export interface CreateRuntimeInput {
   db: ZeroErpDb;
   blobStore: BlobStore;
-  modules?: readonly ZeroErpModule[];
+  packs: readonly LocalizationPack[];
   boss?: PgBoss;
   monthlyVisionCap?: number;
+  fxTransport?: CentralBankFxTransport;
+  fxResolverOptions?: FxResolverOptions;
 }
 
 export function createZeroErpRuntime(input: CreateRuntimeInput) {
-  const allModules: ZeroErpModule[] = [
-    coreLedgerModule,
-    ...CORE_BUILTIN_MODULES,
-    ...(input.modules ?? []),
-  ];
-
-  const moduleRegistry = new ModuleRegistry(allModules);
+  const packRegistry = new LocalizationPackRegistry(input.packs);
   const upcasters = new UpcasterRegistry();
   const drafts = new DraftService(upcasters);
   const taxRegistrations = new TaxRegistrationService();
@@ -74,6 +83,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
   const attachments = new AttachmentService(input.blobStore);
   const attachmentDedupe = new DbAttachmentDedupeAdapter(input.db.workerDb ?? input.db.db);
   const settlements = new SettlementService();
+  const bankAccounts = new BankAccountsService();
   const externalEvents = new ExternalEventService();
 
   const accounts = new AccountService();
@@ -81,18 +91,54 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
   const ledgerQuery = new LedgerQueryService(input.db.db);
   const periods = new FiscalPeriodService();
   const fxRates = new FxRateService();
+  const fxResolver = new FxResolverService(input.db.db, fxRates, packRegistry, {
+    ...(input.fxResolverOptions ?? {}),
+    ...(input.fxTransport ? { transport: input.fxTransport } : {}),
+  });
   const ledgerAuditor = new LedgerIntegrityAuditor();
   const watchdog = new IntegrityWatchdogService(input.db.db, ledgerAuditor, input.blobStore);
 
   const orchestrator = new PostingOrchestrator(
     input.db.db,
-    moduleRegistry,
+    packRegistry,
     documents,
+    settlements,
     sequences,
     ledgerPosting,
     periods,
     upcasters,
     input.boss,
+    bankAccounts,
+    fxResolver,
+  );
+
+  const bankReconciliation = new BankReconciliationService(
+    input.db.db,
+    bankAccounts,
+    accounts,
+    ledgerPosting,
+    orchestrator,
+    packRegistry,
+  );
+
+  const closeCockpit = new CloseCockpitService(
+    input.db.db,
+    bankAccounts,
+    bankReconciliation,
+    periods,
+    taxRegistrations,
+    ledgerAuditor,
+    packRegistry,
+    watchdog,
+  );
+
+  const cpaPack = new CpaPackService(
+    input.db.db,
+    input.blobStore,
+    bankAccounts,
+    bankReconciliation,
+    ledgerAuditor,
+    packRegistry,
   );
 
   const monthlyCap =
@@ -135,32 +181,66 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     async findCandidateMatches(req) {
       const targetDb = input.db.workerDb ?? input.db.db;
       return runInOrgTx(targetDb, req.orgId, async (tx) => {
+        const entity = await tx
+          .selectFrom("sys.entities")
+          .select(["active_pack_id"])
+          .where("id", "=", req.entityId)
+          .executeTakeFirst();
+        const pack =
+          entity && packRegistry.has(entity.active_pack_id)
+            ? packRegistry.get(entity.active_pack_id)
+            : undefined;
+        const whtRates = pack?.whtMatchRates ?? DEFAULT_WHT_MATCH_RATES;
+
         const res = await sql<{
           id: string;
           doc_number: string;
+          doc_type: string;
+          contact_id: string;
           open_balance_tx: string;
+          subtotal_tx: string;
           issue_date: string;
         }>`
-          SELECT id, doc_number, open_balance_tx::text, issue_date::text
+          SELECT
+            id,
+            doc_number,
+            doc_type,
+            contact_id,
+            open_balance_tx::text,
+            subtotal_tx::text,
+            issue_date::text
           FROM ops.commercial_documents
           WHERE entity_id = ${req.entityId}::uuid
             AND status IN ('posted', 'partially_paid')
             AND currency = ${req.currency}
             AND issue_date BETWEEN (${req.slipDate}::date - interval '45 days')
                                AND (${req.slipDate}::date + interval '3 days')
-            AND (
-              ABS(open_balance_tx - ${req.amount}::numeric) <= 0.01
-              OR ABS((open_balance_tx * 0.97) - ${req.amount}::numeric) <= 0.05
-            )
           ORDER BY ABS(issue_date - ${req.slipDate}::date) ASC
-          LIMIT 5
+          LIMIT 50
         `.execute(tx);
-        return res.rows.map((r) => ({
-          documentId: r.id,
-          docNumber: r.doc_number,
-          openBalanceTx: r.open_balance_tx,
-          issueDate: r.issue_date,
-        }));
+
+        const matches: Awaited<ReturnType<OpenDocumentMatchPort["findCandidateMatches"]>> = [];
+        for (const r of res.rows) {
+          const check = matchPreVatWhtAmount({
+            amountTx: req.amount,
+            openBalanceTx: r.open_balance_tx,
+            subtotalTx: r.subtotal_tx,
+            whtMatchRates: whtRates,
+          });
+          if (!check.matched) continue;
+          matches.push({
+            documentId: r.id,
+            docNumber: r.doc_number,
+            docType: r.doc_type as CommercialDocType,
+            contactId: r.contact_id,
+            openBalanceTx: r.open_balance_tx,
+            subtotalTx: r.subtotal_tx,
+            impliedWhtTx: check.impliedWhtTx,
+            issueDate: r.issue_date,
+          });
+          if (matches.length >= 5) break;
+        }
+        return matches;
       });
     },
   };
@@ -192,71 +272,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
 
   const createTaxSnapshotPort = (orgId: UUIDv7): TaxSnapshotQueryPort => ({
     async listTaxLinesByMonth(req): Promise<PersistedTaxLineSnapshot[]> {
-      return runInOrgTx(input.db.db, orgId, async (tx) => {
-        let q = tx
-          .selectFrom("ops.document_tax_lines as dtl")
-          .innerJoin("ops.commercial_documents as cd", (join) =>
-            join.onRef("cd.entity_id", "=", "dtl.entity_id").onRef("cd.id", "=", "dtl.document_id"),
-          )
-          .leftJoin("ops.tax_documents as td", (join) =>
-            join
-              .onRef("td.entity_id", "=", "dtl.entity_id")
-              .onRef("td.id", "=", "dtl.tax_document_id"),
-          )
-          .select([
-            "dtl.document_id",
-            "cd.doc_number",
-            "td.doc_number as tax_doc_no",
-            "td.status as tax_doc_status",
-            "dtl.tax_type",
-            "dtl.tax_rate",
-            "dtl.taxable_base_base_ccy",
-            "dtl.tax_amount_base_ccy",
-            "dtl.tax_point_date",
-            "dtl.tax_month",
-            "dtl.tax_reporting_action",
-            "dtl.wht_income_type",
-            "dtl.pnd_form",
-            "dtl.counterparty_tax_id_snapshot",
-            "dtl.counterparty_branch_snapshot",
-            "dtl.counterparty_name_snapshot",
-          ])
-          .where("dtl.entity_id", "=", req.entityId)
-          .where("dtl.tax_month", "=", req.taxMonth);
-
-        if (req.taxTypes && req.taxTypes.length > 0) {
-          q = q.where("dtl.tax_type", "in", [...req.taxTypes]);
-        }
-        if (!req.includeAmendments) {
-          q = q.where("dtl.tax_reporting_action", "=", "normal");
-        }
-
-        const rows = await q.orderBy("dtl.tax_point_date", "asc").execute();
-        return rows.map((r) => ({
-          documentId: r.document_id,
-          docNumber: r.doc_number,
-          ...(r.tax_doc_no ? { taxDocumentNo: r.tax_doc_no } : {}),
-          ...(r.tax_doc_status
-            ? { taxDocumentStatus: r.tax_doc_status as "issued" | "cancelled" }
-            : {}),
-          taxType: r.tax_type,
-          taxRate: r.tax_rate,
-          taxableBaseBaseCcy: r.taxable_base_base_ccy,
-          taxAmountBaseCcy: r.tax_amount_base_ccy,
-          taxPointDate: r.tax_point_date,
-          taxMonth: r.tax_month,
-          taxReportingAction: r.tax_reporting_action as "normal" | "prior_period_amendment",
-          ...(r.wht_income_type ? { whtIncomeType: r.wht_income_type } : {}),
-          ...(r.pnd_form ? { pndForm: r.pnd_form as "pnd3" | "pnd53" | "pnd54" } : {}),
-          ...(r.counterparty_tax_id_snapshot
-            ? { counterpartyTaxId: r.counterparty_tax_id_snapshot }
-            : {}),
-          ...(r.counterparty_branch_snapshot
-            ? { counterpartyBranch: r.counterparty_branch_snapshot }
-            : {}),
-          counterpartyName: r.counterparty_name_snapshot,
-        }));
-      });
+      return runInOrgTx(input.db.db, orgId, (tx) => listTaxSnapshotsInTx(tx, req));
     },
   });
 
@@ -272,7 +288,9 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
   return {
     db: input.db,
     blobStore: input.blobStore,
-    moduleRegistry,
+    packRegistry,
+    /** Alias to static `packRegistry` for untouched Phase 1 route callers. */
+    moduleRegistry: packRegistry,
     upcasters,
     drafts,
     orchestrator,
@@ -283,6 +301,10 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     attachmentDedupe,
     documents,
     settlements,
+    bankAccounts,
+    bankReconciliation,
+    closeCockpit,
+    cpaPack,
     sequences,
     taxRegistrations,
     cutover,
@@ -292,6 +314,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     ledgerQuery,
     periods,
     fxRates,
+    fxResolver,
     usageQuota,
     openDocumentMatcher,
     chatBindingRbac,

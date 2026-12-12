@@ -44,7 +44,7 @@
   let rateDate = $state(new Date().toISOString().slice(0, 10));
   let rateType = $state<"central_bank_buy" | "central_bank_sell" | "mid" | "execution">("mid");
   let rate = $state("");
-  let source = $state("manual");
+  let source = $state("manual_override");
 
   $effect(() => {
     formError = "";
@@ -65,7 +65,7 @@
       rateDate = new Date().toISOString().slice(0, 10);
       rateType = "central_bank_buy";
       rate = "";
-      source = "manual";
+      source = "manual_override";
     }
   });
 
@@ -133,7 +133,7 @@
           rateDate,
           rateType,
           rate: rate.trim(),
-          source: source.trim() || "manual",
+          source: source.trim() || "manual_override",
         }),
       });
       toast.success(
@@ -360,7 +360,7 @@
           </Field.Field>
           <Field.Field>
             <Field.FieldLabel for="fx-source">{workspace.t.ledger.sourceLabel}</Field.FieldLabel>
-            <Input id="fx-source" bind:value={source} placeholder="BOT / manual" required />
+            <Input id="fx-source" bind:value={source} placeholder="manual_override" required />
           </Field.Field>
         </div>
       </Field.FieldGroup>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { apiFetch } from "#lib/api/client.ts";
   import type {
     ContactOption,
     DocumentAccountOption,
@@ -6,6 +7,7 @@
     NewDocumentSubmitInput,
   } from "#lib/api/documents.ts";
   import * as Alert from "$lib/components/ui/alert";
+  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as Field from "$lib/components/ui/field";
@@ -13,9 +15,11 @@
   import * as Select from "$lib/components/ui/select";
   import { Spinner } from "$lib/components/ui/spinner";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatDecimalUnits, parseDecimalUnits } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
+  import AlertTriangleIcon from "@lucide/svelte/icons/triangle-alert";
   import CheckIcon from "@lucide/svelte/icons/check";
   import FilePlus2Icon from "@lucide/svelte/icons/file-plus-2";
   import UserPlusIcon from "@lucide/svelte/icons/user-plus";
@@ -52,6 +56,7 @@
   let contactId = $state("");
   let accountId = $state("");
   let docDate = $state(new Date().toISOString().slice(0, 10));
+  let dueDate = $state("");
   let currency = $state("THB");
   let fxRate = $state("");
   let amount = $state("");
@@ -63,11 +68,24 @@
   let isContinuousContract = $state(false);
   let whtIncomeType = $state("none");
 
+  interface FxQuoteResult {
+    rate: string;
+    rateType: string;
+    rateDate: string;
+    source: string;
+    lagWeekdays: number;
+    staleWarning: boolean;
+    botFetchDegraded: boolean;
+  }
+
   let addingContact = $state(false);
   let newContactName = $state("");
   let newContactLegalType = $state<"corporate" | "individual" | "foreign_corporate">("corporate");
   let creatingContact = $state(false);
   let submitMode = $state<"draft" | "post">("post");
+  let fxQuote = $state<FxQuoteResult | null>(null);
+  let fxQuoteLoading = $state(false);
+  let fxQuoteError = $state("");
 
   const activeAccounts = $derived.by(() => {
     const preferredType = kind === "core.invoice" ? "revenue" : "expense";
@@ -88,7 +106,9 @@
 
   const amountUnits = $derived(parseDecimalUnits(amount));
   const fxRateValid = $derived(
-    !needsFxRate || !fxRate.trim() || /^\d+(?:\.\d{1,6})?$/.test(fxRate.trim()),
+    !needsFxRate ||
+      !fxRate.trim() ||
+      (/^\d+(?:\.\d{1,10})?$/.test(fxRate.trim()) && !/^0(?:\.0+)?$/.test(fxRate.trim())),
   );
   const currencyValid = $derived(/^[A-Za-z]{3}$/.test(currency.trim()));
 
@@ -109,6 +129,7 @@
       contactId = contacts[0]?.id ?? "";
       accountId = "";
       docDate = new Date().toISOString().slice(0, 10);
+      dueDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
       currency = (defaultCurrency || "THB").toUpperCase();
       fxRate = "";
       amount = "";
@@ -129,6 +150,49 @@
     if (open && !accountId && activeAccounts.length > 0) {
       accountId = activeAccounts[0]?.id ?? "";
     }
+  });
+
+  $effect(() => {
+    const ccy = currency.trim().toUpperCase();
+    const dateVal = docDate;
+    const side = kind === "core.invoice" ? "ar" : "ap";
+
+    if (!open || !needsFxRate || !/^[A-Z]{3}$/.test(ccy) || !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+      fxQuote = null;
+      fxQuoteLoading = false;
+      fxQuoteError = "";
+      return;
+    }
+
+    let cancelled = false;
+    fxQuoteLoading = true;
+    fxQuoteError = "";
+
+    void (async () => {
+      try {
+        const res = await apiFetch<FxQuoteResult>(
+          `/api/v1/ledger/fx-rates/quote?currency=${encodeURIComponent(ccy)}&date=${encodeURIComponent(dateVal)}&side=${side}`,
+        );
+        if (!cancelled) {
+          fxQuote = res;
+          fxQuoteError = "";
+        }
+      } catch (err) {
+        if (!cancelled) {
+          fxQuote = null;
+          fxQuoteError =
+            err instanceof Error && err.message ? err.message : workspace.t.documents.fxQuoteUnavailable;
+        }
+      } finally {
+        if (!cancelled) {
+          fxQuoteLoading = false;
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   });
 
   function selectedContactLabel(): string {
@@ -177,6 +241,7 @@
         ...(kind === "core.expense" ? { vendorName: contactName } : {}),
         accountId,
         docDate,
+        ...(dueDate ? { dueDate } : {}),
         currency: normalizedCurrency,
         ...(needsFxRate && fxRate.trim() ? { fxRate: fxRate.trim() } : {}),
         amount: formatDecimalUnits(amountUnits),
@@ -377,7 +442,7 @@
           </Select.Root>
         </Field.Field>
 
-        <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid gap-3 sm:grid-cols-3">
           <Field.Field>
             <Field.FieldLabel for="doc-date">{workspace.t.documents.docDateLabel}</Field.FieldLabel>
             <Input
@@ -387,6 +452,17 @@
               class="font-numeric"
               bind:value={docDate}
               required
+            />
+          </Field.Field>
+
+          <Field.Field>
+            <Field.FieldLabel for="doc-due-date">{workspace.t.documents.dueDateLabel}</Field.FieldLabel>
+            <Input
+              id="doc-due-date"
+              name="dueDate"
+              type="date"
+              class="font-numeric"
+              bind:value={dueDate}
             />
           </Field.Field>
 
@@ -431,13 +507,53 @@
                 type="text"
                 inputmode="decimal"
                 autocomplete="off"
-                placeholder={workspace.t.documents.fxRatePlaceholder}
+                placeholder={fxQuote?.rate ?? workspace.t.documents.fxRatePlaceholder}
                 class="font-numeric"
                 bind:value={fxRate}
               />
+              {#if !fxRateValid}
+                <p class="text-destructive text-xs">{workspace.t.documents.fxRateInvalid}</p>
+              {/if}
             </Field.Field>
           {/if}
         </div>
+
+        {#if needsFxRate}
+          {#if fxQuoteLoading}
+            <div class="text-muted-foreground flex items-center gap-2 text-xs">
+              <Spinner class="size-3.5" />
+              <span>{workspace.t.documents.fxQuoteLoading}</span>
+            </div>
+          {:else if fxQuote}
+            <div class="bg-muted/30 flex flex-col gap-1.5 rounded-lg border px-3 py-2 text-xs">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <Badge variant="secondary" class="font-numeric">
+                  {workspace.t.documents.fxQuotedBadge}: {fxQuote.rate}
+                </Badge>
+                <Badge variant="outline">
+                  {translateCode(workspace.t, fxQuote.rateType)} · {fxQuote.rateDate}
+                </Badge>
+                <Badge variant="outline">
+                  {translateCode(workspace.t, fxQuote.source)}
+                </Badge>
+              </div>
+              {#if fxQuote.staleWarning}
+                <div
+                  role="status"
+                  class="flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-amber-800 dark:text-amber-300"
+                >
+                  <AlertTriangleIcon class="size-3.5 shrink-0" />
+                  <span>{workspace.t.documents.fxStaleWarning}</span>
+                </div>
+              {/if}
+              {#if fxQuote.botFetchDegraded}
+                <p class="text-muted-foreground">{workspace.t.documents.fxDegradedNotice}</p>
+              {/if}
+            </div>
+          {:else if fxQuoteError}
+            <p class="text-muted-foreground text-xs">{fxQuoteError}</p>
+          {/if}
+        {/if}
 
         <Field.Field>
           <Field.FieldLabel for="doc-description">{workspace.t.common.description}</Field.FieldLabel>

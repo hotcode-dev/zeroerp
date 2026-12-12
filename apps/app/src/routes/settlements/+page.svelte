@@ -20,6 +20,7 @@
   import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
   import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
   import PlusIcon from "@lucide/svelte/icons/plus";
+  import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -34,6 +35,7 @@
     wht_deducted_tx: string;
     net_cash_tx: string;
     journal_entry_id: string;
+    status?: string;
   }
 
   interface ContactRow {
@@ -41,12 +43,13 @@
     name: string;
   }
 
-  interface AccountRow {
+  interface BankAccountOption {
     id: string;
-    code: string;
-    name_en: string;
-    account_type: string;
-    is_active: boolean;
+    name: string;
+    currency: string;
+    glAccountId: string;
+    glAccountCode: string;
+    isActive: boolean;
   }
 
   interface OpenDocRow {
@@ -61,13 +64,18 @@
 
   let payments = $state<PaymentRow[]>([]);
   let contacts = $state<ContactRow[]>([]);
-  let accounts = $state<AccountRow[]>([]);
+  let bankAccounts = $state<BankAccountOption[]>([]);
   let openDocs = $state<OpenDocRow[]>([]);
   let loading = $state(true);
 
   let dialogOpen = $state(false);
   let submitting = $state(false);
   let formError = $state("");
+
+  let reverseTarget = $state<PaymentRow | null>(null);
+  let reverseReason = $state("");
+  let reversing = $state(false);
+  let reverseError = $state("");
 
   let direction = $state<"inbound" | "outbound">("inbound");
   let contactId = $state("");
@@ -82,7 +90,7 @@
   let settlementFxRate = $state("");
 
   const contactById = $derived(new Map(contacts.map((c) => [c.id, c])));
-  const cashAccounts = $derived(accounts.filter((a) => a.is_active && a.account_type === "asset"));
+  const cashAccounts = $derived(bankAccounts.filter((b) => b.isActive));
   const candidateDocs = $derived.by(() => {
     const wantType = direction === "inbound" ? "invoice" : "bill";
     return openDocs.filter((d) => {
@@ -115,15 +123,15 @@
   async function load() {
     loading = true;
     try {
-      const [pRes, cRes, aRes, dRes] = await Promise.all([
+      const [pRes, cRes, bRes, dRes] = await Promise.all([
         apiFetch<{ items: PaymentRow[] }>("/api/v1/settlements"),
         apiFetch<{ items: ContactRow[] }>("/api/v1/contacts?includeArchived=true"),
-        apiFetch<{ items: AccountRow[] }>("/api/v1/ledger/accounts"),
+        apiFetch<{ items: BankAccountOption[] }>("/api/v1/bank-accounts"),
         apiFetch<{ items: OpenDocRow[] }>("/api/v1/documents"),
       ]);
       payments = pRes.items;
       contacts = cRes.items;
-      accounts = aRes.items;
+      bankAccounts = bRes.items;
       openDocs = dRes.items;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
@@ -141,7 +149,7 @@
     direction = "inbound";
     contactId = contacts[0]?.id ?? "";
     documentId = "";
-    cashAccountId = cashAccounts[0]?.id ?? "";
+    cashAccountId = cashAccounts[0]?.glAccountId ?? "";
     paymentDate = new Date().toISOString().slice(0, 10);
     currency = workspace.activeEntity?.functionalCurrency ?? "THB";
     grossAmountTx = "";
@@ -208,6 +216,36 @@
       submitting = false;
     }
   }
+
+  function openReverseDialog(payment: PaymentRow) {
+    reverseTarget = payment;
+    reverseReason = "";
+    reverseError = "";
+  }
+
+  async function handleReverseSubmit(e: SubmitEvent) {
+    e.preventDefault();
+    if (!reverseTarget || !reverseReason.trim() || reversing) return;
+    reverseError = "";
+    reversing = true;
+    try {
+      await apiFetch(`/api/v1/settlements/${reverseTarget.id}/reverse`, {
+        method: "POST",
+        body: JSON.stringify({ reason: reverseReason.trim() }),
+      });
+      toast.success(workspace.t.toasts.paymentReversed);
+      reverseTarget = null;
+      await load();
+    } catch (err) {
+      if (err instanceof StructuredLedgerApiError) {
+        reverseError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
+      } else {
+        reverseError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+      }
+    } finally {
+      reversing = false;
+    }
+  }
 </script>
 
 <svelte:head>
@@ -271,6 +309,7 @@
                 <Table.Head class="text-right">{workspace.t.settlements.colWht}</Table.Head>
                 <Table.Head class="text-right">{workspace.t.settlements.colBankFee}</Table.Head>
                 <Table.Head class="text-right">{workspace.t.settlements.colNetCash}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.common.actions}</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -278,15 +317,20 @@
                 <Table.Row>
                   <Table.Cell class="font-numeric text-xs font-medium">{p.payment_date}</Table.Cell>
                   <Table.Cell>
-                    <Badge variant={p.direction === "inbound" ? "success" : "outline"}>
-                      {#if p.direction === "inbound"}
-                        <ArrowDownLeftIcon data-icon="inline-start" />
-                        {workspace.t.settlements.inbound}
-                      {:else}
-                        <ArrowUpRightIcon data-icon="inline-start" />
-                        {workspace.t.settlements.outbound}
+                    <div class="flex items-center gap-1.5">
+                      <Badge variant={p.direction === "inbound" ? "success" : "outline"}>
+                        {#if p.direction === "inbound"}
+                          <ArrowDownLeftIcon data-icon="inline-start" />
+                          {workspace.t.settlements.inbound}
+                        {:else}
+                          <ArrowUpRightIcon data-icon="inline-start" />
+                          {workspace.t.settlements.outbound}
+                        {/if}
+                      </Badge>
+                      {#if p.status === "reversed"}
+                        <Badge variant="secondary">{workspace.t.statuses.reversed}</Badge>
                       {/if}
-                    </Badge>
+                    </div>
                   </Table.Cell>
                   <Table.Cell class="font-medium">
                     {contactById.get(p.contact_id)?.name ?? p.contact_id.slice(0, 8)}
@@ -302,6 +346,18 @@
                   </Table.Cell>
                   <Table.Cell class="font-numeric text-right font-semibold">
                     {p.currency} {formatMoneyDisplay(p.net_cash_tx)}
+                  </Table.Cell>
+                  <Table.Cell class="text-right">
+                    {#if p.status !== "reversed"}
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onclick={() => openReverseDialog(p)}
+                      >
+                        <RotateCcwIcon data-icon="inline-start" />
+                        {workspace.t.settlements.reversePayment}
+                      </Button>
+                    {/if}
                   </Table.Cell>
                 </Table.Row>
               {/each}
@@ -411,16 +467,26 @@
               >
                 <Select.Trigger id="settle-cash-acct" class="w-full">
                   <span class="truncate">
-                    {cashAccounts.find((a) => a.id === cashAccountId)
-                      ? `${cashAccounts.find((a) => a.id === cashAccountId)?.code} · ${cashAccounts.find((a) => a.id === cashAccountId)?.name_en}`
-                      : workspace.t.settlements.selectCashAccount}
+                    {cashAccounts.find((b) => b.glAccountId === cashAccountId)
+                      ? `${cashAccounts.find((b) => b.glAccountId === cashAccountId)?.glAccountCode} · ${cashAccounts.find((b) => b.glAccountId === cashAccountId)?.name} (${cashAccounts.find((b) => b.glAccountId === cashAccountId)?.currency})`
+                      : cashAccounts.length === 0
+                        ? workspace.t.settlements.noBankAccountsHint
+                        : workspace.t.settlements.selectCashAccount}
                   </span>
                 </Select.Trigger>
                 <Select.Content class="max-h-60">
-                  {#each cashAccounts as acct (acct.id)}
-                    <Select.Item value={acct.id} label={`${acct.code} · ${acct.name_en}`}>
-                      <span class="font-numeric text-muted-foreground mr-2 text-xs">{acct.code}</span>
-                      <span class="truncate">{acct.name_en}</span>
+                  {#each cashAccounts as bank (bank.id)}
+                    <Select.Item
+                      value={bank.glAccountId}
+                      label={`${bank.glAccountCode} · ${bank.name} (${bank.currency})`}
+                    >
+                      <span class="font-numeric text-muted-foreground mr-2 text-xs">
+                        {bank.glAccountCode}
+                      </span>
+                      <span class="truncate">{bank.name}</span>
+                      <Badge variant="secondary" class="font-numeric ml-auto text-[10px]">
+                        {bank.currency}
+                      </Badge>
                     </Select.Item>
                   {/each}
                 </Select.Content>
@@ -536,6 +602,54 @@
               {workspace.t.documents.posting}
             {:else}
               {workspace.t.settlements.postSettlement}
+            {/if}
+          </Button>
+        </Dialog.Footer>
+      </form>
+    </Dialog.Content>
+  </Dialog.Root>
+
+  <Dialog.Root
+    open={Boolean(reverseTarget)}
+    onOpenChange={(next) => {
+      if (!next) reverseTarget = null;
+    }}
+  >
+    <Dialog.Content class="sm:max-w-md">
+      <Dialog.Header>
+        <Dialog.Title>{workspace.t.settlements.reverseTitle}</Dialog.Title>
+        <Dialog.Description>{workspace.t.settlements.reverseDesc}</Dialog.Description>
+      </Dialog.Header>
+      <form class="flex flex-col gap-4" onsubmit={handleReverseSubmit}>
+        {#if reverseError}
+          <Alert.Root variant="destructive">
+            <AlertCircleIcon />
+            <Alert.Title>{workspace.t.common.error}</Alert.Title>
+            <Alert.Description>{reverseError}</Alert.Description>
+          </Alert.Root>
+        {/if}
+        <Field.Field>
+          <Field.FieldLabel for="reverse-payment-reason">
+            {workspace.t.settlements.reverseReason}
+          </Field.FieldLabel>
+          <Input
+            id="reverse-payment-reason"
+            bind:value={reverseReason}
+            placeholder={workspace.t.settlements.reverseReasonPlaceholder}
+            required
+          />
+        </Field.Field>
+        <Dialog.Footer>
+          <Button type="button" variant="outline" onclick={() => (reverseTarget = null)}>
+            {workspace.t.common.cancel}
+          </Button>
+          <Button type="submit" variant="destructive" disabled={reversing || !reverseReason.trim()}>
+            {#if reversing}
+              <Spinner data-icon="inline-start" />
+              {workspace.t.settlements.reversing}
+            {:else}
+              <RotateCcwIcon data-icon="inline-start" />
+              {workspace.t.settlements.confirmReverse}
             {/if}
           </Button>
         </Dialog.Footer>

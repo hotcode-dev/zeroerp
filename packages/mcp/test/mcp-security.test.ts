@@ -59,9 +59,6 @@ function makeMockGateway(): McpGatewayPort {
     async listFxRates() {
       return [];
     },
-    async recordFxRate() {
-      return { ok: true };
-    },
     async listDocuments() {
       return [];
     },
@@ -71,10 +68,34 @@ function makeMockGateway(): McpGatewayPort {
     async listSettlements() {
       return [];
     },
-    async listTaxRegistrations() {
-      return [];
+    async listBankAccounts() {
+      return [
+        {
+          id: newUuidV7(),
+          name: "KBank THB",
+          institution_code: "KBANK",
+          currency: "THB",
+          gl_account_code: "11101",
+          opening_balance_tx: "0.00",
+          is_active: true,
+        },
+      ];
     },
-    async listModules() {
+    async getReconciliationStatus() {
+      return [
+        {
+          name: "KBank THB",
+          currency: "THB",
+          as_of_date: "2026-12-31",
+          statement_closing_tx: "1000.00",
+          ledger_cash_closing_tx: "1000.00",
+          unmatched_count: 0,
+          partially_matched_count: 0,
+          matched_count: 1,
+        },
+      ];
+    },
+    async listTaxRegistrations() {
       return [];
     },
     async listPendingDrafts(input) {
@@ -213,6 +234,19 @@ describe("@zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards
     expect(out.approvalUrl).toMatch(/^http:\/\/localhost:3000\/drafts\//);
     expect(out.markdown).not.toContain("::directive");
 
+    expect(names).toContain("list_bank_accounts");
+    expect(names).toContain("get_reconciliation_status");
+    expect(names).not.toContain("list_modules");
+    expect(names).not.toContain("record_fx_rate");
+
+    const listBanksTool = tools.find((t) => t.name === "list_bank_accounts")!;
+    const bankOut = await listBanksTool.execute({}, { gateway: gw });
+    expect(bankOut.markdown).toContain("KBank THB");
+
+    const reconStatusTool = tools.find((t) => t.name === "get_reconciliation_status")!;
+    const reconOut = await reconStatusTool.execute({ asOfDate: "2026-12-31" }, { gateway: gw });
+    expect(reconOut.markdown).toContain("1000.00");
+
     // Verify full Option 2 reversible soft-reject / restore & master-data tools are registered
     for (const expectedName of [
       "get_entity",
@@ -225,11 +259,9 @@ describe("@zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards
       "list_journal_entries",
       "list_fiscal_periods",
       "list_fx_rates",
-      "record_fx_rate",
       "get_document",
       "list_settlements",
       "list_tax_registrations",
-      "list_modules",
       "get_draft",
       "stage_journal_draft",
       "stage_credit_note_draft",

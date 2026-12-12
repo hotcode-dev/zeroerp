@@ -10,6 +10,7 @@ CREATE TABLE ledger.accounts (
   account_type       TEXT NOT NULL CHECK (account_type IN ('asset', 'liability', 'equity', 'revenue', 'expense')),
   normal_balance     TEXT NOT NULL CHECK (normal_balance IN ('debit', 'credit')),
   is_control_account BOOLEAN NOT NULL DEFAULT false,
+  locked_currency    CHAR(3),
   is_active          BOOLEAN NOT NULL DEFAULT true,
   archived_at        TIMESTAMPTZ,
   created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -40,6 +41,7 @@ CREATE TABLE ledger.fiscal_periods (
   locked_at         TIMESTAMPTZ,
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK (start_date <= end_date),
+  UNIQUE (entity_id, id),
   EXCLUDE USING gist (entity_id WITH =, daterange(start_date, end_date, '[]') WITH &&),
   FOREIGN KEY (org_id, entity_id) REFERENCES sys.entities (org_id, id)
 );
@@ -103,6 +105,7 @@ CREATE TABLE ledger.journal_lines (
   base_debit               NUMERIC(20, 6) NOT NULL DEFAULT 0 CHECK (base_debit >= 0),
   base_credit              NUMERIC(20, 6) NOT NULL DEFAULT 0 CHECK (base_credit >= 0),
   is_functional_adjustment BOOLEAN NOT NULL DEFAULT false,
+  UNIQUE (entity_id, id),
   FOREIGN KEY (entity_id, entry_id) REFERENCES ledger.journal_entries (entity_id, id),
   FOREIGN KEY (entity_id, account_id) REFERENCES ledger.accounts (entity_id, id),
   CHECK (
@@ -118,6 +121,7 @@ CREATE TABLE ledger.journal_lines (
 );
 
 CREATE INDEX idx_ledger_lines_entity_account ON ledger.journal_lines (entity_id, account_id);
+CREATE INDEX idx_ledger_lines_entity_acct_ccy ON ledger.journal_lines (entity_id, account_id, tx_currency);
 CREATE INDEX idx_ledger_lines_entry ON ledger.journal_lines (entity_id, entry_id);
 
 -- 1. Unconditional append-only immutability on journal_entries and journal_lines.
@@ -156,6 +160,24 @@ $$;
 CREATE TRIGGER trg_fiscal_periods_transition
   BEFORE UPDATE ON ledger.fiscal_periods
   FOR EACH ROW EXECUTE FUNCTION ledger.guard_fiscal_period_transition();
+
+-- 2b. Protect manual_override FX rates from automated or CSV overwrites.
+CREATE OR REPLACE FUNCTION ledger.guard_fx_manual_override()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF OLD.source = 'manual_override' AND NEW.source <> 'manual_override' THEN
+    RAISE EXCEPTION 'FX_MANUAL_OVERRIDE_PROTECTED: manual_override FX rate % cannot be overwritten by %', OLD.id, NEW.source
+      USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_fx_rates_manual_override_guard
+  BEFORE UPDATE ON ledger.fx_rates
+  FOR EACH ROW EXECUTE FUNCTION ledger.guard_fx_manual_override();
 
 -- 3. BEFORE INSERT on journal_entries: force created_xid + FOR SHARE fiscal period check.
 CREATE OR REPLACE FUNCTION ledger.before_insert_journal_entry()
@@ -208,6 +230,7 @@ DECLARE
   v_entry_type TEXT;
   v_func_ccy   CHAR(3);
   v_scale      SMALLINT;
+  v_locked_ccy CHAR(3);
   v_is_round   BOOLEAN;
 BEGIN
   SELECT je.created_xid, je.entry_type
@@ -237,6 +260,16 @@ BEGIN
       RAISE EXCEPTION 'LEDGER_FUNCTIONAL_IDENTITY_MISMATCH: functional currency line must use fx_rate = 1 and tx = base'
         USING ERRCODE = 'P0001';
     END IF;
+  END IF;
+
+  SELECT a.locked_currency INTO v_locked_ccy
+  FROM ledger.accounts a
+  WHERE a.entity_id = NEW.entity_id
+    AND a.id = NEW.account_id;
+
+  IF NOT NEW.is_functional_adjustment AND v_locked_ccy IS NOT NULL AND NEW.tx_currency <> v_locked_ccy THEN
+    RAISE EXCEPTION 'BANK_GL_CURRENCY_MISMATCH: account % is locked to currency % (got %)', NEW.account_id, v_locked_ccy, NEW.tx_currency
+      USING ERRCODE = 'P0001';
   END IF;
 
   IF NEW.is_functional_adjustment THEN
@@ -331,15 +364,19 @@ BEGIN
 END;
 $$;
 
--- Restrictive entity_id RLS for zeroerp_mcp_ro_draft.
+-- Restrictive entity_id RLS for zeroerp_mcp_ro_draft across all ledger.* tables.
 DO $$
 DECLARE
   t TEXT;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['accounts', 'journal_entries', 'journal_lines'] LOOP
+  FOREACH t IN ARRAY ARRAY[
+    'accounts', 'entity_system_accounts', 'fiscal_periods',
+    'fx_rates', 'journal_entries', 'journal_lines'
+  ] LOOP
     EXECUTE format(
-      'CREATE POLICY p_mcp_entity ON ledger.%I AS RESTRICTIVE FOR SELECT TO zeroerp_mcp_ro_draft '
-      'USING (entity_id = NULLIF(current_setting(''app.current_entity_id'', true), '''')::uuid)',
+      'CREATE POLICY p_mcp_entity ON ledger.%I AS RESTRICTIVE FOR ALL TO zeroerp_mcp_ro_draft '
+      'USING (entity_id = NULLIF(current_setting(''app.current_entity_id'', true), '''')::uuid) '
+      'WITH CHECK (entity_id = NULLIF(current_setting(''app.current_entity_id'', true), '''')::uuid)',
       t
     );
   END LOOP;
@@ -357,3 +394,4 @@ GRANT SELECT ON ledger.accounts, ledger.entity_system_accounts TO zeroerp_ledger
 GRANT SELECT, UPDATE ON ledger.fiscal_periods TO zeroerp_ledger_writer;
 
 GRANT SELECT ON ledger.accounts, ledger.entity_system_accounts, ledger.fiscal_periods, ledger.fx_rates TO zeroerp_mcp_ro_draft, zeroerp_worker_ro_draft;
+GRANT INSERT, UPDATE ON ledger.accounts TO zeroerp_mcp_ro_draft;

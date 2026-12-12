@@ -5,9 +5,11 @@ import {
   CurrencyCodeSchema,
   DecimalStringSchema,
   DraftKindSchema,
+  DraftStatusSchema,
   DraftWarningCodeSchema,
   FiscalDateSchema,
   FxRateTypeSchema,
+  LedgerErrorCodeSchema,
   ModuleSlugSchema,
   newUuidV7,
   OpsEventTypeSchema,
@@ -48,10 +50,17 @@ describe("@zeroerp/contracts root (browser-safe) schemas", () => {
     expect(ActorTypeSchema.options).toEqual(["human", "agent_mcp", "system_worker"]);
   });
 
-  test("contains all 21 SystemAccountRoles, 11 OpsEventTypes, and extensible DraftKind", () => {
-    expect(SystemAccountRoleSchema.options).toHaveLength(21);
-    expect(OpsEventTypeSchema.options).toHaveLength(11);
+  test("contains all 22 SystemAccountRoles, 12 OpsEventTypes, and extensible DraftKind", () => {
+    expect(SystemAccountRoleSchema.options).toHaveLength(22);
+    expect(SystemAccountRoleSchema.options).toContain("PAYOUT_CLEARING");
+    expect(OpsEventTypeSchema.options).toHaveLength(12);
     expect(OpsEventTypeSchema.options).toContain("TaxInvoiceAttached");
+    expect(OpsEventTypeSchema.options).toContain("BankTransactionPosted");
+    expect(DraftStatusSchema.options).toEqual(["pending", "posted", "rejected", "superseded"]);
+    expect(LedgerErrorCodeSchema.options).toContain("BANK_GL_CURRENCY_MISMATCH");
+    expect(LedgerErrorCodeSchema.options).toContain("FX_MANUAL_OVERRIDE_PROTECTED");
+    expect(LedgerErrorCodeSchema.options).toContain("RECONCILIATION_LOCKED");
+    expect(LedgerErrorCodeSchema.options).toContain("CLOSE_GATE_FAILED");
     expect(DraftKindSchema.safeParse("core.expense").success).toBe(true);
     expect(DraftKindSchema.safeParse("ext.crm.deal_invoice").success).toBe(true);
     expect(DraftKindSchema.safeParse("expense_draft").success).toBe(false);

@@ -1,4 +1,4 @@
--- Migration 0002: System, Auth, Modules, Drafts, Usage & Audit tables (sys.*) + Pre-Auth Resolvers.
+-- Migration 0002: System, Auth, Drafts, Usage & Audit tables (sys.*) + Pre-Auth Resolvers.
 
 CREATE TABLE sys.orgs (
   id         UUID PRIMARY KEY,
@@ -34,17 +34,6 @@ CREATE TABLE sys.entities (
   is_active                BOOLEAN NOT NULL DEFAULT true,
   created_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (org_id, id)
-);
-
-CREATE TABLE sys.org_modules (
-  org_id       UUID NOT NULL REFERENCES sys.orgs(id),
-  module_id    TEXT NOT NULL,
-  builtin      BOOLEAN NOT NULL DEFAULT false,
-  enabled      BOOLEAN NOT NULL DEFAULT false,
-  config_jsonb JSONB NOT NULL DEFAULT '{}'::jsonb,
-  enabled_at   TIMESTAMPTZ,
-  PRIMARY KEY (org_id, module_id),
-  CHECK (NOT builtin OR enabled = true)
 );
 
 CREATE TABLE sys.org_memberships (
@@ -93,7 +82,7 @@ CREATE TABLE sys.drafts (
   kind                    TEXT NOT NULL,
   schema_version          INTEGER NOT NULL DEFAULT 1 CHECK (schema_version >= 1),
   version                 INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
-  status                  TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'posted', 'rejected', 'superseded', 'module_disabled')),
+  status                  TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'posted', 'rejected', 'superseded')),
   risk_tier               TEXT NOT NULL DEFAULT 'needs_attention' CHECK (risk_tier IN ('routine', 'needs_attention')),
   warnings_jsonb          JSONB NOT NULL DEFAULT '[]'::jsonb,
   payload_jsonb           JSONB NOT NULL,
@@ -190,18 +179,28 @@ CREATE TABLE sys.idempotency_keys (
   PRIMARY KEY (org_id, scope, key)
 );
 
--- Guard MCP draft writes at the PostgreSQL layer (cannot post or downgrade risk_tier/warnings).
+-- Guard MCP draft writes at the PostgreSQL layer (allows pending/rejected transitions,
+-- strictly forbids posting, mutating posted drafts, or downgrading risk_tier/warnings).
 CREATE OR REPLACE FUNCTION sys.guard_mcp_draft_write()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
   IF current_user = 'zeroerp_mcp_ro_draft' THEN
-    IF NEW.status <> 'pending' OR NEW.committed_ref IS NOT NULL THEN
-      RAISE EXCEPTION 'MCP_DRAFT_FIELD_FORBIDDEN: zeroerp_mcp_ro_draft may only stage pending drafts'
+    IF NEW.committed_ref IS NOT NULL THEN
+      RAISE EXCEPTION 'MCP_DRAFT_FIELD_FORBIDDEN: zeroerp_mcp_ro_draft cannot set committed_ref'
         USING ERRCODE = 'P0001';
     END IF;
-    IF TG_OP = 'UPDATE' THEN
+    IF TG_OP = 'INSERT' THEN
+      IF NEW.status <> 'pending' THEN
+        RAISE EXCEPTION 'MCP_DRAFT_FIELD_FORBIDDEN: zeroerp_mcp_ro_draft may only stage pending drafts'
+          USING ERRCODE = 'P0001';
+      END IF;
+    ELSIF TG_OP = 'UPDATE' THEN
+      IF OLD.status NOT IN ('pending', 'rejected') OR NEW.status NOT IN ('pending', 'rejected') THEN
+        RAISE EXCEPTION 'MCP_DRAFT_FIELD_FORBIDDEN: zeroerp_mcp_ro_draft may only transition pending/rejected drafts'
+          USING ERRCODE = 'P0001';
+      END IF;
       IF NEW.org_id <> OLD.org_id OR NEW.entity_id <> OLD.entity_id
          OR NEW.module_id <> OLD.module_id OR NEW.kind <> OLD.kind THEN
         RAISE EXCEPTION 'MCP_DRAFT_FIELD_FORBIDDEN: immutable draft scope fields cannot be changed'
@@ -246,7 +245,7 @@ DECLARE
   t TEXT;
 BEGIN
   FOREACH t IN ARRAY ARRAY[
-    'entities', 'org_modules', 'org_memberships', 'sessions', 'api_keys',
+    'entities', 'org_memberships', 'sessions', 'api_keys',
     'drafts', 'draft_revisions', 'chat_bindings', 'org_usage_ledger',
     'audit_log', 'idempotency_keys'
   ] LOOP
@@ -267,7 +266,7 @@ CREATE POLICY p_mcp_entity_drafts ON sys.drafts
   AS RESTRICTIVE FOR ALL TO zeroerp_mcp_ro_draft
   USING (entity_id = NULLIF(current_setting('app.current_entity_id', true), '')::uuid)
   WITH CHECK (
-    status = 'pending'
+    status IN ('pending', 'rejected')
     AND entity_id = NULLIF(current_setting('app.current_entity_id', true), '')::uuid
   );
 
@@ -368,7 +367,7 @@ REVOKE ALL ON ALL TABLES IN SCHEMA sys FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA sys FROM PUBLIC;
 
 GRANT SELECT, INSERT, UPDATE ON
-  sys.orgs, sys.users, sys.entities, sys.org_modules, sys.org_memberships,
+  sys.orgs, sys.users, sys.entities, sys.org_memberships,
   sys.sessions, sys.api_keys, sys.drafts, sys.chat_bindings, sys.org_usage_ledger,
   sys.audit_log, sys.idempotency_keys
   TO zeroerp_app;
@@ -377,11 +376,11 @@ GRANT DELETE ON sys.idempotency_keys TO zeroerp_app;
 
 GRANT SELECT ON sys.entities TO zeroerp_ledger_writer;
 
-GRANT SELECT ON sys.entities, sys.org_modules, sys.drafts, sys.draft_revisions TO zeroerp_mcp_ro_draft;
+GRANT SELECT ON sys.entities, sys.drafts, sys.draft_revisions TO zeroerp_mcp_ro_draft;
 GRANT INSERT, UPDATE ON sys.drafts TO zeroerp_mcp_ro_draft;
 GRANT INSERT ON sys.draft_revisions TO zeroerp_mcp_ro_draft;
 
-GRANT SELECT ON sys.entities, sys.org_modules, sys.chat_bindings, sys.drafts, sys.draft_revisions, sys.org_usage_ledger TO zeroerp_worker_ro_draft;
+GRANT SELECT ON sys.entities, sys.chat_bindings, sys.drafts, sys.draft_revisions, sys.org_usage_ledger TO zeroerp_worker_ro_draft;
 GRANT INSERT, UPDATE ON sys.drafts TO zeroerp_worker_ro_draft;
 GRANT INSERT ON sys.draft_revisions, sys.org_usage_ledger TO zeroerp_worker_ro_draft;
 

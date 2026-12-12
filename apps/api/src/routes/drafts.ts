@@ -1,5 +1,11 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { DraftKindSchema, ModuleSlugSchema } from "@zeroerp/contracts";
+import {
+  CurrencyCodeSchema,
+  DecimalStringSchema,
+  DraftKindSchema,
+  FiscalDateSchema,
+  ModuleSlugSchema,
+} from "@zeroerp/contracts";
 import { LedgerDomainError } from "@zeroerp/ledger";
 import { DraftConflictError, type ZeroErpRuntime } from "@zeroerp/runtime";
 import {
@@ -12,6 +18,88 @@ import {
   toHumanPostingActor,
 } from "../middleware/auth.ts";
 
+const OptionalUuid = z.union([z.string().uuid(), z.literal("")]).optional();
+const OptionalDate = z.union([FiscalDateSchema, z.literal("")]).optional();
+const OptionalDecimal = z.union([DecimalStringSchema, z.literal("")]).optional();
+
+const DocumentDraftPartialPayloadSchema = z
+  .object({
+    contactId: OptionalUuid,
+    accountId: OptionalUuid,
+    docDate: OptionalDate,
+    dueDate: OptionalDate,
+    taxDate: OptionalDate,
+    amount: OptionalDecimal,
+    currency: CurrencyCodeSchema.optional(),
+    fxRate: OptionalDecimal,
+    description: z.string().max(1000).optional(),
+    taxPoint: z.enum(["accrual", "cash"]).optional(),
+    taxDeductibility: z.enum(["deductible", "non_deductible", "exempt"]).optional(),
+    isReverseCharge: z.boolean().optional(),
+    taxBorneBy: z.enum(["payee", "payer_one_time", "payer_recurring"]).optional(),
+    isContinuousContract: z.boolean().optional(),
+    whtIncomeType: z.string().max(64).optional(),
+    lines: z
+      .array(
+        z
+          .object({
+            description: z.string().optional(),
+            accountId: OptionalUuid,
+            quantity: OptionalDecimal,
+            unitPriceTx: OptionalDecimal,
+            lineAmountTx: OptionalDecimal,
+          })
+          .passthrough(),
+      )
+      .optional(),
+  })
+  .passthrough();
+
+const PaymentDraftPartialPayloadSchema = z
+  .object({
+    direction: z.enum(["inbound", "outbound"]).optional(),
+    contactId: OptionalUuid,
+    cashAccountId: OptionalUuid,
+    accountId: OptionalUuid,
+    paymentDate: OptionalDate,
+    docDate: OptionalDate,
+    currency: CurrencyCodeSchema.optional(),
+    grossAmountTx: OptionalDecimal,
+    bankFeeTx: OptionalDecimal,
+    whtDeductedTx: OptionalDecimal,
+    netCashTx: OptionalDecimal,
+    amount: OptionalDecimal,
+    fxRate: OptionalDecimal,
+    settlementFxRate: OptionalDecimal,
+    description: z.string().max(1000).optional(),
+    taxBorneBy: z.enum(["payee", "payer_one_time", "payer_recurring"]).optional(),
+    whtIncomeType: z.string().max(64).optional(),
+    allocations: z
+      .array(
+        z
+          .object({
+            documentId: z.string().uuid(),
+            allocatedDocCcy: DecimalStringSchema,
+            whtDeductedTx: OptionalDecimal,
+            whtIncomeType: z.string().max(64).optional(),
+            taxBorneBy: z.enum(["payee", "payer_one_time", "payer_recurring"]).optional(),
+          })
+          .passthrough(),
+      )
+      .optional(),
+  })
+  .passthrough();
+
+function validateDraftPayloadByKind(kind: string, payload: Record<string, unknown>) {
+  if (kind === "core.payment") {
+    return PaymentDraftPartialPayloadSchema.parse(payload);
+  }
+  if (kind === "core.invoice" || kind === "core.bill" || kind === "core.expense") {
+    return DocumentDraftPartialPayloadSchema.parse(payload);
+  }
+  return payload;
+}
+
 const DraftListResponseSchema = z
   .object({
     routine: z.array(z.record(z.string(), z.unknown())),
@@ -19,6 +107,13 @@ const DraftListResponseSchema = z
     rejected: z.array(z.record(z.string(), z.unknown())).optional(),
   })
   .openapi("DraftInboxResponse");
+
+const PatchDraftBodySchema = z
+  .object({
+    expectedVersion: z.number().int().positive(),
+    payload: z.record(z.string(), z.unknown()),
+  })
+  .openapi("PatchDraftRequest");
 
 const ApproveBodySchema = z
   .object({
@@ -29,9 +124,10 @@ const ApproveBodySchema = z
 
 const ApproveResponseSchema = z
   .object({
-    documentId: z.string(),
     journalEntryId: z.string(),
-    docNumber: z.string(),
+    documentId: z.string().optional(),
+    docNumber: z.string().optional(),
+    paymentId: z.string().optional(),
   })
   .openapi("ApproveDraftResponse");
 
@@ -59,6 +155,26 @@ const listRoute = createRoute({
       description: "Inbox split",
       content: { "application/json": { schema: DraftListResponseSchema } },
     },
+  },
+});
+
+const patchDraftRoute = createRoute({
+  method: "patch",
+  path: "/{id}",
+  tags: ["Drafts"],
+  request: {
+    params: z.object({ id: z.string().uuid() }),
+    body: { content: { "application/json": { schema: PatchDraftBodySchema } } },
+  },
+  responses: {
+    200: {
+      description: "Updated draft",
+      content: { "application/json": { schema: z.record(z.string(), z.unknown()) } },
+    },
+    400: { description: "Payload validation failed" },
+    404: { description: "Draft not found" },
+    409: { description: "Draft version conflict" },
+    503: { description: "Runtime unavailable" },
   },
 });
 
@@ -153,35 +269,6 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(draft);
     });
 
-    app.patch("/:id", requireHuman("member"), async (c) => {
-      const p = getPrincipal(c);
-      const entityId = getEntityId(c);
-      const body = z
-        .object({
-          expectedVersion: z.number().int().positive(),
-          payload: z.record(z.string(), z.unknown()),
-        })
-        .parse(await c.req.json());
-
-      try {
-        const updated = await runtime.drafts.updateDraft(dbRef, {
-          orgId: p.orgId,
-          entityId,
-          draftId: c.req.param("id"),
-          expectedVersion: body.expectedVersion,
-          payload: body.payload,
-          actorType: "human",
-          actorId: p.userId,
-        });
-        return c.json(updated);
-      } catch (err) {
-        if (err instanceof DraftConflictError) {
-          return c.json(err.conflict, 409);
-        }
-        throw err;
-      }
-    });
-
     // Bulk Approve MUST be registered before /:id/approve or with explicit path match
     app.post("/bulk-approve", requireApprover(), async (c) => {
       const p = getPrincipal(c);
@@ -247,6 +334,48 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
     });
   }
 
+  // Register OpenAPI PATCH route with per-kind partial Zod validation
+  if (db) {
+    app.use("/:id", async (c, next) => {
+      if (c.req.method === "PATCH") return requireHuman("member")(c, next);
+      return next();
+    });
+  }
+  app.openapi(patchDraftRoute, async (c) => {
+    if (!runtime) {
+      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    }
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const { id } = c.req.valid("param");
+    const body = c.req.valid("json");
+
+    const existing = await runtime.drafts.getDraft(runtime.db.db, p.orgId, entityId, id);
+    if (!existing) {
+      return c.json({ code: "DRAFT_NOT_FOUND", message: "Draft not found." }, 404);
+    }
+
+    const validatedPayload = validateDraftPayloadByKind(existing.kind, body.payload);
+
+    try {
+      const updated = await runtime.drafts.updateDraft(runtime.db.db, {
+        orgId: p.orgId,
+        entityId,
+        draftId: id,
+        expectedVersion: body.expectedVersion,
+        payload: validatedPayload,
+        actorType: "human",
+        actorId: p.userId,
+      });
+      return c.json(updated as unknown as Record<string, unknown>, 200);
+    } catch (err) {
+      if (err instanceof DraftConflictError) {
+        return c.json(err.conflict, 409);
+      }
+      throw err;
+    }
+  });
+
   // Register OpenAPI approve route with requireApprover guard
   app.use("/:id/approve", requireApprover());
   app.openapi(approveRoute, async (c) => {
@@ -275,6 +404,14 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
       }
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);
+      }
+      if (
+        err instanceof Error &&
+        (err.message.startsWith("PAYMENT_DRAFT_") ||
+          err.message.startsWith("SETTLEMENT_") ||
+          err.message.startsWith("ALLOCATION_"))
+      ) {
+        return c.json({ code: err.message.split(":")[0], message: err.message }, 422);
       }
       throw err;
     }

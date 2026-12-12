@@ -10,7 +10,7 @@ import type { DbTx } from "@zeroerp/db";
 
 /**
  * Country-agnostic FX rate storage and prior-business-day holiday fallback lookup.
- * Central-bank CSV parsing is injected via `FxRateProviderPort` (never hardcoded to Thailand).
+ * Central-bank CSV/JSON parsing is injected via `FxRateProviderPort` (never hardcoded to Thailand).
  */
 export class FxRateService {
   async upsertRate(
@@ -24,9 +24,13 @@ export class FxRateService {
       rateType: Exclude<FxRateType, "identity">;
       rate: DecimalString;
       source: string;
+      allowOverrideManual?: boolean;
     },
-  ): Promise<void> {
-    await tx
+  ): Promise<{ applied: boolean }> {
+    const canOverwriteManual =
+      Boolean(input.allowOverrideManual) || input.source === "manual_override";
+
+    const res = await tx
       .insertInto("ledger.fx_rates")
       .values({
         id: newUuidV7(),
@@ -39,26 +43,39 @@ export class FxRateService {
         rate: input.rate,
         source: input.source,
       })
-      .onConflict((oc) =>
-        oc
+      .onConflict((oc) => {
+        const base = oc
           .columns(["entity_id", "base_currency", "quote_currency", "rate_date", "rate_type"])
-          .doUpdateSet({ rate: input.rate, source: input.source }),
-      )
-      .execute();
+          .doUpdateSet({ rate: input.rate, source: input.source });
+        return canOverwriteManual
+          ? base
+          : base.where("ledger.fx_rates.source", "<>", "manual_override");
+      })
+      .returning("id")
+      .executeTakeFirst();
+
+    return { applied: Boolean(res) };
   }
 
   async importFromProviderCsv(
     tx: DbTx,
     input: { orgId: string; entityId: string; csvText: string; provider: FxRateProviderPort },
-  ): Promise<{ imported: number }> {
+  ): Promise<{ imported: number; skippedManualOverrides: number }> {
     const parsed = input.provider.parseRatesCsv(input.csvText);
+    let imported = 0;
+    let skippedManualOverrides = 0;
     for (const r of parsed) {
-      await this.upsertRate(tx, {
+      const res = await this.upsertRate(tx, {
         orgId: input.orgId,
         entityId: input.entityId,
         ...r,
       });
+      if (res.applied) {
+        imported++;
+      } else {
+        skippedManualOverrides++;
+      }
     }
-    return { imported: parsed.length };
+    return { imported, skippedManualOverrides };
   }
 }

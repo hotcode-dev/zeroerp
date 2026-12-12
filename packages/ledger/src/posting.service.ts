@@ -85,6 +85,44 @@ const PG_TAG_MAP: Record<
     recoveryHint: "Check the journal entry type and mapped rounding account.",
     fixTarget: "account_mapper",
   },
+  BANK_GL_CURRENCY_MISMATCH: {
+    code: "BANK_GL_CURRENCY_MISMATCH",
+    userMessage: "This bank account is locked to a different currency.",
+    recoveryHint: "Select a bank account matching the transaction currency.",
+    fixTarget: "draft_editor",
+  },
+  FX_MANUAL_OVERRIDE_PROTECTED: {
+    code: "FX_MANUAL_OVERRIDE_PROTECTED",
+    userMessage: "Manual override exchange rates cannot be overwritten automatically.",
+    recoveryHint: "Edit the manual override explicitly if you intend to replace it.",
+    fixTarget: "fx_rate_input",
+  },
+  RECONCILIATION_LOCKED: {
+    code: "RECONCILIATION_LOCKED",
+    userMessage: "Reconciliation cannot be modified in a soft-closed or locked fiscal period.",
+    recoveryHint: "Reopen the soft-closed period before unreconciling.",
+    fixTarget: "open_period_picker",
+  },
+  RECONCILIATION_ACCOUNT_MISMATCH: {
+    code: "RECONCILIATION_ACCOUNT_MISMATCH",
+    userMessage:
+      "Bank statement line and accounting entry do not match in account, currency, or sign.",
+    recoveryHint: "Select a matching cash entry on the same bank account and currency.",
+    fixTarget: "none",
+  },
+  RECONCILIATION_OVERALLOCATED: {
+    code: "RECONCILIATION_OVERALLOCATED",
+    userMessage:
+      "Reconciliation allocation exceeds the remaining statement or accounting line amount.",
+    recoveryHint: "Reduce the allocated amount so it does not exceed either line.",
+    fixTarget: "none",
+  },
+  RECONCILIATION_IMMUTABLE: {
+    code: "RECONCILIATION_IMMUTABLE",
+    userMessage: "Reconciliation link fields are immutable once created.",
+    recoveryHint: "Unreconcile the link and create a new link instead.",
+    fixTarget: "none",
+  },
 };
 
 export function mapPgErrorToStructured(err: unknown): StructuredLedgerError {
@@ -129,7 +167,11 @@ export class LedgerPostingService {
     tx: DbTx,
     rawPlan: JournalEntryPlan,
     opts?: { roundingAccountId?: string; functionalCurrency?: string },
-  ): Promise<{ entryId: string; roundingApplied: string }> {
+  ): Promise<{
+    entryId: string;
+    roundingApplied: string;
+    lineIdsByAccount: Record<string, string[]>;
+  }> {
     const plan = JournalEntryPlanSchema.parse(rawPlan);
 
     // Subledger control-account direct reversal guard.
@@ -227,6 +269,18 @@ export class LedgerPostingService {
       });
     }
 
+    const lineIdsByAccount: Record<string, string[]> = {};
+    const linesWithIds = linesToInsert.map((l) => {
+      const id = newUuidV7();
+      const bucket = lineIdsByAccount[l.accountId];
+      if (bucket) {
+        bucket.push(id);
+      } else {
+        lineIdsByAccount[l.accountId] = [id];
+      }
+      return { id, line: l };
+    });
+
     try {
       await withLedgerWriterRole(tx, async (ltx) => {
         await ltx
@@ -251,8 +305,8 @@ export class LedgerPostingService {
         await ltx
           .insertInto("ledger.journal_lines")
           .values(
-            linesToInsert.map((l) => ({
-              id: newUuidV7(),
+            linesWithIds.map(({ id, line: l }) => ({
+              id,
               org_id: plan.orgId,
               entity_id: plan.entityId,
               entry_id: plan.entryId,
@@ -281,6 +335,6 @@ export class LedgerPostingService {
       throw new LedgerDomainError(mapPgErrorToStructured(err));
     }
 
-    return { entryId: plan.entryId, roundingApplied };
+    return { entryId: plan.entryId, roundingApplied, lineIdsByAccount };
   }
 }

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { MockDocumentExtractor } from "@zeroerp/ai";
 import { LineChannelAdapter, TelegramChannelAdapter } from "@zeroerp/channels";
 import { newUuidV7 } from "@zeroerp/contracts";
+import type { DocumentExtractorPort } from "@zeroerp/contracts/server";
 import {
   createZeroErpDb,
   LocalFsBlobStore,
@@ -78,13 +79,7 @@ describe("Worker handlers: chat media OCR, LINE coalesced notify, Typst PDF pers
     runtime = createZeroErpRuntime({
       db: zdb,
       blobStore,
-      modules: [thaiLocalizationPack],
-    });
-    await runInOrgTx(zdb.db, orgId, (tx) => runtime.moduleRegistry.seedBuiltinsForOrg(tx, orgId));
-    await runtime.moduleRegistry.setModuleEnabled(zdb.db, {
-      orgId,
-      moduleId: "pack.th",
-      enabled: true,
+      packs: [thaiLocalizationPack],
     });
 
     await runInOrgTx(zdb.db, orgId, async (tx) => {
@@ -464,5 +459,126 @@ describe("Worker handlers: chat media OCR, LINE coalesced notify, Typst PDF pers
     // Verify Watchdog reports 0.00 AR/AP variance and zero sequence gaps!
     const report = await runtime.watchdog.verifyEntity(orgId, entityId);
     expect(report.ok).toBe(true);
+  });
+
+  test("handleOcrExtractJob stages core.payment on unique high-confidence open-bill match and approval executes postSettlement", async () => {
+    const actor = { type: "human" as const, userId: ownerId, authSurface: "web_cookie" as const };
+
+    // 1. Create a single active THB bank account so cashAccountId auto-defaults cleanly
+    const bank = await runtime.bankReconciliation.createBankAccount({
+      orgId,
+      entityId,
+      name: "KBank Operating THB",
+      institutionCode: "KBANK",
+      currency: "THB",
+      openingBalanceTx: "50000.00",
+      openingBalanceDate: "2027-07-01",
+      actor,
+      correlationId: "trace-ocr-pay-bank",
+    });
+
+    // 2. Post an open THB vendor bill for 3,210.00 (subtotal 3,000 + VAT 210, 3% WHT = 90 => net 3,120.00)
+    const billDraft = await runtime.drafts.createDraft(zdb.db, {
+      orgId,
+      entityId,
+      moduleId: "core.expenses",
+      kind: "core.expense",
+      payload: {
+        contactId: vendorId,
+        accountId: expenseAcctId,
+        docDate: "2027-07-18",
+        currency: "THB",
+        amount: "3000.00",
+        description: "Monthly IT Support",
+        taxPoint: "accrual",
+        taxDeductibility: "deductible",
+        whtIncomeType: "service_3pct",
+      },
+      sourceActor: "human",
+      actorId: ownerId,
+      sourceChannel: "web",
+    });
+    const postedBill = await runtime.orchestrator.approveAndPostDraft({
+      orgId,
+      entityId,
+      draftId: billDraft.id,
+      expectedVersion: billDraft.version,
+      contentSha256OrPrefix: billDraft.contentSha256,
+      actor,
+      correlationId: "trace-ocr-pay-bill",
+    });
+
+    // 3. Run handleOcrExtractJob with a high-confidence slip matching net 3,120.00 (after 3% pre-VAT WHT = 90.00)
+    const slipBytes = new TextEncoder().encode("promptpay-slip-3120-thb");
+    const putRes = await blobStore.put(orgId, entityId, slipBytes, "image/jpeg");
+    const slipSha = putRes.sha256;
+    const slipKey = putRes.blobKey;
+
+    const customExtractor: DocumentExtractorPort = {
+      async extract() {
+        return {
+          vendorName: "Thai Vendor Co., Ltd.",
+          vendorTaxId: "0105562222222",
+          docDate: "2027-07-20",
+          currency: "THB",
+          amount: "3120.00",
+          confidence: 0.96,
+          warnings: [],
+          rawFields: { slipRef: "PP-3120" },
+        };
+      },
+    };
+
+    const deps: WorkerHandlerDeps = {
+      zdb,
+      runtime,
+      blobStore,
+      extractor: customExtractor,
+      telegram: new TelegramChannelAdapter({ botToken: "999:tok", webhookSecret: "sec" }),
+      line: new LineChannelAdapter({ channelSecret: "sec", channelAccessToken: "tok" }),
+      pdfRenderer: new TypstPdfRenderer({ timeoutMs: 15_000 }),
+      publicOrigin: "http://localhost:3000",
+      enqueueChannelNotify: async () => undefined,
+    };
+
+    const staged = await handleOcrExtractJob(deps, {
+      orgId,
+      entityId,
+      blobKey: slipKey,
+      sha256: slipSha,
+      mimeType: "image/jpeg",
+      sourceChannel: "web",
+    });
+
+    expect(staged.draft.moduleId).toBe("core.settlements");
+    expect(staged.draft.kind).toBe("core.payment");
+    expect(staged.draft.payload.cashAccountId).toBe(bank.glAccountId);
+    expect(staged.draft.payload.whtDeductedTx).toBe("90.00");
+    expect(staged.draft.payload.netCashTx).toBe("3120.00");
+    expect(staged.draft.payload.grossAmountTx).toBe("3210.00");
+
+    // 4. Human approval executes PostingOrchestrator.postSettlement() and closes the open bill!
+    const approved = await runtime.orchestrator.approveAndPostDraft({
+      orgId,
+      entityId,
+      draftId: staged.draft.id,
+      expectedVersion: staged.draft.version,
+      contentSha256OrPrefix: staged.draft.contentSha256,
+      actor,
+      correlationId: "trace-ocr-pay-approve",
+    });
+    expect(approved.paymentId).toBeDefined();
+    expect(approved.journalEntryId).toBeDefined();
+
+    const billAfter = await runInOrgTx(zdb.db, orgId, (tx) =>
+      tx
+        .selectFrom("ops.commercial_documents")
+        .select(["status", "open_balance_tx", "open_balance_base"])
+        .where("id", "=", postedBill.documentId!)
+        .executeTakeFirstOrThrow(),
+    );
+    expect(billAfter.status).toBe("paid");
+    expect(Number(billAfter.open_balance_tx)).toBe(0);
+    expect(Number(billAfter.open_balance_base)).toBe(0);
   });
 });

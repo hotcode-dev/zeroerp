@@ -23,6 +23,7 @@ export interface ComputedAllocation {
   settledFunctionalCcy: DecimalString;
   realizedFxGainLoss: DecimalString;
   remainingOpenBalanceTx: DecimalString;
+  remainingOpenBalanceBase: DecimalString;
   nextDocStatus: "partially_paid" | "paid";
   taxDocumentId?: string;
 }
@@ -41,6 +42,8 @@ export interface RecordSettlementInput {
   netCashTx: DecimalString;
   settlementFxRate: DecimalString;
   settlementFxType: FxRateType;
+  settlementFxDate?: FiscalDate;
+  settlementFxSource?: string;
   cashAccountId: string;
   journalEntryId: string;
   attachmentSha256?: string;
@@ -98,7 +101,7 @@ export class SettlementService {
     for (const alloc of input.allocations) {
       const doc = await tx
         .selectFrom("ops.commercial_documents")
-        .select(["id", "open_balance_tx", "fx_rate", "status", "currency"])
+        .select(["id", "open_balance_tx", "open_balance_base", "fx_rate", "status", "currency"])
         .where("entity_id", "=", input.entityId)
         .where("id", "=", alloc.documentId)
         .forUpdate()
@@ -109,6 +112,7 @@ export class SettlementService {
       }
 
       const openBefore = new Decimal(doc.open_balance_tx);
+      const openBaseBefore = new Decimal(doc.open_balance_base);
       const allocAmt = new Decimal(alloc.allocatedDocCcy);
       if (allocAmt.lte(0) || allocAmt.gt(openBefore)) {
         throw new Error(
@@ -127,10 +131,21 @@ export class SettlementService {
       const remaining = openBefore.minus(allocAmt);
       const nextStatus: "partially_paid" | "paid" = remaining.isZero() ? "paid" : "partially_paid";
 
+      // Final-tranche base rounding clamp: clamp bookedFunctionalCcy to remaining open_balance_base
+      // so AR/AP subledger open_balance_base reaches exact 0.00 on full settlement.
+      const settledDec = new Decimal(fx.settledFunctionalCcy);
+      const bookedDec = remaining.isZero()
+        ? openBaseBefore
+        : Decimal.min(new Decimal(fx.bookedFunctionalCcy), openBaseBefore);
+      const realizedFxDec =
+        input.direction === "inbound" ? settledDec.minus(bookedDec) : bookedDec.minus(settledDec);
+      const remainingBase = remaining.isZero() ? new Decimal(0) : openBaseBefore.minus(bookedDec);
+
       await tx
         .updateTable("ops.commercial_documents")
         .set({
           open_balance_tx: remaining.toFixed(scale),
+          open_balance_base: remainingBase.toFixed(scale),
           status: nextStatus,
         })
         .where("entity_id", "=", input.entityId)
@@ -142,10 +157,11 @@ export class SettlementService {
         allocatedDocCcy: allocAmt.toFixed(scale),
         bookingFxRate: doc.fx_rate,
         settlementFxRate: input.settlementFxRate,
-        bookedFunctionalCcy: fx.bookedFunctionalCcy,
-        settledFunctionalCcy: fx.settledFunctionalCcy,
-        realizedFxGainLoss: fx.realizedFxGainLoss,
+        bookedFunctionalCcy: bookedDec.toFixed(scale),
+        settledFunctionalCcy: settledDec.toFixed(scale),
+        realizedFxGainLoss: realizedFxDec.toFixed(scale),
         remainingOpenBalanceTx: remaining.toFixed(scale),
+        remainingOpenBalanceBase: remainingBase.toFixed(scale),
         nextDocStatus: nextStatus,
         ...(alloc.taxDocumentId ? { taxDocumentId: alloc.taxDocumentId } : {}),
       });
@@ -168,6 +184,8 @@ export class SettlementService {
         net_cash_tx: input.netCashTx,
         settlement_fx_rate: input.settlementFxRate,
         settlement_fx_type: input.settlementFxType,
+        settlement_fx_date: input.settlementFxDate ?? input.paymentDate,
+        settlement_fx_source: input.settlementFxSource ?? "system",
         cash_account_id: input.cashAccountId,
         journal_entry_id: input.journalEntryId,
         attachment_sha256: input.attachmentSha256 ?? null,
@@ -184,6 +202,7 @@ export class SettlementService {
           payment_id: paymentId,
           document_id: c.documentId,
           allocated_doc_ccy: c.allocatedDocCcy,
+          booked_functional_ccy: c.bookedFunctionalCcy,
           settled_functional_ccy: c.settledFunctionalCcy,
           realized_fx_gain_loss: c.realizedFxGainLoss,
           tax_document_id: c.taxDocumentId ?? null,

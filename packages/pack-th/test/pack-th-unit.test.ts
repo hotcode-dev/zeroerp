@@ -9,6 +9,7 @@ import {
   formatThaiBranchCode,
   formatThaiLegalDate,
 } from "../src/formatters.ts";
+import { thaiLocalizationPack } from "../src/index.ts";
 import { computeEmvCrc16, parseThaiMiniQrPayload } from "../src/mini-qr.ts";
 import { buildThaiPostingPlan } from "../src/posting-rules.ts";
 import { isValidThaiTaxId, ThaiBranchCodeSchema } from "../src/schemas.ts";
@@ -118,7 +119,11 @@ describe("@zeroerp/pack-th unit suite", () => {
 
   test("CUJ 4 exact settlement #2 balances to 19,915.00 DR = 19,915.00 CR with payment-date BOT buy rate VAT", () => {
     const coa = buildThaiCoaTemplate();
-    expect(coa.accounts.length).toBe(25);
+    expect(coa.accounts.length).toBe(26);
+    expect(coa.accounts.find((a) => a.code === "1119")?.systemRole).toBe("PAYOUT_CLEARING");
+    expect(thaiLocalizationPack.resolveDefaultFxRateType?.("ar")).toBe("central_bank_buy");
+    expect(thaiLocalizationPack.resolveDefaultFxRateType?.("ap")).toBe("central_bank_sell");
+    expect(thaiLocalizationPack.whtMatchRates).toEqual(["0.01", "0.02", "0.03", "0.05"]);
 
     const accounts = {} as Record<string, string>;
     for (const a of coa.accounts) {
@@ -148,6 +153,8 @@ describe("@zeroerp/pack-th unit suite", () => {
         netCashTx: "500.00",
         settlementFxRate: "34.00",
         settlementFxType: "central_bank_buy",
+        settlementFxDate: "2026-12-15",
+        settlementFxSource: "bot_v2_api",
         cashAccountId: accounts.CASH_DEFAULT!,
         allocations: [
           {

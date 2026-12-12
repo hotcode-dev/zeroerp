@@ -8,7 +8,7 @@ import type { DocumentExtractorPort } from "@zeroerp/contracts/server";
 import { createBlobStoreFromEnv, createZeroErpDb } from "@zeroerp/db";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
 import { createZeroErpRuntime, TypstPdfRenderer } from "@zeroerp/runtime";
-import pino from "pino";
+import { createZeroErpLogger } from "./logger.ts";
 import {
   type ChannelNotifyJobData,
   handleChannelNotifyBatch,
@@ -19,10 +19,7 @@ import {
   type WorkerHandlerDeps,
 } from "./services/worker-handlers.ts";
 
-const logger = pino({
-  level: process.env.LOG_LEVEL ?? "info",
-  name: "zeroerp-worker",
-});
+const logger = createZeroErpLogger("zeroerp-worker");
 
 const workerUrl = process.env.DATABASE_WORKER_URL ?? process.env.DATABASE_URL;
 if (!workerUrl) {
@@ -40,10 +37,8 @@ const blobStore = createBlobStoreFromEnv();
 const runtime = createZeroErpRuntime({
   db: zdb,
   blobStore,
-  modules: [thaiLocalizationPack],
+  packs: [thaiLocalizationPack],
 });
-
-const stopListener = await runtime.moduleRegistry.startInvalidationListener(zdb.appPool);
 
 function buildExtractor(): DocumentExtractorPort {
   if (process.env.ZEROERP_AI_MODE === "gemini" && process.env.GEMINI_API_KEY) {
@@ -169,7 +164,6 @@ logger.info("ZeroERP worker started");
 
 const shutdown = async () => {
   pollingHandle?.stop();
-  await stopListener();
   await boss.stop();
   await zdb.close();
   process.exit(0);
