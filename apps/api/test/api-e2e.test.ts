@@ -782,8 +782,9 @@ describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", ()
       headers: { authorization: `Bearer ${accessToken}`, "X-ZeroERP-Entity-Id": entityId },
     });
     expect(csvRes.status).toBe(200);
-    const csvText = await csvRes.text();
-    expect(csvText.startsWith("\uFEFF")).toBe(true);
+    const csvBytes = new Uint8Array(await csvRes.arrayBuffer());
+    expect(csvBytes.slice(0, 3)).toEqual(new Uint8Array([0xef, 0xbb, 0xbf]));
+    const csvText = new TextDecoder("utf-8").decode(csvBytes);
     expect(csvText).toContain("tax_invoice_no");
 
     const xlsxRes = await api.request(
