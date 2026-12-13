@@ -74,7 +74,6 @@ jobs:
       - name: Build & publish packages to npm
         env:
           NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_PROVENANCE: "true"
           TAG_NAME: ${{ github.ref_name }}
         run: |
           if [ -z "${NPM_CONFIG_TOKEN:-}" ]; then
