@@ -1,0 +1,15 @@
+title = "ZeroERP Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "Allow generic-api-key entropy heuristic on test/e2e fixture passwords while keeping all specific secret rules active"
+  paths = [
+    '''(^|/)tests?/''',
+    '''(^|/)e2e/''',
+    '''\.(test|spec)\.(ts|tsx|js|jsx)$''',
+  ]
