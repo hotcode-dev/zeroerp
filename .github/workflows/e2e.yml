@@ -1,0 +1,64 @@
+name: E2E & Visual QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_DB: zeroerp
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: zeroerp_postgres_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      POSTGRES_DB: zeroerp
+      DATABASE_MIGRATOR_URL: postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5432/zeroerp
+      DATABASE_URL: postgres://zeroerp_app:zeroerp_app_dev@localhost:5432/zeroerp
+      DATABASE_MCP_URL: postgres://zeroerp_mcp_ro_draft:zeroerp_mcp_dev@localhost:5432/zeroerp
+      DATABASE_WORKER_URL: postgres://zeroerp_worker_ro_draft:zeroerp_worker_dev@localhost:5432/zeroerp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - name: Install PostgreSQL 19 client & Typst v0.15.1
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-19
+          curl -fsSL https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz | \
+            tar -xJ --strip-components=1 -C /usr/local/bin typst-x86_64-unknown-linux-musl/typst
+      - run: bun install
+      - name: Install Playwright Chromium
+        run: bun x playwright install --with-deps chromium
+      - name: Bootstrap PostgreSQL roles & migrate
+        run: |
+          PGPASSWORD=zeroerp_postgres_dev psql -h localhost -U postgres -d zeroerp -v ON_ERROR_STOP=1 -f docker/postgres/init-roles.sql
+          bun run db:migrate
+      - name: Build static SPA
+        run: bun run build
+      - name: Run Playwright E2E + WCAG 2.1 AA axe-core suite
+        run: bun run test:e2e
+      - name: Run ZeroVisual Design QA & Regression Triage
+        if: always()
+        run: bun run qa:visual
+      - name: Upload Playwright & ZeroVisual QA Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-and-zerovisual-artifacts
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14

@@ -53,6 +53,7 @@ import { DbMcpGateway } from "./mcp-gateway.ts";
 import { ModuleRegistry } from "./module-registry.ts";
 import { LocalizationPackRegistry } from "./pack-registry.ts";
 import { PostingOrchestrator } from "./posting.orchestrator.ts";
+import { TypstPdfRenderer } from "./typst-renderer.ts";
 import { UpcasterRegistry } from "./upcasters.ts";
 
 export * from "./bank-reconciliation.service.ts";
@@ -143,8 +144,10 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     fxResolver,
   );
 
+  const pdfRenderer: PdfRendererPort = input.pdfRenderer ?? new TypstPdfRenderer();
+
   const einvoice = new EInvoiceService(input.db.db, input.blobStore, packRegistry, {
-    ...(input.pdfRenderer ? { pdfRenderer: input.pdfRenderer } : {}),
+    pdfRenderer,
     ...(input.pdfA3Embedder ? { pdfA3Embedder: input.pdfA3Embedder } : {}),
     ...(input.documentSigner !== undefined ? { documentSigner: input.documentSigner } : {}),
     ...(input.eInvoiceTransport ? { eInvoiceTransport: input.eInvoiceTransport } : {}),
@@ -331,6 +334,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
   return {
     db: input.db,
     blobStore: input.blobStore,
+    pdfRenderer,
     packRegistry,
     moduleRegistry,
     upcasters,

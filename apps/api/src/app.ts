@@ -531,6 +531,47 @@ export function createApiApp(deps: {
         mod.recordSchemas,
       );
       const effectivePermissions = getEffectivePermissions(p.roleAssignments, entityId);
+      const { entityMeta, moduleConfig } = await runInOrgTx(rt.db.db, p.orgId, async (tx) => {
+        const [entityRow, modRow] = await Promise.all([
+          tx
+            .selectFrom("sys.entities")
+            .select([
+              "active_pack_id",
+              "functional_currency",
+              "legal_name",
+              "tax_id",
+              "branch_code",
+            ])
+            .where("id", "=", entityId)
+            .executeTakeFirst(),
+          tx
+            .selectFrom("sys.org_modules")
+            .select(["config_jsonb"])
+            .where("org_id", "=", p.orgId)
+            .where("module_id", "=", moduleId)
+            .executeTakeFirst(),
+        ]);
+        const cfg =
+          modRow?.config_jsonb && typeof modRow.config_jsonb === "object"
+            ? (modRow.config_jsonb as Record<string, unknown>)
+            : {};
+        return {
+          entityMeta: entityRow,
+          moduleConfig: cfg,
+        };
+      });
+      const routeConfig: Record<string, unknown> = {
+        ...moduleConfig,
+        ...(entityMeta
+          ? {
+              countryCode: entityMeta.active_pack_id === "pack.th" ? "TH" : "GLOBAL",
+              baseCurrency: entityMeta.functional_currency,
+              entityLegalName: entityMeta.legal_name,
+              entityTaxId: entityMeta.tax_id ?? undefined,
+              entityBranchCode: entityMeta.branch_code,
+            }
+          : {}),
+      };
       const handler = mod.registerRoutes({
         orgId: p.orgId,
         entityId,
@@ -543,6 +584,22 @@ export function createApiApp(deps: {
         },
         modules: accessor,
         storage,
+        pdfRenderer: rt.pdfRenderer,
+        config: routeConfig,
+        ledger: {
+          async listAccountCodes() {
+            return runInOrgTx(rt.db.db, p.orgId, async (tx) => {
+              const rows = await tx
+                .selectFrom("ledger.accounts")
+                .select(["code"])
+                .where("entity_id", "=", entityId)
+                .where("archived_at", "is", null)
+                .where("is_active", "=", true)
+                .execute();
+              return rows.map((r) => r.code);
+            });
+          },
+        },
         drafts: {
           stageDraft(input) {
             return rt.drafts.createDraft(rt.db.db, {
@@ -558,6 +615,9 @@ export function createApiApp(deps: {
               ...(input.attachmentSha256 ? { attachmentSha256: input.attachmentSha256 } : {}),
               ...(input.initialWarnings ? { initialWarnings: input.initialWarnings } : {}),
             });
+          },
+          getDraft(draftId) {
+            return rt.drafts.getDraft(rt.db.db, p.orgId, entityId, draftId);
           },
         },
         attachments: {

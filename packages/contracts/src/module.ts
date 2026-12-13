@@ -4,6 +4,7 @@ import type {
   ModuleAttachmentPort,
   ModuleDraftStagingPort,
   ModuleStoragePort,
+  PdfRendererPort,
   TaxSnapshotQueryPort,
 } from "./ports.ts";
 import type {
@@ -48,6 +49,11 @@ export interface ModuleRouteContext {
   readonly storage: ModuleStoragePort;
   readonly drafts?: ModuleDraftStagingPort;
   readonly attachments?: ModuleAttachmentPort;
+  readonly pdfRenderer?: PdfRendererPort;
+  readonly config?: Record<string, unknown>;
+  readonly ledger?: {
+    listAccountCodes(): Promise<readonly string[]>;
+  };
 }
 
 export interface ModuleDraftContext {

@@ -270,43 +270,43 @@
 
       <Separator />
 
-      <dl class="flex flex-col gap-4 text-sm">
-        <div class="flex items-start gap-3">
+      <ul class="flex flex-col gap-4 text-sm">
+        <li class="flex items-start gap-3">
           <div class="bg-primary/10 text-primary mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md">
             <ShieldCheckIcon class="size-4" />
           </div>
           <div class="flex flex-col gap-0.5">
-            <dt class="font-medium">{workspace.t.login.feature1Title}</dt>
-            <dd class="text-muted-foreground text-xs">
+            <p class="font-medium">{workspace.t.login.feature1Title}</p>
+            <p class="text-muted-foreground text-xs">
               {workspace.t.login.feature1Desc}
-            </dd>
+            </p>
           </div>
-        </div>
+        </li>
 
-        <div class="flex items-start gap-3">
+        <li class="flex items-start gap-3">
           <div class="bg-primary/10 text-primary mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md">
             <FileCheck2Icon class="size-4" />
           </div>
           <div class="flex flex-col gap-0.5">
-            <dt class="font-medium">{workspace.t.login.feature2Title}</dt>
-            <dd class="text-muted-foreground text-xs">
+            <p class="font-medium">{workspace.t.login.feature2Title}</p>
+            <p class="text-muted-foreground text-xs">
               {workspace.t.login.feature2Desc}
-            </dd>
+            </p>
           </div>
-        </div>
+        </li>
 
-        <div class="flex items-start gap-3">
+        <li class="flex items-start gap-3">
           <div class="bg-primary/10 text-primary mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md">
             <LockIcon class="size-4" />
           </div>
           <div class="flex flex-col gap-0.5">
-            <dt class="font-medium">{workspace.t.login.feature3Title}</dt>
-            <dd class="text-muted-foreground text-xs">
+            <p class="font-medium">{workspace.t.login.feature3Title}</p>
+            <p class="text-muted-foreground text-xs">
               {workspace.t.login.feature3Desc}
-            </dd>
+            </p>
           </div>
-        </div>
-      </dl>
+        </li>
+      </ul>
     </div>
 
     <p class="text-muted-foreground text-xs">

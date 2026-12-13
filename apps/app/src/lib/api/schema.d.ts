@@ -2176,13 +2176,12 @@ export interface components {
                 /** @enum {string} */
                 locale: "en" | "th";
                 /** @enum {string} */
-                defaultView: "founder" | "cpa";
+                defaultView: "founder" | "cpa" | "employee";
             };
             orgs: {
                 id: string;
                 name: string;
                 slug: string;
-                role: string;
             }[];
             entities: {
                 id: string;
@@ -2191,7 +2190,21 @@ export interface components {
                 functionalCurrency: string;
                 activePackId: string;
             }[];
+            roleAssignments: components["schemas"]["RoleAssignmentSummary"][];
+            orgPermissions: string[];
+            entityPermissions: {
+                [key: string]: string[];
+            };
         };
+        RoleAssignmentSummary: {
+            roleId: components["schemas"]["UUIDv7"];
+            roleSlug: string;
+            roleName: string;
+            entityId: components["schemas"]["UUIDv7"] & unknown;
+            permissions: components["schemas"]["PermissionString"][];
+        };
+        UUIDv7: string;
+        PermissionString: string;
         ApiError: {
             code: string;
             message: string;
@@ -2216,11 +2229,15 @@ export interface components {
             labelEn: string;
             labelLocal?: string;
             href: components["schemas"]["Tier1RelativePath"];
-            minRole?: components["schemas"]["RbacRole"];
+            permission?: components["schemas"]["PermissionString"];
+            surface?: components["schemas"]["ModuleSurface"];
         };
         Tier1RelativePath: string;
-        /** @enum {string} */
-        RbacRole: "owner" | "admin" | "accountant" | "member";
+        /**
+         * @default erp
+         * @enum {string}
+         */
+        ModuleSurface: "erp" | "employee" | "both";
         Tier1UiSchema: {
             /** @enum {number} */
             schemaVersion: 1;
@@ -2229,8 +2246,8 @@ export interface components {
             titleLocal?: string;
             descriptionEn?: string;
             descriptionLocal?: string;
-            minRole?: components["schemas"]["RbacRole"];
-            blocks: (components["schemas"]["Tier1SummaryCardsBlock"] | components["schemas"]["Tier1TableBlock"])[];
+            permission?: components["schemas"]["PermissionString"];
+            blocks: (components["schemas"]["Tier1SummaryCardsBlock"] | components["schemas"]["Tier1TableBlock"] | components["schemas"]["Tier1FormBlock"])[];
         };
         ModuleSlug: string;
         Tier1SummaryCardsBlock: {
@@ -2279,23 +2296,25 @@ export interface components {
                 titleEn: string;
                 titleLocal?: string;
                 submitPath: components["schemas"]["Tier1RelativePath"];
-                minRole?: components["schemas"]["RbacRole"];
+                permission?: components["schemas"]["PermissionString"];
                 fields: components["schemas"]["Tier1Field"][];
             };
             deleteAction?: {
                 pathTemplate: components["schemas"]["Tier1RelativePath"];
-                minRole?: components["schemas"]["RbacRole"];
+                permission?: components["schemas"]["PermissionString"];
                 confirmEn: string;
                 confirmLocal?: string;
             };
+            rowActions?: components["schemas"]["Tier1RowAction"][];
         };
         Tier1Field: {
             name: string;
             labelEn: string;
             labelLocal?: string;
             /** @enum {string} */
-            type: "text" | "textarea" | "decimal" | "integer" | "date" | "boolean" | "select" | "currency";
+            type: "text" | "textarea" | "decimal" | "integer" | "date" | "boolean" | "select" | "currency" | "file_attachment";
             required?: boolean;
+            readOnly?: boolean;
             placeholder?: string;
             defaultValue?: string | number | boolean;
             options?: {
@@ -2303,13 +2322,63 @@ export interface components {
                 labelEn: string;
                 labelLocal?: string;
             }[];
+            uploadPath?: components["schemas"]["Tier1RelativePath"];
+            accept?: string;
+        };
+        Tier1RowAction: {
+            id: string;
+            labelEn: string;
+            labelLocal?: string;
+            /** @enum {string} */
+            method: "POST" | "PATCH" | "GET";
+            pathTemplate: components["schemas"]["Tier1RelativePath"];
+            download?: boolean;
+            permission?: components["schemas"]["PermissionString"];
+            /** @enum {string} */
+            variant?: "default" | "secondary" | "outline" | "destructive";
+            confirmEn?: string;
+            confirmLocal?: string;
+            promptField?: {
+                name: string;
+                labelEn: string;
+                labelLocal?: string;
+                placeholder?: string;
+                required?: boolean;
+            };
+            visibleWhen?: {
+                field: string;
+                equals: string | number | boolean;
+            };
+        };
+        Tier1FormBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "form";
+            id: string;
+            titleEn: string;
+            titleLocal?: string;
+            descriptionEn?: string;
+            descriptionLocal?: string;
+            sourcePath: components["schemas"]["Tier1RelativePath"];
+            submitPath: components["schemas"]["Tier1RelativePath"];
+            /**
+             * @default PUT
+             * @enum {string}
+             */
+            method: "PUT" | "PATCH";
+            submitLabelEn?: string;
+            submitLabelLocal?: string;
+            permission?: components["schemas"]["PermissionString"];
+            fields: components["schemas"]["Tier1Field"][];
         };
         Tier2HtmlJsPage: {
             id: components["schemas"]["ModuleSlug"];
             subpath: string;
             labelEn: string;
             labelLocal?: string;
-            minRole?: components["schemas"]["RbacRole"];
+            permission?: components["schemas"]["PermissionString"];
             esmUrl: string;
             integritySha256: string;
         };

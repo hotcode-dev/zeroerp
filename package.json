@@ -17,6 +17,8 @@
     "test": "bun test packages/contracts packages/module-sdk packages/ledger packages/core packages/pack-th packages/pack-global packages/connectors packages/ota packages/einvoice packages/runtime packages/mcp packages/ai packages/channels apps/api/test apps/cli/test tests/conformance",
     "test:app": "bun run --cwd apps/app test",
     "test:db": "bun test packages/db/test",
+    "test:e2e": "bun x playwright test",
+    "qa:visual": "bun scripts/run-zerovisual-qa.ts",
     "db:migrate": "bun packages/db/src/migrator.ts",
     "db:bootstrap": "bun packages/db/src/bootstrap.ts",
     "db:seed": "bun packages/db/src/seed.ts",
@@ -26,7 +28,9 @@
     "g1:check": "bun scripts/g1-live-check.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.10",
+    "@playwright/test": "^1.66.0",
     "@types/bun": "^1.4.5",
     "@zeroerp/connectors": "workspace:*",
     "@zeroerp/contracts": "workspace:*",
@@ -38,8 +42,10 @@
     "@zeroerp/runtime": "workspace:*",
     "decimal.js": "^10.6.0",
     "dependency-cruiser": "^18.9.1",
+    "jose": "^6.3.1",
     "kysely-codegen": "^0.20.0",
     "openapi-typescript": "^7.13.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "zerovisual": "^0.2.0"
   }
 }

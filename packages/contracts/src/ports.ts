@@ -99,6 +99,7 @@ export interface ModuleDraftStagingPort {
     attachmentSha256?: string;
     initialWarnings?: readonly DraftWarning[];
   }): Promise<DraftEnvelope>;
+  getDraft?(draftId: UUIDv7): Promise<DraftEnvelope | null>;
 }
 
 export interface ModuleAttachmentPort {

@@ -447,6 +447,218 @@ export class PostingOrchestrator {
         return paymentResult;
       }
 
+      // Route `core.journal` drafts (e.g. ext.payroll monthly runs, manual adjustments) directly to ledger.
+      if (draft.kind === "core.journal") {
+        const entryDate = String(payload.entryDate ?? payload.payDate ?? taxDate) as FiscalDate;
+        const memo =
+          String(payload.memo ?? payload.description ?? "Journal entry").trim() || "Journal entry";
+        const entryType =
+          payload.entryType === "opening_balance" ||
+          payload.entryType === "fx_revaluation" ||
+          payload.entryType === "closing"
+            ? payload.entryType
+            : ("standard" as const);
+        const rawJournalLines = Array.isArray(payload.lines)
+          ? (payload.lines as Array<Record<string, unknown>>)
+          : [];
+        if (rawJournalLines.length < 2) {
+          throw new LedgerDomainError({
+            code: "LEDGER_UNBALANCED_ENTRY",
+            userMessage: "A journal entry must contain at least 2 lines.",
+            technicalDetail: `draftId=${draft.id}, lineCount=${rawJournalLines.length}`,
+            recoveryHint: "Add debit and credit lines that balance before approving.",
+            fixTarget: "draft_editor",
+          });
+        }
+
+        // Resolve accountCode -> accountId from entity's active COA
+        const neededCodes = Array.from(
+          new Set(
+            rawJournalLines
+              .map((l) => (typeof l.accountCode === "string" ? l.accountCode.trim() : ""))
+              .filter(Boolean),
+          ),
+        );
+        const codeToId = new Map<string, UUIDv7>();
+        if (neededCodes.length > 0) {
+          const acctRows = await tx
+            .selectFrom("ledger.accounts")
+            .select(["id", "code"])
+            .where("entity_id", "=", input.entityId)
+            .where("archived_at", "is", null)
+            .where("is_active", "=", true)
+            .where("code", "in", neededCodes)
+            .execute();
+          for (const row of acctRows) {
+            codeToId.set(row.code, row.id);
+          }
+          const missingCodes = neededCodes.filter((code) => !codeToId.has(code));
+          if (missingCodes.length > 0) {
+            throw new LedgerDomainError({
+              code: "SYSTEM_ACCOUNT_UNMAPPED",
+              userMessage: `Missing Chart of Accounts code(s): ${missingCodes.join(", ")}.`,
+              technicalDetail: `entityId=${input.entityId}, missingCodes=${missingCodes.join(",")}`,
+              recoveryHint: "Create the missing accounts in Chart of Accounts before posting.",
+              fixTarget: "account_mapper",
+            });
+          }
+        }
+
+        const scale = preRead.entity.functional_currency_scale;
+        const funcCcy = preRead.entity.functional_currency as CurrencyCode;
+        const fxDec = new Decimal(lockedFxRate);
+        let totalBaseDebit = new Decimal(0);
+        let totalBaseCredit = new Decimal(0);
+
+        const journalLines = rawJournalLines.map((line, idx) => {
+          const accountId =
+            typeof line.accountId === "string" && line.accountId.trim() !== ""
+              ? line.accountId.trim()
+              : typeof line.accountCode === "string"
+                ? codeToId.get(line.accountCode.trim())
+                : undefined;
+          if (!accountId) {
+            throw new LedgerDomainError({
+              code: "SYSTEM_ACCOUNT_UNMAPPED",
+              userMessage: `Journal line ${idx + 1} is missing an accountId or valid accountCode.`,
+              technicalDetail: `draftId=${draft.id}, lineIndex=${idx}`,
+              recoveryHint: "Map every journal line to an active account.",
+              fixTarget: "account_mapper",
+            });
+          }
+
+          const lineCcy = String(line.currency ?? currency) as CurrencyCode;
+          const debitDec = new Decimal(String(line.debit ?? line.txDebit ?? "0"));
+          const creditDec = new Decimal(String(line.credit ?? line.txCredit ?? "0"));
+          if (debitDec.lt(0) || creditDec.lt(0) || (debitDec.gt(0) && creditDec.gt(0))) {
+            throw new LedgerDomainError({
+              code: "LEDGER_UNBALANCED_ENTRY",
+              userMessage: `Journal line ${idx + 1} must have a non-negative debit or credit (not both).`,
+              technicalDetail: `draftId=${draft.id}, lineIndex=${idx}, debit=${debitDec}, credit=${creditDec}`,
+              recoveryHint: "Fix line debit/credit amounts in the draft.",
+              fixTarget: "draft_editor",
+            });
+          }
+
+          const isFunc = lineCcy === funcCcy;
+          const txDebit = debitDec.toFixed(scale);
+          const txCredit = creditDec.toFixed(scale);
+          const baseDebit = isFunc
+            ? txDebit
+            : debitDec.mul(fxDec).toDecimalPlaces(scale, Decimal.ROUND_HALF_UP).toFixed(scale);
+          const baseCredit = isFunc
+            ? txCredit
+            : creditDec.mul(fxDec).toDecimalPlaces(scale, Decimal.ROUND_HALF_UP).toFixed(scale);
+
+          totalBaseDebit = totalBaseDebit.plus(baseDebit);
+          totalBaseCredit = totalBaseCredit.plus(baseCredit);
+
+          return {
+            accountId,
+            txCurrency: lineCcy,
+            txDebit,
+            txCredit,
+            fxRate: isFunc ? "1" : lockedFxRate,
+            fxRateType: isFunc ? ("identity" as const) : lockedFxType,
+            fxRateSource: isFunc ? "system" : lockedFxSource,
+            fxRateDate: isFunc ? entryDate : lockedFxDate,
+            baseDebit,
+            baseCredit,
+            isFunctionalAdjustment: false,
+          };
+        });
+
+        if (!totalBaseDebit.equals(totalBaseCredit) || totalBaseDebit.lte(0)) {
+          throw new LedgerDomainError({
+            code: "LEDGER_UNBALANCED_ENTRY",
+            userMessage: `Debits (${totalBaseDebit.toFixed(scale)}) and credits (${totalBaseCredit.toFixed(scale)}) do not balance.`,
+            technicalDetail: `draftId=${draft.id}, totalDR=${totalBaseDebit.toFixed(scale)}, totalCR=${totalBaseCredit.toFixed(scale)}`,
+            recoveryHint: "Verify journal lines balance before approving.",
+            fixTarget: "draft_editor",
+          });
+        }
+
+        const entryId = newUuidV7();
+        const eventId = newUuidV7();
+        const eventIdempotencyKey =
+          input.idempotencyKey ?? `draft:${draft.id}:v${draft.version}:journal`;
+
+        await tx
+          .insertInto("ops.domain_events")
+          .values({
+            id: eventId,
+            org_id: input.orgId,
+            entity_id: input.entityId,
+            event_type: "ManualJournalPosted",
+            schema_version: 1,
+            accounting_date: entryDate,
+            actor_jsonb: JSON.stringify(input.actor),
+            correlation_id: input.correlationId,
+            idempotency_key: eventIdempotencyKey,
+            payload_jsonb: JSON.stringify({
+              entryType,
+              memo,
+              lines: journalLines,
+            }),
+          })
+          .execute();
+
+        try {
+          await this.ledgerPosting.postEntry(tx, {
+            entryId,
+            orgId: input.orgId,
+            entityId: input.entityId,
+            entryDate,
+            entryType,
+            sourceModule: draft.module_id,
+            sourceType: "ManualJournalPosted",
+            sourceEventId: eventId,
+            postedByActorType: "human",
+            postedByUserId: input.actor.userId,
+            traceId: input.correlationId,
+            orchestratorAuthorized: false,
+            lines: journalLines,
+            ...(draft.attachment_sha256 ? { attachmentSha256: draft.attachment_sha256 } : {}),
+          });
+        } catch (err) {
+          zeroerpMetrics.ledgerConstraintViolations.add(1);
+          throw err;
+        }
+
+        await tx
+          .updateTable("sys.drafts")
+          .set({
+            status: "posted",
+            version: draft.version + 1,
+            committed_ref: entryId,
+            approval_idempotency_key: input.idempotencyKey ?? null,
+            updated_at: new Date(),
+          })
+          .where("id", "=", draft.id)
+          .execute();
+
+        const journalResult: ApproveDraftResult = {
+          journalEntryId: entryId,
+        };
+
+        if (input.idempotencyKey) {
+          await tx
+            .insertInto("sys.idempotency_keys")
+            .values({
+              org_id: input.orgId,
+              scope: `draft.approve:${input.draftId}`,
+              key: input.idempotencyKey,
+              request_hash: draft.content_sha256,
+              response_status: 200,
+              response_body_jsonb: JSON.stringify(journalResult),
+            })
+            .onConflict((oc) => oc.columns(["org_id", "scope", "key"]).doNothing())
+            .execute();
+        }
+
+        return journalResult;
+      }
+
       const isInvoice = draft.kind === "core.invoice";
       const docType = isInvoice ? "invoice" : "bill";
       const contactId = String(payload.contactId);

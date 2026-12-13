@@ -277,3 +277,16 @@ export const CommercialDocTypeSchema = z
   .enum(["invoice", "bill", "receipt", "credit_note", "debit_note", "advance_deposit"])
   .meta({ id: "CommercialDocType" });
 export type CommercialDocType = z.infer<typeof CommercialDocTypeSchema>;
+
+/**
+ * Validates a Thai 13-digit Tax ID / National ID using the standard Mod-11 check digit.
+ */
+export function isValidThaiTaxId(raw: string): boolean {
+  if (!/^\d{13}$/.test(raw)) return false;
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    sum += Number.parseInt(raw[i]!, 10) * (13 - i);
+  }
+  const check = (11 - (sum % 11)) % 10;
+  return check === Number.parseInt(raw[12]!, 10);
+}

@@ -7,6 +7,7 @@ import { newUuidV7 } from "@zeroerp/contracts";
 import {
   budgetsModule,
   ModuleRecordsService,
+  payrollModule,
   peopleModule,
   reimbursementsModule,
 } from "@zeroerp/core";
@@ -628,7 +629,7 @@ const main = defineCommand({
           db: zdb,
           blobStore: createBlobStoreFromEnv(),
           packs: [thaiLocalizationPack, globalLocalizationPack],
-          modules: [budgetsModule, peopleModule, reimbursementsModule],
+          modules: [budgetsModule, peopleModule, reimbursementsModule, payrollModule],
         });
         const gateway = runtime.createMcpGateway(orgId, entityId, apiKeyId);
         const taxSnapshots = runtime.createTaxSnapshotPort(orgId);
@@ -689,7 +690,7 @@ const main = defineCommand({
             db: zdb,
             blobStore: createBlobStoreFromEnv(),
             packs: [thaiLocalizationPack, globalLocalizationPack],
-            modules: [budgetsModule, peopleModule, reimbursementsModule],
+            modules: [budgetsModule, peopleModule, reimbursementsModule, payrollModule],
           });
           const mod = runtime.moduleRegistry.getModule(moduleId);
           if (!mod) {

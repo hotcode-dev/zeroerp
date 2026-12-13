@@ -120,7 +120,7 @@ describe("@zeroerp/pack-th unit suite", () => {
 
   test("CUJ 4 exact settlement #2 balances to 19,915.00 DR = 19,915.00 CR with payment-date BOT buy rate VAT", () => {
     const coa = buildThaiCoaTemplate();
-    expect(coa.accounts.length).toBe(26);
+    expect(coa.accounts.length).toBe(32);
     expect(coa.accounts.find((a) => a.code === "1119")?.systemRole).toBe("PAYOUT_CLEARING");
     expect(thaiLocalizationPack.resolveDefaultFxRateType?.("ar")).toBe("central_bank_buy");
     expect(thaiLocalizationPack.resolveDefaultFxRateType?.("ap")).toBe("central_bank_sell");

@@ -15,6 +15,7 @@ import type {
   ModuleRouteContext,
   ModuleServiceAccessor,
   ModuleStoragePort,
+  PdfRendererPort,
   ZeroErpModule,
 } from "@zeroerp/contracts/server";
 
@@ -130,6 +131,9 @@ export function createModuleTestHarness(
     gateway?: McpGatewayPort;
     drafts?: ModuleDraftStagingPort;
     attachments?: ModuleAttachmentPort;
+    pdfRenderer?: PdfRendererPort;
+    config?: Record<string, unknown>;
+    accountCodes?: readonly string[];
   },
 ) {
   const orgId = opts?.orgId ?? newUuidV7();
@@ -140,6 +144,7 @@ export function createModuleTestHarness(
   const serviceMap = opts?.services ?? {};
 
   const stagedDrafts = new Map<string, DraftEnvelope>();
+  const draftsById = new Map<UUIDv7, DraftEnvelope>();
   const defaultDrafts: ModuleDraftStagingPort = {
     async stageDraft(input) {
       if (input.idempotencyKey && stagedDrafts.has(input.idempotencyKey)) {
@@ -173,7 +178,11 @@ export function createModuleTestHarness(
       if (input.idempotencyKey) {
         stagedDrafts.set(input.idempotencyKey, envelope);
       }
+      draftsById.set(envelope.id, envelope);
       return envelope;
+    },
+    async getDraft(draftId) {
+      return draftsById.get(draftId) ?? null;
     },
   };
 
@@ -248,6 +257,17 @@ export function createModuleTestHarness(
       storage,
       drafts,
       attachments,
+      ...(opts?.pdfRenderer ? { pdfRenderer: opts.pdfRenderer } : {}),
+      ...(opts?.config ? { config: opts.config } : {}),
+      ...(opts?.accountCodes
+        ? {
+            ledger: {
+              async listAccountCodes() {
+                return opts.accountCodes!;
+              },
+            },
+          }
+        : {}),
     };
   }
 
@@ -324,6 +344,7 @@ export function createModuleTestHarness(
     drafts,
     attachments,
     stagedDrafts,
+    draftsById,
     getServices,
     request,
     getMcpTools,

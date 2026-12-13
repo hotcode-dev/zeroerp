@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { apiFetch } from "#lib/api/client.ts";
+  import { apiDownload, apiFetch } from "#lib/api/client.ts";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
@@ -248,15 +248,28 @@
     const key = `${block.id}:${action.id}:${String(rowId)}`;
     runningActionKey = key;
     try {
-      const path = resolveTier1ModulePath(moduleId, action.pathTemplate, {
+      const pathParams: Record<string, string> = {
         id: String(rowId),
-      });
-      await apiFetch(path, {
-        method: action.method,
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      });
-      toast.success(labelFor(action.labelEn, action.labelLocal));
-      await loadAllBlocks();
+        [idKey]: String(rowId),
+      };
+      for (const [k, v] of Object.entries(row)) {
+        if (typeof v === "string" || typeof v === "number") {
+          pathParams[k] = String(v);
+        }
+      }
+      const path = resolveTier1ModulePath(moduleId, action.pathTemplate, pathParams);
+      if (action.method === "GET" && action.download) {
+        const fallbackName = `${action.id}-${String(rowId)}`;
+        await apiDownload(path, fallbackName);
+        toast.success(labelFor(action.labelEn, action.labelLocal));
+      } else {
+        await apiFetch(path, {
+          method: action.method,
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        });
+        toast.success(labelFor(action.labelEn, action.labelLocal));
+        await loadAllBlocks();
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : workspace.t.common.error);
     } finally {

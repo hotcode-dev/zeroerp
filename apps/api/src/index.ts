@@ -1,5 +1,5 @@
 import { BUILTIN_CONNECTORS } from "@zeroerp/connectors";
-import { budgetsModule, peopleModule, reimbursementsModule } from "@zeroerp/core";
+import { budgetsModule, payrollModule, peopleModule, reimbursementsModule } from "@zeroerp/core";
 import { createBlobStoreFromEnv, createZeroErpDb, type PgBoss, type ZeroErpDb } from "@zeroerp/db";
 import {
   createDocumentSignerFromEnv,
@@ -54,7 +54,13 @@ const runtime = createZeroErpRuntime({
   db: zdb,
   blobStore,
   packs: [thaiLocalizationPack, globalLocalizationPack],
-  modules: [budgetsModule, peopleModule, reimbursementsModule, ...BUILTIN_CONNECTORS],
+  modules: [
+    budgetsModule,
+    peopleModule,
+    reimbursementsModule,
+    payrollModule,
+    ...BUILTIN_CONNECTORS,
+  ],
   boss,
   fxTransport: botFxClient,
   pdfRenderer: new TypstPdfRenderer(),

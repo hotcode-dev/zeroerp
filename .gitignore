@@ -10,6 +10,8 @@ coverage/
 .DS_Store
 apps/api/openapi.json
 output/
+test-results/
+playwright-report/
 
 # Mobile native build artifacts & signing credentials
 apps/mobile/ios/App/Pods/
