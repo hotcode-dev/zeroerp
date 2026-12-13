@@ -355,6 +355,7 @@ export interface PersistedTaxLineSnapshot {
   pndForm?: "pnd3" | "pnd53" | "pnd54";
   counterpartyTaxId?: string;
   counterpartyBranch?: string;
+  counterpartyCountry?: string;
   counterpartyName: string;
 }
 

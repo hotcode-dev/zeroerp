@@ -14,6 +14,7 @@ import {
   type ZeroErpDb,
 } from "@zeroerp/db";
 import { LedgerQueryService } from "@zeroerp/ledger";
+import { globalLocalizationPack } from "@zeroerp/pack-global";
 import {
   buildThaiMcpTools,
   buildThaiPostingPlan,
@@ -61,11 +62,12 @@ describe("Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures", () => {
     await rm(blobDir, { recursive: true, force: true });
   });
 
-  // Parameterized Dual-Pack Conformance: identical Core + Ledger + Runtime flow across BOTH packs
-  for (const [label, pack, revCode, expCode, expectedVatRate] of [
-    ["pack.th", thaiLocalizationPack, "4100", "5210", "0.07"],
-    ["pack.minimal", minimalStubPack, "4000", "5000", "0.05"],
-  ] as ReadonlyArray<[string, LocalizationPack, string, string, string]>) {
+  // Parameterized Dual-Pack Conformance: identical Core + Ledger + Runtime flow across ALL packs
+  for (const [label, pack, revCode, expCode, expectedVatRate, explicitRate] of [
+    ["pack.th", thaiLocalizationPack, "4100", "5210", "0.07", undefined],
+    ["pack.global", globalLocalizationPack, "4000", "5100", "0.08", "0.08"],
+    ["pack.minimal", minimalStubPack, "4000", "5000", "0.05", undefined],
+  ] as ReadonlyArray<[string, LocalizationPack, string, string, string, string | undefined]>) {
     test(`Dual-pack conformance (${label}): CoA seed, Non-VAT -> VAT cutover, draft approve & 0.00 Watchdog variance`, async () => {
       const orgId = newUuidV7();
       const entityId = newUuidV7();
@@ -224,6 +226,20 @@ describe("Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures", () => {
           currency: "THB",
           amount: "1000.00",
           description: "Post-VAT Software",
+          ...(explicitRate
+            ? {
+                lines: [
+                  {
+                    description: "Post-VAT Software",
+                    accountId: expAcctId,
+                    lineAmountTx: "1000.00",
+                    taxPoint: "accrual",
+                    taxDeductibility: "deductible",
+                    explicitTaxRate: explicitRate,
+                  },
+                ],
+              }
+            : {}),
         },
         sourceActor: "human",
         actorId: userId,

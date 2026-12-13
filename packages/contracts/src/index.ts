@@ -3,3 +3,4 @@
 export * from "./drafts.ts";
 export * from "./events.ts";
 export * from "./primitives.ts";
+export * from "./ui-schema.ts";

@@ -9,7 +9,7 @@ import {
 import { newUuidV7 } from "@zeroerp/contracts";
 import { type PgBoss, runInOrgTx, toPgBossDb } from "@zeroerp/db";
 import { LedgerDomainError } from "@zeroerp/ledger";
-import { DraftConflictError, type ZeroErpRuntime } from "@zeroerp/runtime";
+import { ConnectorSyncError, DraftConflictError, type ZeroErpRuntime } from "@zeroerp/runtime";
 import type { ApiEnv } from "../middleware/auth.ts";
 
 export interface WebhookRoutesConfig {
@@ -343,6 +343,27 @@ export function createWebhookRoutes(
     }
 
     return c.json({ ok: true, results });
+  });
+
+  app.post("/connectors/:connectorId/:connectionId", async (c) => {
+    const connectorId = c.req.param("connectorId");
+    const connectionId = c.req.param("connectionId");
+    const rawBody = await c.req.arrayBuffer();
+    try {
+      const res = await runtime.connectorSync.handleWebhook({
+        connectorId,
+        connectionId,
+        req: c.req.raw,
+        rawBody,
+      });
+      return c.json({ ok: true, ...res }, 200);
+    } catch (err) {
+      if (err instanceof ConnectorSyncError) {
+        const status = err.httpStatus === 401 ? 401 : err.httpStatus === 404 ? 404 : 422;
+        return c.json({ code: err.code, message: err.message }, status);
+      }
+      throw err;
+    }
   });
 
   return app;

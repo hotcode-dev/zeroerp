@@ -685,4 +685,62 @@ describe("PostgreSQL 5-role security, fail-closed RLS, immutability, and account
       `.execute(tx);
     });
   });
+
+  test("ops.connector_connections enforces FORCE RLS, p_mcp_entity, and SECURITY DEFINER webhook resolver", async () => {
+    const connA1 = newUuidV7();
+    const connA2 = newUuidV7();
+    const connB1 = newUuidV7();
+
+    await runInOrgTx(zdb.db, orgA, async (tx) => {
+      await sql`
+        INSERT INTO ops.connector_connections (id, org_id, entity_id, connector_id, display_name, status)
+        VALUES
+          (${connA1}, ${orgA}, ${entityA1}, 'connector.stripe', ${`Stripe A1 ${connA1.slice(-6)}`}, 'active'),
+          (${connA2}, ${orgA}, ${entityA2}, 'connector.wise', ${`Wise A2 ${connA2.slice(-6)}`}, 'active')
+      `.execute(tx);
+    });
+
+    await runInOrgTx(zdb.db, orgB, async (tx) => {
+      await sql`
+        INSERT INTO ops.connector_connections (id, org_id, entity_id, connector_id, display_name, status)
+        VALUES (${connB1}, ${orgB}, ${entityB1}, 'connector.stripe', ${`Stripe B1 ${connB1.slice(-6)}`}, 'active')
+      `.execute(tx);
+    });
+
+    // Bare query without app.current_org_id fails closed
+    const bare = await sql`SELECT id FROM ops.connector_connections`.execute(zdb.db);
+    expect(bare.rows).toHaveLength(0);
+
+    // Org A sees A1 & A2, never B1
+    const orgARows = await runInOrgTx(zdb.db, orgA, async (tx) => {
+      const r = await sql<{ id: string }>`SELECT id FROM ops.connector_connections`.execute(tx);
+      return r.rows.map((x) => x.id);
+    });
+    expect(orgARows).toContain(connA1);
+    expect(orgARows).toContain(connA2);
+    expect(orgARows).not.toContain(connB1);
+
+    // MCP role with entityA1 binding sees ONLY connA1 (p_mcp_entity restrictive policy)
+    const mcpDb = zdb.mcpDb!;
+    const mcpRows = await runInOrgTx(
+      mcpDb,
+      orgA,
+      async (tx) => {
+        const r = await sql<{ id: string }>`SELECT id FROM ops.connector_connections`.execute(tx);
+        return r.rows.map((x) => x.id);
+      },
+      { entityId: entityA1 },
+    );
+    expect(mcpRows).toContain(connA1);
+    expect(mcpRows).not.toContain(connA2);
+    expect(mcpRows).not.toContain(connB1);
+
+    // SECURITY DEFINER resolver resolves active connection pre-auth without app.current_org_id
+    const resolved = await sql<{ id: string; org_id: string; entity_id: string }>`
+      SELECT id, org_id, entity_id FROM ops.resolve_connector_connection('connector.stripe', ${connA1}::uuid)
+    `.execute(zdb.db);
+    expect(resolved.rows).toHaveLength(1);
+    expect(resolved.rows[0]?.org_id).toBe(orgA);
+    expect(resolved.rows[0]?.entity_id).toBe(entityA1);
+  });
 });

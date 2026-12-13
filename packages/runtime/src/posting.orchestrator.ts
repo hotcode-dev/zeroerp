@@ -516,6 +516,22 @@ export class PostingOrchestrator {
         ...(typeof l.whtIncomeType === "string" ? { whtIncomeType: l.whtIncomeType } : {}),
       }));
 
+      const taxContextLines = normalizedLines.map((nl, idx) => {
+        const raw = rawLines[idx] as Record<string, unknown> | undefined;
+        const ext =
+          raw?.ext && typeof raw.ext === "object" ? (raw.ext as Record<string, unknown>) : null;
+        const explicitRate =
+          typeof raw?.explicitTaxRate === "string"
+            ? raw.explicitTaxRate
+            : typeof ext?.taxRate === "string"
+              ? ext.taxRate
+              : undefined;
+        return {
+          ...nl,
+          ...(explicitRate ? { explicitTaxRate: explicitRate as DecimalString } : {}),
+        };
+      });
+
       // Pure in-memory tax computation + posting plan inside TX (zero network I/O).
       const taxResult = pack.computeDocumentTaxes(
         {
@@ -525,7 +541,7 @@ export class PostingOrchestrator {
           functionalCurrency: preRead.entity.functional_currency as CurrencyCode,
           fxRate: lockedFxRate,
           counterpartyLegalType: contact.legal_type as CounterpartyLegalType,
-          lines: normalizedLines,
+          lines: taxContextLines,
         },
         taxDate,
       );

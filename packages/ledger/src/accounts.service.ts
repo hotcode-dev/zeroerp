@@ -1,4 +1,9 @@
-import { type CurrencyCode, newUuidV7, type SystemAccountRole } from "@zeroerp/contracts";
+import {
+  type CurrencyCode,
+  newUuidV7,
+  type SystemAccountRole,
+  type TaxRegime,
+} from "@zeroerp/contracts";
 import type { CoaSeedPlan } from "@zeroerp/contracts/server";
 import type { DbTx } from "@zeroerp/db";
 
@@ -9,9 +14,17 @@ import type { DbTx } from "@zeroerp/db";
 export class AccountService {
   async seedCoa(
     tx: DbTx,
-    input: { orgId: string; entityId: string; plan: CoaSeedPlan; isVatRegistered: boolean },
+    input: {
+      orgId: string;
+      entityId: string;
+      plan: CoaSeedPlan;
+      isVatRegistered: boolean;
+      taxRegime?: TaxRegime;
+    },
   ): Promise<Record<string, string>> {
     const codeToId: Record<string, string> = {};
+    const regime: TaxRegime =
+      input.taxRegime ?? (input.isVatRegistered ? "vat_registered" : "non_vat");
 
     for (const acct of input.plan.accounts) {
       const existing = await tx
@@ -22,7 +35,9 @@ export class AccountService {
         .executeTakeFirst();
 
       const id = existing?.id ?? newUuidV7();
-      const isActive = !(acct.inactiveInNonVat && !input.isVatRegistered);
+      const keepActiveForSalesTax = regime === "sales_tax" && acct.systemRole === "VAT_OUTPUT";
+      const isActive =
+        !(acct.inactiveInNonVat && regime !== "vat_registered") || keepActiveForSalesTax;
 
       if (!existing) {
         await tx

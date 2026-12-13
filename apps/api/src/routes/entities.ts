@@ -62,9 +62,12 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
         branchCode: z.string().default("00000"),
         addressJsonb: EntityAddressSchema.optional(),
         isVatRegistered: z.boolean().default(false),
+        initialTaxRegime: TaxRegimeSchema.optional(),
       })
       .parse(await c.req.json());
 
+    const initialTaxRegime =
+      body.initialTaxRegime ?? (body.isVatRegistered ? "vat_registered" : "non_vat");
     const entityId = newUuidV7();
     const pack = runtime.packRegistry.get(body.activePackId);
 
@@ -92,21 +95,22 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
         orgId: p.orgId,
         entityId,
         plan: pack.coaTemplate(),
-        isVatRegistered: body.isVatRegistered,
+        isVatRegistered: initialTaxRegime === "vat_registered",
+        taxRegime: initialTaxRegime,
       });
 
       const today = new Date().toISOString().slice(0, 10);
       await runtime.taxRegistrations.addRegistration(tx, {
         orgId: p.orgId,
         entityId,
-        taxRegime: body.isVatRegistered ? "vat_registered" : "non_vat",
+        taxRegime: initialTaxRegime,
         effectiveFrom: today,
         ...(body.taxId ? { registrationNumber: body.taxId } : {}),
         branchCode: body.branchCode,
       });
     });
 
-    return c.json({ id: entityId, ...body }, 201);
+    return c.json({ id: entityId, ...body, initialTaxRegime }, 201);
   });
 
   app.patch("/:id", requireHuman("admin"), async (c) => {
@@ -204,6 +208,7 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
         entityId: cut.newEntityId,
         plan: pack.coaTemplate(),
         isVatRegistered: body.initialTaxRegime === "vat_registered",
+        taxRegime: body.initialTaxRegime,
       });
 
       return cut;
@@ -260,6 +265,8 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
             "VAT_OUTPUT",
             "VAT_OUTPUT_DEFERRED",
           ]);
+        } else if (body.taxRegime === "sales_tax") {
+          await runtime.accounts.activateSystemAccounts(tx, entityId, ["VAT_OUTPUT"]);
         }
         return reg;
       });

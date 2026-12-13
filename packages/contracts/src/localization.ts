@@ -44,6 +44,7 @@ export interface TaxContextLine {
   taxBorneBy: TaxBorneBy;
   isContinuousContract: boolean;
   whtIncomeType?: string;
+  explicitTaxRate?: DecimalString;
 }
 
 export interface TaxContext {
@@ -65,7 +66,8 @@ export interface ComputedTaxLine {
     | "vat_non_deductible"
     | "vat_reverse_charge"
     | "wht_payable"
-    | "wht_receivable";
+    | "wht_receivable"
+    | "sales_tax_output";
   taxRate: DecimalString;
   taxableBaseTx: DecimalString;
   taxAmountTx: DecimalString;
@@ -93,6 +95,7 @@ export interface SettlementTaxContext {
   taxBorneBy: TaxBorneBy;
   isContinuousContract: boolean;
   whtIncomeType?: string;
+  explicitTaxRate?: DecimalString;
 }
 
 export interface DeductionResult {
@@ -123,12 +126,29 @@ export interface DocumentTemplateSpec {
   readonly fontDirs: readonly string[];
 }
 
+export interface StatutoryFilingMeta {
+  readonly payerTaxId?: string;
+  readonly payerBranch?: string;
+  readonly payerLegalName?: string;
+  readonly taxMonth: string;
+}
+
+export interface StatutoryTextExport {
+  readonly content: string;
+  readonly filenameSuffix: string;
+  readonly warnings: string[];
+}
+
 export interface StatutoryReportDefinition {
   readonly id: string;
   readonly titleEn: string;
   readonly titleLocal?: string;
   formatCsv(rows: readonly PersistedTaxLineSnapshot[]): string;
   formatXlsx?(rows: readonly PersistedTaxLineSnapshot[]): Promise<Uint8Array>;
+  formatText?(
+    rows: readonly PersistedTaxLineSnapshot[],
+    meta?: StatutoryFilingMeta,
+  ): StatutoryTextExport;
 }
 
 export interface StatementImportPreset {

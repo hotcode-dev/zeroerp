@@ -17,7 +17,7 @@ module.exports = {
       name: "contracts-root-no-server-imports",
       severity: "error",
       from: {
-        path: "^packages/contracts/src/(index|primitives|events|drafts)\\.ts$",
+        path: "^packages/contracts/src/(index|primitives|events|drafts|ui-schema)\\.ts$",
       },
       to: {
         path: "^packages/contracts/src/(server|ports|module|localization)\\.ts$",
@@ -30,10 +30,16 @@ module.exports = {
       to: { path: "^(packages/(?!contracts|db)|apps/)" },
     },
     {
+      name: "plugin-sdk-only-contracts",
+      severity: "error",
+      from: { path: "^packages/plugin-sdk/src" },
+      to: { path: "^(packages/(?!contracts|plugin-sdk)|apps/)" },
+    },
+    {
       name: "core-no-ledger-or-layer3",
       severity: "error",
       from: { path: "^packages/core/src" },
-      to: { path: "^(packages/(?!contracts|db|core)|apps/)" },
+      to: { path: "^(packages/(?!contracts|db|plugin-sdk|core)|apps/)" },
     },
     {
       name: "ledger-no-core-or-layer3",
@@ -46,6 +52,18 @@ module.exports = {
       severity: "error",
       from: { path: "^packages/pack-th/src" },
       to: { path: "^(packages/(?!contracts|pack-th)|apps/)" },
+    },
+    {
+      name: "pack-global-only-contracts",
+      severity: "error",
+      from: { path: "^packages/pack-global/src" },
+      to: { path: "^(packages/(?!contracts|pack-global)|apps/)" },
+    },
+    {
+      name: "connectors-only-contracts-and-sdk",
+      severity: "error",
+      from: { path: "^packages/connectors/src" },
+      to: { path: "^(packages/(?!contracts|plugin-sdk|connectors)|apps/)" },
     },
     {
       name: "runtime-no-packs-or-adapters",

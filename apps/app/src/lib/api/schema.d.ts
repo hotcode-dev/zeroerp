@@ -206,6 +206,153 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Organization modules and role-filtered Tier-1 UI manifests for enabled modules */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                moduleId: string;
+                                version: string;
+                                /** @enum {string} */
+                                kind: "system" | "feature" | "localization" | "connector";
+                                builtin: boolean;
+                                enabled: boolean;
+                                requires: {
+                                    [key: string]: string;
+                                };
+                                optionalRequires: {
+                                    [key: string]: string;
+                                };
+                                config: {
+                                    [key: string]: unknown;
+                                };
+                                ui?: components["schemas"]["ModuleUiManifest"];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/modules/{moduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    moduleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        enableWithDependencies?: boolean;
+                        cascadeDisable?: boolean;
+                        config?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Module state updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            changedModules: string[];
+                            disabledDraftCount: number;
+                        };
+                    };
+                };
+                /** @description Built-in module locked or invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Module not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Dependency conflict or module in use */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/dashboard/summary": {
         parameters: {
             query?: never;
@@ -1581,6 +1728,287 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Active connector connections for the entity */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["ConnectorConnection"][];
+                            available: {
+                                id: string;
+                                provider: string;
+                                version: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        connectorId: string;
+                        displayName: string;
+                        /** Format: uuid */
+                        bankAccountId?: string | null;
+                        config?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Connector connection created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConnectorConnection"];
+                    };
+                };
+                /** @description Invalid connector or config */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Duplicate connection name */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connectors/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Connector connection soft-deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok: boolean;
+                        };
+                    };
+                };
+                /** @description Connection not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        displayName?: string;
+                        /** Format: uuid */
+                        bankAccountId?: string | null;
+                        /** @enum {string} */
+                        status?: "active" | "paused";
+                        config?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Connector connection updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConnectorConnection"];
+                    };
+                };
+                /** @description Invalid patch */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Connection not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/connectors/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        sinceDate?: components["schemas"]["FiscalDate"];
+                        maxPages?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Pull sync completed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConnectorSyncResult"];
+                    };
+                };
+                /** @description Connection not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Connector does not support pull sync */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Upstream provider failure */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/integrity": {
         parameters: {
             query?: never;
@@ -1683,6 +2111,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/statutory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Active localization pack's statutory reports */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            packId: string;
+                            items: {
+                                id: string;
+                                titleEn: string;
+                                titleLocal?: string;
+                                supportsXlsx: boolean;
+                                supportsText: boolean;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1726,6 +2205,103 @@ export interface components {
              * @enum {string}
              */
             surface: "web_cookie" | "jwt_bearer";
+        };
+        ModuleUiManifest: {
+            navItems: components["schemas"]["ModuleNavSlot"][];
+            tier1Schemas: components["schemas"]["Tier1UiSchema"][];
+        };
+        ModuleNavSlot: {
+            id: string;
+            labelEn: string;
+            labelLocal?: string;
+            href: components["schemas"]["Tier1RelativePath"];
+            minRole?: components["schemas"]["RbacRole"];
+        };
+        Tier1RelativePath: string;
+        /** @enum {string} */
+        RbacRole: "owner" | "admin" | "accountant" | "member";
+        Tier1UiSchema: {
+            /** @enum {number} */
+            schemaVersion: 1;
+            id: components["schemas"]["ModuleSlug"];
+            titleEn: string;
+            titleLocal?: string;
+            descriptionEn?: string;
+            descriptionLocal?: string;
+            minRole?: components["schemas"]["RbacRole"];
+            blocks: (components["schemas"]["Tier1SummaryCardsBlock"] | components["schemas"]["Tier1TableBlock"])[];
+        };
+        ModuleSlug: string;
+        Tier1SummaryCardsBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "summary_cards";
+            id: string;
+            sourcePath: components["schemas"]["Tier1RelativePath"];
+            cards: {
+                key: string;
+                labelEn: string;
+                labelLocal?: string;
+                /** @enum {string} */
+                format?: "text" | "decimal" | "currency" | "integer" | "badge";
+                currencyKey?: string;
+            }[];
+        };
+        Tier1TableBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "table";
+            id: string;
+            titleEn: string;
+            titleLocal?: string;
+            sourcePath: components["schemas"]["Tier1RelativePath"];
+            idKey?: string;
+            emptyMessageEn?: string;
+            emptyMessageLocal?: string;
+            columns: {
+                key: string;
+                labelEn: string;
+                labelLocal?: string;
+                /** @enum {string} */
+                format?: "text" | "decimal" | "currency" | "integer" | "date" | "badge";
+                currencyKey?: string;
+                /** @enum {string} */
+                align?: "left" | "right";
+            }[];
+            createForm?: {
+                buttonLabelEn: string;
+                buttonLabelLocal?: string;
+                titleEn: string;
+                titleLocal?: string;
+                submitPath: components["schemas"]["Tier1RelativePath"];
+                minRole?: components["schemas"]["RbacRole"];
+                fields: components["schemas"]["Tier1Field"][];
+            };
+            deleteAction?: {
+                pathTemplate: components["schemas"]["Tier1RelativePath"];
+                minRole?: components["schemas"]["RbacRole"];
+                confirmEn: string;
+                confirmLocal?: string;
+            };
+        };
+        Tier1Field: {
+            name: string;
+            labelEn: string;
+            labelLocal?: string;
+            /** @enum {string} */
+            type: "text" | "textarea" | "decimal" | "integer" | "date" | "boolean" | "select" | "currency";
+            required?: boolean;
+            placeholder?: string;
+            defaultValue?: string | number | boolean;
+            options?: {
+                value: string;
+                labelEn: string;
+                labelLocal?: string;
+            }[];
         };
         DashboardSummary: {
             /** @enum {string} */
@@ -2053,6 +2629,39 @@ export interface components {
         };
         ReversalReasonRequest: {
             reason: string;
+        };
+        ConnectorConnection: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            orgId: string;
+            /** Format: uuid */
+            entityId: string;
+            connectorId: string;
+            displayName: string;
+            /** Format: uuid */
+            bankAccountId: string | null;
+            /** @enum {string} */
+            status: "active" | "paused" | "error";
+            config: {
+                [key: string]: unknown;
+            };
+            cursor: {
+                [key: string]: unknown;
+            };
+            lastSyncStatus: string | null;
+            lastSyncCounts: {
+                [key: string]: unknown;
+            };
+            lastSyncedAt: string | null;
+            lastError: string | null;
+        };
+        ConnectorSyncResult: {
+            fetched: number;
+            inserted: number;
+            statementLinesCreated: number;
+            skippedLockedPeriod: number;
+            warnings: string[];
         };
         FullIntegrityReport: {
             ok: boolean;

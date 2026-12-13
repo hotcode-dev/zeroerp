@@ -13,11 +13,15 @@ import {
   type BankAccountRow,
   type BankAccountsService,
   BUILTIN_STATEMENT_PRESETS,
+  detectStatementFormat,
   type ParsedStatementResult,
   type ParsedStatementRow,
+  parseCamt053Statement,
+  parseOfxStatement,
   parseStatementRows,
   type StatementCustomMapper,
   type StatementFileFormat,
+  StatementParseError,
   type StatementRowError,
 } from "@zeroerp/core";
 import { type DbTx, runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
@@ -195,9 +199,16 @@ export class StatementValidationError extends Error {
   constructor(
     public readonly code:
       | "STATEMENT_PARSE_ERROR"
+      | "STATEMENT_XXE_REJECTED"
+      | "STATEMENT_CURRENCY_MISMATCH"
+      | "STATEMENT_TOO_LARGE"
+      | "STATEMENT_TOO_MANY_ROWS"
+      | "STATEMENT_INVALID_OFX"
+      | "STATEMENT_INVALID_CAMT053"
       | "STATEMENT_IMPORT_DUPLICATE_FILE"
       | "STATEMENT_IMPORT_HAS_ACTIVE_LINKS"
-      | "STATEMENT_IMPORT_NOT_FOUND",
+      | "STATEMENT_IMPORT_NOT_FOUND"
+      | (string & {}),
     message: string,
     public readonly httpStatus: 404 | 409 | 422,
     public readonly details?: Record<string, unknown>,
@@ -532,12 +543,75 @@ export class BankReconciliationService {
     return { presetUsed: BUILTIN_STATEMENT_PRESETS[0]!.id, mapper: BUILTIN_STATEMENT_PRESETS[0]! };
   }
 
+  private parseBytes(input: {
+    bytes: Uint8Array;
+    format: "auto" | StatementFileFormat;
+    bankAccount: BankAccountRow;
+    activePackId: string;
+    presetId?: string;
+    customMapper?: StatementCustomMapper;
+    todayIso?: FiscalDate;
+  }): { resolvedFormat: StatementFileFormat; presetUsed: string; parsed: ParsedStatementResult } {
+    const head = new TextDecoder("utf-8", { fatal: false }).decode(input.bytes.subarray(0, 4096));
+    const resolvedFormat: StatementFileFormat =
+      input.format === "auto" ? detectStatementFormat(head) : input.format;
+
+    try {
+      if (resolvedFormat === "ofx") {
+        return {
+          resolvedFormat,
+          presetUsed: "ofx",
+          parsed: parseOfxStatement(input.bytes, {
+            bankAccountId: input.bankAccount.id,
+            expectedCurrency: input.bankAccount.currency as CurrencyCode,
+            ...(input.todayIso ? { todayIso: input.todayIso } : {}),
+          }),
+        };
+      }
+      if (resolvedFormat === "camt053") {
+        return {
+          resolvedFormat,
+          presetUsed: "camt053",
+          parsed: parseCamt053Statement(input.bytes, {
+            bankAccountId: input.bankAccount.id,
+            expectedCurrency: input.bankAccount.currency as CurrencyCode,
+            ...(input.todayIso ? { todayIso: input.todayIso } : {}),
+          }),
+        };
+      }
+
+      const { presetUsed, mapper } = this.resolveEffectiveMapper(
+        input.bankAccount,
+        input.activePackId,
+        {
+          ...(input.presetId ? { presetId: input.presetId } : {}),
+          ...(input.customMapper ? { customMapper: input.customMapper } : {}),
+        },
+      );
+      return {
+        resolvedFormat: "csv",
+        presetUsed,
+        parsed: parseStatementRows(input.bytes, "csv", {
+          bankAccountId: input.bankAccount.id,
+          expectedCurrency: input.bankAccount.currency as CurrencyCode,
+          mapper,
+          ...(input.todayIso ? { todayIso: input.todayIso } : {}),
+        }),
+      };
+    } catch (err) {
+      if (err instanceof StatementParseError) {
+        throw new StatementValidationError(err.code, err.message, 422);
+      }
+      throw new StatementValidationError("STATEMENT_PARSE_ERROR", (err as Error).message, 422);
+    }
+  }
+
   async previewStatementImport(input: {
     orgId: UUIDv7;
     entityId: UUIDv7;
     bankAccountId: UUIDv7;
     bytes: Uint8Array;
-    format: StatementFileFormat;
+    format: "auto" | StatementFileFormat;
     presetId?: string;
     customMapper?: StatementCustomMapper;
     todayIso?: FiscalDate;
@@ -573,26 +647,15 @@ export class BankReconciliationService {
         .where("id", "=", input.entityId)
         .executeTakeFirstOrThrow();
 
-      const { presetUsed, mapper } = this.resolveEffectiveMapper(
+      const { presetUsed, parsed } = this.parseBytes({
+        bytes: input.bytes,
+        format: input.format,
         bankAccount,
-        entity.active_pack_id,
-        {
-          ...(input.presetId ? { presetId: input.presetId } : {}),
-          ...(input.customMapper ? { customMapper: input.customMapper } : {}),
-        },
-      );
-
-      let parsed: ParsedStatementResult;
-      try {
-        parsed = parseStatementRows(input.bytes, input.format, {
-          bankAccountId: bankAccount.id,
-          expectedCurrency: bankAccount.currency as CurrencyCode,
-          mapper,
-          ...(input.todayIso ? { todayIso: input.todayIso } : {}),
-        });
-      } catch (err) {
-        throw new StatementValidationError("STATEMENT_PARSE_ERROR", (err as Error).message, 422);
-      }
+        activePackId: entity.active_pack_id,
+        ...(input.presetId ? { presetId: input.presetId } : {}),
+        ...(input.customMapper ? { customMapper: input.customMapper } : {}),
+        ...(input.todayIso ? { todayIso: input.todayIso } : {}),
+      });
 
       const existingFps = await this.bankAccounts.findExistingFingerprints(
         tx,
@@ -648,7 +711,7 @@ export class BankReconciliationService {
     entityId: UUIDv7;
     bankAccountId: UUIDv7;
     bytes: Uint8Array;
-    format: StatementFileFormat;
+    format: "auto" | StatementFileFormat;
     originalFilename: string;
     presetId?: string;
     customMapper?: StatementCustomMapper;
@@ -684,26 +747,15 @@ export class BankReconciliationService {
         .where("id", "=", input.entityId)
         .executeTakeFirstOrThrow();
 
-      const { presetUsed, mapper } = this.resolveEffectiveMapper(
+      const { resolvedFormat, presetUsed, parsed } = this.parseBytes({
+        bytes: input.bytes,
+        format: input.format,
         bankAccount,
-        entity.active_pack_id,
-        {
-          ...(input.presetId ? { presetId: input.presetId } : {}),
-          ...(input.customMapper ? { customMapper: input.customMapper } : {}),
-        },
-      );
-
-      let parsed: ParsedStatementResult;
-      try {
-        parsed = parseStatementRows(input.bytes, input.format, {
-          bankAccountId: bankAccount.id,
-          expectedCurrency: bankAccount.currency as CurrencyCode,
-          mapper,
-          ...(input.todayIso ? { todayIso: input.todayIso } : {}),
-        });
-      } catch (err) {
-        throw new StatementValidationError("STATEMENT_PARSE_ERROR", (err as Error).message, 422);
-      }
+        activePackId: entity.active_pack_id,
+        ...(input.presetId ? { presetId: input.presetId } : {}),
+        ...(input.customMapper ? { customMapper: input.customMapper } : {}),
+        ...(input.todayIso ? { todayIso: input.todayIso } : {}),
+      });
 
       if (parsed.errors.length > 0) {
         throw new StatementValidationError(
@@ -777,7 +829,7 @@ export class BankReconciliationService {
         orgId: input.orgId,
         entityId: input.entityId,
         bankAccountId: bankAccount.id,
-        sourceFormat: input.format,
+        sourceFormat: resolvedFormat,
         presetUsed,
         originalFilename: input.originalFilename,
         fileSha256: parsed.fileSha256,

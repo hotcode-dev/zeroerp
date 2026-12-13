@@ -1,6 +1,16 @@
 import type { z } from "zod";
 import type { McpGatewayPort, ModuleStoragePort, TaxSnapshotQueryPort } from "./ports.ts";
-import type { ModuleSlug, RbacRole, UUIDv7 } from "./primitives.ts";
+import type {
+  CurrencyCode,
+  DecimalString,
+  FiscalDate,
+  ModuleSlug,
+  RbacRole,
+  UUIDv7,
+} from "./primitives.ts";
+import type { ModuleNavSlot, Tier1UiSchema } from "./ui-schema.ts";
+
+export type { ModuleNavSlot, Tier1UiSchema };
 
 export interface ModuleServiceAccessor {
   getService<T = Record<string, unknown>>(moduleId: ModuleSlug): T;
@@ -39,9 +49,33 @@ export type DraftHandlerMap = Readonly<
   >
 >;
 
+export type ReadOnlyModuleStoragePort = Pick<ModuleStoragePort, "get" | "list">;
+
 export interface McpToolRegistrationContext {
   readonly gateway: McpGatewayPort;
   readonly taxSnapshots?: TaxSnapshotQueryPort;
+  readonly storage?: ReadOnlyModuleStoragePort;
+}
+
+export interface ModuleCliContext {
+  readonly orgId: UUIDv7;
+  readonly entityId: UUIDv7;
+  readonly storage: ModuleStoragePort;
+  readonly json: boolean;
+}
+
+export interface ModuleSkillDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly instructionsMarkdown: string;
+}
+
+export interface ModuleCliCommand {
+  readonly name: string;
+  readonly description: string;
+  readonly argsSchema?: z.ZodType;
+  run(args: Record<string, unknown>, ctx: ModuleCliContext): Promise<unknown>;
 }
 
 export interface McpToolDefinition {
@@ -53,20 +87,6 @@ export interface McpToolDefinition {
     args: unknown,
     ctx: McpToolRegistrationContext,
   ): Promise<{ markdown: string; approvalUrl?: string }>;
-}
-
-export interface ModuleNavSlot {
-  readonly id: string;
-  readonly labelEn: string;
-  readonly labelLocal?: string;
-  readonly href: string;
-}
-
-// Non-normative Phase 2A/2C placeholder seams.
-export interface Tier1UiSchema {
-  readonly schemaVersion: 1;
-  readonly id: string;
-  readonly definition: Record<string, unknown>;
 }
 
 export interface Tier2HtmlJsPage {
@@ -99,9 +119,45 @@ export interface ZeroErpModule {
   registerRoutes?(ctx: ModuleRouteContext): ModuleRouteHandler;
   registerDraftHandlers?(ctx: ModuleDraftContext): DraftHandlerMap;
   registerMcpTools?(ctx: McpToolRegistrationContext): readonly McpToolDefinition[];
+  registerCliCommands?(): readonly ModuleCliCommand[];
+  readonly skills?: readonly ModuleSkillDefinition[];
   readonly ui?: {
     navItems?: readonly ModuleNavSlot[];
     tier1Schemas?: readonly Tier1UiSchema[];
     tier2Pages?: readonly Tier2HtmlJsPage[];
   };
+}
+
+export interface NormalizedConnectorEvent {
+  readonly externalEventId: string;
+  readonly eventDate: FiscalDate;
+  readonly amountTx: DecimalString;
+  readonly currency: CurrencyCode;
+  readonly description: string;
+  readonly reference?: string;
+  readonly feeTx?: DecimalString;
+  readonly rawPayload: Record<string, unknown>;
+}
+
+export interface ExternalConnector extends ZeroErpModule {
+  readonly kind: "connector";
+  readonly connectorApiVersion: 1;
+  readonly provider: string;
+  verifyWebhook?(
+    req: Request,
+    rawBody: ArrayBuffer,
+    secrets: Readonly<Record<string, string>>,
+  ): Promise<boolean>;
+  parseWebhookEvent?(rawBody: string): NormalizedConnectorEvent[];
+  pullEvents?(input: {
+    config: Readonly<Record<string, unknown>>;
+    secrets: Readonly<Record<string, string>>;
+    cursor: Readonly<Record<string, unknown>>;
+    sinceDate?: FiscalDate;
+    maxPages?: number;
+  }): Promise<{
+    events: NormalizedConnectorEvent[];
+    nextCursor: Record<string, unknown>;
+    hasMore: boolean;
+  }>;
 }

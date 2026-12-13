@@ -20,6 +20,7 @@
   import LayoutDashboardIcon from "@lucide/svelte/icons/layout-dashboard";
   import LogOutIcon from "@lucide/svelte/icons/log-out";
   import PackageIcon from "@lucide/svelte/icons/package";
+  import PuzzleIcon from "@lucide/svelte/icons/puzzle";
   import Settings2Icon from "@lucide/svelte/icons/settings-2";
   import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
   import UsersIcon from "@lucide/svelte/icons/users";
@@ -243,6 +244,29 @@
         </Sidebar.Menu>
       </Sidebar.GroupContent>
     </Sidebar.Group>
+
+    {#if workspace.moduleNavItems.length > 0}
+      <Sidebar.Group>
+        <Sidebar.GroupLabel>{workspace.t.nav.extensions}</Sidebar.GroupLabel>
+        <Sidebar.GroupContent>
+          <Sidebar.Menu>
+            {#each workspace.moduleNavItems as item (`${item.moduleId}:${item.id}`)}
+              {@const label = workspace.locale === "th" && item.labelLocal ? item.labelLocal : item.labelEn}
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
+                  {#snippet child({ props })}
+                    <a href={item.href} {...props}>
+                      <PuzzleIcon />
+                      <span>{label}</span>
+                    </a>
+                  {/snippet}
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
+            {/each}
+          </Sidebar.Menu>
+        </Sidebar.GroupContent>
+      </Sidebar.Group>
+    {/if}
 
     <Sidebar.Group>
       <Sidebar.GroupLabel>{workspace.t.nav.system}</Sidebar.GroupLabel>

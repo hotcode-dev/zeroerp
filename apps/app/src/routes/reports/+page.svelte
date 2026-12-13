@@ -99,17 +99,17 @@
   });
   let loading = $state(true);
   let copiedDigest = $state(false);
+  interface StatutoryReportOption {
+    id: string;
+    titleEn: string;
+    titleLocal?: string;
+    supportsXlsx: boolean;
+    supportsText: boolean;
+  }
+
   let taxMonth = $state(new Date().toISOString().slice(0, 7));
   let downloadingKey = $state<string | null>(null);
-
-  const statutoryReports = $derived([
-    { id: "pp30", code: "ภ.พ. 30", label: workspace.t.reports.pp30Label },
-    { id: "pnd3", code: "ภ.ง.ด. 3", label: workspace.t.reports.pnd3Label },
-    { id: "pnd53", code: "ภ.ง.ด. 53", label: workspace.t.reports.pnd53Label },
-    { id: "pnd54", code: "ภ.ง.ด. 54", label: workspace.t.reports.pnd54Label },
-    { id: "pp36", code: "ภ.พ. 36", label: workspace.t.reports.pp36Label },
-    { id: "amendments", code: "AMD", label: workspace.t.reports.amendmentsLabel },
-  ]);
+  let statutoryReports = $state<StatutoryReportOption[]>([]);
 
   async function downloadCpaPack() {
     if (!selectedPackPeriodId || downloadingCpaPack) return;
@@ -142,7 +142,7 @@
     }
   }
 
-  async function downloadReport(reportId: string, format: "xlsx" | "csv") {
+  async function downloadReport(reportId: string, format: "xlsx" | "csv" | "txt") {
     const key = `${reportId}:${format}`;
     downloadingKey = key;
     try {
@@ -176,7 +176,7 @@
   async function loadReports() {
     loading = true;
     try {
-      const [tb, pnlRes, bsRes, pRes, wdRes] = await Promise.all([
+      const [tb, pnlRes, bsRes, pRes, wdRes, statRes] = await Promise.all([
         apiFetch<{ rows: TbRow[]; sha256Digest: string }>(
           `/api/v1/ledger/trial-balance?fromDate=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}`,
         ),
@@ -188,6 +188,7 @@
         ),
         apiFetch<{ items: PeriodOption[] }>("/api/v1/ledger/periods"),
         apiFetch<IntegrityReport>("/api/v1/reports/integrity?checkBlobs=false"),
+        apiFetch<{ items: StatutoryReportOption[] }>("/api/v1/reports/statutory"),
       ]);
       tbRows = tb.rows;
       tbDigest = tb.sha256Digest;
@@ -198,6 +199,7 @@
         selectedPackPeriodId = pRes.items[pRes.items.length - 1]?.id ?? "";
       }
       watchdog = wdRes;
+      statutoryReports = statRes.items;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
     } finally {
@@ -439,19 +441,23 @@
         {#each statutoryReports as rep (rep.id)}
           <div class="zero-surface-interactive bg-background flex items-center justify-between gap-3 rounded-lg border p-3.5">
             <div class="flex min-w-0 flex-col gap-1">
-              <Badge variant="outline" class="w-fit text-[11px]">{rep.code}</Badge>
-              <span class="truncate text-sm font-medium">{rep.label}</span>
+              <Badge variant="outline" class="w-fit text-[11px]">{rep.id.toUpperCase()}</Badge>
+              <span class="truncate text-sm font-medium">
+                {workspace.locale === "th" && rep.titleLocal ? rep.titleLocal : rep.titleEn}
+              </span>
             </div>
             <div class="flex shrink-0 items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={downloadingKey !== null}
-                onclick={() => downloadReport(rep.id, "xlsx")}
-              >
-                <DownloadIcon data-icon="inline-start" />
-                {downloadingKey === `${rep.id}:xlsx` ? "…" : ".xlsx"}
-              </Button>
+              {#if rep.supportsXlsx}
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={downloadingKey !== null}
+                  onclick={() => downloadReport(rep.id, "xlsx")}
+                >
+                  <DownloadIcon data-icon="inline-start" />
+                  {downloadingKey === `${rep.id}:xlsx` ? "…" : ".xlsx"}
+                </Button>
+              {/if}
               <Button
                 variant="ghost"
                 size="xs"
@@ -461,6 +467,16 @@
               >
                 {downloadingKey === `${rep.id}:csv` ? "…" : ".csv"}
               </Button>
+              {#if rep.supportsText}
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  disabled={downloadingKey !== null}
+                  onclick={() => downloadReport(rep.id, "txt")}
+                >
+                  {downloadingKey === `${rep.id}:txt` ? "…" : "RD Prep .txt"}
+                </Button>
+              {/if}
             </div>
           </div>
         {/each}

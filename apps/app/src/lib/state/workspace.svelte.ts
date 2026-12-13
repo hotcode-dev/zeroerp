@@ -1,3 +1,4 @@
+import type { ModuleNavSlot, ModuleUiManifest, Tier1UiSchema } from "@zeroerp/contracts";
 import { apiFetch, getActiveEntityId, setActiveEntityId } from "#lib/api/client.ts";
 import { getDictionary, type Locale, type ViewMode } from "#lib/i18n/index.ts";
 
@@ -5,6 +6,15 @@ export interface WorkspaceEntity {
   id: string;
   legalName: string;
   functionalCurrency: string;
+}
+
+export interface WorkspaceModuleItem {
+  moduleId: string;
+  version: string;
+  kind: "system" | "feature" | "localization" | "connector";
+  builtin: boolean;
+  enabled: boolean;
+  ui?: ModuleUiManifest;
 }
 
 class WorkspaceState {
@@ -17,8 +27,37 @@ class WorkspaceState {
   authenticated = $state(false);
   loaded = $state(false);
   upgradeRequired = $state("");
+  modules = $state<WorkspaceModuleItem[]>([]);
+  modulesLoaded = $state(false);
 
   t = $derived(getDictionary(this.locale));
+
+  moduleNavItems = $derived.by(() => {
+    const items: Array<ModuleNavSlot & { moduleId: string }> = [];
+    for (const mod of this.modules) {
+      if (!mod.enabled || !mod.ui?.navItems) continue;
+      for (const nav of mod.ui.navItems) {
+        items.push({ ...nav, moduleId: mod.moduleId });
+      }
+    }
+    return items;
+  });
+
+  findTier1Screen(moduleId: string, screenId: string): Tier1UiSchema | null {
+    const mod = this.modules.find((m) => m.moduleId === moduleId && m.enabled);
+    return mod?.ui?.tier1Schemas.find((s) => s.id === screenId) ?? null;
+  }
+
+  async refreshModules() {
+    try {
+      const res = await apiFetch<{ items: WorkspaceModuleItem[] }>("/api/v1/modules");
+      this.modules = res.items ?? [];
+    } catch {
+      this.modules = [];
+    } finally {
+      this.modulesLoaded = true;
+    }
+  }
 
   activeEntity = $derived(
     this.entities.find((e) => e.id === this.selectedEntityId) ?? this.entities[0] ?? null,
@@ -60,6 +99,8 @@ class WorkspaceState {
     this.entities = [];
     this.selectedEntityId = "";
     this.pendingDraftCount = null;
+    this.modules = [];
+    this.modulesLoaded = false;
     this.authenticated = false;
   }
 

@@ -218,7 +218,14 @@ export class CpaPackService {
 
         const entity = await tx
           .selectFrom("sys.entities")
-          .select(["id", "legal_name", "functional_currency", "active_pack_id", "branch_code"])
+          .select([
+            "id",
+            "legal_name",
+            "functional_currency",
+            "active_pack_id",
+            "branch_code",
+            "tax_id",
+          ])
           .where("id", "=", entityId)
           .executeTakeFirstOrThrow();
         const period = await tx
@@ -362,7 +369,19 @@ export class CpaPackService {
       : undefined;
 
     const statutoryBuffers: Array<{ id: string; entryPath: string; buffer: Buffer }> = [];
+    const rdPrepBuffers: Array<{
+      id: string;
+      entryPath: string;
+      buffer: Buffer;
+      warningCount: number;
+    }> = [];
     if (pack) {
+      const filingMeta = {
+        ...(snapshot.entity.tax_id ? { payerTaxId: snapshot.entity.tax_id } : {}),
+        payerBranch: snapshot.entity.branch_code,
+        payerLegalName: snapshot.entity.legal_name,
+        taxMonth: snapshot.period.taxMonth,
+      };
       for (const report of pack.statutoryReports) {
         if (report.formatXlsx) {
           const bytes = await report.formatXlsx(snapshot.taxSnapshots);
@@ -378,6 +397,17 @@ export class CpaPackService {
             entryPath: `05-statutory/${sanitizeZipFilename(report.id)}.csv`,
             buffer: Buffer.from(csv, "utf8"),
           });
+        }
+        if (report.formatText) {
+          const txt = report.formatText(snapshot.taxSnapshots, filingMeta);
+          if (txt.content.length > 0) {
+            rdPrepBuffers.push({
+              id: report.id,
+              entryPath: `06-rd-prep/${sanitizeZipFilename(report.id)}-${sanitizeZipFilename(snapshot.period.taxMonth)}.txt`,
+              buffer: Buffer.from(txt.content, "utf8"),
+              warningCount: txt.warnings.length,
+            });
+          }
         }
       }
     }
@@ -401,6 +431,10 @@ export class CpaPackService {
       `- 03-pnl-balance-sheet.csv`,
       `- 04-bank-reconciliation.csv (${snapshot.bankSummaries.length} bank accounts)`,
       ...statutoryBuffers.map((s) => `- ${s.entryPath}`),
+      ...rdPrepBuffers.map(
+        (r) =>
+          `- ${r.entryPath}${r.warningCount > 0 ? ` (${r.warningCount} validation warning(s))` : ""}`,
+      ),
       `- 07-watchdog-integrity.json`,
       `- 08-tax-documents/ (${pdfPreflight.ready.length} PDF(s) included)`,
       ``,
@@ -574,6 +608,9 @@ export class CpaPackService {
     zipfile.addBuffer(bankReconCsv, "04-bank-reconciliation.csv");
     for (const s of statutoryBuffers) {
       zipfile.addBuffer(s.buffer, s.entryPath);
+    }
+    for (const r of rdPrepBuffers) {
+      zipfile.addBuffer(r.buffer, r.entryPath);
     }
     zipfile.addBuffer(watchdogJson, "07-watchdog-integrity.json");
     for (const pdf of pdfPreflight.ready) {

@@ -4,6 +4,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { newUuidV7 } from "@zeroerp/contracts";
+import { budgetsModule, ModuleRecordsService } from "@zeroerp/core";
 import {
   createBlobStoreFromEnv,
   createZeroErpDb,
@@ -15,6 +16,7 @@ import {
 } from "@zeroerp/db";
 import { LedgerIntegrityAuditor, LedgerQueryService } from "@zeroerp/ledger";
 import { runMcpStdio } from "@zeroerp/mcp";
+import { globalLocalizationPack } from "@zeroerp/pack-global";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
 import { createZeroErpRuntime, IntegrityWatchdogService } from "@zeroerp/runtime";
 import { defineCommand, runMain } from "citty";
@@ -135,7 +137,7 @@ export async function runLedgerVerify(opts: { orgId?: string; entityId?: string 
   const runtime = createZeroErpRuntime({
     db: zdb,
     blobStore,
-    packs: [thaiLocalizationPack],
+    packs: [thaiLocalizationPack, globalLocalizationPack],
   });
 
   try {
@@ -571,27 +573,100 @@ const main = defineCommand({
         const runtime = createZeroErpRuntime({
           db: zdb,
           blobStore: createBlobStoreFromEnv(),
-          packs: [thaiLocalizationPack],
+          packs: [thaiLocalizationPack, globalLocalizationPack],
+          modules: [budgetsModule],
         });
         const gateway = runtime.createMcpGateway(orgId, entityId, apiKeyId);
         const taxSnapshots = runtime.createTaxSnapshotPort(orgId);
         const entity = await gateway.getEntity();
         const activePackId =
           typeof entity?.active_pack_id === "string" ? entity.active_pack_id : null;
-        const extraTools =
-          activePackId && runtime.packRegistry.has(activePackId)
-            ? [
-                ...(runtime.packRegistry
-                  .get(activePackId)
-                  .registerMcpTools?.({ gateway, taxSnapshots }) ?? []),
-              ]
-            : [];
+        const enabled = new Set(
+          (await gateway.listModules()).filter((row) => row.enabled).map((row) => row.module_id),
+        );
+        const mcpDb = zdb.mcpDb ?? zdb.db;
+        const extraTools = runtime.moduleRegistry.getAllModules().flatMap((mod) => {
+          if (!mod.builtin && !enabled.has(mod.id)) return [];
+          if (mod.kind === "localization" && mod.id !== activePackId) return [];
+          const storage = runtime.moduleRegistry.createReadOnlyStorage(
+            mcpDb,
+            orgId,
+            entityId,
+            mod.id,
+          );
+          return mod.registerMcpTools?.({ gateway, taxSnapshots, storage }) ?? [];
+        });
         await runMcpStdio({
           gateway,
           taxSnapshots,
           publicOrigin: process.env.ZEROERP_PUBLIC_ORIGIN ?? "http://localhost:3000",
           extraTools,
         });
+      },
+    }),
+
+    m: defineCommand({
+      meta: { description: "Run a CLI command registered by an enabled ZeroERP module" },
+      args: {
+        moduleId: {
+          type: "positional",
+          required: true,
+          description: "Module slug (e.g. ext.budgets)",
+        },
+        command: { type: "positional", required: true, description: "Command name (e.g. list)" },
+        orgId: { type: "string", required: true },
+        entityId: { type: "string", required: true },
+        argsJson: { type: "string", default: "{}" },
+        json: { type: "boolean", default: false },
+      },
+      async run({ args }) {
+        const appUrl = process.env.DATABASE_URL;
+        if (!appUrl) {
+          throw new Error("DATABASE_URL is required to run module CLI commands");
+        }
+        const moduleId = String(args.moduleId ?? "");
+        const commandName = String(args.command ?? "");
+        const orgId = String(args.orgId ?? "");
+        const entityId = String(args.entityId ?? "");
+        const parsedInput = JSON.parse(String(args.argsJson ?? "{}")) as Record<string, unknown>;
+        const zdb = createZeroErpDb({ appUrl });
+        try {
+          const runtime = createZeroErpRuntime({
+            db: zdb,
+            blobStore: createBlobStoreFromEnv(),
+            packs: [thaiLocalizationPack, globalLocalizationPack],
+            modules: [budgetsModule],
+          });
+          const mod = runtime.moduleRegistry.getModule(moduleId);
+          if (!mod) {
+            throw new Error(`Unknown module '${moduleId}'`);
+          }
+          const enabled = await runtime.moduleRegistry.isEnabled(zdb.db, orgId, moduleId);
+          if (!enabled) {
+            throw new Error(`Module '${moduleId}' is not enabled for org '${orgId}'`);
+          }
+          const cmd = (mod.registerCliCommands?.() ?? []).find((c) => c.name === commandName);
+          if (!cmd) {
+            throw new Error(`Unknown CLI command '${commandName}' on module '${moduleId}'`);
+          }
+          const validatedArgs = cmd.argsSchema
+            ? (cmd.argsSchema.parse(parsedInput) as Record<string, unknown>)
+            : parsedInput;
+          const storage = new ModuleRecordsService(
+            zdb.db,
+            { orgId, entityId, moduleId },
+            mod.recordSchemas,
+          );
+          const result = await cmd.run(validatedArgs, {
+            orgId,
+            entityId,
+            storage,
+            json: Boolean(args.json),
+          });
+          emit(result, Boolean(args.json));
+        } finally {
+          await zdb.close();
+        }
       },
     }),
 

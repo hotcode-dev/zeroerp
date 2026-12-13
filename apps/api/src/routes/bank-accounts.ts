@@ -151,6 +151,7 @@ const ReasonBodySchema = z
 async function parseMultipartStatementRequest(req: Request): Promise<{
   bytes: Uint8Array;
   filename: string;
+  format: "auto" | "csv" | "ofx" | "camt053";
   presetId?: string;
   customMapper?: z.infer<typeof StatementCustomMapperSchema>;
   statementOpeningTx?: string;
@@ -169,9 +170,14 @@ async function parseMultipartStatementRequest(req: Request): Promise<{
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const presetRaw = form.get("presetId");
+    const formatRaw = form.get("format");
     const customMapperRaw = form.get("customMapper");
     const openRaw = form.get("statementOpeningTx");
     const closeRaw = form.get("statementClosingTx");
+    const formatParsed = z
+      .enum(["auto", "csv", "ofx", "camt053"])
+      .catch("auto")
+      .parse(typeof formatRaw === "string" ? formatRaw.trim() : "auto");
 
     let customMapper: z.infer<typeof StatementCustomMapperSchema> | undefined;
     if (typeof customMapperRaw === "string" && customMapperRaw.trim().length > 0) {
@@ -191,6 +197,7 @@ async function parseMultipartStatementRequest(req: Request): Promise<{
     return {
       bytes,
       filename: file.name || "statement.csv",
+      format: formatParsed,
       ...(typeof presetRaw === "string" && presetRaw.trim().length > 0
         ? { presetId: presetRaw.trim() }
         : {}),
@@ -206,18 +213,25 @@ async function parseMultipartStatementRequest(req: Request): Promise<{
 
   const json = z
     .object({
-      csvText: z.string().min(1),
+      contentText: z.string().min(1).optional(),
+      csvText: z.string().min(1).optional(),
+      format: z.enum(["auto", "csv", "ofx", "camt053"]).default("auto"),
       filename: z.string().default("statement.csv"),
       presetId: z.string().min(1).optional(),
       customMapper: StatementCustomMapperSchema.optional(),
       statementOpeningTx: DecimalStringSchema.optional(),
       statementClosingTx: DecimalStringSchema.optional(),
     })
+    .refine((v) => Boolean(v.contentText || v.csvText), {
+      message: "Either contentText or csvText is required.",
+    })
     .parse(await req.json());
 
+  const textPayload = json.contentText ?? json.csvText ?? "";
   return {
-    bytes: new TextEncoder().encode(json.csvText),
+    bytes: new TextEncoder().encode(textPayload),
     filename: json.filename,
+    format: json.format,
     ...(json.presetId ? { presetId: json.presetId } : {}),
     ...(json.customMapper ? { customMapper: json.customMapper } : {}),
     ...(json.statementOpeningTx ? { statementOpeningTx: json.statementOpeningTx } : {}),
@@ -674,7 +688,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
         entityId,
         bankAccountId: id,
         bytes: parsedReq.bytes,
-        format: "csv",
+        format: parsedReq.format,
         ...(parsedReq.presetId ? { presetId: parsedReq.presetId } : {}),
         ...(parsedReq.customMapper ? { customMapper: parsedReq.customMapper } : {}),
       });
@@ -702,7 +716,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
         entityId,
         bankAccountId: id,
         bytes: parsedReq.bytes,
-        format: "csv",
+        format: parsedReq.format,
         originalFilename: parsedReq.filename,
         ...(parsedReq.presetId ? { presetId: parsedReq.presetId } : {}),
         ...(parsedReq.customMapper ? { customMapper: parsedReq.customMapper } : {}),
