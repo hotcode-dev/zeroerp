@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { CurrencyCodeSchema, DecimalStringSchema } from "@zeroerp/contracts";
 import {
   createModuleRouter,
@@ -139,6 +140,28 @@ const budgetsScreen = defineTier1Screen({
  * scoped `ops.module_records` storage, RBAC-enforced routes, Tier-1 declarative UI,
  * read-only MCP tool (`list_budgets`), and CLI command (`zeroerp m ext.budgets list`).
  */
+// Single-file, zero-import Tier-2 ESM asset for `ext.budgets` overview (self-hosted Web opt-in only).
+const BUDGETS_OVERVIEW_ESM = `export async function mount(shadowRoot, host) {
+  const wrap = document.createElement("div");
+  wrap.className = "z-card";
+  wrap.innerHTML = "<h2 class='z-title'>Budgets Overview (Tier-2 Shadow DOM)</h2><p class='z-muted'>Loading summary…</p>";
+  shadowRoot.appendChild(wrap);
+  try {
+    const res = await host.apiFetch("summary");
+    const data = await res.json();
+    wrap.innerHTML =
+      "<h2 class='z-title'>Budgets Overview (Tier-2 Shadow DOM)</h2>" +
+      "<p class='z-muted'>Active budgets: <strong>" + String(data.totalBudgets ?? 0) + "</strong> · Total limit: <strong>" +
+      String(data.totalLimitAmount ?? "0.00") + " " + String(data.primaryCurrency ?? "THB") + "</strong></p>";
+  } catch {
+    wrap.innerHTML = "<p class='z-muted'>Unable to load budget summary.</p>";
+  }
+  return () => { wrap.remove(); };
+}
+`;
+const BUDGETS_OVERVIEW_BYTES = Buffer.from(BUDGETS_OVERVIEW_ESM, "utf8");
+export const BUDGETS_OVERVIEW_SRI = `sha256-${createHash("sha256").update(BUDGETS_OVERVIEW_BYTES).digest("base64")}`;
+
 export const budgetsModule = defineModule({
   moduleApiVersion: 1,
   id: "ext.budgets",
@@ -164,6 +187,17 @@ export const budgetsModule = defineModule({
       },
     ],
     tier1Schemas: [budgetsScreen],
+    tier2Pages: [
+      {
+        id: "overview",
+        subpath: "overview",
+        labelEn: "Budgets Overview (Tier-2)",
+        labelLocal: "ภาพรวมงบประมาณ (Tier-2)",
+        minRole: "member",
+        esmUrl: "/api/v1/m/ext.budgets/assets/overview.js",
+        integritySha256: BUDGETS_OVERVIEW_SRI,
+      },
+    ],
   },
   skills: [
     {
@@ -176,6 +210,20 @@ export const budgetsModule = defineModule({
   ],
   registerRoutes(ctx) {
     return createModuleRouter(ctx, [
+      {
+        method: "GET",
+        path: "/assets/overview.js",
+        minRole: "member",
+        async handler() {
+          return new Response(BUDGETS_OVERVIEW_BYTES, {
+            status: 200,
+            headers: {
+              "content-type": "text/javascript; charset=utf-8",
+              "x-content-type-options": "nosniff",
+            },
+          });
+        },
+      },
       {
         method: "GET",
         path: "/summary",

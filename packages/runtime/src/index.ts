@@ -2,8 +2,12 @@ import type { CommercialDocType, DecimalString, UUIDv7 } from "@zeroerp/contract
 import type {
   BlobStore,
   ChatBindingRbacPort,
+  DocumentSignerPort,
+  EInvoiceTransportPort,
   LocalizationPack,
   OpenDocumentMatchPort,
+  PdfA3EmbedderPort,
+  PdfRendererPort,
   PersistedTaxLineSnapshot,
   TaxSnapshotQueryPort,
   UsageQuotaPort,
@@ -38,6 +42,7 @@ import { CloseCockpitService, listTaxSnapshotsInTx } from "./close-cockpit.servi
 import { ConnectorSyncService } from "./connector-sync.service.ts";
 import { CpaPackService } from "./cpa-pack.service.ts";
 import { DraftService } from "./drafts.service.ts";
+import { EInvoiceService } from "./einvoice.service.ts";
 import {
   type CentralBankFxTransport,
   type FxResolverOptions,
@@ -55,6 +60,7 @@ export * from "./close-cockpit.service.ts";
 export * from "./connector-sync.service.ts";
 export * from "./cpa-pack.service.ts";
 export * from "./drafts.service.ts";
+export * from "./einvoice.service.ts";
 export * from "./fx-resolver.service.ts";
 export * from "./integrity-watchdog.service.ts";
 export * from "./mcp-gateway.ts";
@@ -76,6 +82,10 @@ export interface CreateRuntimeInput {
   monthlyVisionCap?: number;
   fxTransport?: CentralBankFxTransport;
   fxResolverOptions?: FxResolverOptions;
+  pdfRenderer?: PdfRendererPort;
+  pdfA3Embedder?: PdfA3EmbedderPort;
+  documentSigner?: DocumentSignerPort | null;
+  eInvoiceTransport?: EInvoiceTransportPort;
 }
 
 export function createZeroErpRuntime(input: CreateRuntimeInput) {
@@ -129,6 +139,13 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     bankAccounts,
     fxResolver,
   );
+
+  const einvoice = new EInvoiceService(input.db.db, input.blobStore, packRegistry, {
+    ...(input.pdfRenderer ? { pdfRenderer: input.pdfRenderer } : {}),
+    ...(input.pdfA3Embedder ? { pdfA3Embedder: input.pdfA3Embedder } : {}),
+    ...(input.documentSigner !== undefined ? { documentSigner: input.documentSigner } : {}),
+    ...(input.eInvoiceTransport ? { eInvoiceTransport: input.eInvoiceTransport } : {}),
+  });
 
   const bankReconciliation = new BankReconciliationService(
     input.db.db,
@@ -329,6 +346,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     bankReconciliation,
     closeCockpit,
     cpaPack,
+    einvoice,
     connectorSync,
     sequences,
     taxRegistrations,

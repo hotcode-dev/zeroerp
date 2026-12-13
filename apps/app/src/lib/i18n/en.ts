@@ -58,6 +58,13 @@ export const en = {
     nativeVersionTooOld:
       "This mobile app version is below the server's minimum. Please update from the App Store or Google Play.",
     captureReceipt: "Capture Receipt",
+    generateEInvoice: "Generate E-Invoice",
+    downloadEInvoiceXml: "Download E-Invoice XML",
+    downloadEInvoicePdfA3: "Download PDF/A-3",
+    einvoiceGenerated: "E-Invoice generated",
+    einvoiceFailed: "E-Invoice operation failed.",
+    tier2MobileBlocked: "Tier-2 web plugins are disabled on mobile apps for store security.",
+    tier2SriFailed: "Plugin integrity check (SHA-256 SRI) failed. Execution blocked.",
     loadingWorkspace: "Loading ZeroERP workspace…",
     doubleEntryLedger: "Double-Entry Ledger",
     pgLedgerActive: "PG-Enforced Ledger Active",

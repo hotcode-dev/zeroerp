@@ -16,6 +16,7 @@
     "@zeroerp/contracts": "workspace:*",
     "@zeroerp/core": "workspace:*",
     "@zeroerp/db": "workspace:*",
+    "@zeroerp/einvoice": "workspace:*",
     "@zeroerp/ledger": "workspace:*",
     "@zeroerp/mcp": "workspace:*",
     "@zeroerp/ota": "workspace:*",

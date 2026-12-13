@@ -150,10 +150,28 @@ export const Tier1UiSchemaValidator = z
   .meta({ id: "Tier1UiSchema" });
 export type Tier1UiSchema = z.infer<typeof Tier1UiSchemaValidator>;
 
+export const Tier2HtmlJsPageSchema = z
+  .object({
+    id: ModuleSlugSchema,
+    subpath: z
+      .string()
+      .min(1)
+      .max(128)
+      .regex(/^[a-z0-9][a-z0-9/_-]*$/),
+    labelEn: z.string().min(1),
+    labelLocal: z.string().min(1).optional(),
+    minRole: RbacRoleSchema.optional(),
+    esmUrl: z.string().min(1),
+    integritySha256: z.string().regex(/^sha256-[A-Za-z0-9+/]+=*$/),
+  })
+  .meta({ id: "Tier2HtmlJsPage" });
+export type Tier2HtmlJsPage = z.infer<typeof Tier2HtmlJsPageSchema>;
+
 export const ModuleUiManifestSchema = z
   .object({
     navItems: z.array(ModuleNavSlotSchema),
     tier1Schemas: z.array(Tier1UiSchemaValidator),
+    tier2Pages: z.array(Tier2HtmlJsPageSchema).optional(),
   })
   .meta({ id: "ModuleUiManifest" });
 export type ModuleUiManifest = z.infer<typeof ModuleUiManifestSchema>;

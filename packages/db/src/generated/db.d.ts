@@ -349,6 +349,26 @@ export interface OpsDomainEvents {
   schema_version: Generated<number>;
 }
 
+export interface OpsEinvoiceSubmissions {
+  commercial_document_id: string;
+  created_at: Generated<Timestamp>;
+  created_by_user_id: string;
+  entity_id: string;
+  format: string;
+  id: string;
+  idempotency_key: string;
+  org_id: string;
+  pdfa3_blob_key: string | null;
+  signature_fingerprint: string | null;
+  status: string;
+  transport_ref: string | null;
+  updated_at: Generated<Timestamp>;
+  validation_report_jsonb: Generated<Json>;
+  warnings_jsonb: Generated<Json>;
+  xml_blob_key: string;
+  xml_sha256: string;
+}
+
 export interface OpsEntityTaxRegistrations {
   branch_code: Generated<string>;
   created_at: Generated<Timestamp>;
@@ -663,6 +683,7 @@ export interface DB {
   "ops.document_sequences": OpsDocumentSequences;
   "ops.document_tax_lines": OpsDocumentTaxLines;
   "ops.domain_events": OpsDomainEvents;
+  "ops.einvoice_submissions": OpsEinvoiceSubmissions;
   "ops.entity_tax_registrations": OpsEntityTaxRegistrations;
   "ops.external_events": OpsExternalEvents;
   "ops.items": OpsItems;

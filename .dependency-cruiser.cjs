@@ -102,6 +102,12 @@ module.exports = {
       to: { path: "^(packages/(?!contracts|ota)|apps/)" },
     },
     {
+      name: "einvoice-only-contracts",
+      severity: "error",
+      from: { path: "^packages/einvoice/src" },
+      to: { path: "^(packages/(?!contracts|einvoice)|apps/)" },
+    },
+    {
       name: "app-browser-only-contracts",
       severity: "error",
       from: { path: "^apps/app/src" },

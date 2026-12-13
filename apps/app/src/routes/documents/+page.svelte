@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import { StructuredLedgerApiError, apiDownload, apiFetch } from "#lib/api/client.ts";
   import {
     type ContactOption,
     type DocumentAccountOption,
@@ -102,6 +102,37 @@
   onMount(() => {
     void load();
   });
+
+  async function handleGenerateEInvoice(doc: CommercialDocument) {
+    try {
+      const sub = await apiFetch<{ format: string; status: string }>(
+        `/api/v1/documents/${doc.id}/einvoice`,
+        { method: "POST", body: JSON.stringify({}) },
+      );
+      toast.success(`${workspace.t.common.einvoiceGenerated} (${sub.format} · ${sub.status})`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : workspace.t.common.einvoiceFailed);
+    }
+  }
+
+  async function handleDownloadEInvoiceXml(doc: CommercialDocument) {
+    try {
+      await apiDownload(`/api/v1/documents/${doc.id}/einvoice/xml`, `${doc.doc_number}.xml`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : workspace.t.common.einvoiceFailed);
+    }
+  }
+
+  async function handleDownloadEInvoicePdfA3(doc: CommercialDocument) {
+    try {
+      await apiDownload(
+        `/api/v1/documents/${doc.id}/einvoice/pdfa3`,
+        `${doc.doc_number}-pdfa3.pdf`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : workspace.t.common.einvoiceFailed);
+    }
+  }
 
   async function openNewDocument() {
     newDocError = "";
@@ -360,7 +391,7 @@
                         <PrinterIcon data-icon="inline-start" />
                         {workspace.t.common.print}
                       </Button>
-                      {#if d.status === "posted" || d.status === "partially_paid"}
+                      {#if d.status === "posted" || d.status === "partially_paid" || d.status === "paid"}
                         <DropdownMenu.Root>
                           <DropdownMenu.Trigger>
                             {#snippet child({ props })}
@@ -374,22 +405,39 @@
                               </Button>
                             {/snippet}
                           </DropdownMenu.Trigger>
-                          <DropdownMenu.Content align="end" class="w-48">
+                          <DropdownMenu.Content align="end" class="w-52">
                             {#if d.status === "posted"}
                               <DropdownMenu.Item onclick={() => (editingDoc = d)}>
                                 <RotateCcwIcon />
                                 <span>{workspace.t.documents.editCorrect}</span>
                               </DropdownMenu.Item>
                             {/if}
-                            <DropdownMenu.Item
-                              onclick={() => {
-                                actionDoc = d;
-                                actionMode = "credit_note";
-                              }}
-                            >
-                              <FileMinus2Icon />
-                              <span>{workspace.t.documents.issueCreditNote}</span>
-                            </DropdownMenu.Item>
+                            {#if d.status === "posted" || d.status === "partially_paid"}
+                              <DropdownMenu.Item
+                                onclick={() => {
+                                  actionDoc = d;
+                                  actionMode = "credit_note";
+                                }}
+                              >
+                                <FileMinus2Icon />
+                                <span>{workspace.t.documents.issueCreditNote}</span>
+                              </DropdownMenu.Item>
+                            {/if}
+                            {#if d.doc_type !== "bill" && d.doc_type !== "advance_deposit"}
+                              <DropdownMenu.Separator />
+                              <DropdownMenu.Item onclick={() => void handleGenerateEInvoice(d)}>
+                                <ReceiptTextIcon />
+                                <span>{workspace.t.common.generateEInvoice}</span>
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Item onclick={() => void handleDownloadEInvoiceXml(d)}>
+                                <PrinterIcon />
+                                <span>{workspace.t.common.downloadEInvoiceXml}</span>
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Item onclick={() => void handleDownloadEInvoicePdfA3(d)}>
+                                <PrinterIcon />
+                                <span>{workspace.t.common.downloadEInvoicePdfA3}</span>
+                              </DropdownMenu.Item>
+                            {/if}
                             {#if d.doc_type === "bill"}
                               <DropdownMenu.Item
                                 onclick={() => {

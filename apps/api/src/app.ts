@@ -73,6 +73,7 @@ export interface ApiAppConfig {
   otaChannel: string;
   otaPublicCdnBaseUrl?: string;
   otaStore?: OtaObjectStore;
+  tier2PluginsEnabled: boolean;
 }
 
 export function loadApiConfigFromEnv(): ApiAppConfig {
@@ -120,6 +121,7 @@ export function loadApiConfigFromEnv(): ApiAppConfig {
     ...(process.env.ZEROERP_OTA_PUBLIC_CDN_BASE_URL?.trim()
       ? { otaPublicCdnBaseUrl: process.env.ZEROERP_OTA_PUBLIC_CDN_BASE_URL.trim() }
       : {}),
+    tier2PluginsEnabled: process.env.ZEROERP_TIER2_PLUGINS_ENABLED === "true",
   };
 }
 
@@ -487,11 +489,45 @@ export function createApiApp(deps: {
       });
       const url = new URL(c.req.url);
       url.pathname = url.pathname.replace(/^\/api\/v1\/m\/[^/]+/, "") || "/";
+
+      // Split-Trust enforcement for Tier-2 static ESM assets (/assets/*):
+      // Web-cookie self-hosted sessions only, `.js`/`.mjs` only, strict nosniff + JS MIME.
+      if (url.pathname.startsWith("/assets/")) {
+        if (!config.tier2PluginsEnabled || p.authSurface !== "web_cookie") {
+          return c.json(
+            {
+              code: "TIER2_PLUGINS_DISABLED",
+              message:
+                "Tier-2 plugin assets are only available on opt-in self-hosted Web sessions.",
+            },
+            403,
+          );
+        }
+        if (!/\.(?:m?js)$/i.test(url.pathname)) {
+          return c.json(
+            {
+              code: "TIER2_FORBIDDEN_ASSET_TYPE",
+              message: "Tier-2 plugin assets must be .js or .mjs ES modules.",
+            },
+            403,
+          );
+        }
+        const assetRes = await handler.fetch(new Request(url.href, c.req.raw));
+        if (!assetRes.ok) return assetRes;
+        const headers = new Headers(assetRes.headers);
+        headers.set("Content-Type", "text/javascript; charset=utf-8");
+        headers.set("X-Content-Type-Options", "nosniff");
+        return new Response(assetRes.body, { status: assetRes.status, headers });
+      }
+
       return handler.fetch(new Request(url.href, c.req.raw));
     });
   }
 
-  app.route("/api/v1/modules", createModuleRoutes(deps.runtime));
+  app.route(
+    "/api/v1/modules",
+    createModuleRoutes(deps.runtime, { tier2PluginsEnabled: config.tier2PluginsEnabled }),
+  );
   app.route("/api/v1/entities", createEntityRoutes(deps.runtime));
   app.route("/api/v1/dashboard", createDashboardRoutes(deps.runtime));
   app.route("/api/v1/contacts", createContactRoutes(deps.runtime));

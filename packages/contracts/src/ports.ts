@@ -388,3 +388,117 @@ export interface FxRateProviderPort {
   }>;
   per100Currencies?: readonly CurrencyCode[];
 }
+
+// 10. Phase 2C E-Invoicing ports (ETDA PDF/A-3 + CII XML, OASIS UBL 2.1 / PEPPOL BIS 3.0).
+export type EInvoiceFormat = "etda_cii_pdfa3" | "ubl21_peppol";
+
+export type EInvoiceSubmissionStatus =
+  | "generated"
+  | "signed"
+  | "submitting"
+  | "submitted"
+  | "accepted"
+  | "rejected";
+
+export interface EInvoicePartySnapshot {
+  readonly legalName: string;
+  readonly taxId?: string;
+  readonly branchCode?: string;
+  readonly address?: string;
+  readonly countryCode?: string;
+  readonly email?: string;
+  readonly peppolEndpointId?: string;
+  readonly peppolSchemeId?: string;
+}
+
+export interface EInvoiceLineItem {
+  readonly lineNo: number;
+  readonly description: string;
+  readonly quantity: DecimalString;
+  readonly unitPriceTx: DecimalString;
+  readonly lineAmountTx: DecimalString;
+  readonly taxRate?: DecimalString;
+  readonly taxCategoryCode?: "S" | "Z" | "E" | "AE" | "O";
+}
+
+export interface EInvoiceTaxSummary {
+  readonly taxType: string;
+  readonly taxRate: DecimalString;
+  readonly taxableBaseTx: DecimalString;
+  readonly taxAmountTx: DecimalString;
+  readonly categoryCode?: "S" | "Z" | "E" | "AE" | "O";
+}
+
+export interface EInvoiceDocumentInput {
+  readonly documentId: UUIDv7;
+  readonly docNumber: string;
+  readonly docType:
+    | "invoice"
+    | "bill"
+    | "receipt"
+    | "credit_note"
+    | "debit_note"
+    | "advance_deposit";
+  readonly issueDate: FiscalDate;
+  readonly dueDate?: FiscalDate;
+  readonly currency: CurrencyCode;
+  readonly taxRegime: "non_vat" | "vat_registered" | "sales_tax";
+  readonly subtotalTx: DecimalString;
+  readonly taxTotalTx: DecimalString;
+  readonly grandTotalTx: DecimalString;
+  readonly notes?: string;
+  readonly referenceDocNumber?: string;
+  readonly seller: EInvoicePartySnapshot;
+  readonly buyer: EInvoicePartySnapshot;
+  readonly lines: readonly EInvoiceLineItem[];
+  readonly taxLines: readonly EInvoiceTaxSummary[];
+}
+
+export interface EInvoiceSerializedOutput {
+  readonly format: EInvoiceFormat;
+  readonly xmlFilename: string;
+  readonly xml: string;
+  readonly warnings: string[];
+}
+
+export interface EInvoiceSerializerPort {
+  readonly format: EInvoiceFormat;
+  readonly xmlFilename: string;
+  serialize(input: EInvoiceDocumentInput): EInvoiceSerializedOutput;
+}
+
+export interface PdfA3EmbedderPort {
+  embedXml(
+    pdfBytes: Uint8Array,
+    input: {
+      filename: string;
+      xmlBytes: Uint8Array;
+      mimeType: string;
+      description?: string;
+    },
+  ): Promise<Uint8Array>;
+}
+
+export interface DocumentSignerPort {
+  readonly signerId: string;
+  signXml(xml: string): Promise<{
+    signedXml: string;
+    signatureFingerprint: string;
+    certSubject: string;
+  }>;
+}
+
+export interface EInvoiceTransportPort {
+  readonly transportId: string;
+  submit(input: {
+    idempotencyKey: string;
+    format: EInvoiceFormat;
+    xmlBytes: Uint8Array;
+    pdfA3Bytes?: Uint8Array;
+    recipientEndpointId?: string;
+  }): Promise<{
+    status: "submitted" | "accepted" | "rejected";
+    transportRef: string;
+    detail?: Record<string, unknown>;
+  }>;
+}
