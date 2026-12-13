@@ -1,7 +1,10 @@
 node_modules/
 .git/
 .env
+.env.*
+!.env.example
 .zeroerp-blobs/
 coverage/
 docs/
+output/
 *.log

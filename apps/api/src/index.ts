@@ -11,6 +11,7 @@ import { thaiLocalizationPack } from "@zeroerp/pack-th";
 import { createZeroErpRuntime, TypstPdfRenderer } from "@zeroerp/runtime";
 import { createApiApp, loadApiConfigFromEnv } from "./app.ts";
 import { apiLogger } from "./logger.ts";
+import { assertProductionSecurityConfig } from "./middleware/security.ts";
 import { BotFxClient } from "./services/bot-fx-client.ts";
 
 interface ApiHotState {
@@ -62,19 +63,24 @@ const runtime = createZeroErpRuntime({
   eInvoiceTransport: createEInvoiceTransportFromEnv(),
 });
 
+const config = loadApiConfigFromEnv();
+assertProductionSecurityConfig(config);
+
 const { app } = createApiApp({
   runtime,
-  config: loadApiConfigFromEnv(),
+  config,
   boss,
 });
 
 if (existing) {
-  existing.server.reload({ fetch: app.fetch });
+  existing.server.reload({
+    fetch: (req, srv) => app.fetch(req, { remoteAddress: srv.requestIP(req)?.address }),
+  });
   apiLogger.info({ port: existing.server.port }, "ZeroERP API server hot-reloaded");
 } else {
   const server = Bun.serve({
     port,
-    fetch: app.fetch,
+    fetch: (req, srv) => app.fetch(req, { remoteAddress: srv.requestIP(req)?.address }),
   });
 
   const state: ApiHotState = { zdb, boss, server };

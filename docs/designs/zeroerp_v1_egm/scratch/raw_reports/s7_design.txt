@@ -1,1 +1,0 @@
-Design Critic review of [zeroerp_v1_architecture.md](file:///home/ntsd/git/hotcode-dev/zeroerp/docs/designs/zeroerp_v1_architecture.md#L1-L602) (`Lines 1-602`) against [feature-spec-standard.md](file:///home/ntsd/.gemini/config/plugins/egm/resources/document_standards/feature-spec-standard.md) is complete and sent to the caller (`5 Blockers, 6 Majors, 2 Nits`).

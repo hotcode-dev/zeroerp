@@ -1,0 +1,148 @@
+# Production self-hosted Docker Compose stack for ZeroERP.
+# See docs/runbooks/self-hosting.md for full setup, bootstrapping, TLS, and backup instructions.
+#
+# Quick start:
+#   1. Create .env.prod with strong rotated secrets (no dev defaults).
+#   2. docker compose --env-file .env.prod -f docker-compose.prod.yml up -d
+#   3. Optional automatic HTTPS via Caddy:
+#      docker compose --env-file .env.prod -f docker-compose.prod.yml --profile caddy up -d
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-zeroerp}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      ZEROERP_MIGRATOR_PASSWORD: ${ZEROERP_MIGRATOR_PASSWORD:?ZEROERP_MIGRATOR_PASSWORD is required}
+      ZEROERP_APP_PASSWORD: ${ZEROERP_APP_PASSWORD:?ZEROERP_APP_PASSWORD is required}
+      ZEROERP_MCP_PASSWORD: ${ZEROERP_MCP_PASSWORD:?ZEROERP_MCP_PASSWORD is required}
+      ZEROERP_WORKER_PASSWORD: ${ZEROERP_WORKER_PASSWORD:?ZEROERP_WORKER_PASSWORD is required}
+    volumes:
+      - zeroerp_pgdata:/var/lib/postgresql
+      - ./docker/postgres/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-zeroerp}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: ${ZEROERP_IMAGE:-ghcr.io/hotcode-dev/zeroerp:0.1.0}
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    command: ["bun", "packages/db/src/migrator.ts"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_MIGRATOR_URL: postgres://zeroerp_migrator:${ZEROERP_MIGRATOR_PASSWORD:?ZEROERP_MIGRATOR_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-zeroerp}
+
+  api:
+    image: ${ZEROERP_IMAGE:-ghcr.io/hotcode-dev/zeroerp:0.1.0}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: ["bun", "apps/api/src/index.ts"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      ZEROERP_PORT: "3000"
+      ZEROERP_PUBLIC_ORIGIN: ${ZEROERP_PUBLIC_ORIGIN:?ZEROERP_PUBLIC_ORIGIN is required (e.g. https://erp.example.com)}
+      ZEROERP_COOKIE_NAME: ${ZEROERP_COOKIE_NAME:-zeroerp_sid}
+      ZEROERP_COOKIE_SECURE: ${ZEROERP_COOKIE_SECURE:-true}
+      ZEROERP_TRUST_PROXY: ${ZEROERP_TRUST_PROXY:-true}
+      ZEROERP_JWT_SECRET: ${ZEROERP_JWT_SECRET:?ZEROERP_JWT_SECRET is required (min 32 chars)}
+      ZEROERP_PAIRING_SECRET: ${ZEROERP_PAIRING_SECRET:?ZEROERP_PAIRING_SECRET is required (min 32 chars)}
+      ZEROERP_MCP_ALLOWED_HOSTS: ${ZEROERP_MCP_ALLOWED_HOSTS:-}
+      ZEROERP_MCP_ALLOWED_ORIGINS: ${ZEROERP_MCP_ALLOWED_ORIGINS:-}
+      DATABASE_MIGRATOR_URL: postgres://zeroerp_migrator:${ZEROERP_MIGRATOR_PASSWORD:?ZEROERP_MIGRATOR_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-zeroerp}
+      DATABASE_URL: postgres://zeroerp_app:${ZEROERP_APP_PASSWORD:?ZEROERP_APP_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-zeroerp}
+      DATABASE_MCP_URL: postgres://zeroerp_mcp_ro_draft:${ZEROERP_MCP_PASSWORD:?ZEROERP_MCP_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-zeroerp}
+      DATABASE_WORKER_URL: postgres://zeroerp_worker_ro_draft:${ZEROERP_WORKER_PASSWORD:?ZEROERP_WORKER_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-zeroerp}
+      ZEROERP_BLOB_BACKEND: ${ZEROERP_BLOB_BACKEND:-local}
+      ZEROERP_BLOB_LOCAL_DIR: /data/blobs
+      ZEROERP_S3_ENDPOINT: ${ZEROERP_S3_ENDPOINT:-}
+      ZEROERP_S3_BUCKET: ${ZEROERP_S3_BUCKET:-}
+      ZEROERP_S3_REGION: ${ZEROERP_S3_REGION:-auto}
+      ZEROERP_S3_ACCESS_KEY_ID: ${ZEROERP_S3_ACCESS_KEY_ID:-}
+      ZEROERP_S3_SECRET_ACCESS_KEY: ${ZEROERP_S3_SECRET_ACCESS_KEY:-}
+      ZEROERP_AI_MODE: ${ZEROERP_AI_MODE:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ZEROERP_BOT_FX_MODE: ${ZEROERP_BOT_FX_MODE:-mock}
+      ZEROERP_BOT_API_KEY: ${ZEROERP_BOT_API_KEY:-}
+      ZEROERP_TELEGRAM_MODE: ${ZEROERP_TELEGRAM_MODE:-disabled}
+      ZEROERP_TELEGRAM_BOT_TOKEN: ${ZEROERP_TELEGRAM_BOT_TOKEN:-}
+      ZEROERP_TELEGRAM_WEBHOOK_SECRET: ${ZEROERP_TELEGRAM_WEBHOOK_SECRET:-}
+      ZEROERP_LINE_CHANNEL_SECRET: ${ZEROERP_LINE_CHANNEL_SECRET:-}
+      ZEROERP_LINE_CHANNEL_ACCESS_TOKEN: ${ZEROERP_LINE_CHANNEL_ACCESS_TOKEN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    ports:
+      - "${ZEROERP_BIND_ADDR:-127.0.0.1}:${ZEROERP_PORT:-3000}:3000"
+    volumes:
+      - zeroerp_blobs:/data/blobs
+
+  worker:
+    image: ${ZEROERP_IMAGE:-ghcr.io/hotcode-dev/zeroerp:0.1.0}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: ["bun", "apps/api/src/worker.ts"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 512m
+    environment:
+      NODE_ENV: production
+      DATABASE_WORKER_URL: postgres://zeroerp_worker_ro_draft:${ZEROERP_WORKER_PASSWORD:?ZEROERP_WORKER_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-zeroerp}
+      ZEROERP_API_INTERNAL_URL: http://api:3000
+      ZEROERP_BLOB_BACKEND: ${ZEROERP_BLOB_BACKEND:-local}
+      ZEROERP_BLOB_LOCAL_DIR: /data/blobs
+      ZEROERP_S3_ENDPOINT: ${ZEROERP_S3_ENDPOINT:-}
+      ZEROERP_S3_BUCKET: ${ZEROERP_S3_BUCKET:-}
+      ZEROERP_S3_REGION: ${ZEROERP_S3_REGION:-auto}
+      ZEROERP_S3_ACCESS_KEY_ID: ${ZEROERP_S3_ACCESS_KEY_ID:-}
+      ZEROERP_S3_SECRET_ACCESS_KEY: ${ZEROERP_S3_SECRET_ACCESS_KEY:-}
+      ZEROERP_AI_MODE: ${ZEROERP_AI_MODE:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ZEROERP_TELEGRAM_MODE: ${ZEROERP_TELEGRAM_MODE:-disabled}
+      ZEROERP_TELEGRAM_BOT_TOKEN: ${ZEROERP_TELEGRAM_BOT_TOKEN:-}
+      ZEROERP_TELEGRAM_WEBHOOK_SECRET: ${ZEROERP_TELEGRAM_WEBHOOK_SECRET:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    volumes:
+      - zeroerp_blobs:/data/blobs
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["caddy"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      ZEROERP_DOMAIN: ${ZEROERP_DOMAIN:?ZEROERP_DOMAIN is required when using the caddy profile (e.g. erp.example.com)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  zeroerp_pgdata:
+  zeroerp_blobs:
+  caddy_data:
+  caddy_config:

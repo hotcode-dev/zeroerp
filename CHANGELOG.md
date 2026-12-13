@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to ZeroERP will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- **OSS Launch Hardening**:
+  - Production startup security guards failing fast on default/weak JWT and pairing secrets, insecure HTTPS cookies, and development database passwords.
+  - Global HTTP security headers middleware (`CSP`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
+  - Sliding-window rate limiting on `/api/v1/auth/login`, `/api/v1/auth/refresh`, and `/api/v1/auth/pair*` with opt-in `ZEROERP_TRUST_PROXY`.
+  - Idempotent production workspace bootstrap CLI (`bun run db:bootstrap` / `zeroerp bootstrap`).
+  - Hardened non-root `Dockerfile` with frozen lockfile and `HEALTHCHECK`, plus `docker-compose.prod.yml` with one-shot migration init container and optional Caddy HTTPS profile.
+  - Multi-arch GHCR release workflow (`.github/workflows/release.yml`), security scanning workflow (CodeQL, Trivy, Gitleaks, `bun audit`), and `.github/dependabot.yml`.
+  - Community governance documentation (`SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue/PR templates, and `docs/runbooks/self-hosting.md`).
+
+## [0.1.0] - 2026-12-13
+
+### Added
+- **Core ERP & Ledger**: PostgreSQL 19 enforced double-entry accounting ledger with strict RLS, least-privilege DB roles, integer minor-unit math, fiscal periods, multi-currency FX, invoicing, expenses, settlements, and bank reconciliation.
+- **Localization Packs**:
+  - `pack.th` — Thai statutory accounting, VAT (PP30), WHT (PND3/53/50 Tawi), Bank of Thailand FX integration, and Typst-rendered statutory PDFs.
+  - `pack.global` — Multi-currency international accounting pack with OFX / ISO 20022 `camt.053` bank statement parsers and Stripe / Wise connectors.
+- **Extensibility & Plugins**: `@zeroerp/plugin-sdk` with scoped `ops.module_records`, RBAC routes, Tier-1 declarative UI, MCP tools, CLI commands, and opt-in Tier-2 sandboxed plugin host.
+- **E-Invoicing**: ETDA PDF/A-3 embedded XML and UBL / PEPPOL e-invoicing pipelines.
+- **Clients & AI Interfaces**: SvelteKit 5 static SPA (`apps/app`), Capacitor 9 native mobile (`apps/mobile`) with clean-room Apache 2.0 OTA (`@zeroerp/ota`), CLI (`apps/cli`), and read+draft-only Streamable HTTP & stdio MCP server (`@zeroerp/mcp`).

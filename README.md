@@ -1,12 +1,46 @@
 # ZeroERP
 
-Apache 2.0 open-source ERP and PostgreSQL-enforced double-entry accounting ledger built with Bun, TypeScript, PostgreSQL 19, Hono, and SvelteKit (Svelte 5).
+**Apache 2.0 open-source ERP and PostgreSQL-enforced double-entry accounting ledger**, built with Bun, TypeScript, PostgreSQL 19, Hono, and SvelteKit (Svelte 5).
+
+ZeroERP enforces accounting integrity and multi-tenant isolation inside PostgreSQL itself — unbalanced entries, mutable posted journals, and cross-organization reads are rejected at the database layer, even if application code or AI agents misbehave.
+
+> **Status: `v0.1.0` Public Preview** — self-hosted Docker Compose & GitHub source release. Database migrations are forward-only; npm SDK packages (`@zeroerp/plugin-sdk`, `@zeroerp/cli`) will be published once APIs stabilize.
+
+## Key Capabilities
+
+- **PostgreSQL-Enforced Double-Entry Ledger**: Immutable posted journals, integer minor-unit arithmetic (zero floating-point financial math), fiscal period locking, multi-currency FX revaluation, and strict Row-Level Security (RLS).
+- **Least-Privilege Role Separation**: Separate PostgreSQL roles for migrations (`zeroerp_migrator`), API (`zeroerp_app`), background workers (`zeroerp_worker_ro_draft`), and AI/MCP agents (`zeroerp_mcp_ro_draft`).
+- **Localization Packs**:
+  - `pack.th` — Thai statutory accounting, VAT (`PP30`), WHT (`PND3` / `PND53` / `50 Tawi`), Bank of Thailand FX rates, and Typst-rendered statutory PDFs.
+  - `pack.global` — Multi-currency international accounting with OFX / ISO 20022 `camt.053` bank statement imports and Stripe / Wise connectors.
+- **E-Invoicing**: ETDA PDF/A-3 embedded XML and UBL / PEPPOL pipelines (`@zeroerp/einvoice`).
+- **AI-Native & Agent-Safe**: Built-in Streamable HTTP & stdio MCP server (`@zeroerp/mcp`) scoped strictly to read + draft operations — AI agents can prepare drafts and reconcile data but can never post to the ledger without human approval.
+- **Modular Plugin SDK**: Scoped `ops.module_records` storage, RBAC routes, Tier-1 declarative UI, CLI/MCP hooks, and opt-in Tier-2 sandboxed web plugins (`@zeroerp/plugin-sdk`).
+- **Web, CLI & Mobile**: Static SvelteKit 5 SPA (`apps/app`), full operational CLI (`apps/cli`), and Capacitor 9 native mobile shell (`apps/mobile`) with Apache 2.0 OTA updates (`@zeroerp/ota`).
 
 ## Architecture
 
-See [docs/designs/zeroerp_v1_architecture.md](docs/designs/zeroerp_v1_architecture.md) for the complete architecture, database invariants, Thai statutory tax specification, and milestone plan.
+| Path | Responsibility |
+| --- | --- |
+| `packages/contracts` | Shared Zod schemas, UUIDv7, money/CSV helpers |
+| `packages/db` | Kysely client, forward-only PostgreSQL migrations, RLS helpers, seed & bootstrap |
+| `packages/ledger` | Double-entry posting engine, trial balance, financial statements, integrity auditor |
+| `packages/core` | Operational ERP modules (invoicing, expenses, settlements, bank recon, budgets) |
+| `packages/pack-th` & `packages/pack-global` | Country/regional tax, statutory reporting, and COA packs |
+| `packages/plugin-sdk` & `packages/connectors` | Plugin contract + built-in Stripe/Wise connectors |
+| `packages/einvoice` | ETDA PDF/A-3 and UBL/PEPPOL e-invoicing |
+| `packages/mcp`, `packages/ai`, `packages/channels` | MCP server, OCR extraction, Telegram/LINE approval channels |
+| `packages/runtime` | Composed runtime wiring & Typst PDF renderer |
+| `apps/api` | Hono OpenAPI server, static SPA host, and `pg-boss` background worker |
+| `apps/app` | SvelteKit 5 static SPA |
+| `apps/cli` | `zeroerp` CLI (`migrate`, `bootstrap`, `seed`, `mcp`, backup/verify) |
+| `apps/mobile` | Capacitor 9 iOS/Android wrapper |
 
-## Local Quickstart
+For deep design documentation, see [docs/designs/zeroerp_v1_architecture.md](docs/designs/zeroerp_v1_architecture.md).
+
+## 2-Minute Local Quickstart (Development)
+
+Requires [Bun 1.4.5+](https://bun.sh/) and Docker.
 
 ```bash
 cp .env.example .env
@@ -14,10 +48,41 @@ docker compose up -d postgres
 bun install
 bun run db:migrate
 bun run db:seed
+bun run dev
+```
+
+Default local demo credentials (development only): `founder@zeroerp.local` / `zeroerp-demo-password`.
+
+Run the test suite:
+
+```bash
+bun run lint
+bun run lint:deps
+bun run typecheck
+bun run build
 bun run test
+bun run test:app
 bun run test:db
 ```
 
-## License
+## Production Self-Hosting (Docker)
+
+ZeroERP ships a hardened production Compose stack ([docker-compose.prod.yml](docker-compose.prod.yml)) using multi-arch images from `ghcr.io/hotcode-dev/zeroerp` with:
+
+- Non-root container execution and `/api/v1/health` checks
+- Fail-fast startup validation rejecting default/weak secrets, insecure HTTPS cookies, and dev DB passwords
+- One-shot `migrate` init container before `api` and `worker` start
+- Optional automatic HTTPS via Caddy (`--profile caddy`)
+- Idempotent production workspace bootstrap (`bun run db:bootstrap` / `zeroerp bootstrap`)
+
+See the full guide in [docs/runbooks/self-hosting.md](docs/runbooks/self-hosting.md).
+
+## Security & Contributing
+
+- **Security vulnerabilities**: Report privately via [GitHub Security Advisories](https://github.com/hotcode-dev/zeroerp/security/advisories/new). See [SECURITY.md](SECURITY.md).
+- **Contributing**: Read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
+- **Changelog**: See [CHANGELOG.md](CHANGELOG.md).
+
+## License & Trademarks
 
 Licensed under the [Apache License 2.0](LICENSE). See [TRADEMARK.md](TRADEMARK.md) for ZeroERP and HotCode brand guidelines.

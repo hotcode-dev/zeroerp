@@ -18,6 +18,7 @@
     "test:app": "bun run --cwd apps/app test",
     "test:db": "bun test packages/db/test",
     "db:migrate": "bun packages/db/src/migrator.ts",
+    "db:bootstrap": "bun packages/db/src/bootstrap.ts",
     "db:seed": "bun packages/db/src/seed.ts",
     "db:codegen": "bun x kysely-codegen",
     "openapi:generate": "bun apps/api/src/scripts/export-openapi.ts && bun x openapi-typescript apps/api/openapi.json -o apps/app/src/lib/api/schema.d.ts",

@@ -1,1 +1,0 @@
-Style audit of [zeroerp_v1_architecture.md](file:///home/ntsd/git/hotcode-dev/zeroerp/docs/designs/zeroerp_v1_architecture.md#L603-L885) (`Lines 603-885`) complete and sent to `45b9f80f-f382-4989-a929-9d24249dbeb2` (3 Blockers, 9 Majors, 4 Nits).

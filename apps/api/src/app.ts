@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
+import { extname, join, resolve, sep } from "node:path";
 import { httpInstrumentationMiddleware } from "@hono/otel";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { newUuidV7, type OtaPublicKeyEntry } from "@zeroerp/contracts";
@@ -26,6 +26,11 @@ import {
   requireEntity,
   requireHuman,
 } from "./middleware/auth.ts";
+import {
+  type AuthRateLimitOptions,
+  authRateLimitMiddleware,
+  securityHeadersMiddleware,
+} from "./middleware/security.ts";
 import { createAttachmentRoutes } from "./routes/attachments.ts";
 import { createAuthRoutes } from "./routes/auth.ts";
 import {
@@ -74,6 +79,8 @@ export interface ApiAppConfig {
   otaPublicCdnBaseUrl?: string;
   otaStore?: OtaObjectStore;
   tier2PluginsEnabled: boolean;
+  trustProxy: boolean;
+  authRateLimit?: Omit<AuthRateLimitOptions, "trustProxy">;
 }
 
 export function loadApiConfigFromEnv(): ApiAppConfig {
@@ -122,6 +129,7 @@ export function loadApiConfigFromEnv(): ApiAppConfig {
       ? { otaPublicCdnBaseUrl: process.env.ZEROERP_OTA_PUBLIC_CDN_BASE_URL.trim() }
       : {}),
     tier2PluginsEnabled: process.env.ZEROERP_TIER2_PLUGINS_ENABLED === "true",
+    trustProxy: process.env.ZEROERP_TRUST_PROXY === "true",
   };
 }
 
@@ -238,8 +246,15 @@ export function createApiApp(deps: {
     return c.json({ code: "INTERNAL_ERROR", message: "Internal server error." }, 500);
   });
 
-  // Trace ID, OTel, API version header, and client version 426 guard
+  // Trace ID, OTel, HTTP security headers, API version header, and client version 426 guard
   app.use("*", httpInstrumentationMiddleware());
+  app.use(
+    "*",
+    securityHeadersMiddleware({
+      publicOrigin: config.publicOrigin,
+      tier2PluginsEnabled: config.tier2PluginsEnabled,
+    }),
+  );
   app.use("*", async (c, next) => {
     const traceId = c.req.header("x-trace-id") ?? newUuidV7();
     c.set("traceId", traceId);
@@ -312,6 +327,14 @@ export function createApiApp(deps: {
     clientVersionGuard({
       minWebVersion: config.minWebVersion,
       minNativeVersion: config.minNativeVersion,
+    }),
+  );
+
+  app.use(
+    "/api/v1/auth/*",
+    authRateLimitMiddleware({
+      trustProxy: config.trustProxy,
+      ...(config.authRateLimit ?? {}),
     }),
   );
 
@@ -649,8 +672,9 @@ export function createApiApp(deps: {
 
     const safeRel = reqPath === "/" ? "index.html" : reqPath.replace(/^\/+/, "");
     const candidate = resolve(staticDir, safeRel);
+    const isWithinStaticDir = candidate === staticDir || candidate.startsWith(`${staticDir}${sep}`);
     const fileToServe =
-      candidate.startsWith(staticDir) && existsSync(candidate) && statSync(candidate).isFile()
+      isWithinStaticDir && existsSync(candidate) && statSync(candidate).isFile()
         ? candidate
         : join(staticDir, "index.html");
 

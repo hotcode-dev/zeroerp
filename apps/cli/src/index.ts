@@ -6,9 +6,11 @@ import { join, resolve } from "node:path";
 import { newUuidV7 } from "@zeroerp/contracts";
 import { budgetsModule, ModuleRecordsService } from "@zeroerp/core";
 import {
+  bootstrapWorkspace,
   createBlobStoreFromEnv,
   createZeroErpDb,
   LocalFsBlobStore,
+  normalizePackId,
   runInOrgTx,
   runMigrations,
   seedDemoWorkspace,
@@ -543,12 +545,59 @@ const main = defineCommand({
     }),
 
     seed: defineCommand({
-      meta: { description: "Idempotently seed demo workspace" },
+      meta: { description: "Idempotently seed demo workspace (local dev only)" },
       args: { json: { type: "boolean", default: false } },
       async run({ args }) {
         const url = process.env.DATABASE_MIGRATOR_URL;
         if (!url) throw new Error("DATABASE_MIGRATOR_URL is required");
         const res = await seedDemoWorkspace(url);
+        emit({ ok: true, ...res }, Boolean(args.json));
+      },
+    }),
+
+    bootstrap: defineCommand({
+      meta: {
+        description:
+          "Idempotently create the initial production org, entity, and owner user (no-op if already bootstrapped)",
+      },
+      args: {
+        "org-slug": { type: "string" },
+        "org-name": { type: "string" },
+        email: { type: "string" },
+        password: { type: "string" },
+        "display-name": { type: "string" },
+        "entity-name": { type: "string" },
+        pack: { type: "string", default: "global" },
+        currency: { type: "string" },
+        timezone: { type: "string" },
+        json: { type: "boolean", default: false },
+      },
+      async run({ args }) {
+        const url = process.env.DATABASE_MIGRATOR_URL;
+        if (!url) throw new Error("DATABASE_MIGRATOR_URL is required");
+        const orgSlug = String(args["org-slug"] ?? process.env.ZEROERP_BOOTSTRAP_ORG_SLUG ?? "");
+        const orgName = String(args["org-name"] ?? process.env.ZEROERP_BOOTSTRAP_ORG_NAME ?? "");
+        const ownerEmail = String(args.email ?? process.env.ZEROERP_BOOTSTRAP_OWNER_EMAIL ?? "");
+        const ownerPassword = String(
+          args.password ?? process.env.ZEROERP_BOOTSTRAP_OWNER_PASSWORD ?? "",
+        );
+        const packRaw = String(args.pack ?? process.env.ZEROERP_BOOTSTRAP_PACK ?? "global");
+        const displayName = args["display-name"] ?? process.env.ZEROERP_BOOTSTRAP_OWNER_NAME;
+        const entityName = args["entity-name"] ?? process.env.ZEROERP_BOOTSTRAP_ENTITY_NAME;
+        const currency = args.currency ?? process.env.ZEROERP_BOOTSTRAP_CURRENCY;
+        const timezone = args.timezone ?? process.env.ZEROERP_BOOTSTRAP_TIMEZONE;
+
+        const res = await bootstrapWorkspace(url, {
+          orgSlug,
+          orgName,
+          ownerEmail,
+          ownerPassword,
+          packId: normalizePackId(packRaw),
+          ...(displayName ? { ownerDisplayName: String(displayName) } : {}),
+          ...(entityName ? { entityName: String(entityName) } : {}),
+          ...(currency ? { functionalCurrency: String(currency) } : {}),
+          ...(timezone ? { timezone: String(timezone) } : {}),
+        });
         emit({ ok: true, ...res }, Boolean(args.json));
       },
     }),

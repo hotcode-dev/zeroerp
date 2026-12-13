@@ -1,0 +1,57 @@
+name: Bug Report
+description: Report a reproducible bug in ZeroERP
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! If this is a security vulnerability, please use [GitHub Security Advisories](https://github.com/hotcode-dev/zeroerp/security/advisories/new) instead of opening a public issue.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands, API requests, or UI steps to reproduce the issue.
+      placeholder: |
+        1. Run ...
+        2. Click ...
+        3. Observe error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ZeroERP version / image tag
+      placeholder: "e.g. v0.1.0 or commit SHA"
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment mode
+      options:
+        - Docker Compose (production)
+        - Docker Compose (local dev)
+        - Source / Bun local
+        - Mobile (Capacitor)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Redact any secrets, tokens, or personal tax IDs before pasting.
+      render: shell

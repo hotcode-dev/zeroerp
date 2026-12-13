@@ -1,0 +1,69 @@
+# Contributing to ZeroERP
+
+Thank you for your interest in contributing to ZeroERP! ZeroERP is licensed under the [Apache License 2.0](LICENSE).
+
+## Prerequisites
+
+- [Bun](https://bun.sh/) `1.4.5+`
+- Docker & Docker Compose (for PostgreSQL 19)
+- [Typst](https://typst.app/) `0.15.1+` (for statutory PDF generation tests)
+
+## Local Development Setup
+
+```bash
+cp .env.example .env
+docker compose up -d postgres
+PGPASSWORD=zeroerp_postgres_dev psql -h localhost -U postgres -d zeroerp -v ON_ERROR_STOP=1 -f docker/postgres/init-roles.sql
+bun install
+bun run db:migrate
+bun run db:seed
+```
+
+Start the API and web app in development mode:
+
+```bash
+bun run dev
+```
+
+## Architecture & Invariants
+
+Before making changes, please review:
+
+- [docs/designs/zeroerp_v1_architecture.md](docs/designs/zeroerp_v1_architecture.md) — core architecture, database roles, RLS, and ledger invariants.
+- **Financial math guardrail**: Never use floating-point arithmetic (`Number`) for monetary amounts, exchange rates, or tax calculations. Use integer minor units (`bigint`) or `decimal.js`. Enforced by `scripts/check-financial-math.ts`.
+- **Module dependency DAG**: Package boundaries are enforced by `.dependency-cruiser.cjs` (`bun run lint:deps`).
+- **SPA purity**: `apps/app` is a pure static SPA (`scripts/check-spa-purity.ts`).
+- **Generated types**: If you change database migrations or OpenAPI routes, regenerate and commit updated types:
+  ```bash
+  bun run db:codegen
+  bun run openapi:generate
+  ```
+
+## Verification Before Opening a Pull Request
+
+Run the full local verification suite (matching CI):
+
+```bash
+bun run lint
+bun run lint:deps
+bun run typecheck
+bun run build
+bun run test
+bun run test:app
+bun run test:db
+```
+
+## Pull Request Process
+
+1. Open an issue first for non-trivial features or architectural changes so we can align on design.
+2. Keep pull requests focused and atomic.
+3. Add or update unit, API, or PostgreSQL security tests covering your changes.
+4. Fill out the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
+
+## Licensing
+
+By contributing to ZeroERP, you agree that your contributions will be licensed under the [Apache License 2.0](LICENSE) and that you have the right to grant that license. See [TRADEMARK.md](TRADEMARK.md) for brand usage rules.
+
+## Code of Conduct
+
+All contributors and community members are expected to uphold our [Code of Conduct](CODE_OF_CONDUCT.md).
