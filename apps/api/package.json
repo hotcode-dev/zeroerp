@@ -1,7 +1,54 @@
 {
   "name": "@zeroerp/api",
   "version": "0.1.0",
+  "description": "ZeroERP Hono OpenAPI HTTP server and pg-boss background worker",
+  "license": "Apache-2.0",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hotcode-dev/zeroerp.git",
+    "directory": "apps/api"
+  },
+  "homepage": "https://github.com/hotcode-dev/zeroerp#readme",
+  "bugs": {
+    "url": "https://github.com/hotcode-dev/zeroerp/issues"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/app.ts",
+      "default": "./src/app.ts"
+    },
+    "./server": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./worker": {
+      "types": "./src/worker.ts",
+      "default": "./src/worker.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/app.js",
+    "types": "./dist/app.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/app.d.ts",
+        "default": "./dist/app.js"
+      },
+      "./server": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./worker": {
+        "types": "./dist/worker.d.ts",
+        "default": "./dist/worker.js"
+      }
+    }
+  },
   "scripts": {
     "dev": "bun --env-file=../../.env --hot src/index.ts",
     "worker": "bun src/worker.ts",

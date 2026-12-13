@@ -1,9 +1,29 @@
 {
   "name": "zeroerp",
   "version": "0.1.0",
+  "description": "ZeroERP operational CLI (dev, migrate, bootstrap, seed, mcp, backup, verify)",
+  "license": "Apache-2.0",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hotcode-dev/zeroerp.git",
+    "directory": "apps/cli"
+  },
+  "homepage": "https://github.com/hotcode-dev/zeroerp#readme",
+  "bugs": {
+    "url": "https://github.com/hotcode-dev/zeroerp/issues"
+  },
+  "files": [
+    "dist"
+  ],
   "bin": {
     "zeroerp": "./src/index.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "bin": {
+      "zeroerp": "./dist/index.js"
+    }
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

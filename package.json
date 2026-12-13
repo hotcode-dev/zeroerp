@@ -11,6 +11,9 @@
   "scripts": {
     "dev": "bun --filter '@zeroerp/*' dev",
     "build": "bun run --cwd apps/app build",
+    "build:packages": "bun scripts/build-packages.ts",
+    "publish:dry-run": "bun scripts/publish-packages.ts --dry-run",
+    "publish:packages": "bun scripts/publish-packages.ts",
     "typecheck": "bun --workspaces --if-present run typecheck",
     "lint": "bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts",
     "lint:deps": "bun x depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)",

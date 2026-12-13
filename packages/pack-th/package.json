@@ -1,12 +1,38 @@
 {
   "name": "@zeroerp/pack-th",
   "version": "0.1.0",
+  "description": "ZeroERP Thailand localization pack (VAT PP30, WHT PND3/PND53/50 Tawi, BOT FX, Typst PDFs)",
   "license": "Apache-2.0",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hotcode-dev/zeroerp.git",
+    "directory": "packages/pack-th"
+  },
+  "homepage": "https://github.com/hotcode-dev/zeroerp#readme",
+  "bugs": {
+    "url": "https://github.com/hotcode-dev/zeroerp/issues"
+  },
+  "files": [
+    "dist",
+    "fonts",
+    "templates"
+  ],
   "exports": {
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
     }
   },
   "scripts": {

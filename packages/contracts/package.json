@@ -1,8 +1,21 @@
 {
   "name": "@zeroerp/contracts",
   "version": "0.1.0",
+  "description": "ZeroERP shared Zod contracts, domain primitives, events, and UI schemas",
   "license": "Apache-2.0",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hotcode-dev/zeroerp.git",
+    "directory": "packages/contracts"
+  },
+  "homepage": "https://github.com/hotcode-dev/zeroerp#readme",
+  "bugs": {
+    "url": "https://github.com/hotcode-dev/zeroerp/issues"
+  },
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./src/index.ts",
@@ -11,6 +24,21 @@
     "./server": {
       "types": "./src/server.ts",
       "default": "./src/server.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./server": {
+        "types": "./dist/server.d.ts",
+        "default": "./dist/server.js"
+      }
     }
   },
   "scripts": {

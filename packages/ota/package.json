@@ -1,12 +1,36 @@
 {
   "name": "@zeroerp/ota",
   "version": "0.1.0",
+  "description": "ZeroERP Apache 2.0 OTA update manifest signing and verification for mobile shells",
   "license": "Apache-2.0",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hotcode-dev/zeroerp.git",
+    "directory": "packages/ota"
+  },
+  "homepage": "https://github.com/hotcode-dev/zeroerp#readme",
+  "bugs": {
+    "url": "https://github.com/hotcode-dev/zeroerp/issues"
+  },
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
     }
   },
   "scripts": {

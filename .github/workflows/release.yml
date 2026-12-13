@@ -55,9 +55,38 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  npm-publish:
+    name: Build & Publish npm Packages
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build & publish packages to npm
+        env:
+          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if [ -z "${NPM_CONFIG_TOKEN:-}" ]; then
+            echo "NPM_TOKEN secret is not set; running publish dry-run instead."
+            bun scripts/publish-packages.ts --dry-run --version "${TAG_NAME#v}"
+          else
+            bun scripts/publish-packages.ts --version "${TAG_NAME#v}"
+          fi
+
   github-release:
     name: Create GitHub Release
-    needs: docker-release
+    needs: [docker-release, npm-publish]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
