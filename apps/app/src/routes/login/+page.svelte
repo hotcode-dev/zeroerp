@@ -8,6 +8,8 @@
     getNativeVersion,
     getServerUrl,
     isNativePlatform,
+    openSsoAuthorizeUrl,
+    registerSsoDeepLinkListener,
     setServerUrl,
     tokenStore,
   } from "#lib/platform/bridge.ts";
@@ -29,7 +31,16 @@
   import FileCheck2Icon from "@lucide/svelte/icons/file-check-2";
   import LockIcon from "@lucide/svelte/icons/lock";
   import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
+  import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
+
+  interface PublicSsoProvider {
+    orgId: string;
+    orgSlug: string;
+    providerId: string;
+    protocol: string;
+    displayName: string;
+  }
 
   const native = isNativePlatform();
   let connectedServerUrl = $state(native ? getServerUrl() : "");
@@ -40,6 +51,60 @@
   let password = $state("zeroerp-demo-password");
   let errorMsg = $state("");
   let submitting = $state(false);
+  let ssoProviders = $state<PublicSsoProvider[]>([]);
+
+  async function loadSsoProviders() {
+    try {
+      const params =
+        typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+      const orgSlug = params?.get("orgSlug") ?? "";
+      const ssoErr = params?.get("ssoError");
+      if (ssoErr) {
+        errorMsg = `SSO sign-in failed (${ssoErr}).`;
+      }
+      const query = orgSlug ? `?orgSlug=${encodeURIComponent(orgSlug)}` : "";
+      const res = await apiFetch<{ providers: PublicSsoProvider[] }>(
+        `/api/v1/auth/sso/providers${query}`,
+      );
+      ssoProviders = res.providers ?? [];
+    } catch {
+      ssoProviders = [];
+    }
+  }
+
+  onMount(() => {
+    if (!native || connectedServerUrl) {
+      void loadSsoProviders();
+    }
+    const cleanup = registerSsoDeepLinkListener(async (exchangeCode) => {
+      try {
+        const res = await apiFetch<{
+          accessToken: string;
+          refreshToken: string;
+        }>("/api/v1/auth/sso/exchange", {
+          method: "POST",
+          body: JSON.stringify({ exchangeCode }),
+        });
+        await tokenStore.setTokens({
+          accessToken: res.accessToken,
+          refreshToken: res.refreshToken,
+        });
+        toast.success(workspace.t.login.signedInToast);
+        await goto("/");
+      } catch (err) {
+        errorMsg = err instanceof Error ? err.message : workspace.t.login.signInFailed;
+      }
+    });
+    return cleanup;
+  });
+
+  async function onStartSso(provider: PublicSsoProvider) {
+    errorMsg = "";
+    const base = native ? connectedServerUrl.replace(/\/+$/, "") : "";
+    const surface = native ? "jwt_bearer" : "web_cookie";
+    const startUrl = `${base}/api/v1/auth/sso/${encodeURIComponent(provider.providerId)}/start?orgSlug=${encodeURIComponent(provider.orgSlug)}&surface=${surface}`;
+    await openSsoAuthorizeUrl(startUrl);
+  }
 
   async function onConnectServer(e: SubmitEvent) {
     e.preventDefault();
@@ -364,6 +429,27 @@
                 {/if}
               </Button>
             </form>
+
+            {#if ssoProviders.length > 0}
+              <div class="relative flex items-center py-1">
+                <Separator class="flex-1" />
+                <span class="text-muted-foreground px-3 text-xs uppercase">or</span>
+                <Separator class="flex-1" />
+              </div>
+              <div class="flex flex-col gap-2">
+                {#each ssoProviders as sp (sp.providerId)}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    class="w-full"
+                    onclick={() => void onStartSso(sp)}
+                  >
+                    Continue with {sp.displayName}
+                  </Button>
+                {/each}
+              </div>
+            {/if}
           {/if}
         </Card.Content>
 

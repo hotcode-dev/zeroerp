@@ -52,9 +52,11 @@ import { createModuleRoutes } from "./routes/modules.ts";
 import { createReportRoutes, createTaxDocumentPdfRoutes } from "./routes/reports.ts";
 import { createPermissionCatalogRoutes, createRoleRoutes } from "./routes/roles.ts";
 import { createSettlementRoutes } from "./routes/settlements.ts";
+import { createManagedSsoRoutes, createPublicSsoRoutes } from "./routes/sso.ts";
 import { createUserRoutes } from "./routes/users.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
 import { AuthService, getEffectivePermissions } from "./services/auth.service.ts";
+import { SsoService } from "./services/sso.service.ts";
 
 export { apiLogger } from "./logger.ts";
 
@@ -69,6 +71,7 @@ export interface ApiAppConfig {
   cookieSecure: boolean;
   jwtSecret: string;
   pairingSecret: string;
+  secretsKey?: string;
   mcpAllowedHosts: string[];
   mcpAllowedOrigins: string[];
   telegramBotToken: string;
@@ -112,6 +115,9 @@ export function loadApiConfigFromEnv(): ApiAppConfig {
     jwtSecret: process.env.ZEROERP_JWT_SECRET ?? "dev-only-jwt-secret-change-in-production",
     pairingSecret:
       process.env.ZEROERP_PAIRING_SECRET ?? "dev-only-pairing-secret-change-in-production",
+    ...(process.env.ZEROERP_SECRETS_KEY?.trim()
+      ? { secretsKey: process.env.ZEROERP_SECRETS_KEY.trim() }
+      : {}),
     mcpAllowedHosts: (process.env.ZEROERP_MCP_ALLOWED_HOSTS ?? "localhost,127.0.0.1")
       .split(",")
       .map((s) => s.trim())
@@ -234,6 +240,13 @@ export function createApiApp(deps: {
         cookieSecure: config.cookieSecure,
       })
     : null;
+
+  const ssoService =
+    deps.runtime && authService
+      ? new SsoService(deps.runtime.db.db, authService, {
+          ...(config.secretsKey ? { secretsKey: config.secretsKey } : {}),
+        })
+      : null;
 
   // Global error handler returning structured JSON without stack trace leaks
   app.onError((err, c) => {
@@ -450,7 +463,17 @@ export function createApiApp(deps: {
     );
   });
 
-  // Public auth + webhook routes
+  // Public auth + SSO + webhook routes
+  app.route(
+    "/api/v1/auth/sso",
+    createPublicSsoRoutes({
+      ssoService,
+      publicOrigin: config.publicOrigin,
+      cookieName: config.cookieName,
+      cookieSecure: config.cookieSecure,
+    }),
+  );
+
   app.route(
     "/api/v1/auth",
     createAuthRoutes({
@@ -614,6 +637,14 @@ export function createApiApp(deps: {
   app.route(
     "/api/v1/users",
     createUserRoutes(deps.runtime?.db.db ?? null, config.publicOrigin, emailDelivery),
+  );
+  app.route(
+    "/api/v1/sso",
+    createManagedSsoRoutes({
+      ssoService,
+      publicOrigin: config.publicOrigin,
+      cookieSecure: config.cookieSecure,
+    }),
   );
   app.route(
     "/api/v1/roles",

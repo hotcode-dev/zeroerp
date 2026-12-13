@@ -16,6 +16,7 @@
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",
     "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
     "@capacitor/camera": "^9.0.1",
     "@capacitor/core": "^9.2.0",
     "@capacitor/filesystem": "^9.0.0",

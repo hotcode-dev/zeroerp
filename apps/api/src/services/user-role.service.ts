@@ -872,7 +872,9 @@ export class UserRoleService {
       let userId: string;
       if (existingUser) {
         // NEVER overwrite existing user's password_hash — verify their existing password.
-        const ok = await Bun.password.verify(input.password, existingUser.password_hash);
+        const ok =
+          existingUser.password_hash !== null &&
+          (await Bun.password.verify(input.password, existingUser.password_hash));
         if (!ok) {
           throw new UserRoleError(
             "INVALID_EXISTING_PASSWORD",

@@ -69,6 +69,7 @@ export * from "./mcp-gateway.ts";
 export * from "./module-registry.ts";
 export * from "./pack-registry.ts";
 export * from "./posting.orchestrator.ts";
+export * from "./secrets-crypto.ts";
 export * from "./telemetry.ts";
 export * from "./typst-renderer.ts";
 export * from "./upcasters.ts";

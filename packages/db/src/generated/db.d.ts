@@ -602,14 +602,6 @@ export interface SysIdempotencyKeys {
   scope: string;
 }
 
-export interface SysOrgMemberships {
-  created_at: Generated<Timestamp>;
-  id: string;
-  is_active: Generated<boolean>;
-  org_id: string;
-  user_id: string;
-}
-
 export interface SysOrgMembershipRoles {
   created_at: Generated<Timestamp>;
   entity_id: string | null;
@@ -617,6 +609,14 @@ export interface SysOrgMembershipRoles {
   membership_id: string;
   org_id: string;
   role_id: string;
+}
+
+export interface SysOrgMemberships {
+  created_at: Generated<Timestamp>;
+  id: string;
+  is_active: Generated<boolean>;
+  org_id: string;
+  user_id: string;
 }
 
 export interface SysOrgModules {
@@ -627,6 +627,47 @@ export interface SysOrgModules {
   module_id: string;
   org_id: string;
   roles_synced_at: Timestamp | null;
+}
+
+export interface SysOrgs {
+  created_at: Generated<Timestamp>;
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface SysOrgSsoProviders {
+  allowed_domains: Generated<string[]>;
+  config_jsonb: Generated<Json>;
+  created_at: Generated<Timestamp>;
+  default_role_id: string | null;
+  display_name: string;
+  enabled: Generated<boolean>;
+  id: string;
+  jit_provisioning: Generated<boolean>;
+  org_id: string;
+  protocol: string;
+  provider_id: string;
+  secrets_encrypted: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface SysOrgUsageLedger {
+  created_at: Generated<Timestamp>;
+  entity_id: string | null;
+  id: string;
+  input_tokens: Generated<number>;
+  metric: string;
+  org_id: string;
+  output_tokens: Generated<number>;
+  period_month: string;
+  units: number;
+}
+
+export interface SysRolePermissions {
+  org_id: string;
+  permission: string;
+  role_id: string;
 }
 
 export interface SysRoles {
@@ -641,10 +682,56 @@ export interface SysRoles {
   source_module_id: string | null;
 }
 
-export interface SysRolePermissions {
+export interface SysSessions {
+  auth_surface: string;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  family_id: string;
+  id: string;
   org_id: string;
-  permission: string;
-  role_id: string;
+  refresh_token_hash: string | null;
+  revoked_at: Timestamp | null;
+  token_hash: string;
+  user_id: string;
+}
+
+export interface SysSsoAuthStates {
+  auth_surface: string;
+  browser_nonce_hash: string;
+  code_verifier: string;
+  consumed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  invite_token_hash: string | null;
+  link_user_id: string | null;
+  nonce: string;
+  org_id: string;
+  provider_id: string;
+  redirect_to: Generated<string>;
+  state_hash: string;
+}
+
+export interface SysSsoExchangeCodes {
+  code_hash: string;
+  consumed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  org_id: string;
+  user_id: string;
+}
+
+export interface SysUserIdentities {
+  created_at: Generated<Timestamp>;
+  email: string;
+  email_verified: Generated<boolean>;
+  id: string;
+  last_login_at: Generated<Timestamp>;
+  org_id: string;
+  org_sso_provider_id: string;
+  profile_jsonb: Generated<Json>;
+  provider_id: string;
+  provider_subject: string;
+  user_id: string;
 }
 
 export interface SysUserInvites {
@@ -664,38 +751,6 @@ export interface SysUserInvites {
   token_hash: string;
 }
 
-export interface SysOrgs {
-  created_at: Generated<Timestamp>;
-  id: string;
-  name: string;
-  slug: string;
-}
-
-export interface SysOrgUsageLedger {
-  created_at: Generated<Timestamp>;
-  entity_id: string | null;
-  id: string;
-  input_tokens: Generated<number>;
-  metric: string;
-  org_id: string;
-  output_tokens: Generated<number>;
-  period_month: string;
-  units: number;
-}
-
-export interface SysSessions {
-  auth_surface: string;
-  created_at: Generated<Timestamp>;
-  expires_at: Timestamp;
-  family_id: string;
-  id: string;
-  org_id: string;
-  refresh_token_hash: string | null;
-  revoked_at: Timestamp | null;
-  token_hash: string;
-  user_id: string;
-}
-
 export interface SysUsers {
   created_at: Generated<Timestamp>;
   default_view: Generated<string>;
@@ -704,7 +759,7 @@ export interface SysUsers {
   email_normalized: string;
   id: string;
   locale: Generated<string>;
-  password_hash: string;
+  password_hash: string | null;
 }
 
 export interface DB {
@@ -746,11 +801,15 @@ export interface DB {
   "sys.org_membership_roles": SysOrgMembershipRoles;
   "sys.org_memberships": SysOrgMemberships;
   "sys.org_modules": SysOrgModules;
+  "sys.org_sso_providers": SysOrgSsoProviders;
   "sys.org_usage_ledger": SysOrgUsageLedger;
   "sys.orgs": SysOrgs;
   "sys.role_permissions": SysRolePermissions;
   "sys.roles": SysRoles;
   "sys.sessions": SysSessions;
+  "sys.sso_auth_states": SysSsoAuthStates;
+  "sys.sso_exchange_codes": SysSsoExchangeCodes;
+  "sys.user_identities": SysUserIdentities;
   "sys.user_invites": SysUserInvites;
   "sys.users": SysUsers;
 }

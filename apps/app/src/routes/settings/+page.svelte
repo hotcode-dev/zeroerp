@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ApiClientError, apiFetch } from "#lib/api/client.ts";
   import SettingsSystemTabs from "$lib/components/SettingsSystemTabs.svelte";
+  import SsoSettings from "$lib/components/SsoSettings.svelte";
   import TeamRolesSettings from "$lib/components/TeamRolesSettings.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
@@ -270,6 +271,10 @@
             Team & Roles
           </Tabs.Trigger>
         {/if}
+        <Tabs.Trigger value="sso" class="px-2 text-xs sm:px-3 sm:text-sm">
+          <KeyRoundIcon data-icon="inline-start" class="hidden sm:inline" />
+          Security / SSO
+        </Tabs.Trigger>
         <Tabs.Trigger value="modules" class="px-2 text-xs sm:px-3 sm:text-sm">
           <BlocksIcon data-icon="inline-start" class="hidden sm:inline" />
           {workspace.t.settings.tabModules}
@@ -295,6 +300,10 @@
         <TeamRolesSettings />
       </Tabs.Content>
     {/if}
+
+    <Tabs.Content value="sso">
+      <SsoSettings />
+    </Tabs.Content>
 
     <!-- Module Manager Tab -->
     <Tabs.Content value="modules">

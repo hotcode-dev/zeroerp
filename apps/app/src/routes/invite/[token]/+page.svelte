@@ -12,6 +12,11 @@
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
   import { onMount } from "svelte";
 
+  interface PublicSsoProvider {
+    providerId: string;
+    displayName: string;
+  }
+
   interface InvitePreview {
     orgName: string;
     email: string;
@@ -30,6 +35,7 @@
   let displayName = $state("");
   let password = $state("");
   let confirmPassword = $state("");
+  let ssoProviders = $state<PublicSsoProvider[]>([]);
 
   onMount(() => {
     void (async () => {
@@ -39,6 +45,12 @@
         );
         preview = res;
         displayName = res.displayName || "";
+        if (res.kind === "invite") {
+          const ssoRes = await apiFetch<{ providers: PublicSsoProvider[] }>(
+            "/api/v1/auth/sso/providers",
+          ).catch(() => ({ providers: [] }));
+          ssoProviders = ssoRes.providers ?? [];
+        }
       } catch (err) {
         errorMsg = err instanceof Error ? err.message : "Invite link is invalid or expired.";
       } finally {
@@ -46,6 +58,24 @@
       }
     })();
   });
+
+  async function handleAcceptWithSso(providerId: string) {
+    errorMsg = "";
+    submitting = true;
+    try {
+      const res = await apiFetch<{ authorizeUrl: string }>(
+        `/api/v1/auth/sso/${encodeURIComponent(providerId)}/invite-start`,
+        {
+          method: "POST",
+          body: JSON.stringify({ inviteToken: token, surface: "web_cookie" }),
+        },
+      );
+      window.location.href = res.authorizeUrl;
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : "Unable to start SSO sign-in.";
+      submitting = false;
+    }
+  }
 
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
@@ -188,6 +218,23 @@
                 ? "Update Password"
                 : "Accept Invitation"}
           </Button>
+
+          {#if preview.kind === "invite" && ssoProviders.length > 0}
+            <div class="space-y-2 border-t pt-3">
+              <p class="text-muted-foreground text-center text-xs">Or accept with SSO</p>
+              {#each ssoProviders as sp (sp.providerId)}
+                <Button
+                  type="button"
+                  variant="outline"
+                  class="w-full"
+                  disabled={submitting}
+                  onclick={() => void handleAcceptWithSso(sp.providerId)}
+                >
+                  Continue with {sp.displayName}
+                </Button>
+              {/each}
+            </div>
+          {/if}
         </form>
       {/if}
     </Card.Content>

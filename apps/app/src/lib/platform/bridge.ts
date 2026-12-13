@@ -265,3 +265,51 @@ export async function captureReceiptPhoto(): Promise<File | null> {
     type: blob.type || `image/${ext === "jpg" ? "jpeg" : ext}`,
   });
 }
+
+/**
+ * Opens an OIDC SSO authorize URL (navigating on Web, or opening the system browser on Capacitor).
+ */
+export async function openSsoAuthorizeUrl(url: string): Promise<void> {
+  if (!isNativePlatform() || testOverride) {
+    window.location.href = url;
+    return;
+  }
+  const { Browser } = await import("@capacitor/browser");
+  await Browser.open({ url });
+}
+
+/**
+ * Listens for `zeroerp://auth/callback?exchangeCode=...` deep links on Capacitor native mobile.
+ * Returns a cleanup function (no-op on Web).
+ */
+export function registerSsoDeepLinkListener(
+  onExchangeCode: (exchangeCode: string) => void | Promise<void>,
+): () => void {
+  if (!isNativePlatform() || testOverride) {
+    return () => {};
+  }
+  let removeFn: (() => Promise<void>) | null = null;
+  void import("@capacitor/app").then(async ({ App }) => {
+    const handle = await App.addListener("appUrlOpen", async ({ url }) => {
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== "zeroerp:" || parsed.hostname !== "auth") return;
+        const exchangeCode = parsed.searchParams.get("exchangeCode");
+        if (!exchangeCode) return;
+        try {
+          const { Browser } = await import("@capacitor/browser");
+          await Browser.close();
+        } catch {
+          // Browser may already be closed
+        }
+        await onExchangeCode(exchangeCode);
+      } catch {
+        // Ignore malformed deep links
+      }
+    });
+    removeFn = () => handle.remove();
+  });
+  return () => {
+    if (removeFn) void removeFn();
+  };
+}

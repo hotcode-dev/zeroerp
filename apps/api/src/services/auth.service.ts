@@ -228,7 +228,7 @@ export class AuthService {
     const emailNorm = input.email.trim().toLowerCase();
     const loginRows = await sql<{
       user_id: string;
-      password_hash: string;
+      password_hash: string | null;
       display_name: string;
       locale: "en" | "th";
       default_view: "founder" | "cpa" | "employee";
@@ -237,7 +237,7 @@ export class AuthService {
     }>`SELECT * FROM sys.resolve_login(${emailNorm})`.execute(this.db);
 
     const primary = loginRows.rows[0];
-    if (!primary) return null;
+    if (!primary || !primary.password_hash) return null;
 
     const valid = await Bun.password.verify(input.password, primary.password_hash);
     if (!valid) return null;

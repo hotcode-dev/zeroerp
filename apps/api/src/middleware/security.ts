@@ -282,6 +282,16 @@ export function authRateLimitMiddleware(options: AuthRateLimitOptions): Middlewa
       return next();
     }
 
+    if (path.startsWith("/api/v1/auth/sso/") && (method === "GET" || method === "POST")) {
+      const maxForSso =
+        path === "/api/v1/auth/sso/providers" ? refreshMaxPerIp * 2 : pairingMaxPerIp;
+      const res = limiter.consume(`sso:${path}:ip:${ip}`, maxForSso, windowMs);
+      if (!res.allowed) {
+        return rateLimitExceededResponse(c, res.retryAfterSec);
+      }
+      return next();
+    }
+
     if (method !== "POST") {
       return next();
     }
