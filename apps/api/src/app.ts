@@ -2,11 +2,18 @@ import { existsSync, statSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { httpInstrumentationMiddleware } from "@hono/otel";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { newUuidV7 } from "@zeroerp/contracts";
+import { newUuidV7, type OtaPublicKeyEntry } from "@zeroerp/contracts";
 import { ModuleRecordsService } from "@zeroerp/core";
 import { type PgBoss, sql } from "@zeroerp/db";
 import { handleStatelessMcpHttpRequest } from "@zeroerp/mcp";
+import {
+  createOtaRoutes,
+  createOtaStoreFromEnv,
+  type OtaObjectStore,
+  parseOtaPublicKeysJson,
+} from "@zeroerp/ota";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
+import { cors } from "hono/cors";
 import { ZodError } from "zod";
 import { apiLogger } from "./logger.ts";
 import {
@@ -45,6 +52,7 @@ export { apiLogger } from "./logger.ts";
 
 export interface ApiAppConfig {
   publicOrigin: string;
+  corsAllowedOrigins: string[];
   minWebVersion: string;
   minNativeVersion: string;
   serverVersion: string;
@@ -60,12 +68,30 @@ export interface ApiAppConfig {
   lineChannelSecret: string;
   lineChannelAccessToken: string;
   staticSpaDir?: string;
+  otaEnabled: boolean;
+  otaPublicKeys: OtaPublicKeyEntry[];
+  otaChannel: string;
+  otaPublicCdnBaseUrl?: string;
+  otaStore?: OtaObjectStore;
 }
 
 export function loadApiConfigFromEnv(): ApiAppConfig {
   const publicOrigin = process.env.ZEROERP_PUBLIC_ORIGIN ?? "http://localhost:3000";
+  const defaultCorsOrigins =
+    process.env.NODE_ENV === "production"
+      ? [publicOrigin, "capacitor://localhost", "https://localhost"]
+      : [publicOrigin, "capacitor://localhost", "https://localhost", "http://localhost"];
+  const rawCorsEnv = process.env.ZEROERP_CORS_ALLOWED_ORIGINS?.trim();
+  const corsAllowedOrigins = Array.from(
+    new Set(
+      (rawCorsEnv ? rawCorsEnv.split(",") : defaultCorsOrigins)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  );
   return {
     publicOrigin,
+    corsAllowedOrigins,
     minWebVersion: process.env.ZEROERP_MIN_WEB_VERSION ?? "0.1.0",
     minNativeVersion: process.env.ZEROERP_MIN_NATIVE_VERSION ?? "0.1.0",
     serverVersion: "0.1.0",
@@ -88,6 +114,12 @@ export function loadApiConfigFromEnv(): ApiAppConfig {
     lineChannelSecret: process.env.ZEROERP_LINE_CHANNEL_SECRET ?? "",
     lineChannelAccessToken: process.env.ZEROERP_LINE_CHANNEL_ACCESS_TOKEN ?? "",
     staticSpaDir: resolve(process.cwd(), "apps/app/build"),
+    otaEnabled: process.env.ZEROERP_OTA_ENABLED === "true",
+    otaPublicKeys: parseOtaPublicKeysJson(process.env.ZEROERP_OTA_PUBLIC_KEYS),
+    otaChannel: process.env.ZEROERP_OTA_CHANNEL?.trim() || "production",
+    ...(process.env.ZEROERP_OTA_PUBLIC_CDN_BASE_URL?.trim()
+      ? { otaPublicCdnBaseUrl: process.env.ZEROERP_OTA_PUBLIC_CDN_BASE_URL.trim() }
+      : {}),
   };
 }
 
@@ -213,6 +245,66 @@ export function createApiApp(deps: {
     c.header("X-Trace-Id", traceId);
     await next();
   });
+  // Split Capacitor vs. Web-Cookie CORS dispatcher (excludes /api/v1/webhooks/*).
+  // `hono/cors` takes a static boolean for `credentials`, so we dispatch between two pre-built handlers:
+  // - Web-cookie origins (publicOrigin & explicit https:// web origins) -> credentials: true
+  // - Native Capacitor / bearer-only origins (capacitor://localhost, https://localhost, dev http://localhost) -> credentials: false
+  const publicOriginLower = config.publicOrigin.toLowerCase();
+  const isBearerOnlyOrigin = (originLower: string) =>
+    originLower === "capacitor://localhost" ||
+    originLower === "https://localhost" ||
+    (originLower === "http://localhost" && originLower !== publicOriginLower);
+
+  const webCookieOrigins = new Set<string>();
+  const nativeBearerOrigins = new Set<string>();
+  for (const raw of config.corsAllowedOrigins) {
+    const norm = raw.trim().toLowerCase();
+    if (!norm) continue;
+    if (isBearerOnlyOrigin(norm)) {
+      nativeBearerOrigins.add(norm);
+    } else {
+      webCookieOrigins.add(norm);
+    }
+  }
+
+  const corsCommon = {
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowHeaders: [
+      "Authorization",
+      "Content-Type",
+      "X-ZeroERP-Entity-Id",
+      "X-ZeroERP-Client-Version",
+      "X-ZeroERP-Native-Version",
+      "X-ZeroERP-CSRF",
+      "Idempotency-Key",
+      "X-Trace-Id",
+    ],
+    exposeHeaders: ["X-ZeroERP-API-Version", "X-Trace-Id", "Content-Disposition"],
+  };
+  const webCookieCors = cors({
+    ...corsCommon,
+    origin: (origin) => (webCookieOrigins.has(origin.toLowerCase()) ? origin : null),
+    credentials: true,
+  });
+  const nativeBearerCors = cors({
+    ...corsCommon,
+    origin: (origin) => (nativeBearerOrigins.has(origin.toLowerCase()) ? origin : null),
+    credentials: false,
+  });
+  const corsDispatch: Parameters<typeof app.use>[1] = async (c, next) => {
+    if (c.req.path.startsWith("/api/v1/webhooks/")) {
+      return next();
+    }
+    const origin = c.req.header("origin");
+    c.header("Vary", "Origin");
+    if (origin && webCookieOrigins.has(origin.toLowerCase())) {
+      return webCookieCors(c, next);
+    }
+    return nativeBearerCors(c, next);
+  };
+  app.use("/api/*", corsDispatch);
+  app.use("/runtime-config.json", corsDispatch);
+
   app.use(
     "/api/*",
     clientVersionGuard({
@@ -262,6 +354,21 @@ export function createApiApp(deps: {
   );
 
   app.get("/api/v1/health", (c) => c.json({ ok: true, version: config.serverVersion }));
+
+  // Optional Clean-Room Apache 2.0 OTA server (/api/ota/latest & /api/ota/bundles/:channel/:filename)
+  if (config.otaEnabled && config.otaPublicKeys.length > 0) {
+    const otaStore = config.otaStore ?? createOtaStoreFromEnv();
+    app.route(
+      "/api/ota",
+      createOtaRoutes({
+        store: otaStore,
+        publicKeys: config.otaPublicKeys,
+        publicOrigin: config.publicOrigin,
+        defaultChannel: config.otaChannel,
+        ...(config.otaPublicCdnBaseUrl ? { publicCdnBaseUrl: config.otaPublicCdnBaseUrl } : {}),
+      }),
+    );
+  }
 
   app.openapi(readinessRoute, async (c) => {
     if (!deps.runtime) {

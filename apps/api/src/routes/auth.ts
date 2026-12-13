@@ -132,7 +132,9 @@ export function createAuthRoutes(deps: {
   app.openapi(refreshRoute, async (c) => {
     const authService = deps.authService!;
     const { refreshToken } = c.req.valid("json");
-    const rotated = await authService.rotateRefreshToken(refreshToken);
+    const rotated = await authService.rotateRefreshToken(refreshToken, {
+      traceId: c.get("traceId"),
+    });
     if (!rotated) {
       return c.json(
         { code: "INVALID_REFRESH_TOKEN", message: "Refresh token invalid or already used." },

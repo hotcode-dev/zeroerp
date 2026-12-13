@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { DraftConflictApiError, StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import { captureReceiptPhoto, isNativePlatform } from "#lib/platform/bridge.ts";
   import {
     type ContactOption,
     type DocumentAccountOption,
@@ -178,6 +179,25 @@
     }
   }
 
+  async function handleCaptureReceipt() {
+    if (uploading) return;
+    uploading = true;
+    try {
+      const file = await captureReceiptPhoto();
+      if (!file) return;
+      const fd = new FormData();
+      fd.set("file", file);
+      fd.set("extract", "true");
+      await apiFetch("/api/v1/attachments", { method: "POST", body: fd });
+      toast.success(workspace.t.toasts.uploadedAndQueued);
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.uploadFailed);
+    } finally {
+      uploading = false;
+    }
+  }
+
   async function handleUploadAttachment(e: SubmitEvent) {
     e.preventDefault();
     if (!uploadFile || uploading) return;
@@ -324,6 +344,12 @@
         />
         <span>{workspace.t.inbox.rejectedToggle}</span>
       </label>
+      {#if isNativePlatform()}
+        <Button variant="outline" size="sm" onclick={() => void handleCaptureReceipt()} disabled={uploading}>
+          <UploadIcon data-icon="inline-start" />
+          {workspace.t.common.captureReceipt}
+        </Button>
+      {/if}
       <Button variant="outline" size="sm" onclick={() => (uploadOpen = true)}>
         <UploadIcon data-icon="inline-start" />
         {workspace.t.inbox.uploadReceipt}

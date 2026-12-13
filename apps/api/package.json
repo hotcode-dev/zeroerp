@@ -18,6 +18,7 @@
     "@zeroerp/db": "workspace:*",
     "@zeroerp/ledger": "workspace:*",
     "@zeroerp/mcp": "workspace:*",
+    "@zeroerp/ota": "workspace:*",
     "@zeroerp/pack-global": "workspace:*",
     "@zeroerp/pack-th": "workspace:*",
     "@zeroerp/runtime": "workspace:*",

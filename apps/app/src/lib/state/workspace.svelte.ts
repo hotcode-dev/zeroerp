@@ -1,5 +1,10 @@
 import type { ModuleNavSlot, ModuleUiManifest, Tier1UiSchema } from "@zeroerp/contracts";
-import { apiFetch, getActiveEntityId, setActiveEntityId } from "#lib/api/client.ts";
+import {
+  apiFetch,
+  getActiveEntityId,
+  setActiveEntityId,
+  type UpgradeTarget,
+} from "#lib/api/client.ts";
 import { getDictionary, type Locale, type ViewMode } from "#lib/i18n/index.ts";
 
 export interface WorkspaceEntity {
@@ -27,6 +32,7 @@ class WorkspaceState {
   authenticated = $state(false);
   loaded = $state(false);
   upgradeRequired = $state("");
+  upgradeTarget = $state<UpgradeTarget | null>(null);
   modules = $state<WorkspaceModuleItem[]>([]);
   modulesLoaded = $state(false);
 
@@ -102,6 +108,8 @@ class WorkspaceState {
     this.modules = [];
     this.modulesLoaded = false;
     this.authenticated = false;
+    this.upgradeRequired = "";
+    this.upgradeTarget = null;
   }
 
   async setViewMode(next: ViewMode) {

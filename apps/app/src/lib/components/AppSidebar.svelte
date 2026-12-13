@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { apiFetch } from "#lib/api/client.ts";
+  import { signOutClient } from "#lib/api/client.ts";
   import ZeroLogo from "$lib/components/ZeroLogo.svelte";
   import * as Avatar from "$lib/components/ui/avatar";
   import { Badge } from "$lib/components/ui/badge";
@@ -106,7 +106,7 @@
   ]);
 
   async function handleLogout() {
-    await apiFetch("/api/v1/auth/logout", { method: "POST" }).catch(() => undefined);
+    await signOutClient();
     workspace.reset();
     toast.success(workspace.t.common.signedOut);
     await goto("/login");

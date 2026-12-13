@@ -14,7 +14,17 @@
     "typecheck": "svelte-kit sync && tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@aparajita/capacitor-secure-storage": "^8.0.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/camera": "^9.0.1",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
+    "@capgo/capacitor-updater": "^9.1.1",
     "@lucide/svelte": "^1.89.0",
+    "@noble/ed25519": "^3.3.0",
     "@tanstack/svelte-table": "^9.3.2",
     "@zeroerp/contracts": "workspace:*",
     "bits-ui": "^2.24.0",

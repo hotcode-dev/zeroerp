@@ -8,6 +8,7 @@ import {
 } from "@zeroerp/contracts";
 import { runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import { jwtVerify, SignJWT } from "jose";
+import { apiLogger } from "../logger.ts";
 
 export interface AuthenticatedPrincipal {
   actorType: ActorType;
@@ -27,6 +28,7 @@ export interface AuthServiceConfig {
   cookieName: string;
   cookieSecure: boolean;
   sessionTtlSec?: number;
+  refreshTokenTtlSec?: number;
   accessTokenTtlSec?: number;
 }
 
@@ -41,6 +43,7 @@ function generateOpaqueToken(prefix = ""): string {
 export class AuthService {
   private readonly jwtKey: Uint8Array;
   private readonly sessionTtlSec: number;
+  private readonly refreshTokenTtlSec: number;
   private readonly accessTokenTtlSec: number;
 
   constructor(
@@ -48,7 +51,8 @@ export class AuthService {
     readonly config: AuthServiceConfig,
   ) {
     this.jwtKey = new TextEncoder().encode(config.jwtSecret);
-    this.sessionTtlSec = config.sessionTtlSec ?? 60 * 60 * 24 * 14; // 14 days
+    this.sessionTtlSec = config.sessionTtlSec ?? 60 * 60 * 24 * 14; // 14 days (web_cookie)
+    this.refreshTokenTtlSec = config.refreshTokenTtlSec ?? 60 * 60 * 24 * 30; // 30 days (jwt_bearer)
     this.accessTokenTtlSec = config.accessTokenTtlSec ?? 60 * 15; // 15 minutes
   }
 
@@ -116,7 +120,8 @@ export class AuthService {
     const sessionId = newUuidV7();
     const rawToken = generateOpaqueToken(input.surface === "web_cookie" ? "zsid_" : "zref_");
     const tokenHash = sha256Hex(rawToken);
-    const expiresAt = new Date(Date.now() + this.sessionTtlSec * 1000).toISOString();
+    const ttlSec = input.surface === "jwt_bearer" ? this.refreshTokenTtlSec : this.sessionTtlSec;
+    const expiresAt = new Date(Date.now() + ttlSec * 1000).toISOString();
 
     const { orgs, entities, allowAccountantApprove } = await runInOrgTx(
       this.db,
@@ -126,6 +131,7 @@ export class AuthService {
           .insertInto("sys.sessions")
           .values({
             id: sessionId,
+            family_id: sessionId,
             org_id: primary.org_id,
             user_id: primary.user_id,
             auth_surface: input.surface,
@@ -282,41 +288,88 @@ export class AuthService {
   }
 
   /**
-   * Single-use refresh token rotation: revokes old session and issues new access + refresh tokens.
+   * Single-use refresh token rotation with family replay detection:
+   * - If an already-revoked refresh token is presented (even if expired) or loses a concurrent race,
+   *   revokes all active sessions sharing `family_id` and logs a WARN security audit event.
+   * - Otherwise revokes the presented session and issues a new access + refresh pair in the same family.
    */
   async rotateRefreshToken(
     refreshToken: string,
+    opts?: { traceId?: string },
   ): Promise<{ accessToken: string; refreshToken: string } | null> {
     const hash = sha256Hex(refreshToken);
     const res = await sql<{
       session_id: string;
+      family_id: string;
       org_id: string;
       user_id: string;
       auth_surface: AuthSurface;
       role: RbacRole;
       allow_accountant_approve: boolean;
-    }>`SELECT * FROM sys.resolve_session(${hash})`.execute(this.db);
+      expires_at: string | Date;
+      revoked_at: string | Date | null;
+    }>`SELECT * FROM sys.resolve_refresh_session(${hash})`.execute(this.db);
     const row = res.rows[0];
     if (!row || row.auth_surface !== "jwt_bearer") return null;
+
+    // Check replay BEFORE expiry so an expired-but-revoked token still revokes active descendants.
+    if (row.revoked_at !== null) {
+      await runInOrgTx(this.db, row.org_id, async (tx) => {
+        await tx
+          .updateTable("sys.sessions")
+          .set({ revoked_at: new Date().toISOString() })
+          .where("family_id", "=", row.family_id)
+          .where("revoked_at", "is", null)
+          .execute();
+      });
+      apiLogger.warn(
+        {
+          traceId: opts?.traceId,
+          orgId: row.org_id,
+          userId: row.user_id,
+          familyId: row.family_id,
+          sessionId: row.session_id,
+        },
+        "Refresh token replay detected; revoked session family",
+      );
+      return null;
+    }
+
+    const expiresMs =
+      row.expires_at instanceof Date ? row.expires_at.getTime() : Date.parse(row.expires_at);
+    if (Number.isNaN(expiresMs) || expiresMs <= Date.now()) {
+      return null;
+    }
 
     const nextSessionId = newUuidV7();
     const nextRefresh = generateOpaqueToken("zref_");
     const nextHash = sha256Hex(nextRefresh);
-    const expiresAt = new Date(Date.now() + this.sessionTtlSec * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + this.refreshTokenTtlSec * 1000).toISOString();
 
-    const rotated = await runInOrgTx(this.db, row.org_id, async (tx) => {
+    const outcome = await runInOrgTx(this.db, row.org_id, async (tx) => {
+      const nowIso = new Date().toISOString();
       const upd = await tx
         .updateTable("sys.sessions")
-        .set({ revoked_at: new Date().toISOString() })
+        .set({ revoked_at: nowIso })
         .where("id", "=", row.session_id)
         .where("revoked_at", "is", null)
         .returning("id")
         .executeTakeFirst();
-      if (!upd) return false;
+      if (!upd) {
+        // Concurrent rotation race: revoke entire family to neutralize potential replay.
+        await tx
+          .updateTable("sys.sessions")
+          .set({ revoked_at: nowIso })
+          .where("family_id", "=", row.family_id)
+          .where("revoked_at", "is", null)
+          .execute();
+        return "race_revoked" as const;
+      }
       await tx
         .insertInto("sys.sessions")
         .values({
           id: nextSessionId,
+          family_id: row.family_id,
           org_id: row.org_id,
           user_id: row.user_id,
           auth_surface: "jwt_bearer",
@@ -325,10 +378,23 @@ export class AuthService {
           expires_at: expiresAt,
         })
         .execute();
-      return true;
+      return "rotated" as const;
     });
 
-    if (!rotated) return null;
+    if (outcome !== "rotated") {
+      apiLogger.warn(
+        {
+          traceId: opts?.traceId,
+          orgId: row.org_id,
+          userId: row.user_id,
+          familyId: row.family_id,
+          sessionId: row.session_id,
+        },
+        "Concurrent refresh token rotation race detected; revoked session family",
+      );
+      return null;
+    }
+
     const accessToken = await this.signAccessJwt({
       userId: row.user_id,
       orgId: row.org_id,
@@ -341,11 +407,26 @@ export class AuthService {
 
   async revokeSession(orgId: UUIDv7, sessionId: UUIDv7): Promise<void> {
     await runInOrgTx(this.db, orgId, async (tx) => {
-      await tx
-        .updateTable("sys.sessions")
-        .set({ revoked_at: new Date().toISOString() })
+      const target = await tx
+        .selectFrom("sys.sessions")
+        .select(["family_id"])
         .where("id", "=", sessionId)
-        .execute();
+        .executeTakeFirst();
+      const nowIso = new Date().toISOString();
+      if (target?.family_id) {
+        await tx
+          .updateTable("sys.sessions")
+          .set({ revoked_at: nowIso })
+          .where("family_id", "=", target.family_id)
+          .where("revoked_at", "is", null)
+          .execute();
+      } else {
+        await tx
+          .updateTable("sys.sessions")
+          .set({ revoked_at: nowIso })
+          .where("id", "=", sessionId)
+          .execute();
+      }
     });
   }
 

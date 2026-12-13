@@ -173,8 +173,8 @@ describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", ()
     expect(compat.status).toBe(200);
     expect(compat.headers.get("X-ZeroERP-API-Version")).toBe("1");
 
-    // Client version below minimum -> 426 Upgrade Required
-    const outdated = await api.request("/api/v1/meta/compatibility", {
+    // Client version below minimum -> 426 Upgrade Required (meta/compatibility is exempt)
+    const outdated = await api.request("/api/v1/auth/me", {
       headers: { "X-ZeroERP-Client-Version": "web:0.0.1" },
     });
     expect(outdated.status).toBe(426);

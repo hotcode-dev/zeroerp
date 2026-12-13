@@ -623,6 +623,7 @@ export interface SysSessions {
   auth_surface: string;
   created_at: Generated<Timestamp>;
   expires_at: Timestamp;
+  family_id: string;
   id: string;
   org_id: string;
   refresh_token_hash: string | null;

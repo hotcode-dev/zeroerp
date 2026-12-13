@@ -1,7 +1,17 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { apiFetch, setActiveEntityId } from "#lib/api/client.ts";
+  import { isSemverGte } from "@zeroerp/contracts";
+  import { apiFetch, setActiveEntityId, signOutClient } from "#lib/api/client.ts";
   import type { Locale, ViewMode } from "#lib/i18n/index.ts";
+  import {
+    getDefaultServerUrl,
+    getNativeVersion,
+    getServerUrl,
+    isNativePlatform,
+    setServerUrl,
+    tokenStore,
+  } from "#lib/platform/bridge.ts";
+  import { normalizeAndValidateServerUrl } from "#lib/platform/url.ts";
   import ZeroLogo from "$lib/components/ZeroLogo.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
@@ -21,10 +31,75 @@
   import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
   import { toast } from "svelte-sonner";
 
+  const native = isNativePlatform();
+  let connectedServerUrl = $state(native ? getServerUrl() : "");
+  let serverUrlInput = $state(native ? getServerUrl() || getDefaultServerUrl() : "");
+  let serverVersion = $state("");
+  let connectingServer = $state(false);
   let email = $state("founder@zeroerp.local");
   let password = $state("zeroerp-demo-password");
   let errorMsg = $state("");
   let submitting = $state(false);
+
+  async function onConnectServer(e: SubmitEvent) {
+    e.preventDefault();
+    errorMsg = "";
+    const validated = normalizeAndValidateServerUrl(serverUrlInput, {
+      allowInsecureDevLocalhost:
+        Boolean(import.meta.env.DEV) || import.meta.env.MODE === "development",
+    });
+    if (!validated.ok) {
+      errorMsg = validated.message;
+      return;
+    }
+    connectingServer = true;
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      let res: Response;
+      try {
+        res = await fetch(`${validated.origin}/api/v1/meta/compatibility`, {
+          credentials: "omit",
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (!res.ok) {
+        errorMsg = workspace.t.common.serverUnreachable;
+        return;
+      }
+      const meta = (await res.json().catch(() => null)) as {
+        apiVersion?: string;
+        minNativeVersion?: string;
+        serverVersion?: string;
+      } | null;
+      if (!meta || meta.apiVersion !== "1") {
+        errorMsg = workspace.t.common.serverUnreachable;
+        return;
+      }
+      const nativeVer = getNativeVersion();
+      if (nativeVer && meta.minNativeVersion && !isSemverGte(nativeVer, meta.minNativeVersion)) {
+        errorMsg = workspace.t.common.nativeVersionTooOld;
+        return;
+      }
+      await setServerUrl(validated.origin);
+      connectedServerUrl = validated.origin;
+      serverVersion = meta.serverVersion ?? "";
+    } catch {
+      errorMsg = workspace.t.common.serverUnreachable;
+    } finally {
+      connectingServer = false;
+    }
+  }
+
+  async function onSwitchServer() {
+    errorMsg = "";
+    await signOutClient({ clearServer: true });
+    workspace.reset();
+    connectedServerUrl = "";
+    serverVersion = "";
+  }
 
   async function onSubmit(e: SubmitEvent) {
     e.preventDefault();
@@ -32,14 +107,26 @@
     submitting = true;
     try {
       const res = await apiFetch<{
+        accessToken?: string;
+        refreshToken?: string;
         user?: { email: string };
         locale?: Locale;
         defaultView?: ViewMode;
         entities: Array<{ id: string; legalName?: string; functionalCurrency?: string }>;
       }>("/api/v1/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email, password, surface: "web_cookie" }),
+        body: JSON.stringify({
+          email,
+          password,
+          surface: native ? "jwt_bearer" : "web_cookie",
+        }),
       });
+      if (native && res.accessToken && res.refreshToken) {
+        await tokenStore.setTokens({
+          accessToken: res.accessToken,
+          refreshToken: res.refreshToken,
+        });
+      }
       if (res.entities[0]) {
         setActiveEntityId(res.entities[0].id);
       }
@@ -70,7 +157,7 @@
 </svelte:head>
 
 <div class="relative grid min-h-screen lg:grid-cols-2">
-  <div class="fixed top-4 right-4 z-20">
+  <div class="fixed top-[max(1rem,env(safe-area-inset-top))] right-4 z-20">
     <ToggleGroup.Root
       type="single"
       value={workspace.locale}
@@ -175,9 +262,15 @@
 
       <Card.Root>
         <Card.Header>
-          <Card.Title class="text-xl tracking-tight">{workspace.t.login.cardTitle}</Card.Title>
+          <Card.Title class="text-xl tracking-tight">
+            {native && !connectedServerUrl
+              ? workspace.t.common.connectServerTitle
+              : workspace.t.login.cardTitle}
+          </Card.Title>
           <Card.Description>
-            {workspace.t.login.cardDescription}
+            {native && !connectedServerUrl
+              ? workspace.t.common.connectServerDesc
+              : workspace.t.login.cardDescription}
           </Card.Description>
         </Card.Header>
 
@@ -190,45 +283,88 @@
             </Alert.Root>
           {/if}
 
-          <form onsubmit={onSubmit} class="flex flex-col gap-4">
-            <Field.FieldGroup>
-              <Field.Field>
-                <Field.FieldLabel for="login-email">{workspace.t.login.emailLabel}</Field.FieldLabel>
-                <Input
-                  id="login-email"
-                  name="email"
-                  type="email"
-                  autocomplete="email"
-                  spellcheck={false}
-                  bind:value={email}
-                  required
-                  placeholder="founder@zeroerp.local"
-                />
-              </Field.Field>
+          {#if native && !connectedServerUrl}
+            <form onsubmit={onConnectServer} class="flex flex-col gap-4">
+              <Field.FieldGroup>
+                <Field.Field>
+                  <Field.FieldLabel for="server-url">{workspace.t.common.serverUrlLabel}</Field.FieldLabel>
+                  <Input
+                    id="server-url"
+                    name="serverUrl"
+                    type="url"
+                    autocomplete="url"
+                    spellcheck={false}
+                    bind:value={serverUrlInput}
+                    required
+                    placeholder="https://erp.example.com"
+                  />
+                </Field.Field>
+              </Field.FieldGroup>
+              <Button type="submit" disabled={connectingServer} size="lg" class="w-full">
+                {#if connectingServer}
+                  <Spinner data-icon="inline-start" />
+                  {workspace.t.common.connectingServer}
+                {:else}
+                  {workspace.t.common.connectServerAction}
+                  <ArrowRightIcon data-icon="inline-end" />
+                {/if}
+              </Button>
+            </form>
+          {:else}
+            {#if native && connectedServerUrl}
+              <div class="bg-muted/60 flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs">
+                <span class="truncate">
+                  {workspace.t.common.connectedToServer} <strong>{connectedServerUrl}</strong>
+                  {#if serverVersion}
+                    · v{serverVersion}
+                  {/if}
+                </span>
+                <Button type="button" variant="ghost" size="sm" onclick={() => void onSwitchServer()}>
+                  {workspace.t.common.switchServer}
+                </Button>
+              </div>
+            {/if}
 
-              <Field.Field>
-                <Field.FieldLabel for="login-password">{workspace.t.login.passwordLabel}</Field.FieldLabel>
-                <Input
-                  id="login-password"
-                  name="password"
-                  type="password"
-                  autocomplete="current-password"
-                  bind:value={password}
-                  required
-                />
-              </Field.Field>
-            </Field.FieldGroup>
+            <form onsubmit={onSubmit} class="flex flex-col gap-4">
+              <Field.FieldGroup>
+                <Field.Field>
+                  <Field.FieldLabel for="login-email">{workspace.t.login.emailLabel}</Field.FieldLabel>
+                  <Input
+                    id="login-email"
+                    name="email"
+                    type="email"
+                    autocomplete="email"
+                    spellcheck={false}
+                    bind:value={email}
+                    required
+                    placeholder="founder@zeroerp.local"
+                  />
+                </Field.Field>
 
-            <Button type="submit" disabled={submitting} size="lg" class="w-full">
-              {#if submitting}
-                <Spinner data-icon="inline-start" />
-                {workspace.t.login.signingIn}
-              {:else}
-                {workspace.t.login.signIn}
-                <ArrowRightIcon data-icon="inline-end" />
-              {/if}
-            </Button>
-          </form>
+                <Field.Field>
+                  <Field.FieldLabel for="login-password">{workspace.t.login.passwordLabel}</Field.FieldLabel>
+                  <Input
+                    id="login-password"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    bind:value={password}
+                    required
+                  />
+                </Field.Field>
+              </Field.FieldGroup>
+
+              <Button type="submit" disabled={submitting} size="lg" class="w-full">
+                {#if submitting}
+                  <Spinner data-icon="inline-start" />
+                  {workspace.t.login.signingIn}
+                {:else}
+                  {workspace.t.login.signIn}
+                  <ArrowRightIcon data-icon="inline-end" />
+                {/if}
+              </Button>
+            </form>
+          {/if}
         </Card.Content>
 
         <Card.Footer class="border-t pt-4">
