@@ -61,6 +61,8 @@ export * from "./connector-sync.service.ts";
 export * from "./cpa-pack.service.ts";
 export * from "./drafts.service.ts";
 export * from "./einvoice.service.ts";
+export * from "./email.service.ts";
+export * from "./email-templates.ts";
 export * from "./fx-resolver.service.ts";
 export * from "./integrity-watchdog.service.ts";
 export * from "./mcp-gateway.ts";

@@ -3,6 +3,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { httpInstrumentationMiddleware } from "@hono/otel";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { newUuidV7, type OtaPublicKeyEntry, permissionsSatisfy } from "@zeroerp/contracts";
+import type { EmailDeliveryPort } from "@zeroerp/contracts/server";
 import { ModuleRecordsService } from "@zeroerp/core";
 import { type PgBoss, runInOrgTx, sql } from "@zeroerp/db";
 import { handleStatelessMcpHttpRequest } from "@zeroerp/mcp";
@@ -12,7 +13,7 @@ import {
   type OtaObjectStore,
   parseOtaPublicKeysJson,
 } from "@zeroerp/ota";
-import type { ZeroErpRuntime } from "@zeroerp/runtime";
+import { createEmailDeliveryFromEnv, type ZeroErpRuntime } from "@zeroerp/runtime";
 import { cors } from "hono/cors";
 import { ZodError } from "zod";
 import { apiLogger } from "./logger.ts";
@@ -220,8 +221,10 @@ export function createApiApp(deps: {
   runtime: ZeroErpRuntime | null;
   config?: Partial<ApiAppConfig>;
   boss?: PgBoss;
+  emailDelivery?: EmailDeliveryPort;
 }) {
   const config: ApiAppConfig = { ...loadApiConfigFromEnv(), ...(deps.config ?? {}) };
+  const emailDelivery = deps.emailDelivery ?? createEmailDeliveryFromEnv();
   const app = new OpenAPIHono<ApiEnv>();
 
   const authService = deps.runtime
@@ -608,7 +611,10 @@ export function createApiApp(deps: {
     "/api/v1/modules",
     createModuleRoutes(deps.runtime, { tier2ModulesEnabled: config.tier2ModulesEnabled }),
   );
-  app.route("/api/v1/users", createUserRoutes(deps.runtime?.db.db ?? null, config.publicOrigin));
+  app.route(
+    "/api/v1/users",
+    createUserRoutes(deps.runtime?.db.db ?? null, config.publicOrigin, emailDelivery),
+  );
   app.route(
     "/api/v1/roles",
     createRoleRoutes(deps.runtime?.db.db ?? null, deps.runtime?.moduleRegistry),

@@ -525,3 +525,22 @@ export interface EInvoiceTransportPort {
     detail?: Record<string, unknown>;
   }>;
 }
+
+// 17. Phase 2E Optional Email Delivery Port (Noop default, Resend HTTP API, SMTP via nodemailer).
+export interface EmailMessage {
+  readonly to: string;
+  readonly subject: string;
+  readonly text: string;
+  readonly html: string;
+}
+
+export interface EmailDeliveryResult {
+  readonly status: "sent" | "skipped" | "failed";
+  readonly messageId?: string;
+  readonly error?: string;
+}
+
+export interface EmailDeliveryPort {
+  readonly provider: "none" | "resend" | "smtp";
+  send(message: EmailMessage): Promise<EmailDeliveryResult>;
+}

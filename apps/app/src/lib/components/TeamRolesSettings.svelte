@@ -9,6 +9,7 @@
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import KeyRoundIcon from "@lucide/svelte/icons/key-round";
+  import MailIcon from "@lucide/svelte/icons/mail";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import ShieldIcon from "@lucide/svelte/icons/shield";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
@@ -81,7 +82,10 @@
   let inviteRoleId = $state("");
   let inviteEntityId = $state(""); // "" = org-wide
   let generatedLink = $state("");
+  let generatedDeliveryStatus = $state<"sent" | "skipped" | "failed" | null>(null);
+  let generatedDeliveryError = $state<string | null>(null);
   let inviteBusy = $state(false);
+  let testEmailBusy = $state(false);
 
   // Role builder state
   let editingRoleId = $state<string | null>(null);
@@ -135,11 +139,17 @@
     if (!inviteEmail.trim()) return;
     inviteBusy = true;
     generatedLink = "";
+    generatedDeliveryStatus = null;
+    generatedDeliveryError = null;
     try {
       const roleAssignments = inviteRoleId
         ? [{ roleId: inviteRoleId, entityId: inviteEntityId || null }]
         : [];
-      const res = await apiFetch<{ inviteUrl: string }>("/api/v1/users/invites", {
+      const res = await apiFetch<{
+        inviteUrl: string;
+        deliveryStatus?: "sent" | "skipped" | "failed";
+        deliveryError?: string;
+      }>("/api/v1/users/invites", {
         method: "POST",
         body: JSON.stringify({
           email: inviteEmail.trim(),
@@ -148,9 +158,17 @@
         }),
       });
       generatedLink = res.inviteUrl;
+      generatedDeliveryStatus = res.deliveryStatus ?? "skipped";
+      generatedDeliveryError = res.deliveryError ?? null;
       inviteEmail = "";
       inviteName = "";
-      toast.success("Invite link created — copy and share it with your teammate.");
+      if (generatedDeliveryStatus === "sent") {
+        toast.success("Invite emailed and link ready as backup.");
+      } else if (generatedDeliveryStatus === "failed") {
+        toast.warning("Invite created, but email delivery failed — copy and share the link.");
+      } else {
+        toast.success("Invite link created — copy and share it with your teammate.");
+      }
       await refreshAll();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to create invite.");
@@ -174,14 +192,52 @@
 
   async function handleResetPassword(u: OrgUser) {
     try {
-      const res = await apiFetch<{ resetUrl: string }>(`/api/v1/users/${u.userId}/reset-password`, {
+      const res = await apiFetch<{
+        resetUrl: string;
+        deliveryStatus?: "sent" | "skipped" | "failed";
+        deliveryError?: string;
+      }>(`/api/v1/users/${u.userId}/reset-password`, {
         method: "POST",
       });
       generatedLink = res.resetUrl;
-      toast.success(`Password reset link generated for ${u.email}.`);
+      generatedDeliveryStatus = res.deliveryStatus ?? "skipped";
+      generatedDeliveryError = res.deliveryError ?? null;
+      if (generatedDeliveryStatus === "sent") {
+        toast.success(`Password reset link emailed to ${u.email}.`);
+      } else if (generatedDeliveryStatus === "failed") {
+        toast.warning(`Reset link generated, but email failed — copy the link for ${u.email}.`);
+      } else {
+        toast.success(`Password reset link generated for ${u.email}.`);
+      }
       await refreshAll();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to generate reset link.");
+    }
+  }
+
+  async function handleSendTestEmail() {
+    testEmailBusy = true;
+    try {
+      const res = await apiFetch<{
+        provider: string;
+        to: string;
+        status: "sent" | "skipped" | "failed";
+        error?: string;
+      }>("/api/v1/users/email-test", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      if (res.status === "sent") {
+        toast.success(`Test email sent to ${res.to} via ${res.provider}.`);
+      } else if (res.status === "skipped") {
+        toast.info("Email delivery is disabled (ZEROERP_EMAIL_PROVIDER=none).");
+      } else {
+        toast.error(`Test email failed (${res.error ?? "EMAIL_PROVIDER_ERROR"}).`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to send test email.");
+    } finally {
+      testEmailBusy = false;
     }
   }
 
@@ -280,10 +336,25 @@
     {#if generatedLink}
       <Alert.Root>
         <KeyRoundIcon />
-        <Alert.Title>One-Time Access Link (share privately)</Alert.Title>
+        <Alert.Title class="flex flex-wrap items-center gap-2">
+          <span>One-Time Access Link (share privately)</span>
+          {#if generatedDeliveryStatus === "sent"}
+            <Badge variant="secondary" class="text-[11px]">Email Sent</Badge>
+          {:else if generatedDeliveryStatus === "failed"}
+            <Badge variant="destructive" class="text-[11px]">
+              Email Failed{generatedDeliveryError ? ` (${generatedDeliveryError})` : ""} — Copy Link
+            </Badge>
+          {:else if generatedDeliveryStatus === "skipped"}
+            <Badge variant="outline" class="text-[11px]">Manual Link Only</Badge>
+          {/if}
+        </Alert.Title>
         <Alert.Description class="mt-1 flex flex-wrap items-center justify-between gap-2">
           <code class="bg-muted rounded px-2 py-1 text-xs break-all">{generatedLink}</code>
-          <Button size="sm" variant="outline" onclick={() => void copyLink(generatedLink)}>
+          <Button
+            size="sm"
+            variant={generatedDeliveryStatus === "failed" ? "default" : "outline"}
+            onclick={() => void copyLink(generatedLink)}
+          >
             <CopyIcon class="mr-1.5 size-3.5" />
             Copy Link
           </Button>
@@ -293,14 +364,25 @@
 
     {#if canManageUsers}
       <Card.Root>
-        <Card.Header>
-          <Card.Title class="flex items-center gap-2 text-base">
-            <UserPlusIcon class="size-4" />
-            Team Members & Invitations
-          </Card.Title>
-          <Card.Description>
-            Invite teammates with one-time links (no SMTP required), scope roles per entity, or revoke access immediately.
-          </Card.Description>
+        <Card.Header class="flex flex-row flex-wrap items-start justify-between gap-3">
+          <div class="space-y-1">
+            <Card.Title class="flex items-center gap-2 text-base">
+              <UserPlusIcon class="size-4" />
+              Team Members & Invitations
+            </Card.Title>
+            <Card.Description>
+              Invite teammates with one-time links (emailed automatically when SMTP/Resend is configured), scope roles per entity, or revoke access immediately.
+            </Card.Description>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={testEmailBusy}
+            onclick={() => void handleSendTestEmail()}
+          >
+            <MailIcon class="mr-1.5 size-3.5" />
+            {testEmailBusy ? "Testing…" : "Send Test Email"}
+          </Button>
         </Card.Header>
         <Card.Content class="space-y-6">
           <form onsubmit={handleInvite} class="grid gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-5">
