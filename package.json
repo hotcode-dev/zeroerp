@@ -25,7 +25,9 @@
     "db:codegen": "bun x kysely-codegen",
     "openapi:generate": "bun apps/api/src/scripts/export-openapi.ts && bun x openapi-typescript apps/api/openapi.json -o apps/app/src/lib/api/schema.d.ts",
     "cpa:pack": "bun scripts/generate-cpa-review-pack.ts",
-    "g1:check": "bun scripts/g1-live-check.ts"
+    "g1:check": "bun scripts/g1-live-check.ts",
+    "hooks:install": "pre-commit install",
+    "ci:local": "pre-commit run --all-files"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

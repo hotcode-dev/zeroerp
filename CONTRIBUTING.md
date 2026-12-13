@@ -39,6 +39,22 @@ Before making changes, please review:
   bun run openapi:generate
   ```
 
+## Git Hooks (Pre-Commit)
+
+Install [pre-commit](https://pre-commit.com/) hooks once to mirror GitHub Actions checks locally on every commit:
+
+```bash
+bun run hooks:install
+```
+
+The `pre-commit` hook runs: Gitleaks secret scan (staged), `lint`, `lint:deps`, `typecheck`, `bun audit` (when `package.json`/`bun.lock` change), Kysely & OpenAPI drift check, static SPA `build`, `test`, `test:app`, `test:db`, `test:e2e` (Playwright + axe-core), and `qa:visual`.
+
+To run all hooks on demand:
+
+```bash
+bun run ci:local
+```
+
 ## Verification Before Opening a Pull Request
 
 Run the full local verification suite (matching CI):

@@ -1,0 +1,74 @@
+default_install_hook_types:
+  - pre-commit
+default_stages:
+  - pre-commit
+
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.2
+    hooks:
+      - id: gitleaks
+        name: Secret Scan (Gitleaks staged)
+
+  - repo: local
+    hooks:
+      - id: lint
+        name: Lint, SPA purity & financial math guardrails
+        entry: bun run lint
+        language: system
+        pass_filenames: false
+
+      - id: lint-deps
+        name: Module dependency DAG (dependency-cruiser)
+        entry: bun run lint:deps
+        language: system
+        pass_filenames: false
+
+      - id: typecheck
+        name: TypeScript typecheck
+        entry: bun run typecheck
+        language: system
+        pass_filenames: false
+
+      - id: dependency-audit
+        name: Frozen lockfile & bun audit (high/critical)
+        entry: bash -c 'bun install --frozen-lockfile && bun audit --audit-level=high'
+        language: system
+        files: (^|/)package\.json$|^bun\.lock$
+        pass_filenames: false
+
+      - id: codegen-drift
+        name: Migrate & verify Kysely + OpenAPI drift
+        entry: bun scripts/check-codegen-drift.ts
+        language: system
+        pass_filenames: false
+
+      - id: build
+        name: Static SPA build
+        entry: bash -c 'bun run build && test -f apps/app/build/index.html'
+        language: system
+        pass_filenames: false
+
+      - id: test-unit
+        name: Unit & App component tests
+        entry: bash -c 'bun run test && bun run test:app'
+        language: system
+        pass_filenames: false
+
+      - id: test-db
+        name: PostgreSQL security & DB tests
+        entry: bun run test:db
+        language: system
+        pass_filenames: false
+
+      - id: test-e2e
+        name: Playwright E2E + WCAG 2.1 AA axe-core suite
+        entry: bun run test:e2e
+        language: system
+        pass_filenames: false
+
+      - id: qa-visual
+        name: ZeroVisual Design QA
+        entry: bun run qa:visual
+        language: system
+        pass_filenames: false
