@@ -173,8 +173,8 @@ describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", ()
     expect(compat.status).toBe(200);
     expect(compat.headers.get("X-ZeroERP-API-Version")).toBe("1");
 
-    // Client version below minimum -> 426 Upgrade Required
-    const outdated = await api.request("/api/v1/meta/compatibility", {
+    // Client version below minimum -> 426 Upgrade Required (meta/compatibility is exempt)
+    const outdated = await api.request("/api/v1/auth/me", {
       headers: { "X-ZeroERP-Client-Version": "web:0.0.1" },
     });
     expect(outdated.status).toBe(426);
@@ -782,8 +782,9 @@ describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", ()
       headers: { authorization: `Bearer ${accessToken}`, "X-ZeroERP-Entity-Id": entityId },
     });
     expect(csvRes.status).toBe(200);
-    const csvText = await csvRes.text();
-    expect(csvText.startsWith("\uFEFF")).toBe(true);
+    const csvBytes = new Uint8Array(await csvRes.arrayBuffer());
+    expect(csvBytes.slice(0, 3)).toEqual(new Uint8Array([0xef, 0xbb, 0xbf]));
+    const csvText = new TextDecoder("utf-8").decode(csvBytes);
     expect(csvText).toContain("tax_invoice_no");
 
     const xlsxRes = await api.request(

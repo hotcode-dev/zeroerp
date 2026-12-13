@@ -6,8 +6,21 @@
     ClientUpgradeRequiredError,
     apiFetch,
     loadRuntimeConfig,
+    setSessionExpiredHandler,
   } from "#lib/api/client.ts";
   import type { Locale, ViewMode } from "#lib/i18n/index.ts";
+  import {
+    bootstrapNativePlatform,
+    getServerUrl,
+    isNativePlatform,
+    registerAndroidBackButton,
+    syncStatusBarTheme,
+  } from "#lib/platform/bridge.ts";
+  import {
+    checkAndStageOtaUpdate,
+    installBootErrorSentinel,
+    markBundleReady,
+  } from "#lib/platform/ota.ts";
   import AppSidebar from "$lib/components/AppSidebar.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import * as Breadcrumb from "$lib/components/ui/breadcrumb";
@@ -23,6 +36,9 @@
   import SunIcon from "@lucide/svelte/icons/sun";
   import { ModeWatcher, mode, toggleMode } from "mode-watcher";
   import { onMount } from "svelte";
+  import { toast } from "svelte-sonner";
+
+  installBootErrorSentinel();
 
   const { children } = $props();
 
@@ -52,29 +68,89 @@
     return { parent: null, current: workspace.t.appName };
   });
 
-  onMount(async () => {
-    await loadRuntimeConfig();
-    try {
-      const me = await apiFetch<{
-        user: { email: string };
-        locale: Locale;
-        defaultView: ViewMode;
-        entities: Array<{ id: string; legalName: string; functionalCurrency: string }>;
-      }>("/api/v1/auth/me");
-      workspace.hydrate(me);
-      void workspace.refreshModules();
-      if (typeof document !== "undefined") {
-        document.documentElement.lang = me.locale;
-      }
-    } catch (err) {
-      if (err instanceof ClientUpgradeRequiredError) {
-        workspace.upgradeRequired = err.message;
+  $effect(() => {
+    void syncStatusBarTheme(mode.current === "dark");
+  });
+
+  async function handleWebUpgradeAction() {
+    if (isNativePlatform()) {
+      const staged = await checkAndStageOtaUpdate({ force: true }).catch(() => null);
+      if (staged) {
+        await staged.applyNow();
         return;
       }
-      if (page.url.pathname !== "/login") {
-        await goto("/login");
-      }
     }
+    window.location.reload();
+  }
+
+  onMount(() => {
+    let cleanupBackButton: (() => void) | null = null;
+
+    setSessionExpiredHandler(() => {
+      workspace.reset();
+      if (page.url.pathname !== "/login") {
+        void goto("/login");
+      }
+    });
+
+    void (async () => {
+      await bootstrapNativePlatform();
+      // Mark OTA bundle ready based strictly on local hydration health (zero network dependency).
+      await markBundleReady();
+      cleanupBackButton = await registerAndroidBackButton(() => {
+        if (window.history.length > 1) {
+          window.history.back();
+        }
+      });
+
+      void checkAndStageOtaUpdate()
+        .then((staged) => {
+          if (!staged) return;
+          toast.info(workspace.t.common.otaUpdateReady, {
+            action: {
+              label: workspace.t.common.otaRestartNow,
+              onClick: () => void staged.applyNow(),
+            },
+          });
+        })
+        .catch(() => undefined);
+
+      if (isNativePlatform() && !getServerUrl()) {
+        if (page.url.pathname !== "/login") {
+          await goto("/login");
+        }
+        return;
+      }
+
+      await loadRuntimeConfig();
+      try {
+        const me = await apiFetch<{
+          user: { email: string };
+          locale: Locale;
+          defaultView: ViewMode;
+          entities: Array<{ id: string; legalName: string; functionalCurrency: string }>;
+        }>("/api/v1/auth/me");
+        workspace.hydrate(me);
+        void workspace.refreshModules();
+        if (typeof document !== "undefined") {
+          document.documentElement.lang = me.locale;
+        }
+      } catch (err) {
+        if (err instanceof ClientUpgradeRequiredError) {
+          workspace.upgradeRequired = err.message;
+          workspace.upgradeTarget = err.upgradeTarget;
+          return;
+        }
+        if (page.url.pathname !== "/login") {
+          await goto("/login");
+        }
+      }
+    })();
+
+    return () => {
+      setSessionExpiredHandler(null);
+      cleanupBackButton?.();
+    };
   });
 </script>
 
@@ -89,15 +165,19 @@
 </a>
 
 {#if workspace.upgradeRequired}
-  <div class="no-print p-3">
+  <div class="no-print safe-area-pt p-3">
     <Alert.Root variant="destructive" class="mx-auto max-w-5xl">
       <AlertTriangleIcon />
       <Alert.Title>{workspace.t.common.clientUpgradeRequired}</Alert.Title>
       <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
         <span>{workspace.upgradeRequired}</span>
-        <Button size="sm" variant="outline" onclick={() => window.location.reload()}>
-          {workspace.t.common.reloadWorkspace}
-        </Button>
+        {#if workspace.upgradeTarget === "native"}
+          <span class="text-xs font-medium">{workspace.t.common.updateFromStore}</span>
+        {:else}
+          <Button size="sm" variant="outline" onclick={() => void handleWebUpgradeAction()}>
+            {workspace.t.common.reloadWorkspace}
+          </Button>
+        {/if}
       </Alert.Description>
     </Alert.Root>
   </div>
@@ -113,7 +193,7 @@
       <AppSidebar />
       <Sidebar.Inset>
         <header
-          class="no-print bg-background/95 supports-backdrop-filter:bg-background/80 sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4 backdrop-blur-sm sm:px-6"
+          class="no-print bg-background/95 supports-backdrop-filter:bg-background/80 sticky top-0 z-20 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur-sm sm:px-6"
         >
           <div class="flex min-w-0 items-center gap-2">
             <Sidebar.Trigger class="-ml-1" aria-label={workspace.t.common.toggleSidebar} />

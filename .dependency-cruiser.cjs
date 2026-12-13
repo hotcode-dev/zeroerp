@@ -17,7 +17,7 @@ module.exports = {
       name: "contracts-root-no-server-imports",
       severity: "error",
       from: {
-        path: "^packages/contracts/src/(index|primitives|events|drafts|ui-schema)\\.ts$",
+        path: "^packages/contracts/src/(index|primitives|events|drafts|ui-schema|ota)\\.ts$",
       },
       to: {
         path: "^packages/contracts/src/(server|ports|module|localization)\\.ts$",
@@ -96,6 +96,18 @@ module.exports = {
       to: { path: "^(packages/(?!contracts|channels)|apps/)" },
     },
     {
+      name: "ota-only-contracts",
+      severity: "error",
+      from: { path: "^packages/ota/src" },
+      to: { path: "^(packages/(?!contracts|ota)|apps/)" },
+    },
+    {
+      name: "einvoice-only-contracts",
+      severity: "error",
+      from: { path: "^packages/einvoice/src" },
+      to: { path: "^(packages/(?!contracts|einvoice)|apps/)" },
+    },
+    {
       name: "app-browser-only-contracts",
       severity: "error",
       from: { path: "^apps/app/src" },
@@ -117,6 +129,7 @@ module.exports = {
     },
   ],
   options: {
+    exclude: { path: "(^|/)(build|\\.svelte-kit|dist)/|^apps/mobile/(ios|android)/" },
     doNotFollow: { path: "node_modules" },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.base.json" },

@@ -10,3 +10,15 @@ coverage/
 .DS_Store
 apps/api/openapi.json
 output/
+
+# Mobile native build artifacts & signing credentials
+apps/mobile/ios/App/Pods/
+apps/mobile/ios/App/DerivedData/
+apps/mobile/ios/App/App/public/
+apps/mobile/android/.gradle/
+apps/mobile/android/app/build/
+apps/mobile/android/app/src/main/assets/public/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision

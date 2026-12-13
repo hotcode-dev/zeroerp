@@ -1,9 +1,14 @@
 import { BUILTIN_CONNECTORS } from "@zeroerp/connectors";
 import { budgetsModule } from "@zeroerp/core";
 import { createBlobStoreFromEnv, createZeroErpDb, type PgBoss, type ZeroErpDb } from "@zeroerp/db";
+import {
+  createDocumentSignerFromEnv,
+  createEInvoiceTransportFromEnv,
+  PdfLibPdfA3Embedder,
+} from "@zeroerp/einvoice";
 import { globalLocalizationPack } from "@zeroerp/pack-global";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
-import { createZeroErpRuntime } from "@zeroerp/runtime";
+import { createZeroErpRuntime, TypstPdfRenderer } from "@zeroerp/runtime";
 import { createApiApp, loadApiConfigFromEnv } from "./app.ts";
 import { apiLogger } from "./logger.ts";
 import { BotFxClient } from "./services/bot-fx-client.ts";
@@ -51,6 +56,10 @@ const runtime = createZeroErpRuntime({
   modules: [budgetsModule, ...BUILTIN_CONNECTORS],
   boss,
   fxTransport: botFxClient,
+  pdfRenderer: new TypstPdfRenderer(),
+  pdfA3Embedder: new PdfLibPdfA3Embedder(),
+  documentSigner: createDocumentSignerFromEnv(),
+  eInvoiceTransport: createEInvoiceTransportFromEnv(),
 });
 
 const { app } = createApiApp({

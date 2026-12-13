@@ -15,7 +15,9 @@
       "!**/*.svelte",
       "!**/*.md",
       "!**/packages/db/src/generated/db.d.ts",
-      "!**/apps/app/src/lib/api/schema.d.ts"
+      "!**/apps/app/src/lib/api/schema.d.ts",
+      "!**/apps/mobile/ios",
+      "!**/apps/mobile/android"
     ]
   },
   "formatter": {

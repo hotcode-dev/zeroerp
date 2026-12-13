@@ -32,39 +32,72 @@ const ROLE_RANK: Record<RbacRole, number> = {
   owner: 4,
 };
 
+const VERSION_GUARD_EXEMPT_EXACT = new Set([
+  "/api/v1/meta/compatibility",
+  "/api/v1/health",
+  "/api/v1/health/ready",
+]);
+
+function isVersionGuardExempt(path: string): boolean {
+  return VERSION_GUARD_EXEMPT_EXACT.has(path) || path.startsWith("/api/ota/");
+}
+
+function parseSemver(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  return /^\d+\.\d+\.\d+/.test(trimmed) ? trimmed : null;
+}
+
 /**
- * Checks optional `X-ZeroERP-Client-Version: <web|native>:<semver>` and returns 426 if outdated.
+ * Checks optional `X-ZeroERP-Native-Version: <semver>` and
+ * `X-ZeroERP-Client-Version: <web|native>:<semver>`, returning 426 with
+ * `upgradeTarget: "native" | "web"` if outdated.
+ * Exempts `/api/v1/meta/compatibility`, `/api/v1/health*`, and `/api/ota/*`.
  */
 export function clientVersionGuard(config: {
   minWebVersion: string;
   minNativeVersion: string;
 }): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
-    const hdr = c.req.header("x-zeroerp-client-version");
-    if (hdr) {
-      const [platform, rawVer] = hdr.split(":");
-      const ver = rawVer && /^\d+\.\d+\.\d+/.test(rawVer) ? rawVer : null;
-      if (platform === "web" && ver && isSemverLt(ver, config.minWebVersion)) {
-        return c.json(
-          {
-            code: "CLIENT_UPGRADE_REQUIRED",
-            message: `Web client ${ver} is below minimum ${config.minWebVersion}. Reload the application.`,
-            minVersion: config.minWebVersion,
-          },
-          426,
-        );
-      }
-      if (platform === "native" && ver && isSemverLt(ver, config.minNativeVersion)) {
-        return c.json(
-          {
-            code: "CLIENT_UPGRADE_REQUIRED",
-            message: `Native client ${ver} is below minimum ${config.minNativeVersion}.`,
-            minVersion: config.minNativeVersion,
-          },
-          426,
-        );
-      }
+    if (isVersionGuardExempt(c.req.path)) {
+      return next();
     }
+
+    const clientHdr = c.req.header("x-zeroerp-client-version");
+    const [clientPlatform, clientRawVer] = clientHdr
+      ? clientHdr.split(":")
+      : [undefined, undefined];
+
+    // 1. Native binary version check (higher priority than web/OTA bundle check)
+    const nativeVer =
+      parseSemver(c.req.header("x-zeroerp-native-version")) ??
+      (clientPlatform === "native" ? parseSemver(clientRawVer) : null);
+    if (nativeVer && isSemverLt(nativeVer, config.minNativeVersion)) {
+      return c.json(
+        {
+          code: "CLIENT_UPGRADE_REQUIRED",
+          upgradeTarget: "native" as const,
+          message: `Native client ${nativeVer} is below minimum ${config.minNativeVersion}. Update ZeroERP from the App Store or Google Play.`,
+          minVersion: config.minNativeVersion,
+        },
+        426,
+      );
+    }
+
+    // 2. Web / OTA bundle version check
+    const webVer = clientPlatform === "web" ? parseSemver(clientRawVer) : null;
+    if (webVer && isSemverLt(webVer, config.minWebVersion)) {
+      return c.json(
+        {
+          code: "CLIENT_UPGRADE_REQUIRED",
+          upgradeTarget: "web" as const,
+          message: `Web client ${webVer} is below minimum ${config.minWebVersion}. Reload or apply the latest OTA update.`,
+          minVersion: config.minWebVersion,
+        },
+        426,
+      );
+    }
+
     await next();
   };
 }

@@ -65,8 +65,8 @@ describe("PostgreSQL 5-role security, fail-closed RLS, immutability, and account
       [entityA1, entityA2, entityB1, orgA, orgB],
     );
     await migrator.query(
-      `INSERT INTO sys.sessions (id, org_id, user_id, auth_surface, token_hash, expires_at)
-       VALUES ($1, $2, $3, 'web_cookie', $4, now() + interval '1 day')`,
+      `INSERT INTO sys.sessions (id, family_id, org_id, user_id, auth_surface, token_hash, expires_at)
+       VALUES ($1, $1, $2, $3, 'web_cookie', $4, now() + interval '1 day')`,
       [newUuidV7(), orgA, userA, sha256(sessionToken)],
     );
     await migrator.query(

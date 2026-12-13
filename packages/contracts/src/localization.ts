@@ -1,6 +1,7 @@
 import type { JournalEntryPlan, OpsDomainEvent } from "./events.ts";
 import type { ZeroErpModule } from "./module.ts";
 import type {
+  EInvoiceSerializerPort,
   FxRateProviderPort,
   PaymentProofExtractorPort,
   PaymentProofVerifierPort,
@@ -214,4 +215,5 @@ export interface LocalizationPack extends ZeroErpModule {
   paymentProofExtractor?: PaymentProofExtractorPort;
   paymentProofVerifier?: PaymentProofVerifierPort;
   fxRateProvider?: FxRateProviderPort;
+  eInvoiceSerializer?: EInvoiceSerializerPort;
 }

@@ -11,6 +11,7 @@ import type {
 import Decimal from "decimal.js";
 import { botFxRateProvider } from "./bot-fx.ts";
 import { buildThaiCoaTemplate } from "./coa.ts";
+import { thaiEtdaCiiSerializer } from "./etda-cii.ts";
 import {
   formatThaiAmountInWords,
   formatThaiBranchCode,
@@ -261,5 +262,6 @@ export const thaiLocalizationPack: LocalizationPack = {
   resolveDocumentTemplate: resolveThaiDocumentTemplate,
   paymentProofExtractor: promptPayMiniQrExtractor,
   fxRateProvider: botFxRateProvider,
+  eInvoiceSerializer: thaiEtdaCiiSerializer,
   registerMcpTools: buildThaiMcpTools,
 };

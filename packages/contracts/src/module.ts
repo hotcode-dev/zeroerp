@@ -8,7 +8,9 @@ import type {
   RbacRole,
   UUIDv7,
 } from "./primitives.ts";
-import type { ModuleNavSlot, Tier1UiSchema } from "./ui-schema.ts";
+import type { ModuleNavSlot, Tier1UiSchema, Tier2HtmlJsPage } from "./ui-schema.ts";
+
+export type { Tier2HtmlJsPage } from "./ui-schema.ts";
 
 export type { ModuleNavSlot, Tier1UiSchema };
 
@@ -87,13 +89,6 @@ export interface McpToolDefinition {
     args: unknown,
     ctx: McpToolRegistrationContext,
   ): Promise<{ markdown: string; approvalUrl?: string }>;
-}
-
-export interface Tier2HtmlJsPage {
-  readonly id: string;
-  readonly subpath: string;
-  readonly esmUrl: string;
-  readonly integritySha256: string;
 }
 
 export interface ModuleRecordSchemaSpec {

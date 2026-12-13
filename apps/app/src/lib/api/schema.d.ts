@@ -2209,6 +2209,7 @@ export interface components {
         ModuleUiManifest: {
             navItems: components["schemas"]["ModuleNavSlot"][];
             tier1Schemas: components["schemas"]["Tier1UiSchema"][];
+            tier2Pages?: components["schemas"]["Tier2HtmlJsPage"][];
         };
         ModuleNavSlot: {
             id: string;
@@ -2302,6 +2303,15 @@ export interface components {
                 labelEn: string;
                 labelLocal?: string;
             }[];
+        };
+        Tier2HtmlJsPage: {
+            id: components["schemas"]["ModuleSlug"];
+            subpath: string;
+            labelEn: string;
+            labelLocal?: string;
+            minRole?: components["schemas"]["RbacRole"];
+            esmUrl: string;
+            integritySha256: string;
         };
         DashboardSummary: {
             /** @enum {string} */

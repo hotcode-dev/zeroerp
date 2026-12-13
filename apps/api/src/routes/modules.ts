@@ -88,7 +88,10 @@ function statusForModuleError(code: ModuleRegistryError["code"]): 400 | 404 | 40
   }
 }
 
-export function createModuleRoutes(runtime: ZeroErpRuntime | null) {
+export function createModuleRoutes(
+  runtime: ZeroErpRuntime | null,
+  opts?: { tier2PluginsEnabled?: boolean },
+) {
   const app = new OpenAPIHono<ApiEnv>();
 
   app.use("/", requireHuman("member"));
@@ -97,7 +100,10 @@ export function createModuleRoutes(runtime: ZeroErpRuntime | null) {
   app.openapi(listModulesRoute, async (c) => {
     if (!runtime) return c.json({ code: "UNAVAILABLE" }, 503);
     const p = getPrincipal(c);
-    const items = await runtime.moduleRegistry.listOrgModules(runtime.db.db, p.orgId, p.role);
+    const includeTier2 = Boolean(opts?.tier2PluginsEnabled) && p.authSurface === "web_cookie";
+    const items = await runtime.moduleRegistry.listOrgModules(runtime.db.db, p.orgId, p.role, {
+      includeTier2,
+    });
     return c.json({ items }, 200);
   });
 

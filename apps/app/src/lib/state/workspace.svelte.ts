@@ -1,5 +1,15 @@
-import type { ModuleNavSlot, ModuleUiManifest, Tier1UiSchema } from "@zeroerp/contracts";
-import { apiFetch, getActiveEntityId, setActiveEntityId } from "#lib/api/client.ts";
+import type {
+  ModuleNavSlot,
+  ModuleUiManifest,
+  Tier1UiSchema,
+  Tier2HtmlJsPage,
+} from "@zeroerp/contracts";
+import {
+  apiFetch,
+  getActiveEntityId,
+  setActiveEntityId,
+  type UpgradeTarget,
+} from "#lib/api/client.ts";
 import { getDictionary, type Locale, type ViewMode } from "#lib/i18n/index.ts";
 
 export interface WorkspaceEntity {
@@ -27,6 +37,7 @@ class WorkspaceState {
   authenticated = $state(false);
   loaded = $state(false);
   upgradeRequired = $state("");
+  upgradeTarget = $state<UpgradeTarget | null>(null);
   modules = $state<WorkspaceModuleItem[]>([]);
   modulesLoaded = $state(false);
 
@@ -46,6 +57,22 @@ class WorkspaceState {
   findTier1Screen(moduleId: string, screenId: string): Tier1UiSchema | null {
     const mod = this.modules.find((m) => m.moduleId === moduleId && m.enabled);
     return mod?.ui?.tier1Schemas.find((s) => s.id === screenId) ?? null;
+  }
+
+  tier2NavItems = $derived.by(() => {
+    const items: Array<Tier2HtmlJsPage & { moduleId: string; href: string }> = [];
+    for (const mod of this.modules) {
+      if (!mod.enabled || !mod.ui?.tier2Pages) continue;
+      for (const p of mod.ui.tier2Pages) {
+        items.push({ ...p, moduleId: mod.moduleId, href: `/p/${mod.moduleId}/${p.subpath}` });
+      }
+    }
+    return items;
+  });
+
+  findTier2Page(moduleId: string, subpath: string): Tier2HtmlJsPage | null {
+    const mod = this.modules.find((m) => m.moduleId === moduleId && m.enabled);
+    return mod?.ui?.tier2Pages?.find((p) => p.subpath === subpath) ?? null;
   }
 
   async refreshModules() {
@@ -102,6 +129,8 @@ class WorkspaceState {
     this.modules = [];
     this.modulesLoaded = false;
     this.authenticated = false;
+    this.upgradeRequired = "";
+    this.upgradeTarget = null;
   }
 
   async setViewMode(next: ViewMode) {

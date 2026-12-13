@@ -11,7 +11,7 @@ import {
 } from "@zeroerp/contracts";
 import { type PgBoss, runInOrgTx, toPgBossDb } from "@zeroerp/db";
 import { LedgerDomainError, LedgerQueryService } from "@zeroerp/ledger";
-import type { ZeroErpRuntime } from "@zeroerp/runtime";
+import { EInvoiceServiceError, type ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
 import {
   type ApiEnv,
@@ -478,6 +478,102 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
     } catch (err) {
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);
+      }
+      throw err;
+    }
+  });
+
+  const EInvoiceGenerateBodySchema = z.object({
+    regenerate: z.boolean().optional(),
+    transmit: z.boolean().optional(),
+    recipientEndpointId: z.string().min(1).max(128).optional(),
+  });
+
+  app.post("/:id/einvoice", requireHuman("accountant"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const documentId = c.req.param("id");
+    const raw = await c.req.json().catch(() => ({}));
+    const body = EInvoiceGenerateBodySchema.parse(raw);
+
+    try {
+      const { submission, created } = await runtime.einvoice.generateOrSubmit({
+        orgId: p.orgId,
+        entityId,
+        documentId,
+        userId: p.userId,
+        ...(body.regenerate !== undefined ? { regenerate: body.regenerate } : {}),
+        ...(body.transmit !== undefined ? { transmit: body.transmit } : {}),
+        ...(body.recipientEndpointId ? { recipientEndpointId: body.recipientEndpointId } : {}),
+      });
+      return c.json(submission, created ? 201 : 200);
+    } catch (err) {
+      if (err instanceof EInvoiceServiceError) {
+        return c.json({ code: err.code, message: err.message }, err.httpStatus);
+      }
+      throw err;
+    }
+  });
+
+  app.get("/:id/einvoice", requireHuman("member"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const documentId = c.req.param("id");
+    const submission = await runtime.einvoice.getLatestSubmission(p.orgId, entityId, documentId);
+    if (!submission) {
+      return c.json(
+        { code: "EINVOICE_NOT_FOUND", message: "No e-invoice generated for this document." },
+        404,
+      );
+    }
+    return c.json(submission, 200);
+  });
+
+  app.get("/:id/einvoice/xml", requireHuman("member"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const documentId = c.req.param("id");
+    try {
+      const { bytes, filename } = await runtime.einvoice.getXmlBytes(p.orgId, entityId, documentId);
+      return new Response(Buffer.from(bytes), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/xml; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "sandbox",
+        },
+      });
+    } catch (err) {
+      if (err instanceof EInvoiceServiceError) {
+        return c.json({ code: err.code, message: err.message }, err.httpStatus);
+      }
+      throw err;
+    }
+  });
+
+  app.get("/:id/einvoice/pdfa3", requireHuman("member"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const documentId = c.req.param("id");
+    try {
+      const { bytes, filename } = await runtime.einvoice.getPdfA3Bytes(
+        p.orgId,
+        entityId,
+        documentId,
+      );
+      return new Response(Buffer.from(bytes), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "sandbox",
+        },
+      });
+    } catch (err) {
+      if (err instanceof EInvoiceServiceError) {
+        return c.json({ code: err.code, message: err.message }, err.httpStatus);
       }
       throw err;
     }

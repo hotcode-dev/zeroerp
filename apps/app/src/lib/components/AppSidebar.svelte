@@ -1,7 +1,8 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { apiFetch } from "#lib/api/client.ts";
+  import { signOutClient } from "#lib/api/client.ts";
+  import { isNativePlatform } from "#lib/platform/bridge.ts";
   import ZeroLogo from "$lib/components/ZeroLogo.svelte";
   import * as Avatar from "$lib/components/ui/avatar";
   import { Badge } from "$lib/components/ui/badge";
@@ -106,7 +107,7 @@
   ]);
 
   async function handleLogout() {
-    await apiFetch("/api/v1/auth/logout", { method: "POST" }).catch(() => undefined);
+    await signOutClient();
     workspace.reset();
     toast.success(workspace.t.common.signedOut);
     await goto("/login");
@@ -245,7 +246,7 @@
       </Sidebar.GroupContent>
     </Sidebar.Group>
 
-    {#if workspace.moduleNavItems.length > 0}
+    {#if workspace.moduleNavItems.length > 0 || (!isNativePlatform() && workspace.tier2NavItems.length > 0)}
       <Sidebar.Group>
         <Sidebar.GroupLabel>{workspace.t.nav.extensions}</Sidebar.GroupLabel>
         <Sidebar.GroupContent>
@@ -263,6 +264,21 @@
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
             {/each}
+            {#if !isNativePlatform()}
+              {#each workspace.tier2NavItems as item (`t2:${item.moduleId}:${item.id}`)}
+                {@const label = workspace.locale === "th" && item.labelLocal ? item.labelLocal : item.labelEn}
+                <Sidebar.MenuItem>
+                  <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
+                    {#snippet child({ props })}
+                      <a href={item.href} {...props}>
+                        <PuzzleIcon />
+                        <span>{label}</span>
+                      </a>
+                    {/snippet}
+                  </Sidebar.MenuButton>
+                </Sidebar.MenuItem>
+              {/each}
+            {/if}
           </Sidebar.Menu>
         </Sidebar.GroupContent>
       </Sidebar.Group>

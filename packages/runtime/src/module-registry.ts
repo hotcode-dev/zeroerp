@@ -236,6 +236,7 @@ export class ModuleRegistry {
     db: ZeroErpKysely,
     orgId: UUIDv7,
     role: RbacRole = "member",
+    opts?: { includeTier2?: boolean },
   ): Promise<OrgModuleState[]> {
     const rows = await runInOrgTx(db, orgId, (tx) =>
       tx.selectFrom("sys.org_modules").selectAll().execute(),
@@ -250,6 +251,10 @@ export class ModuleRegistry {
         unknown
       >;
       const enabled = mod.builtin ? true : Boolean(row?.enabled);
+      const tier2Pages =
+        opts?.includeTier2 && enabled && mod.ui?.tier2Pages
+          ? mod.ui.tier2Pages.filter((page) => rbacRoleSatisfies(role, page.minRole ?? "member"))
+          : [];
       const ui =
         enabled && mod.ui
           ? {
@@ -259,6 +264,7 @@ export class ModuleRegistry {
               tier1Schemas: (mod.ui.tier1Schemas ?? []).filter((schema) =>
                 rbacRoleSatisfies(role, schema.minRole ?? "member"),
               ),
+              ...(tier2Pages.length > 0 ? { tier2Pages } : {}),
             }
           : undefined;
       return {
@@ -270,7 +276,10 @@ export class ModuleRegistry {
         requires: mod.requires ?? {},
         optionalRequires: mod.optionalRequires ?? {},
         config,
-        ...(ui && (ui.navItems.length > 0 || ui.tier1Schemas.length > 0) ? { ui } : {}),
+        ...(ui &&
+        (ui.navItems.length > 0 || ui.tier1Schemas.length > 0 || (ui.tier2Pages?.length ?? 0) > 0)
+          ? { ui }
+          : {}),
       };
     });
   }

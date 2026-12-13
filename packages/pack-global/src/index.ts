@@ -12,6 +12,7 @@ import { formatGlobalAmountInWords, formatGlobalLegalDate } from "./formatters.t
 import { buildGlobalPostingPlan } from "./posting-rules.ts";
 import { GLOBAL_STATUTORY_REPORTS } from "./reports.ts";
 import { computeGlobalDocumentTaxes, computeGlobalSettlementDeductions } from "./tax-calculator.ts";
+import { globalUblPeppolSerializer } from "./ubl-peppol.ts";
 
 export * from "./coa.ts";
 export * from "./formatters.ts";
@@ -155,4 +156,5 @@ export const globalLocalizationPack: LocalizationPack = {
   statementPresets: GLOBAL_STATEMENT_PRESETS,
   resolveDefaultFxRateType: (side) => (side === "ar" ? "central_bank_buy" : "central_bank_sell"),
   computeTaxReminders: computeGlobalTaxReminders,
+  eInvoiceSerializer: globalUblPeppolSerializer,
 };
