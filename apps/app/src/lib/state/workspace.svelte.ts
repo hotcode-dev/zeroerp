@@ -1,8 +1,10 @@
-import type {
-  ModuleNavSlot,
-  ModuleUiManifest,
-  Tier1UiSchema,
-  Tier2HtmlJsPage,
+import {
+  type ModuleNavSlot,
+  type ModuleUiManifest,
+  permissionsSatisfy,
+  type RoleAssignmentSummary,
+  type Tier1UiSchema,
+  type Tier2HtmlJsPage,
 } from "@zeroerp/contracts";
 import {
   apiFetch,
@@ -27,12 +29,35 @@ export interface WorkspaceModuleItem {
   ui?: ModuleUiManifest;
 }
 
+const ERP_CORE_SIGNAL_PERMISSIONS = [
+  "dashboard:read",
+  "contacts:read",
+  "items:read",
+  "drafts:read",
+  "documents:read",
+  "settlements:read",
+  "bank:read",
+  "ledger:read",
+  "reports:read",
+  "entities:manage",
+  "modules:manage",
+  "connectors:read",
+  "api_keys:manage",
+  "users:manage",
+  "roles:manage",
+] as const;
+
 class WorkspaceState {
   locale = $state<Locale>("en");
   viewMode = $state<ViewMode>("founder");
   entities = $state<WorkspaceEntity[]>([]);
   selectedEntityId = $state("");
   userEmail = $state("");
+  userDisplayName = $state("");
+  roleAssignments = $state<RoleAssignmentSummary[]>([]);
+  orgPermissions = $state<string[]>([]);
+  entityPermissions = $state<Record<string, string[]>>({});
+  activeSurface = $state<"erp" | "employee">("erp");
   pendingDraftCount = $state<number | null>(null);
   authenticated = $state(false);
   loaded = $state(false);
@@ -42,6 +67,21 @@ class WorkspaceState {
   modulesLoaded = $state(false);
 
   t = $derived(getDictionary(this.locale));
+
+  effectivePermissions = $derived.by(() => {
+    const entityId = this.selectedEntityId || this.entities[0]?.id || "";
+    const entPerms = entityId ? (this.entityPermissions[entityId] ?? []) : [];
+    return Array.from(new Set([...this.orgPermissions, ...entPerms]));
+  });
+
+  hasPermission(permission?: string): boolean {
+    if (!permission) return true;
+    return permissionsSatisfy(this.effectivePermissions, permission);
+  }
+
+  hasAnyPermission(permissions: readonly string[]): boolean {
+    return permissions.some((p) => this.hasPermission(p));
+  }
 
   moduleNavItems = $derived.by(() => {
     const items: Array<ModuleNavSlot & { moduleId: string }> = [];
@@ -53,6 +93,32 @@ class WorkspaceState {
     }
     return items;
   });
+
+  erpModuleNavItems = $derived(
+    this.moduleNavItems.filter((n) => (n.surface ?? "erp") === "erp" || n.surface === "both"),
+  );
+
+  employeeModuleNavItems = $derived(
+    this.moduleNavItems.filter((n) => n.surface === "employee" || n.surface === "both"),
+  );
+
+  hasErpSurface = $derived(
+    this.hasAnyPermission(ERP_CORE_SIGNAL_PERMISSIONS) || this.erpModuleNavItems.length > 0,
+  );
+
+  hasEmployeeSurface = $derived(
+    this.employeeModuleNavItems.length > 0 ||
+      this.roleAssignments.some((r) => r.roleSlug === "employee"),
+  );
+
+  surfaces = $derived.by(() => {
+    const list: Array<"erp" | "employee"> = [];
+    if (this.hasErpSurface) list.push("erp");
+    if (this.hasEmployeeSurface) list.push("employee");
+    return list;
+  });
+
+  isEmployeeOnly = $derived(this.hasEmployeeSurface && !this.hasErpSurface);
 
   findTier1Screen(moduleId: string, screenId: string): Tier1UiSchema | null {
     const mod = this.modules.find((m) => m.moduleId === moduleId && m.enabled);
@@ -83,6 +149,9 @@ class WorkspaceState {
       this.modules = [];
     } finally {
       this.modulesLoaded = true;
+      if (this.isEmployeeOnly) {
+        this.activeSurface = "employee";
+      }
     }
   }
 
@@ -102,35 +171,57 @@ class WorkspaceState {
   });
 
   hydrate(me: {
-    user: { email: string };
+    user: { email: string; displayName?: string };
     locale: Locale;
     defaultView: ViewMode;
     entities: WorkspaceEntity[];
+    roleAssignments?: RoleAssignmentSummary[];
+    orgPermissions?: string[];
+    entityPermissions?: Record<string, string[]>;
   }) {
     this.userEmail = me.user.email;
+    this.userDisplayName = me.user.displayName ?? me.user.email;
     this.locale = me.locale;
     this.viewMode = me.defaultView;
     this.entities = me.entities;
+    this.roleAssignments = me.roleAssignments ?? [];
+    this.orgPermissions = me.orgPermissions ?? [];
+    this.entityPermissions = me.entityPermissions ?? {};
     const stored = getActiveEntityId();
     this.selectedEntityId =
       me.entities.find((e) => e.id === stored)?.id ?? me.entities[0]?.id ?? "";
     if (this.selectedEntityId) {
       setActiveEntityId(this.selectedEntityId);
     }
+    this.activeSurface =
+      !this.hasErpSurface && this.hasEmployeeSurface
+        ? "employee"
+        : me.defaultView === "employee" && this.hasEmployeeSurface
+          ? "employee"
+          : "erp";
     this.authenticated = true;
     this.loaded = true;
   }
 
   reset() {
     this.userEmail = "";
+    this.userDisplayName = "";
     this.entities = [];
     this.selectedEntityId = "";
+    this.roleAssignments = [];
+    this.orgPermissions = [];
+    this.entityPermissions = {};
+    this.activeSurface = "erp";
     this.pendingDraftCount = null;
     this.modules = [];
     this.modulesLoaded = false;
     this.authenticated = false;
     this.upgradeRequired = "";
     this.upgradeTarget = null;
+  }
+
+  setActiveSurface(next: "erp" | "employee") {
+    this.activeSurface = next;
   }
 
   async setViewMode(next: ViewMode) {
@@ -158,7 +249,7 @@ class WorkspaceState {
     if (!entityId || entityId === this.selectedEntityId) return;
     this.selectedEntityId = entityId;
     setActiveEntityId(entityId);
-    window.location.reload();
+    void this.refreshModules();
   }
 }
 

@@ -9,6 +9,7 @@ import {
   LocalFsBlobStore,
   runInOrgTx,
   runMigrations,
+  seedOrgMemberWithRole,
   sql,
   type ZeroErpDb,
 } from "@zeroerp/db";
@@ -65,12 +66,8 @@ describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", ()
         (${ownerId}, ${ownerEmail}, ${ownerEmail}, ${passwordHash}, 'Founder Owner'),
         (${memberId}, ${memberEmail}, ${memberEmail}, ${passwordHash}, 'Team Member')
     `.execute(migratorDb.db);
-    await sql`
-      INSERT INTO sys.org_memberships (id, org_id, user_id, role)
-      VALUES
-        (${newUuidV7()}, ${orgId}, ${ownerId}, 'owner'),
-        (${newUuidV7()}, ${orgId}, ${memberId}, 'member')
-    `.execute(migratorDb.db);
+    await seedOrgMemberWithRole(migratorDb.db, orgId, ownerId, "owner");
+    await seedOrgMemberWithRole(migratorDb.db, orgId, memberId, "member");
     await sql`
       INSERT INTO sys.entities (id, org_id, legal_name, legal_type, timezone, functional_currency, functional_currency_scale, active_pack_id)
       VALUES (${entityId}, ${orgId}, 'HotCode Pre-Inc', 'sole_proprietor', 'Asia/Bangkok', 'THB', 2, 'pack.th')

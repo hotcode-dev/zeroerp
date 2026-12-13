@@ -42,10 +42,18 @@
 
   const { children } = $props();
 
-  const isAuthPage = $derived(page.url.pathname === "/login");
+  const isAuthPage = $derived(
+    page.url.pathname === "/login" || page.url.pathname.startsWith("/invite/"),
+  );
+
+  const isEmployeeShell = $derived(
+    workspace.authenticated &&
+      (workspace.isEmployeeOnly || workspace.activeSurface === "employee"),
+  );
 
   const currentBreadcrumb = $derived.by(() => {
     const p = page.url.pathname;
+    if (p === "/portal") return { parent: null, current: "Employee Portal" };
     if (p === "/") return { parent: null, current: workspace.t.nav.closeCockpit };
     if (p === "/inbox") return { parent: null, current: workspace.t.nav.inbox };
     if (p.startsWith("/drafts/")) {
@@ -72,6 +80,17 @@
     void syncStatusBarTheme(mode.current === "dark");
   });
 
+  $effect(() => {
+    if (!workspace.authenticated || !workspace.modulesLoaded || isAuthPage) return;
+    if (workspace.isEmployeeOnly) {
+      const p = page.url.pathname;
+      const allowed = p === "/portal" || p.startsWith("/modules/") || p.startsWith("/m/");
+      if (!allowed) {
+        void goto("/portal");
+      }
+    }
+  });
+
   async function handleWebUpgradeAction() {
     if (isNativePlatform()) {
       const staged = await checkAndStageOtaUpdate({ force: true }).catch(() => null);
@@ -88,7 +107,7 @@
 
     setSessionExpiredHandler(() => {
       workspace.reset();
-      if (page.url.pathname !== "/login") {
+      if (page.url.pathname !== "/login" && !page.url.pathname.startsWith("/invite/")) {
         void goto("/login");
       }
     });
@@ -116,19 +135,31 @@
         .catch(() => undefined);
 
       if (isNativePlatform() && !getServerUrl()) {
-        if (page.url.pathname !== "/login") {
+        if (page.url.pathname !== "/login" && !page.url.pathname.startsWith("/invite/")) {
           await goto("/login");
         }
         return;
       }
 
       await loadRuntimeConfig();
+      if (page.url.pathname.startsWith("/invite/")) {
+        return;
+      }
       try {
         const me = await apiFetch<{
-          user: { email: string };
+          user: { email: string; displayName?: string };
           locale: Locale;
           defaultView: ViewMode;
           entities: Array<{ id: string; legalName: string; functionalCurrency: string }>;
+          roleAssignments?: Array<{
+            roleId: string;
+            roleSlug: string;
+            roleName: string;
+            entityId: string | null;
+            permissions: string[];
+          }>;
+          orgPermissions?: string[];
+          entityPermissions?: Record<string, string[]>;
         }>("/api/v1/auth/me");
         workspace.hydrate(me);
         void workspace.refreshModules();
@@ -141,7 +172,7 @@
           workspace.upgradeTarget = err.upgradeTarget;
           return;
         }
-        if (page.url.pathname !== "/login") {
+        if (page.url.pathname !== "/login" && !page.url.pathname.startsWith("/invite/")) {
           await goto("/login");
         }
       }
@@ -218,25 +249,27 @@
           </div>
 
           <div class="flex items-center gap-2">
-            <ToggleGroup.Root
-              type="single"
-              value={workspace.viewMode}
-              onValueChange={(val) => {
-                if (val === "founder" || val === "cpa") {
-                  void workspace.setViewMode(val);
-                }
-              }}
-              size="sm"
-              class="bg-muted rounded-lg p-1"
-              aria-label={workspace.t.common.workspacePerspective}
-            >
-              <ToggleGroup.Item value="founder" class="min-w-11 px-3 text-xs sm:min-w-0">
-                {workspace.t.views.founderShort}
-              </ToggleGroup.Item>
-              <ToggleGroup.Item value="cpa" class="min-w-11 px-3 text-xs sm:min-w-0">
-                {workspace.t.views.cpaShort}
-              </ToggleGroup.Item>
-            </ToggleGroup.Root>
+            {#if !isEmployeeShell && workspace.hasErpSurface}
+              <ToggleGroup.Root
+                type="single"
+                value={workspace.viewMode === "cpa" ? "cpa" : "founder"}
+                onValueChange={(val) => {
+                  if (val === "founder" || val === "cpa") {
+                    void workspace.setViewMode(val);
+                  }
+                }}
+                size="sm"
+                class="bg-muted rounded-lg p-1"
+                aria-label={workspace.t.common.workspacePerspective}
+              >
+                <ToggleGroup.Item value="founder" class="min-w-11 px-3 text-xs sm:min-w-0">
+                  {workspace.t.views.founderShort}
+                </ToggleGroup.Item>
+                <ToggleGroup.Item value="cpa" class="min-w-11 px-3 text-xs sm:min-w-0">
+                  {workspace.t.views.cpaShort}
+                </ToggleGroup.Item>
+              </ToggleGroup.Root>
+            {/if}
 
             <ToggleGroup.Root
               type="single"
@@ -272,7 +305,17 @@
         </header>
 
         <main id="main-content" class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 sm:p-6">
-          {@render children()}
+          {#if workspace.authenticated && workspace.modulesLoaded && workspace.surfaces.length === 0}
+            <Alert.Root>
+              <AlertTriangleIcon />
+              <Alert.Title>No workspace access assigned</Alert.Title>
+              <Alert.Description>
+                Your account is signed in, but no roles or workspace permissions have been assigned yet. Contact your organization administrator.
+              </Alert.Description>
+            </Alert.Root>
+          {:else}
+            {@render children()}
+          {/if}
         </main>
       </Sidebar.Inset>
     </Sidebar.Provider>

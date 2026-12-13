@@ -7,7 +7,7 @@ import {
   getEntityId,
   getPrincipal,
   requireEntity,
-  requireHuman,
+  requirePermission,
 } from "../middleware/auth.ts";
 
 export function createContactRoutes(runtime: ZeroErpRuntime | null) {
@@ -15,7 +15,10 @@ export function createContactRoutes(runtime: ZeroErpRuntime | null) {
   if (!runtime) return app;
   const db = runtime.db.db;
 
-  app.use("*", requireHuman("member"), requireEntity(db));
+  app.use("*", requireEntity(db), async (c, next) => {
+    const perm = c.req.method === "GET" ? "contacts:read" : "contacts:write";
+    return requirePermission(perm)(c, next);
+  });
 
   app.get("/", async (c) => {
     const p = getPrincipal(c);

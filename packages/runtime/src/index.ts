@@ -294,8 +294,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
         org_id: string;
         entity_id: string;
         user_id: string;
-        role: "owner" | "admin" | "accountant" | "member";
-        allow_accountant_approve: boolean;
+        permissions: string[];
       }>`SELECT * FROM sys.resolve_chat_binding(${channel}, ${externalUserId})`.execute(
         input.db.db,
       );
@@ -306,8 +305,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
         orgId: row.org_id,
         entityId: row.entity_id,
         userId: row.user_id,
-        role: row.role,
-        allowAccountantApprove: row.allow_accountant_approve,
+        permissions: row.permissions ?? [],
       };
     },
   };

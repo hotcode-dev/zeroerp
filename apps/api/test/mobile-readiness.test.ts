@@ -3,7 +3,14 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newUuidV7 } from "@zeroerp/contracts";
-import { createZeroErpDb, LocalFsBlobStore, runMigrations, sql, type ZeroErpDb } from "@zeroerp/db";
+import {
+  createZeroErpDb,
+  LocalFsBlobStore,
+  runMigrations,
+  seedOrgMemberWithRole,
+  sql,
+  type ZeroErpDb,
+} from "@zeroerp/db";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
 import { createZeroErpRuntime } from "@zeroerp/runtime";
 import { createApiApp } from "../src/app.ts";
@@ -44,10 +51,7 @@ describe("Phase 2B.1 — API Mobile Readiness (CORS, Dual 426, Session Families)
       INSERT INTO sys.users (id, email, email_normalized, password_hash, display_name)
       VALUES (${userId}, ${email}, ${email}, ${passwordHash}, 'Mobile Founder')
     `.execute(migratorDb.db);
-    await sql`
-      INSERT INTO sys.org_memberships (id, org_id, user_id, role, allow_accountant_approve)
-      VALUES (${newUuidV7()}, ${orgId}, ${userId}, 'owner', true)
-    `.execute(migratorDb.db);
+    await seedOrgMemberWithRole(migratorDb.db, orgId, userId, "owner");
     await sql`
       INSERT INTO sys.entities (id, org_id, legal_name, legal_type, functional_currency, active_pack_id, is_active)
       VALUES (${entityId}, ${orgId}, 'Acme Co., Ltd.', 'thai_co_ltd', 'THB', 'pack.th', true)
@@ -75,6 +79,7 @@ describe("Phase 2B.1 — API Mobile Readiness (CORS, Dual 426, Session Families)
     await sql`DELETE FROM sys.sessions WHERE org_id = ${orgId}`.execute(migratorDb.db);
     await sql`DELETE FROM sys.entities WHERE org_id = ${orgId}`.execute(migratorDb.db);
     await sql`DELETE FROM sys.org_memberships WHERE org_id = ${orgId}`.execute(migratorDb.db);
+    await sql`DELETE FROM sys.roles WHERE org_id = ${orgId}`.execute(migratorDb.db);
     await sql`DELETE FROM sys.users WHERE id = ${userId}`.execute(migratorDb.db);
     await sql`DELETE FROM sys.orgs WHERE id = ${orgId}`.execute(migratorDb.db);
     await zdb.close();

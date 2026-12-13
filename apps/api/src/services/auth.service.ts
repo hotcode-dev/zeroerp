@@ -3,7 +3,9 @@ import {
   type ActorType,
   type AuthSurface,
   newUuidV7,
-  type RbacRole,
+  ORG_SCOPED_PERMISSIONS,
+  permissionsSatisfy,
+  type RoleAssignmentSummary,
   type UUIDv7,
 } from "@zeroerp/contracts";
 import { runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
@@ -15,8 +17,7 @@ export interface AuthenticatedPrincipal {
   authSurface: AuthSurface;
   orgId: UUIDv7;
   userId: UUIDv7;
-  role: RbacRole;
-  allowAccountantApprove: boolean;
+  roleAssignments: readonly RoleAssignmentSummary[];
   sessionId?: UUIDv7;
   apiKeyId?: UUIDv7;
   boundEntityId?: UUIDv7;
@@ -36,8 +37,90 @@ export function sha256Hex(raw: string): string {
   return createHash("sha256").update(raw, "utf8").digest("hex");
 }
 
-function generateOpaqueToken(prefix = ""): string {
+export function generateOpaqueToken(prefix = ""): string {
   return `${prefix}${randomBytes(32).toString("base64url")}`;
+}
+
+export function parseRoleAssignmentsJsonb(raw: unknown): RoleAssignmentSummary[] {
+  const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+  if (!Array.isArray(parsed)) return [];
+  return parsed
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+    .map((item) => ({
+      roleId: String(item.roleId ?? ""),
+      roleSlug: String(item.roleSlug ?? ""),
+      roleName: String(item.roleName ?? ""),
+      entityId: typeof item.entityId === "string" ? item.entityId : null,
+      permissions: Array.isArray(item.permissions) ? item.permissions.map(String) : [],
+    }));
+}
+
+/**
+ * Computes the effective deduplicated permission list for a principal.
+ * - If `entityId` is provided: union of org-wide (`entityId === null`) + matching entity assignments.
+ * - If `entityId` is omitted: union of org-wide (`entityId === null`) assignments only.
+ */
+export function getEffectivePermissions(
+  roleAssignments: readonly RoleAssignmentSummary[],
+  entityId?: UUIDv7,
+): string[] {
+  const perms = new Set<string>();
+  for (const a of roleAssignments) {
+    if (a.entityId === null || (entityId !== undefined && a.entityId === entityId)) {
+      for (const p of a.permissions) {
+        perms.add(p);
+      }
+    }
+  }
+  return Array.from(perms).sort();
+}
+
+/**
+ * Checks whether a human principal satisfies `permission`.
+ * Org-scoped permissions (`users:manage`, `roles:manage`, `entities:manage`, `modules:manage`)
+ * ALWAYS require an org-wide (`entityId === null`) role assignment.
+ */
+export function principalHasPermission(
+  principal: AuthenticatedPrincipal,
+  permission: string,
+  entityId?: UUIDv7,
+): boolean {
+  if (principal.actorType !== "human") return false;
+  const effective = ORG_SCOPED_PERMISSIONS.has(permission)
+    ? getEffectivePermissions(principal.roleAssignments)
+    : getEffectivePermissions(principal.roleAssignments, entityId);
+  return permissionsSatisfy(effective, permission);
+}
+
+/**
+ * Returns true if the human principal holds at least one org-wide (`entityId === null`)
+ * or entity-specific (`entityId === targetEntityId`) role assignment.
+ */
+export function principalCanAccessEntity(
+  principal: AuthenticatedPrincipal,
+  targetEntityId: UUIDv7,
+): boolean {
+  if (principal.actorType !== "human") {
+    return principal.boundEntityId === targetEntityId;
+  }
+  return principal.roleAssignments.some(
+    (a) => a.entityId === null || a.entityId === targetEntityId,
+  );
+}
+
+export function buildPermissionSummary(
+  roleAssignments: readonly RoleAssignmentSummary[],
+  entityIds: readonly UUIDv7[],
+): {
+  orgPermissions: string[];
+  entityPermissions: Record<string, string[]>;
+} {
+  const orgPermissions = getEffectivePermissions(roleAssignments);
+  const entityPermissions: Record<string, string[]> = {};
+  for (const eid of entityIds) {
+    entityPermissions[eid] = getEffectivePermissions(roleAssignments, eid);
+  }
+  return { orgPermissions, entityPermissions };
 }
 
 export class AuthService {
@@ -60,20 +143,59 @@ export class AuthService {
     userId: UUIDv7;
     orgId: UUIDv7;
     sessionId: UUIDv7;
-    role: RbacRole;
-    allowAccountantApprove: boolean;
   }): Promise<string> {
     return new SignJWT({
       orgId: claims.orgId,
       sid: claims.sessionId,
-      role: claims.role,
-      allowAccountantApprove: claims.allowAccountantApprove,
     })
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(claims.userId)
       .setIssuedAt()
       .setExpirationTime(`${this.accessTokenTtlSec}s`)
       .sign(this.jwtKey);
+  }
+
+  async createSessionForUser(input: {
+    orgId: UUIDv7;
+    userId: UUIDv7;
+    surface: "web_cookie" | "jwt_bearer";
+  }): Promise<{
+    sessionId: UUIDv7;
+    cookieToken?: string;
+    accessToken?: string;
+    refreshToken?: string;
+  }> {
+    const sessionId = newUuidV7();
+    const rawToken = generateOpaqueToken(input.surface === "web_cookie" ? "zsid_" : "zref_");
+    const tokenHash = sha256Hex(rawToken);
+    const ttlSec = input.surface === "jwt_bearer" ? this.refreshTokenTtlSec : this.sessionTtlSec;
+    const expiresAt = new Date(Date.now() + ttlSec * 1000).toISOString();
+
+    await runInOrgTx(this.db, input.orgId, async (tx) => {
+      await tx
+        .insertInto("sys.sessions")
+        .values({
+          id: sessionId,
+          family_id: sessionId,
+          org_id: input.orgId,
+          user_id: input.userId,
+          auth_surface: input.surface,
+          token_hash: tokenHash,
+          refresh_token_hash: input.surface === "jwt_bearer" ? tokenHash : null,
+          expires_at: expiresAt,
+        })
+        .execute();
+    });
+
+    if (input.surface === "web_cookie") {
+      return { sessionId, cookieToken: rawToken };
+    }
+    const accessToken = await this.signAccessJwt({
+      userId: input.userId,
+      orgId: input.orgId,
+      sessionId,
+    });
+    return { sessionId, accessToken, refreshToken: rawToken };
   }
 
   async login(input: {
@@ -89,9 +211,9 @@ export class AuthService {
       email: string;
       displayName: string;
       locale: "en" | "th";
-      defaultView: "founder" | "cpa";
+      defaultView: "founder" | "cpa" | "employee";
     };
-    orgs: Array<{ id: UUIDv7; name: string; slug: string; role: RbacRole }>;
+    orgs: Array<{ id: UUIDv7; name: string; slug: string }>;
     entities: Array<{
       id: UUIDv7;
       legalName: string;
@@ -99,6 +221,9 @@ export class AuthService {
       functionalCurrency: string;
       activePackId: string;
     }>;
+    roleAssignments: RoleAssignmentSummary[];
+    orgPermissions: string[];
+    entityPermissions: Record<string, string[]>;
   } | null> {
     const emailNorm = input.email.trim().toLowerCase();
     const loginRows = await sql<{
@@ -106,9 +231,9 @@ export class AuthService {
       password_hash: string;
       display_name: string;
       locale: "en" | "th";
-      default_view: "founder" | "cpa";
+      default_view: "founder" | "cpa" | "employee";
       org_id: string;
-      role: RbacRole;
+      role_assignments_jsonb: unknown;
     }>`SELECT * FROM sys.resolve_login(${emailNorm})`.execute(this.db);
 
     const primary = loginRows.rows[0];
@@ -117,62 +242,51 @@ export class AuthService {
     const valid = await Bun.password.verify(input.password, primary.password_hash);
     if (!valid) return null;
 
-    const sessionId = newUuidV7();
-    const rawToken = generateOpaqueToken(input.surface === "web_cookie" ? "zsid_" : "zref_");
-    const tokenHash = sha256Hex(rawToken);
-    const ttlSec = input.surface === "jwt_bearer" ? this.refreshTokenTtlSec : this.sessionTtlSec;
-    const expiresAt = new Date(Date.now() + ttlSec * 1000).toISOString();
+    const roleAssignments = parseRoleAssignmentsJsonb(primary.role_assignments_jsonb);
+    const hasOrgWideRole = roleAssignments.some((a) => a.entityId === null);
+    const allowedEntityIds = new Set(
+      roleAssignments.map((a) => a.entityId).filter((id): id is string => id !== null),
+    );
 
-    const { orgs, entities, allowAccountantApprove } = await runInOrgTx(
-      this.db,
-      primary.org_id,
-      async (tx) => {
-        await tx
-          .insertInto("sys.sessions")
-          .values({
-            id: sessionId,
-            family_id: sessionId,
-            org_id: primary.org_id,
-            user_id: primary.user_id,
-            auth_surface: input.surface,
-            token_hash: tokenHash,
-            refresh_token_hash: input.surface === "jwt_bearer" ? tokenHash : null,
-            expires_at: expiresAt,
-          })
-          .execute();
+    const session = await this.createSessionForUser({
+      orgId: primary.org_id,
+      userId: primary.user_id,
+      surface: input.surface,
+    });
 
-        const membership = await tx
-          .selectFrom("sys.org_memberships")
-          .select(["allow_accountant_approve"])
-          .where("org_id", "=", primary.org_id)
-          .where("user_id", "=", primary.user_id)
-          .executeTakeFirst();
+    const { orgs, entities } = await runInOrgTx(this.db, primary.org_id, async (tx) => {
+      const orgRow = await tx
+        .selectFrom("sys.orgs")
+        .select(["id", "name", "slug"])
+        .where("id", "=", primary.org_id)
+        .executeTakeFirstOrThrow();
 
-        const orgRow = await tx
-          .selectFrom("sys.orgs")
-          .select(["id", "name", "slug"])
-          .where("id", "=", primary.org_id)
-          .executeTakeFirstOrThrow();
+      const entityRows = await tx
+        .selectFrom("sys.entities")
+        .select(["id", "legal_name", "legal_type", "functional_currency", "active_pack_id"])
+        .where("is_active", "=", true)
+        .orderBy("created_at", "asc")
+        .execute();
 
-        const entityRows = await tx
-          .selectFrom("sys.entities")
-          .select(["id", "legal_name", "legal_type", "functional_currency", "active_pack_id"])
-          .where("is_active", "=", true)
-          .orderBy("created_at", "asc")
-          .execute();
+      const accessibleEntities = hasOrgWideRole
+        ? entityRows
+        : entityRows.filter((e) => allowedEntityIds.has(e.id));
 
-        return {
-          allowAccountantApprove: membership?.allow_accountant_approve ?? false,
-          orgs: [{ id: orgRow.id, name: orgRow.name, slug: orgRow.slug, role: primary.role }],
-          entities: entityRows.map((e) => ({
-            id: e.id,
-            legalName: e.legal_name,
-            legalType: e.legal_type,
-            functionalCurrency: e.functional_currency,
-            activePackId: e.active_pack_id,
-          })),
-        };
-      },
+      return {
+        orgs: [{ id: orgRow.id, name: orgRow.name, slug: orgRow.slug }],
+        entities: accessibleEntities.map((e) => ({
+          id: e.id,
+          legalName: e.legal_name,
+          legalType: e.legal_type,
+          functionalCurrency: e.functional_currency,
+          activePackId: e.active_pack_id,
+        })),
+      };
+    });
+
+    const { orgPermissions, entityPermissions } = buildPermissionSummary(
+      roleAssignments,
+      entities.map((e) => e.id),
     );
 
     const user = {
@@ -183,18 +297,17 @@ export class AuthService {
       defaultView: primary.default_view,
     };
 
-    if (input.surface === "web_cookie") {
-      return { cookieToken: rawToken, user, orgs, entities };
-    }
-
-    const accessToken = await this.signAccessJwt({
-      userId: primary.user_id,
-      orgId: primary.org_id,
-      sessionId,
-      role: primary.role,
-      allowAccountantApprove,
-    });
-    return { accessToken, refreshToken: rawToken, user, orgs, entities };
+    return {
+      ...(session.cookieToken ? { cookieToken: session.cookieToken } : {}),
+      ...(session.accessToken ? { accessToken: session.accessToken } : {}),
+      ...(session.refreshToken ? { refreshToken: session.refreshToken } : {}),
+      user,
+      orgs,
+      entities,
+      roleAssignments,
+      orgPermissions,
+      entityPermissions,
+    };
   }
 
   async resolveCookieSession(cookieToken: string): Promise<AuthenticatedPrincipal | null> {
@@ -204,18 +317,16 @@ export class AuthService {
       org_id: string;
       user_id: string;
       auth_surface: AuthSurface;
-      role: RbacRole;
-      allow_accountant_approve: boolean;
+      role_assignments_jsonb: unknown;
     }>`SELECT * FROM sys.resolve_session(${hash})`.execute(this.db);
     const row = res.rows[0];
-    if (!row || row.auth_surface !== "web_cookie") return null;
+    if (row?.auth_surface !== "web_cookie") return null;
     return {
       actorType: "human",
       authSurface: "web_cookie",
       orgId: row.org_id,
       userId: row.user_id,
-      role: row.role,
-      allowAccountantApprove: row.allow_accountant_approve,
+      roleAssignments: parseRoleAssignmentsJsonb(row.role_assignments_jsonb),
       sessionId: row.session_id,
     };
   }
@@ -239,48 +350,42 @@ export class AuthService {
         authSurface: "mcp_token",
         orgId: row.org_id,
         userId: row.created_by_user_id,
-        role: "member",
-        allowAccountantApprove: false,
+        roleAssignments: [],
         apiKeyId: row.api_key_id,
         boundEntityId: row.entity_id,
         scopes: row.scopes,
       };
     }
 
-    // 2. Verify human JWT access token
+    // 2. Verify human JWT access token and resolve live active membership + roles from DB
     try {
       const { payload } = await jwtVerify(token, this.jwtKey, { algorithms: ["HS256"] });
       const userId = payload.sub;
       const orgId = payload.orgId;
       const sessionId = payload.sid;
-      const role = payload.role;
-      const allowAccountantApprove = Boolean(payload.allowAccountantApprove);
       if (
         typeof userId !== "string" ||
         typeof orgId !== "string" ||
-        typeof sessionId !== "string" ||
-        typeof role !== "string"
+        typeof sessionId !== "string"
       ) {
         return null;
       }
-      // Verify session has not been revoked
-      const active = await runInOrgTx(this.db, orgId, (tx) =>
-        tx
-          .selectFrom("sys.sessions")
-          .select(["id"])
-          .where("id", "=", sessionId)
-          .where("revoked_at", "is", null)
-          .executeTakeFirst(),
-      );
-      if (!active) return null;
+      const res = await sql<{
+        session_id: string;
+        org_id: string;
+        user_id: string;
+        auth_surface: AuthSurface;
+        role_assignments_jsonb: unknown;
+      }>`SELECT * FROM sys.resolve_session_by_id(${sessionId})`.execute(this.db);
+      const row = res.rows[0];
+      if (!row || row.org_id !== orgId || row.user_id !== userId) return null;
       return {
         actorType: "human",
         authSurface: "jwt_bearer",
-        orgId,
-        userId,
-        role: role as RbacRole,
-        allowAccountantApprove,
-        sessionId,
+        orgId: row.org_id,
+        userId: row.user_id,
+        roleAssignments: parseRoleAssignmentsJsonb(row.role_assignments_jsonb),
+        sessionId: row.session_id,
       };
     } catch {
       return null;
@@ -291,6 +396,7 @@ export class AuthService {
    * Single-use refresh token rotation with family replay detection:
    * - If an already-revoked refresh token is presented (even if expired) or loses a concurrent race,
    *   revokes all active sessions sharing `family_id` and logs a WARN security audit event.
+   * - Rejects deactivated memberships (`is_active = false`).
    * - Otherwise revokes the presented session and issues a new access + refresh pair in the same family.
    */
   async rotateRefreshToken(
@@ -304,13 +410,13 @@ export class AuthService {
       org_id: string;
       user_id: string;
       auth_surface: AuthSurface;
-      role: RbacRole;
-      allow_accountant_approve: boolean;
+      is_active: boolean;
+      role_assignments_jsonb: unknown;
       expires_at: string | Date;
       revoked_at: string | Date | null;
     }>`SELECT * FROM sys.resolve_refresh_session(${hash})`.execute(this.db);
     const row = res.rows[0];
-    if (!row || row.auth_surface !== "jwt_bearer") return null;
+    if (row?.auth_surface !== "jwt_bearer") return null;
 
     // Check replay BEFORE expiry so an expired-but-revoked token still revokes active descendants.
     if (row.revoked_at !== null) {
@@ -335,6 +441,10 @@ export class AuthService {
       return null;
     }
 
+    if (!row.is_active) {
+      return null;
+    }
+
     const expiresMs =
       row.expires_at instanceof Date ? row.expires_at.getTime() : Date.parse(row.expires_at);
     if (Number.isNaN(expiresMs) || expiresMs <= Date.now()) {
@@ -356,7 +466,6 @@ export class AuthService {
         .returning("id")
         .executeTakeFirst();
       if (!upd) {
-        // Concurrent rotation race: revoke entire family to neutralize potential replay.
         await tx
           .updateTable("sys.sessions")
           .set({ revoked_at: nowIso })
@@ -399,8 +508,6 @@ export class AuthService {
       userId: row.user_id,
       orgId: row.org_id,
       sessionId: nextSessionId,
-      role: row.role,
-      allowAccountantApprove: row.allow_accountant_approve,
     });
     return { accessToken, refreshToken: nextRefresh };
   }
@@ -427,6 +534,17 @@ export class AuthService {
           .where("id", "=", sessionId)
           .execute();
       }
+    });
+  }
+
+  async revokeAllUserSessionsInOrg(orgId: UUIDv7, userId: UUIDv7): Promise<void> {
+    await runInOrgTx(this.db, orgId, async (tx) => {
+      await tx
+        .updateTable("sys.sessions")
+        .set({ revoked_at: new Date().toISOString() })
+        .where("user_id", "=", userId)
+        .where("revoked_at", "is", null)
+        .execute();
     });
   }
 

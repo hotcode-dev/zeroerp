@@ -603,12 +603,20 @@ export interface SysIdempotencyKeys {
 }
 
 export interface SysOrgMemberships {
-  allow_accountant_approve: Generated<boolean>;
   created_at: Generated<Timestamp>;
   id: string;
+  is_active: Generated<boolean>;
   org_id: string;
-  role: string;
   user_id: string;
+}
+
+export interface SysOrgMembershipRoles {
+  created_at: Generated<Timestamp>;
+  entity_id: string | null;
+  id: string;
+  membership_id: string;
+  org_id: string;
+  role_id: string;
 }
 
 export interface SysOrgModules {
@@ -618,6 +626,42 @@ export interface SysOrgModules {
   enabled_at: Timestamp | null;
   module_id: string;
   org_id: string;
+  roles_synced_at: Timestamp | null;
+}
+
+export interface SysRoles {
+  created_at: Generated<Timestamp>;
+  description: Generated<string>;
+  id: string;
+  is_locked: Generated<boolean>;
+  is_system: Generated<boolean>;
+  name: string;
+  org_id: string;
+  slug: string;
+  source_module_id: string | null;
+}
+
+export interface SysRolePermissions {
+  org_id: string;
+  permission: string;
+  role_id: string;
+}
+
+export interface SysUserInvites {
+  consumed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  created_by_user_id: string;
+  display_name: Generated<string>;
+  email: string;
+  email_normalized: string;
+  expires_at: Timestamp;
+  id: string;
+  kind: string;
+  org_id: string;
+  revoked_at: Timestamp | null;
+  role_assignments_jsonb: Generated<Json>;
+  target_user_id: string | null;
+  token_hash: string;
 }
 
 export interface SysOrgs {
@@ -699,10 +743,14 @@ export interface DB {
   "sys.drafts": SysDrafts;
   "sys.entities": SysEntities;
   "sys.idempotency_keys": SysIdempotencyKeys;
+  "sys.org_membership_roles": SysOrgMembershipRoles;
   "sys.org_memberships": SysOrgMemberships;
   "sys.org_modules": SysOrgModules;
   "sys.org_usage_ledger": SysOrgUsageLedger;
   "sys.orgs": SysOrgs;
+  "sys.role_permissions": SysRolePermissions;
+  "sys.roles": SysRoles;
   "sys.sessions": SysSessions;
+  "sys.user_invites": SysUserInvites;
   "sys.users": SysUsers;
 }

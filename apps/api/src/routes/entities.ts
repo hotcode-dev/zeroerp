@@ -14,7 +14,9 @@ import {
   getPrincipal,
   requireEntity,
   requireHuman,
+  requirePermission,
 } from "../middleware/auth.ts";
+import { principalCanAccessEntity } from "../services/auth.service.ts";
 
 const EntityAddressSchema = z.object({
   line1: z.string().max(200).optional(),
@@ -33,21 +35,23 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
   if (!runtime) return app;
   const db = runtime.db.db;
 
-  app.get("/", requireHuman("member"), async (c) => {
+  app.get("/", requireHuman(), async (c) => {
     const p = getPrincipal(c);
     const rows = await runInOrgTx(db, p.orgId, (tx) =>
       tx.selectFrom("sys.entities").selectAll().orderBy("created_at", "asc").execute(),
     );
-    const items = rows.map((row) => ({
-      ...row,
-      activePackVersion: runtime.packRegistry.has(row.active_pack_id)
-        ? runtime.packRegistry.get(row.active_pack_id).version
-        : null,
-    }));
+    const items = rows
+      .filter((row) => principalCanAccessEntity(p, row.id))
+      .map((row) => ({
+        ...row,
+        activePackVersion: runtime.packRegistry.has(row.active_pack_id)
+          ? runtime.packRegistry.get(row.active_pack_id).version
+          : null,
+      }));
     return c.json({ items });
   });
 
-  app.post("/", requireHuman("admin"), async (c) => {
+  app.post("/", requirePermission("entities:manage"), async (c) => {
     const p = getPrincipal(c);
     const body = z
       .object({
@@ -113,7 +117,7 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
     return c.json({ id: entityId, ...body, initialTaxRegime }, 201);
   });
 
-  app.patch("/:id", requireHuman("admin"), async (c) => {
+  app.patch("/:id", requirePermission("entities:manage"), async (c) => {
     const p = getPrincipal(c);
     const entityId = c.req.param("id");
     const body = z
@@ -167,58 +171,63 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   // Milestone 1B.1: Pre-Incorporation -> Thai Co., Ltd. cutover
-  app.post("/cutover/incorporation", requireHuman("admin"), requireEntity(db), async (c) => {
-    const p = getPrincipal(c);
-    const sourceEntityId = getEntityId(c);
-    const body = z
-      .object({
-        legalName: z.string().min(1),
-        legalNameLocal: z.string().optional(),
-        legalType: z.enum(["thai_co_ltd", "other_corporate"]).default("thai_co_ltd"),
-        taxId: z.string().min(1),
-        branchCode: z.string().default("00000"),
-        incorporationDate: FiscalDateSchema,
-        initialTaxRegime: TaxRegimeSchema.default("non_vat"),
-        activePackId: z.string().default("pack.th"),
-        cloneContactIds: z.array(z.string().uuid()).optional(),
-        cloneItemIds: z.array(z.string().uuid()).optional(),
-      })
-      .parse(await c.req.json());
+  app.post(
+    "/cutover/incorporation",
+    requireEntity(db),
+    requirePermission("entities:manage"),
+    async (c) => {
+      const p = getPrincipal(c);
+      const sourceEntityId = getEntityId(c);
+      const body = z
+        .object({
+          legalName: z.string().min(1),
+          legalNameLocal: z.string().optional(),
+          legalType: z.enum(["thai_co_ltd", "other_corporate"]).default("thai_co_ltd"),
+          taxId: z.string().min(1),
+          branchCode: z.string().default("00000"),
+          incorporationDate: FiscalDateSchema,
+          initialTaxRegime: TaxRegimeSchema.default("non_vat"),
+          activePackId: z.string().default("pack.th"),
+          cloneContactIds: z.array(z.string().uuid()).optional(),
+          cloneItemIds: z.array(z.string().uuid()).optional(),
+        })
+        .parse(await c.req.json());
 
-    const pack = runtime.packRegistry.get(body.activePackId);
-    const res = await runInOrgTx(db, p.orgId, async (tx) => {
-      await runtime.moduleRegistry.enableEntityPack(tx, p.orgId, pack.id);
-      const cut = await runtime.cutover.incorporateEntity(tx, {
-        orgId: p.orgId,
-        sourceEntityId,
-        legalName: body.legalName,
-        ...(body.legalNameLocal ? { legalNameLocal: body.legalNameLocal } : {}),
-        legalType: body.legalType,
-        taxId: body.taxId,
-        branchCode: body.branchCode,
-        incorporationDate: body.incorporationDate,
-        initialTaxRegime: body.initialTaxRegime,
-        activePackId: body.activePackId,
-        ...(body.cloneContactIds ? { cloneContactIds: body.cloneContactIds } : {}),
-        ...(body.cloneItemIds ? { cloneItemIds: body.cloneItemIds } : {}),
+      const pack = runtime.packRegistry.get(body.activePackId);
+      const res = await runInOrgTx(db, p.orgId, async (tx) => {
+        await runtime.moduleRegistry.enableEntityPack(tx, p.orgId, pack.id);
+        const cut = await runtime.cutover.incorporateEntity(tx, {
+          orgId: p.orgId,
+          sourceEntityId,
+          legalName: body.legalName,
+          ...(body.legalNameLocal ? { legalNameLocal: body.legalNameLocal } : {}),
+          legalType: body.legalType,
+          taxId: body.taxId,
+          branchCode: body.branchCode,
+          incorporationDate: body.incorporationDate,
+          initialTaxRegime: body.initialTaxRegime,
+          activePackId: body.activePackId,
+          ...(body.cloneContactIds ? { cloneContactIds: body.cloneContactIds } : {}),
+          ...(body.cloneItemIds ? { cloneItemIds: body.cloneItemIds } : {}),
+        });
+
+        await runtime.accounts.seedCoa(tx, {
+          orgId: p.orgId,
+          entityId: cut.newEntityId,
+          plan: pack.coaTemplate(),
+          isVatRegistered: body.initialTaxRegime === "vat_registered",
+          taxRegime: body.initialTaxRegime,
+        });
+
+        return cut;
       });
 
-      await runtime.accounts.seedCoa(tx, {
-        orgId: p.orgId,
-        entityId: cut.newEntityId,
-        plan: pack.coaTemplate(),
-        isVatRegistered: body.initialTaxRegime === "vat_registered",
-        taxRegime: body.initialTaxRegime,
-      });
-
-      return cut;
-    });
-
-    return c.json(res, 201);
-  });
+      return c.json(res, 201);
+    },
+  );
 
   // Milestone 1B.1: Effective-dated Tax Registrations (Non-VAT -> VAT 7% mid-year cutover)
-  app.get("/tax-registrations", requireHuman("member"), requireEntity(db), async (c) => {
+  app.get("/tax-registrations", requireEntity(db), requirePermission("ledger:read"), async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const items = await runInOrgTx(db, p.orgId, (tx) =>
@@ -232,52 +241,57 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
     return c.json({ items });
   });
 
-  app.post("/tax-registrations", requireHuman("admin"), requireEntity(db), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const body = z
-      .object({
-        taxRegime: TaxRegimeSchema,
-        effectiveFrom: FiscalDateSchema,
-        effectiveTo: FiscalDateSchema.optional(),
-        registrationNumber: z.string().optional(),
-        branchCode: z.string().default("00000"),
-        closePriorOpenEnded: z.boolean().default(true),
-      })
-      .parse(await c.req.json());
+  app.post(
+    "/tax-registrations",
+    requireEntity(db),
+    requirePermission("entities:manage"),
+    async (c) => {
+      const p = getPrincipal(c);
+      const entityId = getEntityId(c);
+      const body = z
+        .object({
+          taxRegime: TaxRegimeSchema,
+          effectiveFrom: FiscalDateSchema,
+          effectiveTo: FiscalDateSchema.optional(),
+          registrationNumber: z.string().optional(),
+          branchCode: z.string().default("00000"),
+          closePriorOpenEnded: z.boolean().default(true),
+        })
+        .parse(await c.req.json());
 
-    try {
-      const created = await runInOrgTx(db, p.orgId, async (tx) => {
-        const reg = await runtime.cutover.registerTaxRegimeTransition(tx, {
-          orgId: p.orgId,
-          entityId,
-          taxRegime: body.taxRegime,
-          effectiveFrom: body.effectiveFrom,
-          ...(body.effectiveTo ? { effectiveTo: body.effectiveTo } : {}),
-          ...(body.registrationNumber ? { registrationNumber: body.registrationNumber } : {}),
-          branchCode: body.branchCode,
-          closePriorOpenEnded: body.closePriorOpenEnded,
+      try {
+        const created = await runInOrgTx(db, p.orgId, async (tx) => {
+          const reg = await runtime.cutover.registerTaxRegimeTransition(tx, {
+            orgId: p.orgId,
+            entityId,
+            taxRegime: body.taxRegime,
+            effectiveFrom: body.effectiveFrom,
+            ...(body.effectiveTo ? { effectiveTo: body.effectiveTo } : {}),
+            ...(body.registrationNumber ? { registrationNumber: body.registrationNumber } : {}),
+            branchCode: body.branchCode,
+            closePriorOpenEnded: body.closePriorOpenEnded,
+          });
+          if (body.taxRegime === "vat_registered") {
+            await runtime.accounts.activateSystemAccounts(tx, entityId, [
+              "VAT_INPUT",
+              "VAT_INPUT_DEFERRED",
+              "VAT_OUTPUT",
+              "VAT_OUTPUT_DEFERRED",
+            ]);
+          } else if (body.taxRegime === "sales_tax") {
+            await runtime.accounts.activateSystemAccounts(tx, entityId, ["VAT_OUTPUT"]);
+          }
+          return reg;
         });
-        if (body.taxRegime === "vat_registered") {
-          await runtime.accounts.activateSystemAccounts(tx, entityId, [
-            "VAT_INPUT",
-            "VAT_INPUT_DEFERRED",
-            "VAT_OUTPUT",
-            "VAT_OUTPUT_DEFERRED",
-          ]);
-        } else if (body.taxRegime === "sales_tax") {
-          await runtime.accounts.activateSystemAccounts(tx, entityId, ["VAT_OUTPUT"]);
+        return c.json(created, 201);
+      } catch (err) {
+        if (err instanceof TaxRegistrationOverlapError) {
+          return c.json({ code: err.code, message: err.message }, 409);
         }
-        return reg;
-      });
-      return c.json(created, 201);
-    } catch (err) {
-      if (err instanceof TaxRegistrationOverlapError) {
-        return c.json({ code: err.code, message: err.message }, 409);
+        throw err;
       }
-      throw err;
-    }
-  });
+    },
+  );
 
   return app;
 }

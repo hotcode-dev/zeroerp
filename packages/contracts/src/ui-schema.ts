@@ -1,17 +1,12 @@
 import { z } from "zod";
-import { ModuleSlugSchema, type RbacRole, RbacRoleSchema } from "./primitives.ts";
+import {
+  ModuleSlugSchema,
+  ModuleSurfaceSchema,
+  PermissionStringSchema,
+  permissionsSatisfy,
+} from "./primitives.ts";
 
-const RBAC_RANK: Readonly<Record<RbacRole, number>> = {
-  member: 1,
-  accountant: 2,
-  admin: 3,
-  owner: 4,
-};
-
-/** Returns true when `actualRole` meets or exceeds `minRole`. */
-export function rbacRoleSatisfies(actualRole: RbacRole, minRole: RbacRole): boolean {
-  return RBAC_RANK[actualRole] >= RBAC_RANK[minRole];
-}
+export { permissionsSatisfy };
 
 /**
  * Strict module-relative API path:
@@ -35,7 +30,8 @@ export const ModuleNavSlotSchema = z
     labelEn: z.string().min(1),
     labelLocal: z.string().min(1).optional(),
     href: Tier1RelativePathSchema,
-    minRole: RbacRoleSchema.optional(),
+    permission: PermissionStringSchema.optional(),
+    surface: ModuleSurfaceSchema.default("erp"),
   })
   .meta({ id: "ModuleNavSlot" });
 export type ModuleNavSlot = z.infer<typeof ModuleNavSlotSchema>;
@@ -102,13 +98,13 @@ export const Tier1CreateFormSchema = z.object({
   titleEn: z.string().min(1),
   titleLocal: z.string().min(1).optional(),
   submitPath: Tier1RelativePathSchema,
-  minRole: RbacRoleSchema.optional(),
+  permission: PermissionStringSchema.optional(),
   fields: z.array(Tier1FieldSchema).min(1),
 });
 
 export const Tier1DeleteActionSchema = z.object({
   pathTemplate: Tier1RelativePathSchema,
-  minRole: RbacRoleSchema.optional(),
+  permission: PermissionStringSchema.optional(),
   confirmEn: z.string().min(1),
   confirmLocal: z.string().min(1).optional(),
 });
@@ -144,7 +140,7 @@ export const Tier1UiSchemaValidator = z
     titleLocal: z.string().min(1).optional(),
     descriptionEn: z.string().optional(),
     descriptionLocal: z.string().optional(),
-    minRole: RbacRoleSchema.optional(),
+    permission: PermissionStringSchema.optional(),
     blocks: z.array(Tier1BlockSchema).min(1),
   })
   .meta({ id: "Tier1UiSchema" });
@@ -160,7 +156,7 @@ export const Tier2HtmlJsPageSchema = z
       .regex(/^[a-z0-9][a-z0-9/_-]*$/),
     labelEn: z.string().min(1),
     labelLocal: z.string().min(1).optional(),
-    minRole: RbacRoleSchema.optional(),
+    permission: PermissionStringSchema.optional(),
     esmUrl: z.string().min(1),
     integritySha256: z.string().regex(/^sha256-[A-Za-z0-9+/]+=*$/),
   })

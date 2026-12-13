@@ -1,5 +1,6 @@
 import { newUuidV7 } from "@zeroerp/contracts";
 import pg from "pg";
+import { seedDefaultOrgRoles } from "./rbac.ts";
 
 export const DEMO_ORG_SLUG = "hotcode-demo";
 export const DEMO_OWNER_EMAIL = "founder@zeroerp.local";
@@ -56,11 +57,24 @@ export async function seedDemoWorkspace(migratorUrl: string): Promise<{
       );
     }
 
+    const roleIds = await seedDefaultOrgRoles(client, orgId);
+    const existingMembership = await client.query<{ id: string }>(
+      "SELECT id FROM sys.org_memberships WHERE org_id = $1 AND user_id = $2",
+      [orgId, userId],
+    );
+    const membershipId = existingMembership.rows[0]?.id ?? newUuidV7();
+    if (!existingMembership.rows[0]) {
+      await client.query(
+        `INSERT INTO sys.org_memberships (id, org_id, user_id, is_active)
+         VALUES ($1, $2, $3, true)`,
+        [membershipId, orgId, userId],
+      );
+    }
     await client.query(
-      `INSERT INTO sys.org_memberships (id, org_id, user_id, role, allow_accountant_approve)
-       VALUES ($1, $2, $3, 'owner', true)
-       ON CONFLICT (org_id, user_id) DO NOTHING`,
-      [newUuidV7(), orgId, userId],
+      `INSERT INTO sys.org_membership_roles (id, org_id, membership_id, role_id, entity_id)
+       VALUES ($1, $2, $3, $4, NULL)
+       ON CONFLICT (org_id, membership_id, role_id, entity_id) DO NOTHING`,
+      [newUuidV7(), orgId, membershipId, roleIds.owner],
     );
 
     for (const moduleId of BUILTIN_MODULES) {

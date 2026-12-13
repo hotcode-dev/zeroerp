@@ -5,6 +5,7 @@ import { sql } from "kysely";
 import pg from "pg";
 import { createZeroErpDb, type ZeroErpDb } from "../src/client.ts";
 import { runMigrations } from "../src/migrator.ts";
+import { seedDefaultOrgRoles } from "../src/rbac.ts";
 import { runInOrgTx, withLedgerWriterRole } from "../src/tx.ts";
 
 const migratorUrl = process.env.DATABASE_MIGRATOR_URL!;
@@ -52,9 +53,15 @@ describe("PostgreSQL 5-role security, fail-closed RLS, immutability, and account
        VALUES ($1, $2, $2, 'hash', 'Owner A')`,
       [userA, email],
     );
+    const roleIdsA = await seedDefaultOrgRoles(migrator, orgA);
+    const memIdA = newUuidV7();
     await migrator.query(
-      `INSERT INTO sys.org_memberships (id, org_id, user_id, role) VALUES ($1, $2, $3, 'owner')`,
-      [newUuidV7(), orgA, userA],
+      `INSERT INTO sys.org_memberships (id, org_id, user_id, is_active) VALUES ($1, $2, $3, true)`,
+      [memIdA, orgA, userA],
+    );
+    await migrator.query(
+      `INSERT INTO sys.org_membership_roles (id, org_id, membership_id, role_id, entity_id) VALUES ($1, $2, $3, $4, NULL)`,
+      [newUuidV7(), orgA, memIdA, roleIdsA.owner],
     );
     await migrator.query(
       `INSERT INTO sys.entities (id, org_id, legal_name, legal_type, timezone, functional_currency, functional_currency_scale, active_pack_id)
@@ -148,11 +155,11 @@ describe("PostgreSQL 5-role security, fail-closed RLS, immutability, and account
     expect(key.rows[0]?.entity_id).toBe(entityA1);
     expect(key.rows[0]?.actor_type).toBe("agent_mcp");
 
-    const chat = await sql<{ entity_id: string; role: string }>`
-      SELECT entity_id, role FROM sys.resolve_chat_binding('telegram', ${tgExternalUser})
+    const chat = await sql<{ entity_id: string; permissions: string[] }>`
+      SELECT entity_id, permissions FROM sys.resolve_chat_binding('telegram', ${tgExternalUser})
     `.execute(zdb.db);
     expect(chat.rows[0]?.entity_id).toBe(entityA1);
-    expect(chat.rows[0]?.role).toBe("owner");
+    expect(chat.rows[0]?.permissions).toEqual(["*"]);
   });
 
   test("NOINHERIT blocks direct zeroerp_app ledger writes, while withLedgerWriterRole + RESET ROLE succeeds", async () => {

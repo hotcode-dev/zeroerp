@@ -256,7 +256,7 @@ export class LineChannelAdapter implements ChannelAdapter {
   > {
     const binding = await rbac.resolveSender("line", externalUserId);
     if (!binding) return { ok: false, reason: "UNPAIRED" };
-    if (!canChatSenderApprove(binding.role, binding.allowAccountantApprove)) {
+    if (!canChatSenderApprove(binding.permissions)) {
       return { ok: false, reason: "FORBIDDEN_ROLE" };
     }
     return {

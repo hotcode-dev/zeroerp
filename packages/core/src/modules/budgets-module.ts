@@ -26,7 +26,7 @@ const budgetsScreen = defineTier1Screen({
   titleLocal: "งบประมาณรายเดือน",
   descriptionEn: "Track monthly departmental spending limits stored in scoped module records.",
   descriptionLocal: "ติดตามวงเงินงบประมาณรายเดือนสำหรับแต่ละหมวดค่าใช้จ่าย",
-  minRole: "member",
+  permission: "ext.budgets:read",
   blocks: [
     {
       type: "summary_cards",
@@ -82,7 +82,7 @@ const budgetsScreen = defineTier1Screen({
         titleEn: "Create Budget Line",
         titleLocal: "สร้างรายการงบประมาณ",
         submitPath: "/records",
-        minRole: "accountant",
+        permission: "ext.budgets:write",
         fields: [
           {
             name: "periodMonth",
@@ -127,7 +127,7 @@ const budgetsScreen = defineTier1Screen({
       },
       deleteAction: {
         pathTemplate: "/records/:id",
-        minRole: "accountant",
+        permission: "ext.budgets:write",
         confirmEn: "Delete this budget line?",
         confirmLocal: "ต้องการลบรายการงบประมาณนี้หรือไม่?",
       },
@@ -170,6 +170,27 @@ export const budgetsModule = defineModule({
   kind: "feature",
   builtin: false,
   requires: { "core.ledger": "^0.1.0" },
+  permissions: [
+    {
+      key: "ext.budgets:read",
+      labelEn: "Read Budgets",
+      labelLocal: "ดูงบประมาณ",
+      descriptionEn: "View monthly departmental budget lines and summaries.",
+      scope: "entity",
+    },
+    {
+      key: "ext.budgets:write",
+      labelEn: "Manage Budgets",
+      labelLocal: "จัดการงบประมาณ",
+      descriptionEn: "Create and delete monthly departmental budget lines.",
+      scope: "entity",
+    },
+  ],
+  defaultRoleGrants: {
+    admin: ["ext.budgets:read", "ext.budgets:write"],
+    accountant: ["ext.budgets:read", "ext.budgets:write"],
+    member: ["ext.budgets:read"],
+  },
   recordSchemas: {
     [BUDGET_RECORD_TYPE]: {
       currentVersion: 1,
@@ -183,7 +204,8 @@ export const budgetsModule = defineModule({
         labelEn: "Budgets",
         labelLocal: "งบประมาณ",
         href: "/modules/ext.budgets/budgets",
-        minRole: "member",
+        permission: "ext.budgets:read",
+        surface: "erp",
       },
     ],
     tier1Schemas: [budgetsScreen],
@@ -193,7 +215,7 @@ export const budgetsModule = defineModule({
         subpath: "overview",
         labelEn: "Budgets Overview (Tier-2)",
         labelLocal: "ภาพรวมงบประมาณ (Tier-2)",
-        minRole: "member",
+        permission: "ext.budgets:read",
         esmUrl: "/api/v1/m/ext.budgets/assets/overview.js",
         integritySha256: BUDGETS_OVERVIEW_SRI,
       },
@@ -213,7 +235,7 @@ export const budgetsModule = defineModule({
       {
         method: "GET",
         path: "/assets/overview.js",
-        minRole: "member",
+        permission: "ext.budgets:read",
         async handler() {
           return new Response(BUDGETS_OVERVIEW_BYTES, {
             status: 200,
@@ -227,7 +249,7 @@ export const budgetsModule = defineModule({
       {
         method: "GET",
         path: "/summary",
-        minRole: "member",
+        permission: "ext.budgets:read",
         async handler() {
           const rows = await ctx.storage.list({ recordType: BUDGET_RECORD_TYPE, limit: 500 });
           let total = new Decimal(0);
@@ -254,7 +276,7 @@ export const budgetsModule = defineModule({
       {
         method: "GET",
         path: "/records",
-        minRole: "member",
+        permission: "ext.budgets:read",
         async handler({ query }) {
           const limit = Math.min(200, Math.max(1, Number(query.get("limit") ?? "100") || 100));
           const rows = await ctx.storage.list({ recordType: BUDGET_RECORD_TYPE, limit });
@@ -271,7 +293,7 @@ export const budgetsModule = defineModule({
       {
         method: "POST",
         path: "/records",
-        minRole: "accountant",
+        permission: "ext.budgets:write",
         async handler({ request }) {
           const parsed = BudgetLineInputSchema.parse(await request.json());
           const normalizedLimit = new Decimal(parsed.limitAmount)
@@ -296,7 +318,7 @@ export const budgetsModule = defineModule({
       {
         method: "DELETE",
         path: "/records/:id",
-        minRole: "accountant",
+        permission: "ext.budgets:write",
         async handler({ params }) {
           const deleted = await ctx.storage.delete(BUDGET_RECORD_TYPE, params.id ?? "");
           if (!deleted) {

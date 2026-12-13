@@ -58,10 +58,142 @@ export const AuthSurfaceSchema = z
   .meta({ id: "AuthSurface" });
 export type AuthSurface = z.infer<typeof AuthSurfaceSchema>;
 
-export const RbacRoleSchema = z
-  .enum(["owner", "admin", "accountant", "member"])
-  .meta({ id: "RbacRole" });
-export type RbacRole = z.infer<typeof RbacRoleSchema>;
+export const PermissionStringSchema = z
+  .string()
+  .refine(
+    (v) => v === "*" || /^[a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*(?::(own|all))?$/.test(v),
+    "Permission must be '*' or '<resource>:<action>[:own|:all]'",
+  )
+  .meta({ id: "PermissionString" });
+export type PermissionString = z.infer<typeof PermissionStringSchema>;
+
+export const CORE_PERMISSIONS = [
+  "dashboard:read",
+  "contacts:read",
+  "contacts:write",
+  "items:read",
+  "items:write",
+  "attachments:read",
+  "attachments:write",
+  "drafts:read",
+  "drafts:write",
+  "drafts:approve",
+  "documents:read",
+  "documents:write",
+  "documents:approve",
+  "settlements:read",
+  "settlements:write",
+  "bank:read",
+  "bank:reconcile",
+  "ledger:read",
+  "ledger:write",
+  "reports:read",
+  "entities:manage",
+  "modules:manage",
+  "connectors:read",
+  "connectors:manage",
+  "connectors:sync",
+  "api_keys:manage",
+  "users:manage",
+  "roles:manage",
+] as const;
+
+export type CorePermission = (typeof CORE_PERMISSIONS)[number];
+
+export const ORG_SCOPED_PERMISSIONS: ReadonlySet<string> = new Set<CorePermission>([
+  "entities:manage",
+  "modules:manage",
+  "users:manage",
+  "roles:manage",
+]);
+
+export const PRESET_ROLE_DEFINITIONS = [
+  {
+    slug: "owner",
+    name: "Owner",
+    description: "Full unrestricted organization owner (immutable).",
+    isSystem: true,
+    isLocked: true,
+    permissions: ["*"] as readonly PermissionString[],
+  },
+  {
+    slug: "admin",
+    name: "Admin",
+    description: "Organization administrator with full operational and user management access.",
+    isSystem: true,
+    isLocked: false,
+    permissions: [...CORE_PERMISSIONS] as readonly PermissionString[],
+  },
+  {
+    slug: "accountant",
+    name: "Accountant",
+    description: "Full accounting, ledger, reconciliation, and statutory reporting access.",
+    isSystem: true,
+    isLocked: false,
+    permissions: [
+      "dashboard:read",
+      "contacts:read",
+      "contacts:write",
+      "items:read",
+      "items:write",
+      "attachments:read",
+      "attachments:write",
+      "drafts:read",
+      "drafts:write",
+      "documents:read",
+      "documents:write",
+      "settlements:read",
+      "settlements:write",
+      "bank:read",
+      "bank:reconcile",
+      "ledger:read",
+      "ledger:write",
+      "reports:read",
+      "connectors:read",
+      "connectors:sync",
+    ] as readonly PermissionString[],
+  },
+  {
+    slug: "member",
+    name: "Member",
+    description: "Standard operational staff with read and draft-creation access.",
+    isSystem: true,
+    isLocked: false,
+    permissions: [
+      "dashboard:read",
+      "contacts:read",
+      "items:read",
+      "attachments:read",
+      "attachments:write",
+      "drafts:read",
+      "drafts:write",
+      "documents:read",
+      "settlements:read",
+    ] as readonly PermissionString[],
+  },
+] as const;
+
+export const RoleAssignmentSummarySchema = z
+  .object({
+    roleId: UuidSchema,
+    roleSlug: z.string().min(1),
+    roleName: z.string().min(1),
+    entityId: UuidSchema.nullable(),
+    permissions: z.array(PermissionStringSchema),
+  })
+  .meta({ id: "RoleAssignmentSummary" });
+export type RoleAssignmentSummary = z.infer<typeof RoleAssignmentSummarySchema>;
+
+/** Returns true when `granted` satisfies `required` (wildcard `*` satisfies all permissions). */
+export function permissionsSatisfy(granted: readonly string[], required?: string): boolean {
+  if (!required) return true;
+  return granted.includes("*") || granted.includes(required);
+}
+
+export const ModuleSurfaceSchema = z
+  .enum(["erp", "employee", "both"])
+  .meta({ id: "ModuleSurface" });
+export type ModuleSurface = z.infer<typeof ModuleSurfaceSchema>;
 
 export const HumanPostingActorSchema = z
   .object({

@@ -1,5 +1,6 @@
 import { newUuidV7 } from "@zeroerp/contracts";
 import pg from "pg";
+import { seedDefaultOrgRoles } from "./rbac.ts";
 import { DEMO_OWNER_PASSWORD } from "./seed.ts";
 
 const BUILTIN_MODULES = [
@@ -198,10 +199,17 @@ export async function bootstrapWorkspace(
       ],
     );
 
+    const roleIds = await seedDefaultOrgRoles(client, orgId);
+    const membershipId = newUuidV7();
     await client.query(
-      `INSERT INTO sys.org_memberships (id, org_id, user_id, role, allow_accountant_approve)
-       VALUES ($1, $2, $3, 'owner', true)`,
-      [newUuidV7(), orgId, userId],
+      `INSERT INTO sys.org_memberships (id, org_id, user_id, is_active)
+       VALUES ($1, $2, $3, true)`,
+      [membershipId, orgId, userId],
+    );
+    await client.query(
+      `INSERT INTO sys.org_membership_roles (id, org_id, membership_id, role_id, entity_id)
+       VALUES ($1, $2, $3, $4, NULL)`,
+      [newUuidV7(), orgId, membershipId, roleIds.owner],
     );
 
     for (const moduleId of BUILTIN_MODULES) {

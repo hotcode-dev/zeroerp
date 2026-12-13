@@ -12,9 +12,8 @@ import {
   type ApiEnv,
   getEntityId,
   getPrincipal,
-  requireApprover,
   requireEntity,
-  requireHuman,
+  requirePermission,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
 
@@ -130,7 +129,7 @@ export function createSettlementRoutes(runtime: ZeroErpRuntime | null, _boss?: P
   const db = runtime?.db.db;
 
   if (db) {
-    app.use("*", requireHuman("member"), requireEntity(db));
+    app.use("*", requireEntity(db), requirePermission("settlements:read"));
   }
 
   app.openapi(listSettlementsRoute, async (c) => {
@@ -154,7 +153,7 @@ export function createSettlementRoutes(runtime: ZeroErpRuntime | null, _boss?: P
   if (db) {
     app.use("/", async (c, next) => {
       if (c.req.method === "POST") {
-        return requireApprover()(c, next);
+        return requirePermission("settlements:write")(c, next);
       }
       return next();
     });
@@ -217,7 +216,7 @@ export function createSettlementRoutes(runtime: ZeroErpRuntime | null, _boss?: P
   });
 
   if (db) {
-    app.use("/:id/reverse", requireApprover());
+    app.use("/:id/reverse", requirePermission("settlements:write"));
   }
 
   app.openapi(reverseSettlementRoute, async (c) => {

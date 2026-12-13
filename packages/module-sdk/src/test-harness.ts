@@ -1,4 +1,9 @@
-import { newUuidV7, type RbacRole, type UUIDv7 } from "@zeroerp/contracts";
+import {
+  newUuidV7,
+  type PermissionString,
+  permissionsSatisfy,
+  type UUIDv7,
+} from "@zeroerp/contracts";
 import type {
   McpGatewayPort,
   ModuleCliContext,
@@ -116,7 +121,7 @@ export function createModuleTestHarness(
     orgId?: UUIDv7;
     entityId?: UUIDv7;
     userId?: UUIDv7;
-    role?: RbacRole;
+    permissions?: readonly PermissionString[];
     services?: Record<string, Record<string, unknown>>;
     gateway?: McpGatewayPort;
   },
@@ -124,6 +129,7 @@ export function createModuleTestHarness(
   const orgId = opts?.orgId ?? newUuidV7();
   const entityId = opts?.entityId ?? newUuidV7();
   const userId = opts?.userId ?? newUuidV7();
+  const defaultPermissions: readonly PermissionString[] = opts?.permissions ?? ["*"];
   const storage = new InMemoryModuleStorage(mod.id);
   const serviceMap = opts?.services ?? {};
 
@@ -137,12 +143,21 @@ export function createModuleTestHarness(
     },
   };
 
-  function routeContext(roleOverride?: RbacRole): ModuleRouteContext {
+  function routeContext(
+    permissionsOverride?: readonly PermissionString[],
+    userIdOverride?: UUIDv7,
+  ): ModuleRouteContext {
+    const perms = permissionsOverride ?? defaultPermissions;
     return {
       orgId,
       entityId,
-      userId,
-      role: roleOverride ?? opts?.role ?? "admin",
+      principal: {
+        userId: userIdOverride ?? userId,
+        permissions: perms,
+        hasPermission(permission: string) {
+          return permissionsSatisfy(perms, permission);
+        },
+      },
       modules,
       storage,
     };
@@ -151,12 +166,16 @@ export function createModuleTestHarness(
   async function request(
     method: string,
     path: string,
-    init?: { body?: unknown; role?: RbacRole },
+    init?: {
+      body?: unknown;
+      permissions?: readonly PermissionString[];
+      userId?: UUIDv7;
+    },
   ): Promise<Response> {
     if (!mod.registerRoutes) {
       return new Response(JSON.stringify({ code: "NO_ROUTES" }), { status: 404 });
     }
-    const handler = mod.registerRoutes(routeContext(init?.role));
+    const handler = mod.registerRoutes(routeContext(init?.permissions, init?.userId));
     const url = new URL(path, "http://zeroerp.test");
     const req = new Request(url.href, {
       method,

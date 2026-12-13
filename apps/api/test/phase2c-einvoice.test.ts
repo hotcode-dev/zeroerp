@@ -9,6 +9,7 @@ import {
   LocalFsBlobStore,
   runInOrgTx,
   runMigrations,
+  seedOrgMemberWithRole,
   sql,
   type ZeroErpDb,
 } from "@zeroerp/db";
@@ -84,10 +85,7 @@ describe("Phase 2C — E-Invoicing (ETDA PDF/A-3 + UBL 2.1) & Tier-2 Split-Trust
       INSERT INTO sys.users (id, email, email_normalized, password_hash, display_name)
       VALUES (${userId}, ${email}, ${email}, ${passwordHash}, 'Phase2C Owner')
     `.execute(migratorDb.db);
-    await sql`
-      INSERT INTO sys.org_memberships (id, org_id, user_id, role, allow_accountant_approve)
-      VALUES (${newUuidV7()}, ${orgId}, ${userId}, 'owner', true)
-    `.execute(migratorDb.db);
+    await seedOrgMemberWithRole(migratorDb.db, orgId, userId, "owner");
 
     const runtime = createZeroErpRuntime({
       db: zdb,

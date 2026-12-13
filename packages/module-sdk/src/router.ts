@@ -1,4 +1,4 @@
-import { type RbacRole, rbacRoleSatisfies } from "@zeroerp/contracts";
+import { type PermissionString, permissionsSatisfy } from "@zeroerp/contracts";
 import type { ModuleRouteContext, ModuleRouteHandler } from "@zeroerp/contracts/server";
 
 export type ModuleHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -6,7 +6,7 @@ export type ModuleHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export interface ModuleRouteSpec {
   readonly method: ModuleHttpMethod;
   readonly path: string; // e.g. "/records" or "/records/:id"
-  readonly minRole?: RbacRole;
+  readonly permission?: PermissionString;
   handler(input: {
     request: Request;
     params: Readonly<Record<string, string>>;
@@ -46,7 +46,7 @@ export function jsonResponse(body: unknown, status = 200): Response {
 
 /**
  * Lightweight Web Standard `ModuleRouteHandler` with `:param` matching and
- * mandatory server-side `minRole` RBAC enforcement against `ctx.role`.
+ * mandatory server-side `permission` RBAC enforcement against `ctx.principal.permissions`.
  */
 export function createModuleRouter(
   ctx: ModuleRouteContext,
@@ -68,12 +68,15 @@ export function createModuleRouter(
         const match = route.regex.exec(pathname);
         if (!match) continue;
 
-        const minRole = route.spec.minRole ?? "member";
-        if (!rbacRoleSatisfies(ctx.role, minRole)) {
+        const requiredPermission = route.spec.permission;
+        if (
+          requiredPermission &&
+          !permissionsSatisfy(ctx.principal.permissions, requiredPermission)
+        ) {
           return jsonResponse(
             {
-              code: "FORBIDDEN",
-              message: `Role '${ctx.role}' does not satisfy required role '${minRole}'.`,
+              code: "FORBIDDEN_PERMISSION",
+              message: `Permission '${requiredPermission}' is required.`,
             },
             403,
           );

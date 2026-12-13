@@ -2,8 +2,9 @@ import {
   type ModuleSlug,
   ModuleSlugSchema,
   type ModuleUiManifest,
-  type RbacRole,
-  rbacRoleSatisfies,
+  newUuidV7,
+  permissionsSatisfy,
+  type Tier1Block,
   type UUIDv7,
 } from "@zeroerp/contracts";
 import type {
@@ -235,7 +236,7 @@ export class ModuleRegistry {
   async listOrgModules(
     db: ZeroErpKysely,
     orgId: UUIDv7,
-    role: RbacRole = "member",
+    permissions: readonly string[] = [],
     opts?: { includeTier2?: boolean },
   ): Promise<OrgModuleState[]> {
     const rows = await runInOrgTx(db, orgId, (tx) =>
@@ -253,17 +254,32 @@ export class ModuleRegistry {
       const enabled = mod.builtin ? true : Boolean(row?.enabled);
       const tier2Pages =
         opts?.includeTier2 && enabled && mod.ui?.tier2Pages
-          ? mod.ui.tier2Pages.filter((page) => rbacRoleSatisfies(role, page.minRole ?? "member"))
+          ? mod.ui.tier2Pages.filter((page) => permissionsSatisfy(permissions, page.permission))
           : [];
       const ui =
         enabled && mod.ui
           ? {
               navItems: (mod.ui.navItems ?? []).filter((item) =>
-                rbacRoleSatisfies(role, item.minRole ?? "member"),
+                permissionsSatisfy(permissions, item.permission),
               ),
-              tier1Schemas: (mod.ui.tier1Schemas ?? []).filter((schema) =>
-                rbacRoleSatisfies(role, schema.minRole ?? "member"),
-              ),
+              tier1Schemas: (mod.ui.tier1Schemas ?? [])
+                .filter((schema) => permissionsSatisfy(permissions, schema.permission))
+                .map((schema) => ({
+                  ...schema,
+                  blocks: schema.blocks.map((block): Tier1Block => {
+                    if (block.type !== "table") return block;
+                    const { createForm, deleteAction, ...rest } = block;
+                    return {
+                      ...rest,
+                      ...(createForm && permissionsSatisfy(permissions, createForm.permission)
+                        ? { createForm }
+                        : {}),
+                      ...(deleteAction && permissionsSatisfy(permissions, deleteAction.permission)
+                        ? { deleteAction }
+                        : {}),
+                    };
+                  }),
+                })),
               ...(tier2Pages.length > 0 ? { tier2Pages } : {}),
             }
           : undefined;
@@ -281,6 +297,16 @@ export class ModuleRegistry {
           ? { ui }
           : {}),
       };
+    });
+  }
+
+  /**
+   * Lists all permission definitions declared by currently enabled modules.
+   */
+  listEnabledPermissions(enabledSet: ReadonlySet<ModuleSlug>) {
+    return this.getAllModules().flatMap((mod) => {
+      if (!mod.builtin && !enabledSet.has(mod.id)) return [];
+      return (mod.permissions ?? []).map((p) => ({ moduleId: mod.id, ...p }));
     });
   }
 
@@ -395,6 +421,12 @@ export class ModuleRegistry {
       const toEnable = [...disabledDeps, input.moduleId];
       for (const id of toEnable) {
         const mod = this.modules.get(id)!;
+        const prevRow = await tx
+          .selectFrom("sys.org_modules")
+          .select(["roles_synced_at"])
+          .where("module_id", "=", id)
+          .executeTakeFirst();
+
         await tx
           .insertInto("sys.org_modules")
           .values({
@@ -416,6 +448,15 @@ export class ModuleRegistry {
             }),
           )
           .execute();
+
+        if (!prevRow?.roles_synced_at) {
+          await this.syncModuleRolesOnce(tx, input.orgId, mod);
+          await tx
+            .updateTable("sys.org_modules")
+            .set({ roles_synced_at: new Date() })
+            .where("module_id", "=", id)
+            .execute();
+        }
       }
 
       return { changedModules: toEnable, disabledDraftCount: 0 };
@@ -484,6 +525,73 @@ export class ModuleRegistry {
       .execute();
 
     return { changedModules: toDisable, disabledDraftCount: disabledDrafts.length };
+  }
+
+  /**
+   * Idempotently creates any `contributedRoles` declared by `mod` and attaches
+   * `defaultRoleGrants` to existing roles matching those slugs. Runs once per org
+   * when `sys.org_modules.roles_synced_at IS NULL` so admin role edits are preserved.
+   */
+  private async syncModuleRolesOnce(tx: DbTx, orgId: UUIDv7, mod: ZeroErpModule): Promise<void> {
+    if (mod.contributedRoles) {
+      for (const roleDef of mod.contributedRoles) {
+        await tx
+          .insertInto("sys.roles")
+          .values({
+            id: newUuidV7(),
+            org_id: orgId,
+            slug: roleDef.slug,
+            name: roleDef.name,
+            description: roleDef.description ?? "",
+            source_module_id: mod.id,
+            is_system: true,
+            is_locked: false,
+          })
+          .onConflict((oc) => oc.columns(["org_id", "slug"]).doNothing())
+          .execute();
+
+        const roleRow = await tx
+          .selectFrom("sys.roles")
+          .select(["id"])
+          .where("slug", "=", roleDef.slug)
+          .executeTakeFirst();
+        if (roleRow) {
+          for (const permission of roleDef.permissions) {
+            await tx
+              .insertInto("sys.role_permissions")
+              .values({
+                org_id: orgId,
+                role_id: roleRow.id,
+                permission,
+              })
+              .onConflict((oc) => oc.columns(["role_id", "permission"]).doNothing())
+              .execute();
+          }
+        }
+      }
+    }
+
+    if (mod.defaultRoleGrants) {
+      for (const [roleSlug, permissions] of Object.entries(mod.defaultRoleGrants)) {
+        const roleRow = await tx
+          .selectFrom("sys.roles")
+          .select(["id", "is_locked"])
+          .where("slug", "=", roleSlug)
+          .executeTakeFirst();
+        if (!roleRow || roleRow.is_locked) continue;
+        for (const permission of permissions) {
+          await tx
+            .insertInto("sys.role_permissions")
+            .values({
+              org_id: orgId,
+              role_id: roleRow.id,
+              permission,
+            })
+            .onConflict((oc) => oc.columns(["role_id", "permission"]).doNothing())
+            .execute();
+        }
+      }
+    }
   }
 
   /**

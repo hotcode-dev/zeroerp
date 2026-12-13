@@ -1,7 +1,8 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { ModuleUiManifestSchema } from "@zeroerp/contracts";
 import { ModuleRegistryError, type ZeroErpRuntime } from "@zeroerp/runtime";
-import { type ApiEnv, getPrincipal, requireHuman } from "../middleware/auth.ts";
+import { type ApiEnv, getPrincipal, requireHuman, requirePermission } from "../middleware/auth.ts";
+import { getEffectivePermissions } from "../services/auth.service.ts";
 
 const OrgModuleStateSchema = z.object({
   moduleId: z.string(),
@@ -94,16 +95,23 @@ export function createModuleRoutes(
 ) {
   const app = new OpenAPIHono<ApiEnv>();
 
-  app.use("/", requireHuman("member"));
-  app.use("/:moduleId", requireHuman("admin"));
+  app.use("/", requireHuman());
+  app.use("/:moduleId", requirePermission("modules:manage"));
 
   app.openapi(listModulesRoute, async (c) => {
     if (!runtime) return c.json({ code: "UNAVAILABLE" }, 503);
     const p = getPrincipal(c);
+    const entityId = c.req.header("x-zeroerp-entity-id") || undefined;
+    const effectivePermissions = getEffectivePermissions(p.roleAssignments, entityId);
     const includeTier2 = Boolean(opts?.tier2ModulesEnabled) && p.authSurface === "web_cookie";
-    const items = await runtime.moduleRegistry.listOrgModules(runtime.db.db, p.orgId, p.role, {
-      includeTier2,
-    });
+    const items = await runtime.moduleRegistry.listOrgModules(
+      runtime.db.db,
+      p.orgId,
+      effectivePermissions,
+      {
+        includeTier2,
+      },
+    );
     return c.json({ items }, 200);
   });
 

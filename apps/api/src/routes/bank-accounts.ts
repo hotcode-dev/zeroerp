@@ -9,11 +9,11 @@ import {
   type ApiEnv,
   getEntityId,
   getPrincipal,
-  requireApprover,
   requireEntity,
-  requireHuman,
+  requirePermission,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
+import { principalHasPermission } from "../services/auth.service.ts";
 
 const CustomMapperOpenApiSchema = z
   .object({
@@ -554,24 +554,24 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   const db = runtime?.db.db;
 
   if (db) {
-    app.use("*", requireHuman("member"), requireEntity(db));
+    app.use("*", requireEntity(db), requirePermission("bank:read"));
     app.use("/", async (c, next) => {
-      if (c.req.method === "POST") return requireHuman("accountant")(c, next);
+      if (c.req.method === "POST") return requirePermission("bank:reconcile")(c, next);
       return next();
     });
     app.use("/:id", async (c, next) => {
-      if (c.req.method === "PATCH") return requireHuman("accountant")(c, next);
+      if (c.req.method === "PATCH") return requirePermission("bank:reconcile")(c, next);
       return next();
     });
-    app.use("/:id/imports/*", requireHuman("accountant"));
+    app.use("/:id/imports/*", requirePermission("bank:reconcile"));
     app.use("/:id/imports", async (c, next) => {
-      if (c.req.method === "POST") return requireHuman("accountant")(c, next);
+      if (c.req.method === "POST") return requirePermission("bank:reconcile")(c, next);
       return next();
     });
-    app.use("/:id/reconciliation/link", requireApprover());
-    app.use("/:id/reconciliation/settle", requireApprover());
-    app.use("/:id/reconciliation/bank-transaction", requireApprover());
-    app.use("/:id/reconciliation/ignore", requireHuman("accountant"));
+    app.use("/:id/reconciliation/link", requirePermission("bank:reconcile"));
+    app.use("/:id/reconciliation/settle", requirePermission("bank:reconcile"));
+    app.use("/:id/reconciliation/bank-transaction", requirePermission("bank:reconcile"));
+    app.use("/:id/reconciliation/ignore", requirePermission("bank:reconcile"));
   }
 
   app.openapi(listBankAccountsRoute, async (c) => {
@@ -602,10 +602,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
 
     // Non-zero opening balance posts an opening_balance JE -> requires approver privilege.
     const isNonZeroOpening = !new Decimal(body.openingBalanceTx).isZero();
-    const canApprove =
-      p.role === "owner" ||
-      p.role === "admin" ||
-      (p.role === "accountant" && Boolean(p.allowAccountantApprove));
+    const canApprove = principalHasPermission(p, "drafts:approve", entityId);
     if (isNonZeroOpening && !canApprove) {
       return c.json(
         {
@@ -920,7 +917,7 @@ export function createBankImportRoutes(runtime: ZeroErpRuntime | null) {
   const db = runtime?.db.db;
 
   if (db) {
-    app.use("*", requireHuman("accountant"), requireEntity(db));
+    app.use("*", requireEntity(db), requirePermission("bank:reconcile"));
   }
 
   app.openapi(rollbackImportRoute, async (c) => {
@@ -954,7 +951,7 @@ export function createBankReconciliationLinkRoutes(runtime: ZeroErpRuntime | nul
   const db = runtime?.db.db;
 
   if (db) {
-    app.use("*", requireHuman("accountant"), requireEntity(db));
+    app.use("*", requireEntity(db), requirePermission("bank:reconcile"));
   }
 
   app.openapi(unreconcileLinkRoute, async (c) => {
@@ -991,7 +988,7 @@ export function createBankTransactionRoutes(runtime: ZeroErpRuntime | null) {
   const db = runtime?.db.db;
 
   if (db) {
-    app.use("*", requireApprover(), requireEntity(db));
+    app.use("*", requireEntity(db), requirePermission("bank:reconcile"));
   }
 
   app.openapi(reverseBankTransactionRoute, async (c) => {

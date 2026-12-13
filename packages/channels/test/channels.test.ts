@@ -122,9 +122,8 @@ describe("@zeroerp/channels Telegram adapter", () => {
             orgId,
             entityId,
             userId,
-            role: "owner",
+            permissions: ["*"],
             chatBindingId: newUuidV7(),
-            allowAccountantApprove: false,
           };
         }
         if (extId === "member-2") {
@@ -132,9 +131,8 @@ describe("@zeroerp/channels Telegram adapter", () => {
             orgId,
             entityId,
             userId: newUuidV7(),
-            role: "member",
+            permissions: ["drafts:read", "drafts:write"],
             chatBindingId: newUuidV7(),
-            allowAccountantApprove: false,
           };
         }
         return null;

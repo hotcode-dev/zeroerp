@@ -37,12 +37,12 @@ describe("@zeroerp/module-sdk", () => {
             buttonLabelEn: "New Note",
             titleEn: "Create Note",
             submitPath: "/notes",
-            minRole: "accountant",
+            permission: "ext.notes:write",
             fields: [{ name: "title", labelEn: "Title", type: "text", required: true }],
           },
           deleteAction: {
             pathTemplate: "/notes/:id",
-            minRole: "accountant",
+            permission: "ext.notes:write",
             confirmEn: "Delete note?",
           },
         },
@@ -55,8 +55,20 @@ describe("@zeroerp/module-sdk", () => {
       version: "0.1.0",
       kind: "feature",
       builtin: false,
+      permissions: [
+        { key: "ext.notes:read", labelEn: "Read Notes" },
+        { key: "ext.notes:write", labelEn: "Manage Notes" },
+      ],
       ui: {
-        navItems: [{ id: "notes", labelEn: "Notes", href: "/modules/ext.notes/notes" }],
+        navItems: [
+          {
+            id: "notes",
+            labelEn: "Notes",
+            href: "/modules/ext.notes/notes",
+            permission: "ext.notes:read",
+            surface: "erp",
+          },
+        ],
         tier1Schemas: [screen],
       },
       registerRoutes(ctx) {
@@ -64,7 +76,7 @@ describe("@zeroerp/module-sdk", () => {
           {
             method: "GET",
             path: "/notes",
-            minRole: "member",
+            permission: "ext.notes:read",
             async handler() {
               const items = await ctx.storage.list({ recordType: "note", limit: 50 });
               return jsonResponse({ items: items.map((r) => ({ id: r.id, ...r.data })) });
@@ -73,7 +85,7 @@ describe("@zeroerp/module-sdk", () => {
           {
             method: "POST",
             path: "/notes",
-            minRole: "accountant",
+            permission: "ext.notes:write",
             async handler({ request }) {
               const body = z.object({ title: z.string().min(1) }).parse(await request.json());
               const rec = await ctx.storage.put({
@@ -87,7 +99,7 @@ describe("@zeroerp/module-sdk", () => {
           {
             method: "DELETE",
             path: "/notes/:id",
-            minRole: "accountant",
+            permission: "ext.notes:write",
             async handler({ params }) {
               const ok = await ctx.storage.delete("note", params.id ?? "");
               return jsonResponse({ ok }, ok ? 200 : 404);
@@ -123,16 +135,18 @@ describe("@zeroerp/module-sdk", () => {
       },
     });
 
-    const harness = createModuleTestHarness(notesModule, { role: "accountant" });
+    const harness = createModuleTestHarness(notesModule, {
+      permissions: ["ext.notes:read", "ext.notes:write"],
+    });
 
-    // Member cannot POST to accountant-only route
+    // Read-only user cannot POST to write-only route
     const forbidden = await harness.request("POST", "/notes", {
-      role: "member",
+      permissions: ["ext.notes:read"],
       body: { title: "Unauthorized" },
     });
     expect(forbidden.status).toBe(403);
 
-    // Accountant creates note
+    // Writer creates note
     const created = await harness.request("POST", "/notes", {
       body: { title: "Q4 Close Checklist" },
     });
@@ -140,8 +154,8 @@ describe("@zeroerp/module-sdk", () => {
     const createdBody = (await created.json()) as { id: string; title: string };
     expect(createdBody.title).toBe("Q4 Close Checklist");
 
-    // Member can read
-    const listed = await harness.request("GET", "/notes", { role: "member" });
+    // Read-only user can read
+    const listed = await harness.request("GET", "/notes", { permissions: ["ext.notes:read"] });
     expect(listed.status).toBe(200);
     const listedBody = (await listed.json()) as { items: Array<{ id: string; title: string }> };
     expect(listedBody.items).toHaveLength(1);

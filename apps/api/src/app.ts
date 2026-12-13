@@ -2,7 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { httpInstrumentationMiddleware } from "@hono/otel";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { newUuidV7, type OtaPublicKeyEntry } from "@zeroerp/contracts";
+import { newUuidV7, type OtaPublicKeyEntry, permissionsSatisfy } from "@zeroerp/contracts";
 import { ModuleRecordsService } from "@zeroerp/core";
 import { type PgBoss, sql } from "@zeroerp/db";
 import { handleStatelessMcpHttpRequest } from "@zeroerp/mcp";
@@ -49,9 +49,11 @@ import { createItemRoutes } from "./routes/items.ts";
 import { createLedgerRoutes } from "./routes/ledger.ts";
 import { createModuleRoutes } from "./routes/modules.ts";
 import { createReportRoutes, createTaxDocumentPdfRoutes } from "./routes/reports.ts";
+import { createPermissionCatalogRoutes, createRoleRoutes } from "./routes/roles.ts";
 import { createSettlementRoutes } from "./routes/settlements.ts";
+import { createUserRoutes } from "./routes/users.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
-import { AuthService } from "./services/auth.service.ts";
+import { AuthService, getEffectivePermissions } from "./services/auth.service.ts";
 
 export { apiLogger } from "./logger.ts";
 
@@ -473,7 +475,7 @@ export function createApiApp(deps: {
   // Dynamic optional-module router mount: ALL /api/v1/m/:moduleId/*
   if (deps.runtime) {
     const rt = deps.runtime;
-    app.all("/api/v1/m/:moduleId/*", requireHuman("member"), requireEntity(rt.db.db), async (c) => {
+    app.all("/api/v1/m/:moduleId/*", requireHuman(), requireEntity(rt.db.db), async (c) => {
       const p = getPrincipal(c);
       const entityId = getEntityId(c);
       const moduleId = c.req.param("moduleId");
@@ -502,11 +504,17 @@ export function createApiApp(deps: {
         { orgId: p.orgId, entityId, moduleId },
         mod.recordSchemas,
       );
+      const effectivePermissions = getEffectivePermissions(p.roleAssignments, entityId);
       const handler = mod.registerRoutes({
         orgId: p.orgId,
         entityId,
-        userId: p.userId,
-        role: p.role,
+        principal: {
+          userId: p.userId,
+          permissions: effectivePermissions,
+          hasPermission(permission: string) {
+            return permissionsSatisfy(effectivePermissions, permission);
+          },
+        },
         modules: accessor,
         storage,
       });
@@ -550,6 +558,15 @@ export function createApiApp(deps: {
   app.route(
     "/api/v1/modules",
     createModuleRoutes(deps.runtime, { tier2ModulesEnabled: config.tier2ModulesEnabled }),
+  );
+  app.route("/api/v1/users", createUserRoutes(deps.runtime?.db.db ?? null, config.publicOrigin));
+  app.route(
+    "/api/v1/roles",
+    createRoleRoutes(deps.runtime?.db.db ?? null, deps.runtime?.moduleRegistry),
+  );
+  app.route(
+    "/api/v1/permissions",
+    createPermissionCatalogRoutes(deps.runtime?.db.db ?? null, deps.runtime?.moduleRegistry),
   );
   app.route("/api/v1/entities", createEntityRoutes(deps.runtime));
   app.route("/api/v1/dashboard", createDashboardRoutes(deps.runtime));

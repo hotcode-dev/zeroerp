@@ -28,83 +28,116 @@
   import { toast } from "svelte-sonner";
 
   const pathname = $derived(page.url.pathname);
+  const inEmployeeMode = $derived(
+    workspace.isEmployeeOnly || workspace.activeSurface === "employee",
+  );
 
-  const workspaceNav = $derived([
-    {
-      href: "/",
-      label: workspace.t.nav.closeCockpit,
-      icon: LayoutDashboardIcon,
-      active: pathname === "/",
-      badge: null,
-    },
-    {
-      href: "/inbox",
-      label: workspace.t.nav.inbox,
-      icon: InboxIcon,
-      active: pathname === "/inbox" || pathname.startsWith("/drafts/"),
-      badge: workspace.pendingDraftCount,
-    },
-    {
-      href: "/documents",
-      label: workspace.t.nav.documents,
-      icon: FileTextIcon,
-      active: pathname.startsWith("/documents"),
-      badge: null,
-    },
-    {
-      href: "/settlements",
-      label: workspace.t.nav.settlements,
-      icon: ArrowLeftRightIcon,
-      active: pathname.startsWith("/settlements"),
-      badge: null,
-    },
-    {
-      href: "/reconciliation",
-      label: workspace.t.nav.reconciliation,
-      icon: LandmarkIcon,
-      active: pathname.startsWith("/reconciliation"),
-      badge: null,
-    },
-  ]);
+  const workspaceNav = $derived(
+    [
+      {
+        href: "/",
+        label: workspace.t.nav.closeCockpit,
+        icon: LayoutDashboardIcon,
+        active: pathname === "/",
+        badge: null,
+        permission: "dashboard:read",
+      },
+      {
+        href: "/inbox",
+        label: workspace.t.nav.inbox,
+        icon: InboxIcon,
+        active: pathname === "/inbox" || pathname.startsWith("/drafts/"),
+        badge: workspace.pendingDraftCount,
+        permission: "drafts:read",
+      },
+      {
+        href: "/documents",
+        label: workspace.t.nav.documents,
+        icon: FileTextIcon,
+        active: pathname.startsWith("/documents"),
+        badge: null,
+        permission: "documents:read",
+      },
+      {
+        href: "/settlements",
+        label: workspace.t.nav.settlements,
+        icon: ArrowLeftRightIcon,
+        active: pathname.startsWith("/settlements"),
+        badge: null,
+        permission: "settlements:read",
+      },
+      {
+        href: "/reconciliation",
+        label: workspace.t.nav.reconciliation,
+        icon: LandmarkIcon,
+        active: pathname.startsWith("/reconciliation"),
+        badge: null,
+        permission: "bank:read",
+      },
+    ].filter((item) => workspace.hasPermission(item.permission)),
+  );
 
-  const directoryNav = $derived([
-    {
-      href: "/contacts",
-      label: workspace.t.nav.contacts,
-      icon: UsersIcon,
-      active: pathname.startsWith("/contacts"),
-    },
-    {
-      href: "/items",
-      label: workspace.t.nav.items,
-      icon: PackageIcon,
-      active: pathname.startsWith("/items"),
-    },
-  ]);
+  const directoryNav = $derived(
+    [
+      {
+        href: "/contacts",
+        label: workspace.t.nav.contacts,
+        icon: UsersIcon,
+        active: pathname.startsWith("/contacts"),
+        permission: "contacts:read",
+      },
+      {
+        href: "/items",
+        label: workspace.t.nav.items,
+        icon: PackageIcon,
+        active: pathname.startsWith("/items"),
+        permission: "items:read",
+      },
+    ].filter((item) => workspace.hasPermission(item.permission)),
+  );
 
-  const accountingNav = $derived([
-    {
-      href: "/ledger",
-      label: workspace.t.nav.ledger,
-      icon: BookOpenCheckIcon,
-      active: pathname.startsWith("/ledger"),
-    },
-    {
-      href: "/reports",
-      label: workspace.t.nav.reports,
-      icon: BarChart3Icon,
-      active: pathname.startsWith("/reports"),
-    },
-  ]);
+  const accountingNav = $derived(
+    [
+      {
+        href: "/ledger",
+        label: workspace.t.nav.ledger,
+        icon: BookOpenCheckIcon,
+        active: pathname.startsWith("/ledger"),
+        permission: "ledger:read",
+      },
+      {
+        href: "/reports",
+        label: workspace.t.nav.reports,
+        icon: BarChart3Icon,
+        active: pathname.startsWith("/reports"),
+        permission: "reports:read",
+      },
+    ].filter((item) => workspace.hasPermission(item.permission)),
+  );
 
-  const systemNav = $derived([
-    {
-      href: "/settings",
-      label: workspace.t.nav.settings,
-      icon: Settings2Icon,
-      active: pathname.startsWith("/settings"),
-    },
-  ]);
+  const canAccessSettings = $derived(
+    workspace.hasAnyPermission([
+      "entities:manage",
+      "modules:manage",
+      "users:manage",
+      "roles:manage",
+      "connectors:read",
+      "api_keys:manage",
+    ]),
+  );
+
+  const systemNav = $derived(
+    canAccessSettings
+      ? [
+          {
+            href: "/settings",
+            label: workspace.t.nav.settings,
+            icon: Settings2Icon,
+            active: pathname.startsWith("/settings"),
+          },
+        ]
+      : [],
+  );
 
   async function handleLogout() {
     await signOutClient();
@@ -120,12 +153,12 @@
       <Sidebar.MenuItem>
         <Sidebar.MenuButton size="lg" tooltipContent={workspace.t.appName}>
           {#snippet child({ props })}
-            <a href="/" {...props}>
+            <a href={inEmployeeMode ? "/portal" : "/"} {...props}>
               <ZeroLogo />
               <div class="grid flex-1 text-left text-sm leading-tight">
                 <span class="truncate font-semibold tracking-tight">{workspace.t.appName}</span>
                 <span class="text-muted-foreground truncate text-xs">
-                  {workspace.t.common.doubleEntryLedger}
+                  {inEmployeeMode ? "Employee Portal" : workspace.t.common.doubleEntryLedger}
                 </span>
               </div>
             </a>
@@ -133,6 +166,35 @@
         </Sidebar.MenuButton>
       </Sidebar.MenuItem>
     </Sidebar.Menu>
+
+    {#if workspace.hasErpSurface && workspace.hasEmployeeSurface}
+      <div class="flex gap-1 px-1 pt-1 group-data-[collapsible=icon]:hidden">
+        <button
+          type="button"
+          class="flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors {!inEmployeeMode
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-muted text-muted-foreground hover:text-foreground'}"
+          onclick={() => {
+            workspace.setActiveSurface("erp");
+            void goto("/");
+          }}
+        >
+          ERP
+        </button>
+        <button
+          type="button"
+          class="flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors {inEmployeeMode
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-muted text-muted-foreground hover:text-foreground'}"
+          onclick={() => {
+            workspace.setActiveSurface("employee");
+            void goto("/portal");
+          }}
+        >
+          My Workspace
+        </button>
+      </div>
+    {/if}
 
     {#if workspace.entities.length > 0}
       <div class="px-1 pt-1 group-data-[collapsible=icon]:hidden">
@@ -180,6 +242,39 @@
   </Sidebar.Header>
 
   <Sidebar.Content>
+    {#if inEmployeeMode}
+      <Sidebar.Group>
+        <Sidebar.GroupLabel>My Workspace</Sidebar.GroupLabel>
+        <Sidebar.GroupContent>
+          <Sidebar.Menu>
+            <Sidebar.MenuItem>
+              <Sidebar.MenuButton isActive={pathname === "/portal"} tooltipContent="Employee Portal">
+                {#snippet child({ props })}
+                  <a href="/portal" {...props}>
+                    <LayoutDashboardIcon />
+                    <span>Home</span>
+                  </a>
+                {/snippet}
+              </Sidebar.MenuButton>
+            </Sidebar.MenuItem>
+            {#each workspace.employeeModuleNavItems as item (`${item.moduleId}:${item.id}`)}
+              {@const label = workspace.locale === "th" && item.labelLocal ? item.labelLocal : item.labelEn}
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
+                  {#snippet child({ props })}
+                    <a href={item.href} {...props}>
+                      <PuzzleIcon />
+                      <span>{label}</span>
+                    </a>
+                  {/snippet}
+                </Sidebar.MenuButton>
+              </Sidebar.MenuItem>
+            {/each}
+          </Sidebar.Menu>
+        </Sidebar.GroupContent>
+      </Sidebar.Group>
+    {:else}
+    {#if workspaceNav.length > 0}
     <Sidebar.Group>
       <Sidebar.GroupLabel>{workspace.t.nav.workspace}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
@@ -203,7 +298,9 @@
         </Sidebar.Menu>
       </Sidebar.GroupContent>
     </Sidebar.Group>
+    {/if}
 
+    {#if directoryNav.length > 0}
     <Sidebar.Group>
       <Sidebar.GroupLabel>{workspace.t.nav.directory}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
@@ -224,7 +321,9 @@
         </Sidebar.Menu>
       </Sidebar.GroupContent>
     </Sidebar.Group>
+    {/if}
 
+    {#if accountingNav.length > 0}
     <Sidebar.Group>
       <Sidebar.GroupLabel>{workspace.t.nav.compliance}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
@@ -245,13 +344,14 @@
         </Sidebar.Menu>
       </Sidebar.GroupContent>
     </Sidebar.Group>
+    {/if}
 
-    {#if workspace.moduleNavItems.length > 0 || (!isNativePlatform() && workspace.tier2NavItems.length > 0)}
+    {#if workspace.erpModuleNavItems.length > 0 || (!isNativePlatform() && workspace.tier2NavItems.length > 0)}
       <Sidebar.Group>
         <Sidebar.GroupLabel>{workspace.t.nav.extensions}</Sidebar.GroupLabel>
         <Sidebar.GroupContent>
           <Sidebar.Menu>
-            {#each workspace.moduleNavItems as item (`${item.moduleId}:${item.id}`)}
+            {#each workspace.erpModuleNavItems as item (`${item.moduleId}:${item.id}`)}
               {@const label = workspace.locale === "th" && item.labelLocal ? item.labelLocal : item.labelEn}
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
@@ -284,6 +384,7 @@
       </Sidebar.Group>
     {/if}
 
+    {#if systemNav.length > 0}
     <Sidebar.Group>
       <Sidebar.GroupLabel>{workspace.t.nav.system}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
@@ -304,6 +405,8 @@
         </Sidebar.Menu>
       </Sidebar.GroupContent>
     </Sidebar.Group>
+    {/if}
+    {/if}
   </Sidebar.Content>
 
   <Sidebar.Footer>
@@ -334,9 +437,11 @@
                   <div class="grid flex-1 text-left text-xs leading-tight">
                     <span class="truncate font-medium">{workspace.userEmail}</span>
                     <span class="text-muted-foreground truncate text-[11px]">
-                      {workspace.viewMode === "founder"
-                        ? workspace.t.views.founder
-                        : workspace.t.views.cpa}
+                      {inEmployeeMode
+                        ? "Employee Portal"
+                        : workspace.viewMode === "founder"
+                          ? workspace.t.views.founder
+                          : workspace.t.views.cpa}
                     </span>
                   </div>
                   <ChevronsUpDownIcon class="ml-auto size-4" />

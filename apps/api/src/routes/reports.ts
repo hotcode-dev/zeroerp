@@ -7,7 +7,7 @@ import {
   getEntityId,
   getPrincipal,
   requireEntity,
-  requireHuman,
+  requirePermission,
 } from "../middleware/auth.ts";
 import { loadTaxDocumentPdfPayload } from "../services/statutory-pdf.service.ts";
 
@@ -170,7 +170,7 @@ export function createTaxDocumentPdfRoutes(runtime: ZeroErpRuntime | null) {
   const pdfRenderer = new TypstPdfRenderer();
 
   if (runtime) {
-    app.use("*", requireHuman("accountant"), requireEntity(runtime.db.db));
+    app.use("*", requireEntity(runtime.db.db), requirePermission("reports:read"));
   }
 
   app.get("/:id/pdf", async (c) => {
@@ -190,7 +190,7 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
   const pdfRenderer = new TypstPdfRenderer();
 
   if (runtime) {
-    app.use("*", requireHuman("accountant"), requireEntity(runtime.db.db));
+    app.use("*", requireEntity(runtime.db.db), requirePermission("reports:read"));
   }
 
   app.openapi(integrityRoute, async (c) => {

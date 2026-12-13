@@ -1,7 +1,9 @@
 export {
   ModuleNavSlotSchema,
+  ModuleSurfaceSchema,
   ModuleUiManifestSchema,
-  rbacRoleSatisfies,
+  PermissionStringSchema,
+  permissionsSatisfy,
   Tier1BlockSchema,
   Tier1CreateFormSchema,
   Tier1DeleteActionSchema,

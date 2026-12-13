@@ -1,9 +1,14 @@
-import type { HumanPostingActor, RbacRole, UUIDv7 } from "@zeroerp/contracts";
+import type { HumanPostingActor, PermissionString, UUIDv7 } from "@zeroerp/contracts";
 import { UuidSchema } from "@zeroerp/contracts";
 import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import type { Context, MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
-import type { AuthenticatedPrincipal, AuthService } from "../services/auth.service.ts";
+import {
+  type AuthenticatedPrincipal,
+  type AuthService,
+  principalCanAccessEntity,
+  principalHasPermission,
+} from "../services/auth.service.ts";
 
 function isSemverLt(a: string, b: string): boolean {
   const pa = a.split(".").map((n) => Number.parseInt(n, 10));
@@ -24,13 +29,6 @@ export interface ApiEnv {
     traceId: string;
   };
 }
-
-const ROLE_RANK: Record<RbacRole, number> = {
-  member: 1,
-  accountant: 2,
-  admin: 3,
-  owner: 4,
-};
 
 const VERSION_GUARD_EXEMPT_EXACT = new Set([
   "/api/v1/meta/compatibility",
@@ -155,10 +153,9 @@ export function requireAuth(authService: AuthService): MiddlewareHandler<ApiEnv>
 }
 
 /**
- * Enforces human-only actor (`actorType === 'human'`), returning 403 for `agent_mcp`/`service`,
- * and optionally enforces a minimum RBAC role.
+ * Enforces human-only actor (`actorType === 'human'`), returning 403 for `agent_mcp`/`service`.
  */
-export function requireHuman(minRole: RbacRole = "member"): MiddlewareHandler<ApiEnv> {
+export function requireHuman(): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
     const principal = c.get("principal");
     if (!principal) {
@@ -173,20 +170,15 @@ export function requireHuman(minRole: RbacRole = "member"): MiddlewareHandler<Ap
         403,
       );
     }
-    if (ROLE_RANK[principal.role] < ROLE_RANK[minRole]) {
-      return c.json(
-        { code: "FORBIDDEN_ROLE", message: `Role '${minRole}' or higher is required.` },
-        403,
-      );
-    }
     await next();
   };
 }
 
 /**
- * Checks approval permission: `owner`, `admin`, or `accountant` with `allowAccountantApprove`.
+ * Enforces human-only actor AND that the principal satisfies `permission`
+ * (using the active `entityId` if set, or org-wide roles for org-scoped permissions).
  */
-export function requireApprover(): MiddlewareHandler<ApiEnv> {
+export function requirePermission(permission: PermissionString): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
     const principal = c.get("principal");
     if (!principal) {
@@ -196,18 +188,18 @@ export function requireApprover(): MiddlewareHandler<ApiEnv> {
       return c.json(
         {
           code: "HUMAN_ACTOR_REQUIRED",
-          message: "Only authenticated human users may approve or post to the ledger.",
+          message: "AI agents and service keys are restricted to read and draft endpoints.",
         },
         403,
       );
     }
-    const allowed =
-      principal.role === "owner" ||
-      principal.role === "admin" ||
-      (principal.role === "accountant" && principal.allowAccountantApprove);
-    if (!allowed) {
+    const entityId = c.get("entityId");
+    if (!principalHasPermission(principal, permission, entityId)) {
       return c.json(
-        { code: "FORBIDDEN_APPROVAL", message: "Your role does not have approval privileges." },
+        {
+          code: "FORBIDDEN_PERMISSION",
+          message: `Permission '${permission}' is required.`,
+        },
         403,
       );
     }
@@ -248,6 +240,16 @@ export function requireEntity(db: ZeroErpKysely): MiddlewareHandler<ApiEnv> {
       return c.json(
         { code: "ENTITY_NOT_FOUND", message: "Entity not found in organization." },
         404,
+      );
+    }
+
+    if (!principalCanAccessEntity(principal, rawEntityId)) {
+      return c.json(
+        {
+          code: "FORBIDDEN_ENTITY",
+          message: "You do not have access to this entity.",
+        },
+        403,
       );
     }
 

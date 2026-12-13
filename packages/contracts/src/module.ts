@@ -5,7 +5,7 @@ import type {
   DecimalString,
   FiscalDate,
   ModuleSlug,
-  RbacRole,
+  PermissionString,
   UUIDv7,
 } from "./primitives.ts";
 import type { ModuleNavSlot, Tier1UiSchema, Tier2HtmlJsPage } from "./ui-schema.ts";
@@ -28,11 +28,16 @@ export interface ModuleRouteHandler {
   fetch(request: Request): Response | Promise<Response>;
 }
 
+export interface ModuleRoutePrincipal {
+  readonly userId: UUIDv7;
+  readonly permissions: readonly string[];
+  hasPermission(permission: string): boolean;
+}
+
 export interface ModuleRouteContext {
   readonly orgId: UUIDv7;
   readonly entityId: UUIDv7;
-  readonly userId: UUIDv7;
-  readonly role: RbacRole;
+  readonly principal: ModuleRoutePrincipal;
   readonly modules: ModuleServiceAccessor;
   readonly storage: ModuleStoragePort;
 }
@@ -97,6 +102,21 @@ export interface ModuleRecordSchemaSpec {
   readonly upcasters?: Readonly<Record<number, (raw: unknown) => unknown>>;
 }
 
+export interface ModulePermissionDefinition {
+  readonly key: PermissionString;
+  readonly labelEn: string;
+  readonly labelLocal?: string;
+  readonly descriptionEn?: string;
+  readonly scope?: "org" | "entity" | "own";
+}
+
+export interface ModuleContributedRoleDefinition {
+  readonly slug: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly permissions: readonly PermissionString[];
+}
+
 export interface ZeroErpModule {
   readonly moduleApiVersion: 1;
   readonly id: ModuleSlug;
@@ -110,6 +130,9 @@ export interface ZeroErpModule {
   readonly partyExtensionSchema?: z.ZodType;
   readonly documentExtensionSchema?: z.ZodType;
   readonly recordSchemas?: Readonly<Record<string, ModuleRecordSchemaSpec>>;
+  readonly permissions?: readonly ModulePermissionDefinition[];
+  readonly contributedRoles?: readonly ModuleContributedRoleDefinition[];
+  readonly defaultRoleGrants?: Readonly<Record<string, readonly PermissionString[]>>;
   provideServices?(ctx: ModuleServiceContext): Record<string, unknown>;
   registerRoutes?(ctx: ModuleRouteContext): ModuleRouteHandler;
   registerDraftHandlers?(ctx: ModuleDraftContext): DraftHandlerMap;

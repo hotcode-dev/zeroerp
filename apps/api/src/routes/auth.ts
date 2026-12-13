@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { createPairingToken, verifyPairingToken } from "@zeroerp/channels";
-import { newUuidV7 } from "@zeroerp/contracts";
+import { newUuidV7, RoleAssignmentSummarySchema } from "@zeroerp/contracts";
 import { runInOrgTx } from "@zeroerp/db";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import { deleteCookie, setCookie } from "hono/cookie";
@@ -11,8 +11,14 @@ import {
   requireAuth,
   requireEntity,
   requireHuman,
+  requirePermission,
 } from "../middleware/auth.ts";
-import type { AuthService } from "../services/auth.service.ts";
+import {
+  type AuthService,
+  buildPermissionSummary,
+  principalCanAccessEntity,
+} from "../services/auth.service.ts";
+import { UserRoleError, UserRoleService } from "../services/user-role.service.ts";
 
 const LoginBodySchema = z
   .object({
@@ -31,11 +37,9 @@ const LoginResponseSchema = z
       email: z.string(),
       displayName: z.string(),
       locale: z.enum(["en", "th"]),
-      defaultView: z.enum(["founder", "cpa"]),
+      defaultView: z.enum(["founder", "cpa", "employee"]),
     }),
-    orgs: z.array(
-      z.object({ id: z.string(), name: z.string(), slug: z.string(), role: z.string() }),
-    ),
+    orgs: z.array(z.object({ id: z.string(), name: z.string(), slug: z.string() })),
     entities: z.array(
       z.object({
         id: z.string(),
@@ -45,6 +49,9 @@ const LoginResponseSchema = z
         activePackId: z.string(),
       }),
     ),
+    roleAssignments: z.array(RoleAssignmentSummarySchema),
+    orgPermissions: z.array(z.string()),
+    entityPermissions: z.record(z.string(), z.array(z.string())),
   })
   .openapi("LoginResponse");
 
@@ -124,6 +131,9 @@ export function createAuthRoutes(deps: {
         user: result.user,
         orgs: result.orgs,
         entities: result.entities,
+        roleAssignments: result.roleAssignments,
+        orgPermissions: result.orgPermissions,
+        entityPermissions: result.entityPermissions,
       },
       200,
     );
@@ -147,8 +157,75 @@ export function createAuthRoutes(deps: {
   if (deps.authService && deps.runtime) {
     const authMw = requireAuth(deps.authService);
     const db = deps.runtime.db.db;
+    const userRoleService = new UserRoleService(db, deps.runtime.moduleRegistry);
 
-    app.post("/logout", authMw, requireHuman("member"), async (c) => {
+    // Public pre-auth invite & password-reset token preview / acceptance (rate-limited in security.ts)
+    app.get("/invites/:token", async (c) => {
+      const token = c.req.param("token");
+      const preview = await userRoleService.previewInviteToken(token);
+      if (!preview) {
+        return c.json(
+          { code: "INVITE_INVALID", message: "Invite link is invalid, expired, or already used." },
+          404,
+        );
+      }
+      return c.json(preview, 200);
+    });
+
+    app.post("/invites/:token/accept", async (c) => {
+      try {
+        const token = c.req.param("token");
+        const body = z
+          .object({
+            password: z.string().min(12),
+            displayName: z.string().max(120).optional(),
+            surface: z.enum(["web_cookie", "jwt_bearer"]).default("web_cookie"),
+          })
+          .parse(await c.req.json());
+        const res = await userRoleService.acceptInviteToken(token, {
+          password: body.password,
+          ...(body.displayName !== undefined ? { displayName: body.displayName } : {}),
+        });
+
+        if (res.kind === "password_reset") {
+          return c.json({ ok: true, kind: "password_reset", redirectTo: "/login" }, 200);
+        }
+
+        const session = await deps.authService!.createSessionForUser({
+          orgId: res.orgId,
+          userId: res.userId,
+          surface: body.surface,
+        });
+        if (session.cookieToken) {
+          setCookie(c, deps.authService!.config.cookieName, session.cookieToken, {
+            httpOnly: true,
+            sameSite: "Lax",
+            secure: deps.authService!.config.cookieSecure,
+            path: "/",
+            maxAge: 60 * 60 * 24 * 14,
+          });
+        }
+        return c.json(
+          {
+            ok: true,
+            kind: "invite",
+            ...(session.accessToken ? { accessToken: session.accessToken } : {}),
+            ...(session.refreshToken ? { refreshToken: session.refreshToken } : {}),
+          },
+          200,
+        );
+      } catch (err) {
+        if (err instanceof UserRoleError) {
+          return c.json({ code: err.code, message: err.message }, err.status);
+        }
+        if (err instanceof z.ZodError) {
+          return c.json({ code: "VALIDATION_ERROR", message: err.message }, 400);
+        }
+        throw err;
+      }
+    });
+
+    app.post("/logout", authMw, requireHuman(), async (c) => {
       const p = getPrincipal(c);
       if (p.sessionId) {
         await deps.authService!.revokeSession(p.orgId, p.sessionId);
@@ -157,7 +234,7 @@ export function createAuthRoutes(deps: {
       return c.json({ ok: true });
     });
 
-    app.get("/me", authMw, requireHuman("member"), async (c) => {
+    app.get("/me", authMw, requireHuman(), async (c) => {
       const p = getPrincipal(c);
       const data = await runInOrgTx(db, p.orgId, async (tx) => {
         const user = await tx
@@ -170,14 +247,19 @@ export function createAuthRoutes(deps: {
           .select(["id", "name", "slug"])
           .where("id", "=", p.orgId)
           .execute();
-        const entities = await tx
+        const allEntities = await tx
           .selectFrom("sys.entities")
           .select(["id", "legal_name", "legal_type", "functional_currency", "active_pack_id"])
           .where("is_active", "=", true)
           .orderBy("created_at", "asc")
           .execute();
+        const entities = allEntities.filter((e) => principalCanAccessEntity(p, e.id));
         return { user, orgs, entities };
       });
+      const { orgPermissions, entityPermissions } = buildPermissionSummary(
+        p.roleAssignments,
+        data.entities.map((e) => e.id),
+      );
       return c.json({
         user: {
           id: data.user.id,
@@ -186,8 +268,9 @@ export function createAuthRoutes(deps: {
         },
         locale: data.user.locale,
         defaultView: data.user.default_view,
-        role: p.role,
-        allowAccountantApprove: p.allowAccountantApprove,
+        roleAssignments: p.roleAssignments,
+        orgPermissions,
+        entityPermissions,
         orgs: data.orgs,
         entities: data.entities.map((e) => ({
           id: e.id,
@@ -199,17 +282,17 @@ export function createAuthRoutes(deps: {
       });
     });
 
-    app.patch("/preferences", authMw, requireHuman("member"), async (c) => {
+    app.patch("/preferences", authMw, requireHuman(), async (c) => {
       const p = getPrincipal(c);
       const body = z
         .object({
           locale: z.enum(["en", "th"]).optional(),
-          defaultView: z.enum(["founder", "cpa"]).optional(),
+          defaultView: z.enum(["founder", "cpa", "employee"]).optional(),
         })
         .parse(await c.req.json());
 
       await runInOrgTx(db, p.orgId, async (tx) => {
-        const patch: { locale?: "en" | "th"; default_view?: "founder" | "cpa" } = {};
+        const patch: { locale?: "en" | "th"; default_view?: "founder" | "cpa" | "employee" } = {};
         if (body.locale) patch.locale = body.locale;
         if (body.defaultView) patch.default_view = body.defaultView;
         if (Object.keys(patch).length > 0) {
@@ -219,80 +302,108 @@ export function createAuthRoutes(deps: {
       return c.json({ ok: true, ...body });
     });
 
-    // Scoped agent_mcp API Keys (admin+)
-    app.get("/api-keys", authMw, requireHuman("admin"), requireEntity(db), async (c) => {
-      const p = getPrincipal(c);
-      const entityId = getEntityId(c);
-      const rows = await runInOrgTx(db, p.orgId, (tx) =>
-        tx
-          .selectFrom("sys.api_keys")
-          .select([
-            "id",
-            "entity_id",
-            "name",
-            "key_prefix",
-            "actor_type",
-            "scopes",
-            "last_used_at",
-            "revoked_at",
-            "created_at",
-          ])
-          .where("entity_id", "=", entityId)
-          .orderBy("created_at", "desc")
-          .execute(),
-      );
-      return c.json({ items: rows });
-    });
+    // Scoped agent_mcp API Keys (`api_keys:manage`)
+    app.get(
+      "/api-keys",
+      authMw,
+      requireEntity(db),
+      requirePermission("api_keys:manage"),
+      async (c) => {
+        const p = getPrincipal(c);
+        const entityId = getEntityId(c);
+        const rows = await runInOrgTx(db, p.orgId, (tx) =>
+          tx
+            .selectFrom("sys.api_keys")
+            .select([
+              "id",
+              "entity_id",
+              "name",
+              "key_prefix",
+              "actor_type",
+              "scopes",
+              "last_used_at",
+              "revoked_at",
+              "created_at",
+            ])
+            .where("entity_id", "=", entityId)
+            .orderBy("created_at", "desc")
+            .execute(),
+        );
+        return c.json({ items: rows });
+      },
+    );
 
-    app.post("/api-keys", authMw, requireHuman("admin"), requireEntity(db), async (c) => {
-      const p = getPrincipal(c);
-      const entityId = getEntityId(c);
-      const body = z
-        .object({
-          name: z.string().min(1).max(120),
-          actorType: z.enum(["agent_mcp", "service"]).default("agent_mcp"),
-          scopes: z.array(z.string()).optional(),
-        })
-        .parse(await c.req.json());
-      const created = await deps.authService!.createApiKey({
-        orgId: p.orgId,
-        entityId,
-        createdByUserId: p.userId,
-        name: body.name,
-        actorType: body.actorType,
-        ...(body.scopes ? { scopes: body.scopes } : {}),
-      });
-      return c.json(created, 201);
-    });
+    app.post(
+      "/api-keys",
+      authMw,
+      requireEntity(db),
+      requirePermission("api_keys:manage"),
+      async (c) => {
+        const p = getPrincipal(c);
+        const entityId = getEntityId(c);
+        const body = z
+          .object({
+            name: z.string().min(1).max(120),
+            actorType: z.enum(["agent_mcp", "service"]).default("agent_mcp"),
+            scopes: z.array(z.string()).optional(),
+          })
+          .parse(await c.req.json());
+        const created = await deps.authService!.createApiKey({
+          orgId: p.orgId,
+          entityId,
+          createdByUserId: p.userId,
+          name: body.name,
+          actorType: body.actorType,
+          ...(body.scopes ? { scopes: body.scopes } : {}),
+        });
+        return c.json(created, 201);
+      },
+    );
 
-    app.delete("/api-keys/:id", authMw, requireHuman("admin"), async (c) => {
-      const p = getPrincipal(c);
-      const keyId = c.req.param("id");
-      await runInOrgTx(db, p.orgId, (tx) =>
-        tx
-          .updateTable("sys.api_keys")
-          .set({ revoked_at: new Date().toISOString() })
-          .where("id", "=", keyId)
-          .execute(),
-      );
-      return c.json({ ok: true });
-    });
+    app.delete(
+      "/api-keys/:id",
+      authMw,
+      requireEntity(db),
+      requirePermission("api_keys:manage"),
+      async (c) => {
+        const p = getPrincipal(c);
+        const keyId = c.req.param("id");
+        await runInOrgTx(db, p.orgId, (tx) =>
+          tx
+            .updateTable("sys.api_keys")
+            .set({ revoked_at: new Date().toISOString() })
+            .where("id", "=", keyId)
+            .execute(),
+        );
+        return c.json({ ok: true });
+      },
+    );
 
-    app.post("/api-keys/:id/restore", authMw, requireHuman("admin"), async (c) => {
-      const p = getPrincipal(c);
-      const keyId = c.req.param("id");
-      await runInOrgTx(db, p.orgId, (tx) =>
-        tx.updateTable("sys.api_keys").set({ revoked_at: null }).where("id", "=", keyId).execute(),
-      );
-      return c.json({ ok: true });
-    });
+    app.post(
+      "/api-keys/:id/restore",
+      authMw,
+      requireEntity(db),
+      requirePermission("api_keys:manage"),
+      async (c) => {
+        const p = getPrincipal(c);
+        const keyId = c.req.param("id");
+        await runInOrgTx(db, p.orgId, (tx) =>
+          tx
+            .updateTable("sys.api_keys")
+            .set({ revoked_at: null })
+            .where("id", "=", keyId)
+            .execute(),
+        );
+        return c.json({ ok: true });
+      },
+    );
 
     // 5-minute HMAC Chat Pairing
     app.post(
       "/chat-pairing/token",
       authMw,
-      requireHuman("member"),
       requireEntity(db),
+      requirePermission("drafts:write"),
       async (c) => {
         const p = getPrincipal(c);
         const entityId = getEntityId(c);
@@ -306,7 +417,7 @@ export function createAuthRoutes(deps: {
       },
     );
 
-    app.post("/chat-pairing/confirm", authMw, requireHuman("member"), async (c) => {
+    app.post("/chat-pairing/confirm", authMw, requirePermission("drafts:write"), async (c) => {
       const body = z
         .object({
           token: z.string().min(1),

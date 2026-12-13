@@ -270,12 +270,21 @@ export function authRateLimitMiddleware(options: AuthRateLimitOptions): Middlewa
   const pairingMaxPerIp = options.pairingMaxPerIp ?? 20;
 
   return async (c, next) => {
-    if (c.req.method !== "POST") {
+    const method = c.req.method;
+    const path = c.req.path;
+    const ip = extractClientIp(c, options.trustProxy);
+
+    if (path.startsWith("/api/v1/auth/invites/") && (method === "GET" || method === "POST")) {
+      const res = limiter.consume(`invite:ip:${ip}`, pairingMaxPerIp, windowMs);
+      if (!res.allowed) {
+        return rateLimitExceededResponse(c, res.retryAfterSec);
+      }
       return next();
     }
 
-    const path = c.req.path;
-    const ip = extractClientIp(c, options.trustProxy);
+    if (method !== "POST") {
+      return next();
+    }
 
     if (path === "/api/v1/auth/login") {
       const ipRes = limiter.consume(`login:ip:${ip}`, loginMaxPerIp, windowMs);

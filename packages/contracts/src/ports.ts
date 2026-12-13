@@ -8,7 +8,7 @@ import type {
   FiscalPeriodStatus,
   FxRateType,
   ModuleSlug,
-  RbacRole,
+  PermissionString,
   SystemAccountRole,
   UUIDv7,
 } from "./primitives.ts";
@@ -328,9 +328,8 @@ export interface ChatBindingRbacPort {
     orgId: UUIDv7;
     entityId: UUIDv7;
     userId: UUIDv7;
-    role: RbacRole;
+    permissions: readonly PermissionString[];
     chatBindingId: UUIDv7;
-    allowAccountantApprove: boolean;
   } | null>;
 }
 

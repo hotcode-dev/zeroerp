@@ -18,7 +18,7 @@ import {
   getEntityId,
   getPrincipal,
   requireEntity,
-  requireHuman,
+  requirePermission,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
 
@@ -27,7 +27,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
   if (!runtime) return app;
   const db = runtime.db.db;
 
-  app.use("*", requireHuman("member"), requireEntity(db));
+  app.use("*", requireEntity(db), requirePermission("documents:read"));
 
   app.get("/", async (c) => {
     const p = getPrincipal(c);
@@ -89,7 +89,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
     return c.json(data);
   });
 
-  app.post("/:id/edit-correct", requireHuman("accountant"), async (c) => {
+  app.post("/:id/edit-correct", requirePermission("documents:write"), async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const body = z
@@ -118,7 +118,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
     }
   });
 
-  app.post("/:id/void", requireHuman("accountant"), async (c) => {
+  app.post("/:id/void", requirePermission("documents:write"), async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const body = z.object({ reason: z.string().min(1).max(300) }).parse(await c.req.json());
@@ -142,7 +142,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
   });
 
   // Milestone 1B.1: Delayed Vendor Tax Invoice attachment (`TaxInvoiceAttached`: VAT_INPUT_DEFERRED -> VAT_INPUT)
-  app.post("/:id/attach-tax-invoice", requireHuman("accountant"), async (c) => {
+  app.post("/:id/attach-tax-invoice", requirePermission("documents:write"), async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const documentId = c.req.param("id");
@@ -213,7 +213,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
   });
 
   // Milestone 1B.1: Credit Note (`CreditNotePosted`) inheriting parent document's pinned tax_regime/pack_version
-  app.post("/:id/credit-note", requireHuman("accountant"), async (c) => {
+  app.post("/:id/credit-note", requirePermission("documents:write"), async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const originalDocumentId = c.req.param("id");
@@ -489,7 +489,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
     recipientEndpointId: z.string().min(1).max(128).optional(),
   });
 
-  app.post("/:id/einvoice", requireHuman("accountant"), async (c) => {
+  app.post("/:id/einvoice", requirePermission("documents:write"), async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const documentId = c.req.param("id");
@@ -515,7 +515,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
     }
   });
 
-  app.get("/:id/einvoice", requireHuman("member"), async (c) => {
+  app.get("/:id/einvoice", requirePermission("documents:read"), async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const documentId = c.req.param("id");
@@ -529,7 +529,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
     return c.json(submission, 200);
   });
 
-  app.get("/:id/einvoice/xml", requireHuman("member"), async (c) => {
+  app.get("/:id/einvoice/xml", requirePermission("documents:read"), async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const documentId = c.req.param("id");
@@ -552,7 +552,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
     }
   });
 
-  app.get("/:id/einvoice/pdfa3", requireHuman("member"), async (c) => {
+  app.get("/:id/einvoice/pdfa3", requirePermission("documents:read"), async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const documentId = c.req.param("id");

@@ -1,6 +1,7 @@
 import {
   ModuleNavSlotSchema,
   ModuleSlugSchema,
+  PermissionStringSchema,
   type Tier1UiSchema,
   Tier1UiSchemaValidator,
 } from "@zeroerp/contracts";
@@ -28,6 +29,25 @@ export function defineModule<T extends ZeroErpModule>(mod: T): T {
   }
   if (!SEMVER_SIMPLE_RE.test(mod.version)) {
     throw new Error(`Invalid semver version '${mod.version}' for module '${mod.id}'`);
+  }
+  if (mod.permissions) {
+    for (const perm of mod.permissions) {
+      PermissionStringSchema.parse(perm.key);
+    }
+  }
+  if (mod.contributedRoles) {
+    for (const role of mod.contributedRoles) {
+      for (const perm of role.permissions) {
+        PermissionStringSchema.parse(perm);
+      }
+    }
+  }
+  if (mod.defaultRoleGrants) {
+    for (const grants of Object.values(mod.defaultRoleGrants)) {
+      for (const perm of grants) {
+        PermissionStringSchema.parse(perm);
+      }
+    }
   }
   if (mod.ui?.navItems) {
     for (const item of mod.ui.navItems) {

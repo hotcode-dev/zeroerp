@@ -5,7 +5,7 @@ import {
   getEntityId,
   getPrincipal,
   requireEntity,
-  requireHuman,
+  requirePermission,
 } from "../middleware/auth.ts";
 
 const AgingBucketsSchema = z.object({
@@ -104,7 +104,7 @@ export function createDashboardRoutes(runtime: ZeroErpRuntime | null) {
   const db = runtime?.db.db;
 
   if (db) {
-    app.use("*", requireHuman("member"), requireEntity(db));
+    app.use("*", requireEntity(db), requirePermission("dashboard:read"));
   }
 
   app.openapi(dashboardSummaryRoute, async (c) => {

@@ -8,6 +8,7 @@ import {
   LocalFsBlobStore,
   runInOrgTx,
   runMigrations,
+  seedOrgMemberWithRole,
   sql,
   type ZeroErpDb,
 } from "@zeroerp/db";
@@ -100,10 +101,7 @@ async function seedEntity(
     VALUES (${userId}::uuid, ${email}, ${email.toLowerCase()}, 'test-hash', 'FX Approver')
   `.execute(migratorDb.db);
 
-  await sql`
-    INSERT INTO sys.org_memberships (id, org_id, user_id, role)
-    VALUES (${newUuidV7()}::uuid, ${orgId}::uuid, ${userId}::uuid, 'owner')
-  `.execute(migratorDb.db);
+  await seedOrgMemberWithRole(migratorDb.db, orgId, userId, "owner");
 
   await sql`
     INSERT INTO sys.entities (id, org_id, legal_name, legal_type, timezone, functional_currency, functional_currency_scale, active_pack_id, branch_code)
@@ -1018,9 +1016,7 @@ describe("Milestone 2.2 — Manual override protection & Thai Revenue Code §9 e
     await sql`INSERT INTO sys.users (id, email, email_normalized, password_hash, display_name) VALUES (${userId}::uuid, ${email}, ${email}, ${pwHash}, 'FX HTTP Owner')`.execute(
       migratorDb.db,
     );
-    await sql`INSERT INTO sys.org_memberships (id, org_id, user_id, role) VALUES (${newUuidV7()}::uuid, ${orgId}::uuid, ${userId}::uuid, 'owner')`.execute(
-      migratorDb.db,
-    );
+    await seedOrgMemberWithRole(migratorDb.db, orgId, userId, "owner");
     await sql`INSERT INTO sys.entities (id, org_id, legal_name, legal_type, timezone, functional_currency, functional_currency_scale, active_pack_id, branch_code) VALUES (${entityId}::uuid, ${orgId}::uuid, 'FX HTTP Co.', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.th', '00000')`.execute(
       migratorDb.db,
     );

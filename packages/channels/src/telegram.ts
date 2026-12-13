@@ -1,5 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { DraftEnvelope, RbacRole, UUIDv7 } from "@zeroerp/contracts";
+import {
+  type DraftEnvelope,
+  type PermissionString,
+  permissionsSatisfy,
+  type UUIDv7,
+} from "@zeroerp/contracts";
 import type { ChannelAdapter, ChatBindingRbacPort } from "@zeroerp/contracts/server";
 import { Api, Bot, InlineKeyboard } from "grammy";
 
@@ -133,12 +138,10 @@ function sanitizePlain(val: unknown): string {
 }
 
 /**
- * Checks whether a chat role may approve drafts (matches ZeroERP RBAC matrix).
+ * Checks whether a chat sender's effective permissions allow approving drafts.
  */
-export function canChatSenderApprove(role: RbacRole, allowAccountantApprove: boolean): boolean {
-  if (role === "owner" || role === "admin") return true;
-  if (role === "accountant" && allowAccountantApprove) return true;
-  return false;
+export function canChatSenderApprove(permissions: readonly PermissionString[]): boolean {
+  return permissionsSatisfy(permissions, "drafts:approve");
 }
 
 /**
@@ -279,13 +282,13 @@ export class TelegramChannelAdapter implements ChannelAdapter {
         orgId: UUIDv7;
         entityId: UUIDv7;
         userId: UUIDv7;
-        role: RbacRole;
+        permissions: readonly PermissionString[];
       }
     | { ok: false; reason: "UNPAIRED" | "FORBIDDEN_ROLE" }
   > {
     const binding = await rbac.resolveSender("telegram", externalUserId);
     if (!binding) return { ok: false, reason: "UNPAIRED" };
-    if (!canChatSenderApprove(binding.role, binding.allowAccountantApprove)) {
+    if (!canChatSenderApprove(binding.permissions)) {
       return { ok: false, reason: "FORBIDDEN_ROLE" };
     }
     return {
@@ -293,7 +296,7 @@ export class TelegramChannelAdapter implements ChannelAdapter {
       orgId: binding.orgId,
       entityId: binding.entityId,
       userId: binding.userId,
-      role: binding.role,
+      permissions: binding.permissions,
     };
   }
 }

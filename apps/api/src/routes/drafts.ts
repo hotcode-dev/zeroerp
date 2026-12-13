@@ -12,11 +12,11 @@ import {
   type ApiEnv,
   getEntityId,
   getPrincipal,
-  requireApprover,
   requireEntity,
-  requireHuman,
+  requirePermission,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
+import { principalHasPermission } from "../services/auth.service.ts";
 
 const OptionalUuid = z.union([z.string().uuid(), z.literal("")]).optional();
 const OptionalDate = z.union([FiscalDateSchema, z.literal("")]).optional();
@@ -203,6 +203,21 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
 
   if (db) {
     app.use("*", requireEntity(db));
+    app.use("/", async (c, next) => {
+      if (c.req.method === "GET") {
+        const p = getPrincipal(c);
+        if (
+          p.actorType === "human" &&
+          !principalHasPermission(p, "drafts:read", c.get("entityId"))
+        ) {
+          return c.json(
+            { code: "FORBIDDEN_PERMISSION", message: "Permission 'drafts:read' is required." },
+            403,
+          );
+        }
+      }
+      return next();
+    });
   }
 
   app.openapi(listRoute, async (c) => {
@@ -231,7 +246,7 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
   if (runtime) {
     const dbRef = runtime.db.db;
 
-    app.post("/", requireHuman("member"), async (c) => {
+    app.post("/", requirePermission("drafts:write"), async (c) => {
       const p = getPrincipal(c);
       const entityId = getEntityId(c);
       const body = z
@@ -270,7 +285,7 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
     });
 
     // Bulk Approve MUST be registered before /:id/approve or with explicit path match
-    app.post("/bulk-approve", requireApprover(), async (c) => {
+    app.post("/bulk-approve", requirePermission("drafts:approve"), async (c) => {
       const p = getPrincipal(c);
       const entityId = getEntityId(c);
       const body = BulkApproveBodySchema.parse(await c.req.json());
@@ -305,7 +320,7 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(result);
     });
 
-    app.post("/:id/reject", requireHuman("member"), async (c) => {
+    app.post("/:id/reject", requirePermission("drafts:write"), async (c) => {
       const p = getPrincipal(c);
       const entityId = getEntityId(c);
       await runtime.drafts.rejectDraft(dbRef, {
@@ -316,7 +331,7 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
       return c.json({ ok: true });
     });
 
-    app.post("/:id/restore", requireHuman("member"), async (c) => {
+    app.post("/:id/restore", requirePermission("drafts:write"), async (c) => {
       const p = getPrincipal(c);
       const entityId = getEntityId(c);
       const restored = await runtime.drafts.restoreDraft(dbRef, {
@@ -337,7 +352,8 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
   // Register OpenAPI PATCH route with per-kind partial Zod validation
   if (db) {
     app.use("/:id", async (c, next) => {
-      if (c.req.method === "PATCH") return requireHuman("member")(c, next);
+      if (c.req.method === "PATCH") return requirePermission("drafts:write")(c, next);
+      if (c.req.method === "GET") return requirePermission("drafts:read")(c, next);
       return next();
     });
   }
@@ -376,8 +392,8 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
     }
   });
 
-  // Register OpenAPI approve route with requireApprover guard
-  app.use("/:id/approve", requireApprover());
+  // Register OpenAPI approve route with drafts:approve permission guard
+  app.use("/:id/approve", requirePermission("drafts:approve"));
   app.openapi(approveRoute, async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);

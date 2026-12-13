@@ -16,7 +16,7 @@ import {
   getEntityId,
   getPrincipal,
   requireEntity,
-  requireHuman,
+  requirePermission,
 } from "../middleware/auth.ts";
 
 const ISO_CURRENCY_ALLOWLIST = new Set<string>([
@@ -208,9 +208,9 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   const quoteRateBuckets = new Map<string, number[]>();
 
   if (db) {
-    app.use("*", requireHuman("member"), requireEntity(db));
-    app.use("/fx-rates/import-csv", requireHuman("accountant"));
-    app.use("/periods/:id/status", requireHuman("accountant"));
+    app.use("*", requireEntity(db), requirePermission("ledger:read"));
+    app.use("/fx-rates/import-csv", requirePermission("ledger:write"));
+    app.use("/periods/:id/status", requirePermission("ledger:write"));
   }
 
   app.openapi(transitionPeriodStatusRoute, async (c) => {
@@ -423,7 +423,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
     return c.json({ items });
   });
 
-  app.post("/accounts", requireHuman("accountant"), async (c) => {
+  app.post("/accounts", requirePermission("ledger:write"), async (c) => {
     if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
@@ -453,7 +453,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
     return c.json(created, 201);
   });
 
-  app.patch("/accounts/:id", requireHuman("accountant"), async (c) => {
+  app.patch("/accounts/:id", requirePermission("ledger:write"), async (c) => {
     if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
@@ -523,7 +523,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
     return c.json({ items });
   });
 
-  app.post("/manual-journals", requireHuman("accountant"), async (c) => {
+  app.post("/manual-journals", requirePermission("ledger:write"), async (c) => {
     if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
@@ -606,7 +606,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
     return c.json({ items });
   });
 
-  app.post("/periods", requireHuman("accountant"), async (c) => {
+  app.post("/periods", requirePermission("ledger:write"), async (c) => {
     if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
@@ -646,7 +646,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
     return c.json({ items });
   });
 
-  app.post("/fx-rates", requireHuman("accountant"), async (c) => {
+  app.post("/fx-rates", requirePermission("ledger:write"), async (c) => {
     if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);

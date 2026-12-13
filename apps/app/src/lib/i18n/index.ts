@@ -2,7 +2,7 @@ import { en, type I18nDict } from "./en.ts";
 import { th } from "./th.ts";
 
 export type Locale = "en" | "th";
-export type ViewMode = "founder" | "cpa";
+export type ViewMode = "founder" | "cpa" | "employee";
 
 export function getDictionary(locale: Locale): I18nDict {
   return locale === "th" ? th : en;

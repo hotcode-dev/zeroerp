@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ApiClientError, apiFetch } from "#lib/api/client.ts";
   import SettingsSystemTabs from "$lib/components/SettingsSystemTabs.svelte";
+  import TeamRolesSettings from "$lib/components/TeamRolesSettings.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -263,6 +264,12 @@
           <Building2Icon data-icon="inline-start" class="hidden sm:inline" />
           {workspace.t.settings.tabEntities}
         </Tabs.Trigger>
+        {#if workspace.hasAnyPermission(["users:manage", "roles:manage"])}
+          <Tabs.Trigger value="team" class="px-2 text-xs sm:px-3 sm:text-sm">
+            <ShieldIcon data-icon="inline-start" class="hidden sm:inline" />
+            Team & Roles
+          </Tabs.Trigger>
+        {/if}
         <Tabs.Trigger value="modules" class="px-2 text-xs sm:px-3 sm:text-sm">
           <BlocksIcon data-icon="inline-start" class="hidden sm:inline" />
           {workspace.t.settings.tabModules}
@@ -281,6 +288,13 @@
         </Tabs.Trigger>
       </Tabs.List>
     </div>
+
+    <!-- Team & Roles Tab -->
+    {#if workspace.hasAnyPermission(["users:manage", "roles:manage"])}
+      <Tabs.Content value="team">
+        <TeamRolesSettings />
+      </Tabs.Content>
+    {/if}
 
     <!-- Module Manager Tab -->
     <Tabs.Content value="modules">

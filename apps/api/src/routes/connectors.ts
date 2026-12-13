@@ -6,7 +6,7 @@ import {
   getEntityId,
   getPrincipal,
   requireEntity,
-  requireHuman,
+  requirePermission,
 } from "../middleware/auth.ts";
 
 const ConnectorConnectionSchema = z
@@ -173,17 +173,17 @@ export function createConnectorRoutes(runtime: ZeroErpRuntime | null) {
   if (runtime) {
     app.use("/", async (c, next) => {
       if (c.req.method === "POST") {
-        return requireHuman("admin")(c, next);
+        return requirePermission("connectors:manage")(c, next);
       }
-      return requireHuman("member")(c, next);
+      return requirePermission("connectors:read")(c, next);
     });
     app.use("/:id", async (c, next) => {
       if (c.req.method === "PATCH" || c.req.method === "DELETE") {
-        return requireHuman("admin")(c, next);
+        return requirePermission("connectors:manage")(c, next);
       }
-      return requireHuman("member")(c, next);
+      return requirePermission("connectors:read")(c, next);
     });
-    app.use("/:id/sync", requireHuman("accountant"));
+    app.use("/:id/sync", requirePermission("connectors:sync"));
     app.use("*", requireEntity(runtime.db.db));
   }
 

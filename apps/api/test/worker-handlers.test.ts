@@ -11,6 +11,7 @@ import {
   LocalFsBlobStore,
   runInOrgTx,
   runMigrations,
+  seedOrgMemberWithRole,
   sql,
   type ZeroErpDb,
 } from "@zeroerp/db";
@@ -67,10 +68,7 @@ describe("Worker handlers: chat media OCR, LINE coalesced notify, Typst PDF pers
       INSERT INTO sys.users (id, email, email_normalized, password_hash, display_name)
       VALUES (${ownerId}, ${ownerEmail}, ${ownerEmail}, ${passwordHash}, 'Worker Owner')
     `.execute(migratorDb.db);
-    await sql`
-      INSERT INTO sys.org_memberships (id, org_id, user_id, role)
-      VALUES (${newUuidV7()}, ${orgId}, ${ownerId}, 'owner')
-    `.execute(migratorDb.db);
+    await seedOrgMemberWithRole(migratorDb.db, orgId, ownerId, "owner");
     await sql`
       INSERT INTO sys.entities (id, org_id, legal_name, legal_name_local, legal_type, timezone, functional_currency, functional_currency_scale, active_pack_id, tax_id, branch_code)
       VALUES (${entityId}, ${orgId}, 'HotCode Co., Ltd.', 'บริษัท ฮอตโค้ด จำกัด', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.th', '0105560000018', '00000')
