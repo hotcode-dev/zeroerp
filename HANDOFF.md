@@ -113,4 +113,4 @@ bun run openapi:generate   # after API route changes
 
 ## 4. Notes
 *   The local DB already has `0006` applied. On a fresh DB, run `bun run db:migrate`.
-*   `.agents/skills/ui/` was already untracked before this work and is intentionally **not** committed. Only `.agents/skills/zeroerp-plugin/` is.
+*   `.agents/skills/ui/` and `.agents/skills/zeroerp-plugin/` are both committed.
