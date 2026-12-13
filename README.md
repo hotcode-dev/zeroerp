@@ -1,8 +1,8 @@
 # ZeroERP
 
-**Apache 2.0 open-source ERP and PostgreSQL-enforced double-entry accounting ledger**, built with Bun, TypeScript, PostgreSQL 19, Hono, and SvelteKit (Svelte 5).
+**Open-source, modular, AI-native ERP for modern businesses** — start with what you need and add modules for invoicing, expenses, payroll, bank reconciliation, tax filing, and accounting as you grow (Apache 2.0).
 
-ZeroERP enforces accounting integrity and multi-tenant isolation inside PostgreSQL itself — unbalanced entries, mutable posted journals, and cross-organization reads are rejected at the database layer, even if application code or AI agents misbehave.
+Built for teams working alongside AI assistants: AI can scan receipts, prepare drafts, and reconcile transactions automatically, while your team stays in control of final approvals and your financial records stay accurate and tamper-proof.
 
 > **Status: `v0.1.0` Public Preview** — self-hosted Docker Compose & GitHub source release. Database migrations are forward-only; npm SDK packages (`@zeroerp/module-sdk`, `@zeroerp/cli`) will be published once APIs stabilize.
 
