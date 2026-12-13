@@ -15,22 +15,23 @@ permissions:
 jobs:
   codeql:
     name: CodeQL (JS/TS)
+    if: ${{ github.event.repository.private == false || vars.ENABLE_CODEQL == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
           queries: security-extended
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
         with:
           category: "/language:javascript-typescript"
 
@@ -40,14 +41,17 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install & Run Gitleaks OSS CLI
+        run: |
+          GITLEAKS_VERSION="8.24.2"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | \
+            tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+          gitleaks detect --source . --no-banner --redact --exit-code 1
 
   dependency-audit:
     name: Lockfile & Dependency Audit
@@ -55,7 +59,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -74,10 +78,10 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Scan repository filesystem
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -86,9 +90,9 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
 
-      - name: Upload FS scan results
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
+      - name: Upload FS scan results to Code Scanning
+        if: ${{ always() && (github.event.repository.private == false || vars.ENABLE_CODEQL == 'true') }}
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
@@ -97,7 +101,7 @@ jobs:
         run: docker build -t zeroerp:trivy-scan .
 
       - name: Scan container image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: zeroerp:trivy-scan
@@ -106,9 +110,20 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
 
-      - name: Upload image scan results
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
+      - name: Upload image scan results to Code Scanning
+        if: ${{ always() && (github.event.repository.private == false || vars.ENABLE_CODEQL == 'true') }}
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-image.sarif
           category: trivy-image
+
+      - name: Upload Trivy SARIF artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-sarif-reports
+          path: |
+            trivy-fs.sarif
+            trivy-image.sarif
+          if-no-files-found: ignore
+          retention-days: 14
