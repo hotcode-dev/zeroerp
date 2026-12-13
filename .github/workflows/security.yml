@@ -51,7 +51,7 @@ jobs:
           curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | \
             tar -xz -C /usr/local/bin gitleaks
           gitleaks version
-          gitleaks detect --source . --no-banner --redact --exit-code 1
+          gitleaks detect --source . --verbose --no-banner --redact --exit-code 1
 
   dependency-audit:
     name: Lockfile & Dependency Audit
