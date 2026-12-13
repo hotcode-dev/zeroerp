@@ -121,7 +121,9 @@ export const CounterpartyLegalTypeSchema = z
   .meta({ id: "CounterpartyLegalType" });
 export type CounterpartyLegalType = z.infer<typeof CounterpartyLegalTypeSchema>;
 
-export const TaxRegimeSchema = z.enum(["non_vat", "vat_registered"]).meta({ id: "TaxRegime" });
+export const TaxRegimeSchema = z
+  .enum(["non_vat", "vat_registered", "sales_tax"])
+  .meta({ id: "TaxRegime" });
 export type TaxRegime = z.infer<typeof TaxRegimeSchema>;
 
 export const TaxReportingActionSchema = z

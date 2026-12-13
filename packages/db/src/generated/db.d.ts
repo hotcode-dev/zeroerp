@@ -161,7 +161,7 @@ export interface OpsBankStatementImports {
   entity_id: string;
   file_sha256: string;
   id: string;
-  imported_by_user_id: string;
+  imported_by_user_id: string | null;
   org_id: string;
   original_filename: string;
   period_end: string | null;
@@ -261,6 +261,25 @@ export interface OpsCommercialDocuments {
   tax_regime: string;
   tax_reporting_action: Generated<string>;
   tax_total_tx: Generated<Numeric>;
+}
+
+export interface OpsConnectorConnections {
+  bank_account_id: string | null;
+  config_jsonb: Generated<Json>;
+  connector_id: string;
+  created_at: Generated<Timestamp>;
+  cursor_jsonb: Generated<Json>;
+  deleted_at: Timestamp | null;
+  display_name: string;
+  entity_id: string;
+  id: string;
+  last_error: string | null;
+  last_sync_counts_jsonb: Generated<Json>;
+  last_sync_status: string | null;
+  last_synced_at: Timestamp | null;
+  org_id: string;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface OpsContacts {
@@ -638,6 +657,7 @@ export interface DB {
   "ops.clearing_lot_links": OpsClearingLotLinks;
   "ops.commercial_document_lines": OpsCommercialDocumentLines;
   "ops.commercial_documents": OpsCommercialDocuments;
+  "ops.connector_connections": OpsConnectorConnections;
   "ops.contacts": OpsContacts;
   "ops.document_sequences": OpsDocumentSequences;
   "ops.document_tax_lines": OpsDocumentTaxLines;

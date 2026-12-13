@@ -61,6 +61,7 @@ export const th: I18nDict = {
     workspace: "พื้นที่ทำงาน",
     directory: "ข้อมูลหลัก",
     compliance: "บัญชีและภาษี",
+    extensions: "ส่วนเสริม",
     system: "ระบบ",
     closeCockpit: "ศูนย์ปิดงวดบัญชี",
     inbox: "กล่องอนุมัติ",

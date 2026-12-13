@@ -121,6 +121,7 @@
       "dependencies": {
         "@zeroerp/contracts": "workspace:*",
         "@zeroerp/db": "workspace:*",
+        "@zeroerp/plugin-sdk": "workspace:*",
         "decimal.js": "^10.6.0",
         "zod": "^4.6.7",
       },
@@ -170,6 +171,14 @@
         "exceljs": "^4.4.0",
         "zod": "^4.6.7",
         "zxing-wasm": "^3.1.8",
+      },
+    },
+    "packages/plugin-sdk": {
+      "name": "@zeroerp/plugin-sdk",
+      "version": "0.1.0",
+      "dependencies": {
+        "@zeroerp/contracts": "workspace:*",
+        "zod": "^4.6.7",
       },
     },
     "packages/runtime": {
@@ -564,6 +573,8 @@
     "@zeroerp/mcp": ["@zeroerp/mcp@workspace:packages/mcp"],
 
     "@zeroerp/pack-th": ["@zeroerp/pack-th@workspace:packages/pack-th"],
+
+    "@zeroerp/plugin-sdk": ["@zeroerp/plugin-sdk@workspace:packages/plugin-sdk"],
 
     "@zeroerp/runtime": ["@zeroerp/runtime@workspace:packages/runtime"],
 

@@ -47,6 +47,7 @@
     if (p.startsWith("/items")) return { parent: null, current: workspace.t.nav.items };
     if (p.startsWith("/ledger")) return { parent: null, current: workspace.t.nav.ledger };
     if (p.startsWith("/reports")) return { parent: null, current: workspace.t.nav.reports };
+    if (p.startsWith("/modules/")) return { parent: null, current: workspace.t.nav.extensions };
     if (p.startsWith("/settings")) return { parent: null, current: workspace.t.nav.settings };
     return { parent: null, current: workspace.t.appName };
   });
@@ -61,6 +62,7 @@
         entities: Array<{ id: string; legalName: string; functionalCurrency: string }>;
       }>("/api/v1/auth/me");
       workspace.hydrate(me);
+      void workspace.refreshModules();
       if (typeof document !== "undefined") {
         document.documentElement.lang = me.locale;
       }

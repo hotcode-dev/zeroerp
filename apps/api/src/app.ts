@@ -436,11 +436,42 @@ export function createApiApp(deps: {
     const enabled = new Set(
       (await gateway.listModules()).filter((row) => row.enabled).map((row) => row.module_id),
     );
-    const extraTools = registry.getAllModules().flatMap((mod) => {
-      if (!mod.builtin && !enabled.has(mod.id)) return [];
-      if (mod.kind === "localization" && mod.id !== activePackId) return [];
-      return mod.registerMcpTools?.({ gateway, taxSnapshots }) ?? [];
-    });
+    const mcpDb = deps.runtime.db.mcpDb ?? deps.runtime.db.db;
+    const enabledSkills = registry.listEnabledSkills(enabled, activePackId);
+    const skillTools =
+      enabledSkills.length > 0
+        ? [
+            {
+              name: "list_module_skills",
+              description: "List AI agent skills and usage instructions exposed by enabled ZeroERP modules.",
+              inputSchema: z.object({}),
+              readOnly: true,
+              async execute() {
+                const md = enabledSkills
+                  .map(
+                    (s) =>
+                      `### ${s.name} (\`${s.moduleId}/${s.id}\`)\n${s.description}\n\n${s.instructionsMarkdown}`,
+                  )
+                  .join("\n\n");
+                return { markdown: md };
+              },
+            },
+          ]
+        : [];
+    const extraTools = [
+      ...skillTools,
+      ...registry.getAllModules().flatMap((mod) => {
+        if (!mod.builtin && !enabled.has(mod.id)) return [];
+        if (mod.kind === "localization" && mod.id !== activePackId) return [];
+        const storage = registry.createReadOnlyStorage(
+          mcpDb,
+          principal.orgId,
+          principal.boundEntityId!,
+          mod.id,
+        );
+        return mod.registerMcpTools?.({ gateway, taxSnapshots, storage }) ?? [];
+      }),
+    ];
 
     return handleStatelessMcpHttpRequest(
       c.req.raw,

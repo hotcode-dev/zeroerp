@@ -1,3 +1,4 @@
+import { budgetsModule } from "@zeroerp/core";
 import { createBlobStoreFromEnv, createZeroErpDb, type PgBoss, type ZeroErpDb } from "@zeroerp/db";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
 import { createZeroErpRuntime } from "@zeroerp/runtime";
@@ -45,6 +46,7 @@ const runtime = createZeroErpRuntime({
   db: zdb,
   blobStore,
   packs: [thaiLocalizationPack],
+  modules: [budgetsModule],
   boss,
   fxTransport: botFxClient,
 });

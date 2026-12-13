@@ -59,6 +59,7 @@ export const en = {
     workspace: "Workspace",
     directory: "Directory",
     compliance: "Accounting & Tax",
+    extensions: "Extensions",
     system: "System",
     closeCockpit: "Close Cockpit",
     inbox: "Approval Inbox",

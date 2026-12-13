@@ -17,7 +17,7 @@ module.exports = {
       name: "contracts-root-no-server-imports",
       severity: "error",
       from: {
-        path: "^packages/contracts/src/(index|primitives|events|drafts)\\.ts$",
+        path: "^packages/contracts/src/(index|primitives|events|drafts|ui-schema)\\.ts$",
       },
       to: {
         path: "^packages/contracts/src/(server|ports|module|localization)\\.ts$",
@@ -30,10 +30,16 @@ module.exports = {
       to: { path: "^(packages/(?!contracts|db)|apps/)" },
     },
     {
+      name: "plugin-sdk-only-contracts",
+      severity: "error",
+      from: { path: "^packages/plugin-sdk/src" },
+      to: { path: "^(packages/(?!contracts|plugin-sdk)|apps/)" },
+    },
+    {
       name: "core-no-ledger-or-layer3",
       severity: "error",
       from: { path: "^packages/core/src" },
-      to: { path: "^(packages/(?!contracts|db|core)|apps/)" },
+      to: { path: "^(packages/(?!contracts|db|plugin-sdk|core)|apps/)" },
     },
     {
       name: "ledger-no-core-or-layer3",

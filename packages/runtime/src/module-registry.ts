@@ -1,7 +1,15 @@
-import { type ModuleSlug, ModuleSlugSchema, type UUIDv7 } from "@zeroerp/contracts";
+import {
+  type ModuleSlug,
+  ModuleSlugSchema,
+  type ModuleUiManifest,
+  type RbacRole,
+  rbacRoleSatisfies,
+  type UUIDv7,
+} from "@zeroerp/contracts";
 import type {
   LocalizationPack,
   ModuleServiceAccessor,
+  ReadOnlyModuleStoragePort,
   ZeroErpModule,
 } from "@zeroerp/contracts/server";
 import { ModuleRecordsService } from "@zeroerp/core";
@@ -45,6 +53,7 @@ export interface OrgModuleState {
   requires: Readonly<Record<ModuleSlug, string>>;
   optionalRequires: Readonly<Record<ModuleSlug, string>>;
   config: Record<string, unknown>;
+  ui?: ModuleUiManifest;
 }
 
 interface ModuleChange {
@@ -223,7 +232,11 @@ export class ModuleRegistry {
     return set;
   }
 
-  async listOrgModules(db: ZeroErpKysely, orgId: UUIDv7): Promise<OrgModuleState[]> {
+  async listOrgModules(
+    db: ZeroErpKysely,
+    orgId: UUIDv7,
+    role: RbacRole = "member",
+  ): Promise<OrgModuleState[]> {
     const rows = await runInOrgTx(db, orgId, (tx) =>
       tx.selectFrom("sys.org_modules").selectAll().execute(),
     );
@@ -236,16 +249,59 @@ export class ModuleRegistry {
         string,
         unknown
       >;
+      const enabled = mod.builtin ? true : Boolean(row?.enabled);
+      const ui =
+        enabled && mod.ui
+          ? {
+              navItems: (mod.ui.navItems ?? []).filter((item) =>
+                rbacRoleSatisfies(role, item.minRole ?? "member"),
+              ),
+              tier1Schemas: (mod.ui.tier1Schemas ?? []).filter((schema) =>
+                rbacRoleSatisfies(role, schema.minRole ?? "member"),
+              ),
+            }
+          : undefined;
       return {
         moduleId: mod.id,
         version: mod.version,
         kind: mod.kind,
         builtin: mod.builtin,
-        enabled: mod.builtin ? true : Boolean(row?.enabled),
+        enabled,
         requires: mod.requires ?? {},
         optionalRequires: mod.optionalRequires ?? {},
         config,
+        ...(ui && (ui.navItems.length > 0 || ui.tier1Schemas.length > 0) ? { ui } : {}),
       };
+    });
+  }
+
+  /**
+   * Builds a read-only `ops.module_records` storage port scoped to `(orgId, entityId, moduleId)`
+   * for MCP tool handlers (backed by `mcpDb` under `zeroerp_mcp_ro_draft`).
+   */
+  createReadOnlyStorage(
+    db: ZeroErpKysely,
+    orgId: UUIDv7,
+    entityId: UUIDv7,
+    moduleId: ModuleSlug,
+  ): ReadOnlyModuleStoragePort {
+    const mod = this.modules.get(moduleId);
+    const port = new ModuleRecordsService(db, { orgId, entityId, moduleId }, mod?.recordSchemas);
+    return {
+      get: port.get.bind(port),
+      list: port.list.bind(port),
+    };
+  }
+
+  /**
+   * Collects agent skill definitions declared by all currently enabled modules
+   * (filtering localization packs to the entity's `activePackId`).
+   */
+  listEnabledSkills(enabledSet: ReadonlySet<ModuleSlug>, activePackId: ModuleSlug | null) {
+    return this.getAllModules().flatMap((mod) => {
+      if (!mod.builtin && !enabledSet.has(mod.id)) return [];
+      if (mod.kind === "localization" && mod.id !== activePackId) return [];
+      return (mod.skills ?? []).map((skill) => ({ moduleId: mod.id, ...skill }));
     });
   }
 
