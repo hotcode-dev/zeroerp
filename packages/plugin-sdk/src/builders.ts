@@ -22,7 +22,9 @@ export function defineTier1Screen(screen: Tier1UiSchema): Tier1UiSchema {
 export function defineModule<T extends ZeroErpModule>(mod: T): T {
   ModuleSlugSchema.parse(mod.id);
   if (mod.moduleApiVersion !== 1) {
-    throw new Error(`Unsupported moduleApiVersion for '${mod.id}': ${String(mod.moduleApiVersion)}`);
+    throw new Error(
+      `Unsupported moduleApiVersion for '${mod.id}': ${String(mod.moduleApiVersion)}`,
+    );
   }
   if (!SEMVER_SIMPLE_RE.test(mod.version)) {
     throw new Error(`Invalid semver version '${mod.version}' for module '${mod.id}'`);

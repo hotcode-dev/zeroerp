@@ -9,6 +9,11 @@ const TARGET_GLOBS = [
   "packages/runtime/src/bank-reconciliation.service.ts",
   "packages/pack-th/src/tax-calculator.ts",
   "packages/pack-th/src/bot-fx.ts",
+  "packages/pack-global/src/tax-calculator.ts",
+  "packages/pack-global/src/posting-rules.ts",
+  "packages/connectors/src/stripe.connector.ts",
+  "packages/connectors/src/wise.connector.ts",
+  "packages/core/src/statement-parser-xml.ts",
 ];
 
 const files: string[] = [];

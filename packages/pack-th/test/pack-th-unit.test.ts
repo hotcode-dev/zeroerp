@@ -12,6 +12,7 @@ import {
 import { thaiLocalizationPack } from "../src/index.ts";
 import { computeEmvCrc16, parseThaiMiniQrPayload } from "../src/mini-qr.ts";
 import { buildThaiPostingPlan } from "../src/posting-rules.ts";
+import { THAI_STATUTORY_REPORTS } from "../src/reports.ts";
 import { isValidThaiTaxId, ThaiBranchCodeSchema } from "../src/schemas.ts";
 import {
   computeThaiDocumentTaxes,
@@ -214,5 +215,91 @@ describe("@zeroerp/pack-th unit suite", () => {
     );
     expect(nonVat.taxTotalTx).toBe("0.00");
     expect(nonVat.grandTotalTx).toBe("1000.00");
+  });
+
+  test("pnd54 and pp36 formatText emit RD Prep pipe-delimited files with BE dates, sanitization, and warnings", () => {
+    const pnd54 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pnd54")!;
+    const pp36 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pp36")!;
+
+    const pnd54Res = pnd54.formatText!(
+      [
+        {
+          documentId: "01950000-0000-7000-8000-000000000001",
+          docNumber: "BILL-2026-0001",
+          taxType: "wht_payable",
+          pndForm: "pnd54",
+          taxRate: "0.150000",
+          taxableBaseBaseCcy: "35000.00",
+          taxAmountBaseCcy: "5250.00",
+          taxPointDate: "2026-12-15",
+          taxMonth: "2026-12",
+          taxReportingAction: "normal",
+          taxBorneBy: "payee",
+          whtIncomeType: "foreign_service_pnd54",
+          counterpartyName: "AWS | Cloud\nServices",
+          counterpartyCountry: "us",
+        },
+      ],
+      {
+        payerTaxId: "0105566012345",
+        payerBranch: "00000",
+        payerLegalName: "ZeroERP Co., Ltd.",
+        taxMonth: "2026-12",
+      },
+    );
+
+    expect(pnd54Res.warnings).toHaveLength(0);
+    expect(pnd54Res.content.startsWith("\uFEFF")).toBe(false);
+    expect(pnd54Res.content).toBe(
+      "1|0105566012345|12/2569|15/12/2569|AWS Cloud Services|US|40(2)|15.00|1|35000.00|5250.00\r\n",
+    );
+
+    // Missing Tax ID, missing country, unmapped income type emit warnings
+    const pnd54Warn = pnd54.formatText!(
+      [
+        {
+          documentId: "01950000-0000-7000-8000-000000000002",
+          docNumber: "BILL-2026-0002",
+          taxType: "wht_payable",
+          pndForm: "pnd54",
+          taxRate: "0.150000",
+          taxableBaseBaseCcy: "10000.00",
+          taxAmountBaseCcy: "1500.00",
+          taxPointDate: "2026-12-20",
+          taxMonth: "2026-12",
+          taxReportingAction: "normal",
+          counterpartyName: "Foreign Vendor",
+        },
+      ],
+      { taxMonth: "2026-12" },
+    );
+    expect(pnd54Warn.warnings.length).toBeGreaterThanOrEqual(3);
+    expect(pnd54Warn.content).toContain("|XX|40(2)|");
+
+    const pp36Res = pp36.formatText!(
+      [
+        {
+          documentId: "01950000-0000-7000-8000-000000000003",
+          docNumber: "BILL-2026-0003",
+          taxType: "vat_reverse_charge",
+          taxRate: "0.070000",
+          currency: "USD",
+          taxableBaseTx: "1000.00",
+          fxRate: "35.1250",
+          taxableBaseBaseCcy: "35125.00",
+          taxAmountBaseCcy: "2458.75",
+          taxPointDate: "2026-12-18",
+          taxMonth: "2026-12",
+          taxReportingAction: "normal",
+          counterpartyName: "GitHub Inc.",
+          counterpartyCountry: "US",
+        },
+      ],
+      { payerTaxId: "0105566012345", taxMonth: "2026-12" },
+    );
+    expect(pp36Res.warnings).toHaveLength(0);
+    expect(pp36Res.content).toBe(
+      "1|0105566012345|12/2569|18/12/2569|BILL-2026-0003|GitHub Inc.|US|USD|1000.00|35.1250|2458.75\r\n",
+    );
   });
 });

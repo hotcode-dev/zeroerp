@@ -193,7 +193,9 @@ export function createPluginTestHarness(
     if (!cmd) {
       throw new Error(`CLI command '${commandName}' not found on module '${mod.id}'`);
     }
-    const parsedArgs = cmd.argsSchema ? (cmd.argsSchema.parse(args) as Record<string, unknown>) : args;
+    const parsedArgs = cmd.argsSchema
+      ? (cmd.argsSchema.parse(args) as Record<string, unknown>)
+      : args;
     const cliCtx: ModuleCliContext = { orgId, entityId, storage, json };
     return cmd.run(parsedArgs, cliCtx);
   }

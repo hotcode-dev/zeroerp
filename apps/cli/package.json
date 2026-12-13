@@ -14,6 +14,7 @@
     "@zeroerp/db": "workspace:*",
     "@zeroerp/ledger": "workspace:*",
     "@zeroerp/mcp": "workspace:*",
+    "@zeroerp/pack-global": "workspace:*",
     "@zeroerp/pack-th": "workspace:*",
     "@zeroerp/runtime": "workspace:*",
     "citty": "^0.2.2"

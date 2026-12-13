@@ -1,6 +1,3 @@
-export * from "./builders.ts";
-export * from "./router.ts";
-export * from "./test-harness.ts";
 export {
   ModuleNavSlotSchema,
   ModuleUiManifestSchema,
@@ -14,3 +11,6 @@ export {
   Tier1TableBlockSchema,
   Tier1UiSchemaValidator,
 } from "@zeroerp/contracts";
+export * from "./builders.ts";
+export * from "./router.ts";
+export * from "./test-harness.ts";

@@ -1,6 +1,6 @@
+import type { ModuleNavSlot, ModuleUiManifest, Tier1UiSchema } from "@zeroerp/contracts";
 import { apiFetch, getActiveEntityId, setActiveEntityId } from "#lib/api/client.ts";
 import { getDictionary, type Locale, type ViewMode } from "#lib/i18n/index.ts";
-import type { ModuleNavSlot, ModuleUiManifest, Tier1UiSchema } from "@zeroerp/contracts";
 
 export interface WorkspaceEntity {
   id: string;

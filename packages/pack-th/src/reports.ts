@@ -1,27 +1,186 @@
-import type {
-  PersistedTaxLineSnapshot,
-  StatutoryReportDefinition,
+import {
+  buildCsv,
+  csvCell,
+  type PersistedTaxLineSnapshot,
+  type StatutoryFilingMeta,
+  type StatutoryReportDefinition,
+  type StatutoryTextExport,
 } from "@zeroerp/contracts/server";
 import Decimal from "decimal.js";
 import ExcelJS from "exceljs";
 
-const UTF8_BOM = "\uFEFF";
-const SIGNED_NUMERIC_RE = /^[+-]?\d+(?:\.\d+)?$/;
+export { csvCell };
 
-/**
- * RFC 4180 CSV cell formatter with spreadsheet formula-injection neutralization.
- * Prefixes non-numeric strings starting with `=`, `+`, `-`, or `@` with a leading `'`,
- * explicitly exempting signed numeric values (e.g., `-100.00`).
- */
-export function csvCell(val: string | number | undefined | null): string {
-  const raw = String(val ?? "");
-  const safe = /^[=+\-@]/.test(raw) && !SIGNED_NUMERIC_RE.test(raw) ? `'${raw}` : raw;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+function sanitizePipeCell(val: string | number | undefined | null): string {
+  return String(val ?? "")
+    .replace(/[|\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-function buildCsv(headers: readonly string[], rows: ReadonlyArray<readonly string[]>): string {
-  const lines = [headers.map(csvCell).join(","), ...rows.map((r) => r.map(csvCell).join(","))];
-  return `${UTF8_BOM}${lines.join("\r\n")}\r\n`;
+function toBuddhistEraDate(isoDate: string): string {
+  const [yStr, mStr, dStr] = isoDate.split("-");
+  const y = Number.parseInt(yStr ?? "", 10);
+  if (!Number.isFinite(y) || !mStr || !dStr) return isoDate;
+  return `${dStr.padStart(2, "0")}/${mStr.padStart(2, "0")}/${y + 543}`;
+}
+
+function toBuddhistEraMonth(taxMonth: string): string {
+  const [yStr, mStr] = taxMonth.split("-");
+  const y = Number.parseInt(yStr ?? "", 10);
+  if (!Number.isFinite(y) || !mStr) return taxMonth;
+  return `${mStr.padStart(2, "0")}/${y + 543}`;
+}
+
+const SECTION_70_INCOME_CODE_MAP: Readonly<Record<string, string>> = {
+  foreign_service_pnd54: "40(2)",
+  commission: "40(2)",
+  royalty: "40(3)",
+  interest: "40(4)",
+  dividend: "40(4)",
+  rent: "40(5)",
+  professional: "40(6)",
+  service_professional: "40(6)",
+};
+
+function formatPnd54RdPrepText(
+  rows: readonly PersistedTaxLineSnapshot[],
+  meta?: StatutoryFilingMeta,
+): StatutoryTextExport {
+  const pnd54Rows = rows.filter((r) => r.taxType === "wht_payable" && r.pndForm === "pnd54");
+  const warnings: string[] = [];
+  const rawTaxId = (meta?.payerTaxId ?? "").replace(/\D/g, "");
+  if (pnd54Rows.length > 0 && rawTaxId.length !== 13) {
+    warnings.push(
+      `Payer Tax ID '${meta?.payerTaxId ?? ""}' is missing or not 13 digits; verify entity tax_id before uploading to RD Prep.`,
+    );
+  }
+  const payerTaxId = sanitizePipeCell(rawTaxId || meta?.payerTaxId || "");
+  const fallbackPeriod = meta?.taxMonth ? toBuddhistEraMonth(meta.taxMonth) : "";
+
+  const lines = pnd54Rows.map((r, idx) => {
+    const seq = String(idx + 1);
+    const filingPeriodBe = r.taxMonth ? toBuddhistEraMonth(r.taxMonth) : fallbackPeriod;
+    const paymentDateBe = toBuddhistEraDate(r.taxPointDate);
+    const recipientName = sanitizePipeCell(r.counterpartyName);
+
+    const countryRaw = (r.counterpartyCountry ?? "").trim().toUpperCase();
+    let countryIso2 = countryRaw;
+    if (!/^[A-Z]{2}$/.test(countryRaw)) {
+      countryIso2 = "XX";
+      warnings.push(
+        `Row ${seq} (${r.docNumber}): missing or invalid 2-letter ISO country code; defaulted to 'XX'.`,
+      );
+    }
+
+    const mappedCode = r.whtIncomeType ? SECTION_70_INCOME_CODE_MAP[r.whtIncomeType] : undefined;
+    let section70Code = mappedCode ?? "40(2)";
+    if (!mappedCode) {
+      section70Code = "40(2)";
+      warnings.push(
+        `Row ${seq} (${r.docNumber}): unmapped whtIncomeType '${r.whtIncomeType ?? ""}'; defaulted to '40(2)'.`,
+      );
+    }
+
+    const ratePct = new Decimal(r.taxRate)
+      .mul(100)
+      .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+      .toFixed(2);
+    const borneBy = mapTaxBorneByCode(r.taxBorneBy);
+    const assessableThb = new Decimal(r.taxableBaseBaseCcy)
+      .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+      .toFixed(2);
+    const whtThb = new Decimal(r.taxAmountBaseCcy)
+      .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+      .toFixed(2);
+
+    return [
+      seq,
+      payerTaxId,
+      filingPeriodBe,
+      paymentDateBe,
+      recipientName,
+      countryIso2,
+      section70Code,
+      ratePct,
+      borneBy,
+      assessableThb,
+      whtThb,
+    ].join("|");
+  });
+
+  return {
+    content: lines.length > 0 ? `${lines.join("\r\n")}\r\n` : "",
+    filenameSuffix: "rd-prep.txt",
+    warnings,
+  };
+}
+
+function formatPp36RdPrepText(
+  rows: readonly PersistedTaxLineSnapshot[],
+  meta?: StatutoryFilingMeta,
+): StatutoryTextExport {
+  const pp36Rows = rows.filter((r) => r.taxType === "vat_reverse_charge");
+  const warnings: string[] = [];
+  const rawTaxId = (meta?.payerTaxId ?? "").replace(/\D/g, "");
+  if (pp36Rows.length > 0 && rawTaxId.length !== 13) {
+    warnings.push(
+      `Payer Tax ID '${meta?.payerTaxId ?? ""}' is missing or not 13 digits; verify entity tax_id before filing PP36.`,
+    );
+  }
+  const payerTaxId = sanitizePipeCell(rawTaxId || meta?.payerTaxId || "");
+  const fallbackPeriod = meta?.taxMonth ? toBuddhistEraMonth(meta.taxMonth) : "";
+
+  const lines = pp36Rows.map((r, idx) => {
+    const seq = String(idx + 1);
+    const filingPeriodBe = r.taxMonth ? toBuddhistEraMonth(r.taxMonth) : fallbackPeriod;
+    const paymentDateBe = toBuddhistEraDate(r.taxPointDate);
+    const docNumber = sanitizePipeCell(r.docNumber);
+    const vendorName = sanitizePipeCell(r.counterpartyName);
+
+    const countryRaw = (r.counterpartyCountry ?? "").trim().toUpperCase();
+    let countryIso2 = countryRaw;
+    if (!/^[A-Z]{2}$/.test(countryRaw)) {
+      countryIso2 = "XX";
+      warnings.push(
+        `Row ${seq} (${r.docNumber}): missing or invalid 2-letter ISO country code; defaulted to 'XX'.`,
+      );
+    }
+
+    const currency = sanitizePipeCell(r.currency ?? "THB");
+    const txAmt = new Decimal(r.taxableBaseTx ?? r.taxableBaseBaseCcy)
+      .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+      .toFixed(2);
+    if (!r.fxRate) {
+      warnings.push(`Row ${seq} (${r.docNumber}): missing fxRate; defaulted to '1.0000'.`);
+    }
+    const fxRate = new Decimal(r.fxRate ?? "1")
+      .toDecimalPlaces(4, Decimal.ROUND_HALF_UP)
+      .toFixed(4);
+    const vatThb = new Decimal(r.taxAmountBaseCcy)
+      .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+      .toFixed(2);
+
+    return [
+      seq,
+      payerTaxId,
+      filingPeriodBe,
+      paymentDateBe,
+      docNumber,
+      vendorName,
+      countryIso2,
+      currency,
+      txAmt,
+      fxRate,
+      vatThb,
+    ].join("|");
+  });
+
+  return {
+    content: lines.length > 0 ? `${lines.join("\r\n")}\r\n` : "",
+    filenameSuffix: "rd-prep.txt",
+    warnings,
+  };
 }
 
 async function buildXlsx(
@@ -136,7 +295,7 @@ function mapPp36Rows(rows: readonly PersistedTaxLineSnapshot[]): string[][] {
       r.taxPointDate,
       r.docNumber,
       r.counterpartyName,
-      "FOREIGN",
+      r.counterpartyCountry ?? "FOREIGN",
       r.currency ?? "THB",
       r.taxableBaseTx ?? r.taxableBaseBaseCcy,
       r.fxRate ?? "1.0000",
@@ -199,6 +358,7 @@ export const THAI_STATUTORY_REPORTS: readonly StatutoryReportDefinition[] = [
     titleLocal: "แบบแสดงรายการภาษีหัก ณ ที่จ่าย บริษัทต่างประเทศ (ภ.ง.ด. 54)",
     formatCsv: (rows) => buildCsv(PND_HEADERS, mapPndRows(rows, "pnd54")),
     formatXlsx: (rows) => buildXlsx("PND54", PND_HEADERS, mapPndRows(rows, "pnd54")),
+    formatText: (rows, meta) => formatPnd54RdPrepText(rows, meta),
   },
   {
     id: "pp36",
@@ -206,6 +366,7 @@ export const THAI_STATUTORY_REPORTS: readonly StatutoryReportDefinition[] = [
     titleLocal: "สรุปภาษีมูลค่าเพิ่มบริการต่างประเทศ (ภ.พ. 36)",
     formatCsv: (rows) => buildCsv(PP36_HEADERS, mapPp36Rows(rows)),
     formatXlsx: (rows) => buildXlsx("PP36", PP36_HEADERS, mapPp36Rows(rows)),
+    formatText: (rows, meta) => formatPp36RdPrepText(rows, meta),
   },
   {
     id: "amendments",

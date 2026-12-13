@@ -23,6 +23,7 @@
   import PlusIcon from "@lucide/svelte/icons/plus";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
+  import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -189,10 +190,37 @@
   let bookMemo = $state("");
   let booking = $state(false);
 
+  interface ConnectorConnectionItem {
+    id: string;
+    connectorId: string;
+    displayName: string;
+    bankAccountId: string | null;
+    status: "active" | "paused" | "error";
+    lastSyncStatus: string | null;
+    lastSyncedAt: string | null;
+    lastError: string | null;
+  }
+
+  interface AvailableConnectorItem {
+    id: string;
+    provider: string;
+    version: string;
+  }
+
   // Ignore Statement Line Dialog
   let ignoreTarget = $state<UnmatchedLineItem | null>(null);
   let ignoreReason = $state("");
   let ignoring = $state(false);
+
+  // External Connectors (Stripe / Wise)
+  let connectors = $state<ConnectorConnectionItem[]>([]);
+  let availableConnectors = $state<AvailableConnectorItem[]>([]);
+  let addConnectorOpen = $state(false);
+  let newConnectorId = $state("connector.stripe");
+  let newConnectorName = $state("");
+  let newConnectorBankId = $state("");
+  let creatingConnector = $state(false);
+  let syncingConnectorId = $state<string | null>(null);
 
   const selectedBank = $derived(bankAccounts.find((b) => b.id === selectedBankId) ?? null);
   const proposalsByLine = $derived.by(() => {
@@ -209,15 +237,21 @@
   async function loadAccountsAndInit() {
     loading = true;
     try {
-      const [bRes, aRes] = await Promise.all([
+      const [bRes, aRes, cRes] = await Promise.all([
         apiFetch<{ items: BankAccountItem[]; presets?: StatementPresetItem[] }>(
           "/api/v1/bank-accounts",
         ),
         apiFetch<{ items: AccountOption[] }>("/api/v1/ledger/accounts").catch(() => ({
           items: [],
         })),
+        apiFetch<{
+          items: ConnectorConnectionItem[];
+          available: AvailableConnectorItem[];
+        }>("/api/v1/connectors").catch(() => ({ items: [], available: [] })),
       ]);
       bankAccounts = bRes.items;
+      connectors = cRes.items;
+      availableConnectors = cRes.available;
       presets = bRes.presets ?? [
         { id: "wise_csv", label: "Wise Business CSV", institutionCode: "WISE" },
         { id: "stripe_balance_csv", label: "Stripe Balance Transactions CSV", institutionCode: "STRIPE" },
@@ -514,6 +548,84 @@
       toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
     } finally {
       ignoring = false;
+    }
+  }
+
+  async function refreshConnectors() {
+    try {
+      const cRes = await apiFetch<{
+        items: ConnectorConnectionItem[];
+        available: AvailableConnectorItem[];
+      }>("/api/v1/connectors");
+      connectors = cRes.items;
+      availableConnectors = cRes.available;
+    } catch {
+      // Ignore if connectors endpoint is unavailable
+    }
+  }
+
+  async function handleCreateConnector(e: SubmitEvent) {
+    e.preventDefault();
+    if (!newConnectorName.trim()) return;
+    creatingConnector = true;
+    try {
+      const linkedBank = bankAccounts.find((b) => b.id === newConnectorBankId);
+      await apiFetch("/api/v1/connectors", {
+        method: "POST",
+        body: JSON.stringify({
+          connectorId: newConnectorId,
+          displayName: newConnectorName.trim(),
+          bankAccountId: newConnectorBankId || null,
+          config: linkedBank ? { currency: linkedBank.currency } : {},
+        }),
+      });
+      toast.success(workspace.t.reconciliation.connectorCreatedToast);
+      addConnectorOpen = false;
+      newConnectorName = "";
+      await refreshConnectors();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.saveFailed);
+    } finally {
+      creatingConnector = false;
+    }
+  }
+
+  async function handleSyncConnector(conn: ConnectorConnectionItem) {
+    syncingConnectorId = conn.id;
+    try {
+      const res = await apiFetch<{
+        fetched: number;
+        inserted: number;
+        statementLinesCreated: number;
+        skippedLockedPeriod: number;
+      }>(`/api/v1/connectors/${conn.id}/sync`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      toast.success(
+        `${workspace.t.reconciliation.connectorSyncedToast}: ${res.fetched} fetched, ${res.statementLinesCreated} line(s) added`,
+      );
+      await refreshConnectors();
+      if (selectedBankId) {
+        await loadReconciliation(selectedBankId);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+    } finally {
+      syncingConnectorId = null;
+    }
+  }
+
+  async function handleDeleteConnector(connId: string) {
+    actionBusy = true;
+    try {
+      await apiFetch(`/api/v1/connectors/${connId}`, { method: "DELETE" });
+      toast.success(workspace.t.reconciliation.connectorRemovedToast);
+      await refreshConnectors();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : workspace.t.toasts.saveFailed);
+    } finally {
+      actionBusy = false;
     }
   }
 </script>
@@ -860,7 +972,171 @@
         {/if}
       </Card.Content>
     </Card.Root>
+
+    <!-- External Connectors (Stripe / Wise) -->
+    <Card.Root>
+      <Card.Header class="flex flex-row items-start justify-between gap-3">
+        <div class="flex flex-col gap-1">
+          <Card.Title class="text-base">{workspace.t.reconciliation.connectorsTitle}</Card.Title>
+          <Card.Description>{workspace.t.reconciliation.connectorsDesc}</Card.Description>
+        </div>
+        <Button
+          size="xs"
+          variant="outline"
+          onclick={() => {
+            newConnectorId = availableConnectors[0]?.id ?? "connector.stripe";
+            newConnectorBankId = selectedBankId || bankAccounts[0]?.id || "";
+            newConnectorName = "";
+            addConnectorOpen = true;
+          }}
+        >
+          <PlusIcon data-icon="inline-start" />
+          {workspace.t.reconciliation.addConnector}
+        </Button>
+      </Card.Header>
+      <Card.Content>
+        {#if connectors.length === 0}
+          <p class="text-muted-foreground text-sm">{workspace.t.reconciliation.noConnectors}</p>
+        {:else}
+          <div class="flex flex-col gap-2">
+            {#each connectors as conn (conn.id)}
+              {@const linkedAcct = bankAccounts.find((b) => b.id === conn.bankAccountId)}
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-medium">{conn.displayName}</span>
+                  <Badge variant="outline" class="font-mono text-[10px]">{conn.connectorId}</Badge>
+                  <Badge variant={conn.status === "active" ? "success" : "secondary"}>
+                    {conn.status}
+                  </Badge>
+                  {#if linkedAcct}
+                    <span class="text-muted-foreground">
+                      {linkedAcct.name} ({linkedAcct.currency})
+                    </span>
+                  {/if}
+                  {#if conn.lastSyncedAt}
+                    <span class="text-muted-foreground font-numeric">
+                      · {conn.lastSyncedAt.slice(0, 16).replace("T", " ")}
+                    </span>
+                  {/if}
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={syncingConnectorId !== null || actionBusy}
+                    onclick={() => void handleSyncConnector(conn)}
+                  >
+                    <RefreshCwIcon
+                      data-icon="inline-start"
+                      class={syncingConnectorId === conn.id ? "animate-spin" : ""}
+                    />
+                    {syncingConnectorId === conn.id
+                      ? workspace.t.reconciliation.connectorSyncing
+                      : workspace.t.reconciliation.connectorSyncNow}
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={actionBusy}
+                    onclick={() => void handleDeleteConnector(conn.id)}
+                  >
+                    <Trash2Icon class="size-3.5" />
+                    <span class="sr-only">{workspace.t.reconciliation.connectorRemove}</span>
+                  </Button>
+                </div>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </Card.Content>
+    </Card.Root>
   {/if}
+
+  <!-- Add Connector Dialog -->
+  <Dialog.Root bind:open={addConnectorOpen}>
+    <Dialog.Content class="sm:max-w-md">
+      <Dialog.Header>
+        <Dialog.Title>{workspace.t.reconciliation.addConnector}</Dialog.Title>
+        <Dialog.Description>{workspace.t.reconciliation.connectorsDesc}</Dialog.Description>
+      </Dialog.Header>
+      <form onsubmit={handleCreateConnector} class="flex flex-col gap-3">
+        <Field.Field>
+          <Field.FieldLabel for="conn-provider">
+            {workspace.t.reconciliation.connectorProvider}
+          </Field.FieldLabel>
+          <Select.Root
+            type="single"
+            value={newConnectorId}
+            onValueChange={(v) => {
+              if (v) newConnectorId = v;
+            }}
+          >
+            <Select.Trigger id="conn-provider" class="w-full">
+              <span>{newConnectorId}</span>
+            </Select.Trigger>
+            <Select.Content>
+              {#each availableConnectors.length > 0 ? availableConnectors : [{ id: "connector.stripe", provider: "stripe", version: "0.1.0" }, { id: "connector.wise", provider: "wise", version: "0.1.0" }] as avail (avail.id)}
+                <Select.Item value={avail.id} label={`${avail.provider} (${avail.id})`}>
+                  {avail.provider} ({avail.id})
+                </Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        </Field.Field>
+
+        <Field.Field>
+          <Field.FieldLabel for="conn-name">
+            {workspace.t.reconciliation.connectorName}
+          </Field.FieldLabel>
+          <Input
+            id="conn-name"
+            required
+            placeholder="e.g. Stripe USD Live"
+            bind:value={newConnectorName}
+          />
+        </Field.Field>
+
+        <Field.Field>
+          <Field.FieldLabel for="conn-bank">
+            {workspace.t.reconciliation.connectorBankAccount}
+          </Field.FieldLabel>
+          <Select.Root
+            type="single"
+            value={newConnectorBankId}
+            onValueChange={(v) => {
+              if (v) newConnectorBankId = v;
+            }}
+          >
+            <Select.Trigger id="conn-bank" class="w-full">
+              <span>
+                {bankAccounts.find((b) => b.id === newConnectorBankId)?.name ??
+                  workspace.t.reconciliation.selectAccount}
+              </span>
+            </Select.Trigger>
+            <Select.Content>
+              {#each bankAccounts as ba (ba.id)}
+                <Select.Item value={ba.id} label={`${ba.name} (${ba.currency})`}>
+                  {ba.name} ({ba.currency})
+                </Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        </Field.Field>
+
+        <Dialog.Footer>
+          <Button type="button" variant="outline" onclick={() => (addConnectorOpen = false)}>
+            {workspace.t.common.cancel}
+          </Button>
+          <Button type="submit" disabled={creatingConnector}>
+            {#if creatingConnector}
+              <Spinner class="size-3.5" />
+            {/if}
+            {workspace.t.common.create}
+          </Button>
+        </Dialog.Footer>
+      </form>
+    </Dialog.Content>
+  </Dialog.Root>
 
   <!-- Add Bank Account Dialog -->
   <Dialog.Root
@@ -992,7 +1268,7 @@
               <input
                 id="stmt-csv-file"
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,.ofx,.qfx,.xml,text/csv,application/xml,text/xml"
                 class="border-input bg-background flex h-9 w-full rounded-md border px-3 py-1.5 text-sm shadow-xs file:border-0 file:bg-transparent file:text-sm file:font-medium"
                 onchange={(e) => {
                   const target = e.currentTarget as HTMLInputElement;

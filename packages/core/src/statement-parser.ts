@@ -7,7 +7,7 @@ import { z } from "zod";
 export const MAX_STATEMENT_BYTES = 10 * 1024 * 1024; // financial-math-ok
 export const MAX_STATEMENT_ROWS = 10_000;
 
-export type StatementFileFormat = "csv";
+export type StatementFileFormat = "csv" | "ofx" | "camt053";
 
 export const StatementCustomMapperSchema = z.object({
   headerRowIndex: z.number().int().min(0).default(0),
@@ -30,7 +30,8 @@ export type StatementCustomMapper = z.infer<typeof StatementCustomMapperSchema>;
 export interface StatementParseConfig {
   bankAccountId: string;
   expectedCurrency: CurrencyCode;
-  mapper: StatementCustomMapper | StatementImportPreset;
+  mapper?: StatementCustomMapper | StatementImportPreset;
+  format?: "auto" | StatementFileFormat;
   todayIso?: FiscalDate;
 }
 
@@ -356,8 +357,12 @@ export function parseStatementRows(
     throw new Error(`Statement file exceeds maximum size of ${MAX_STATEMENT_BYTES} bytes (10 MB)`);
   }
 
+  const mapper = config.mapper;
+  if (!mapper) {
+    throw new Error("CSV statement parsing requires a column mapper or preset.");
+  }
   const fileSha256 = createHash("sha256").update(bytes).digest("hex");
-  const { text, encodingUsed } = decodeStatementBytes(bytes, config.mapper.fallbackEncoding);
+  const { text, encodingUsed } = decodeStatementBytes(bytes, mapper.fallbackEncoding);
   const { records, unclosedQuoteLine } = parseRfc4180Csv(text);
 
   if (unclosedQuoteLine !== null) {
@@ -380,7 +385,7 @@ export function parseStatementRows(
     };
   }
 
-  const headerIdx = config.mapper.headerRowIndex ?? 0;
+  const headerIdx = mapper.headerRowIndex ?? 0;
   if (records.length <= headerIdx) {
     return {
       fileSha256,
@@ -410,54 +415,54 @@ export function parseStatementRows(
     );
   }
 
-  const dateIdx = findColumnIndex(detectedHeaders, config.mapper.dateColumn);
-  const descIdx = findColumnIndex(detectedHeaders, config.mapper.descriptionColumn);
-  const refIdx = findColumnIndex(detectedHeaders, config.mapper.referenceColumn);
+  const dateIdx = findColumnIndex(detectedHeaders, mapper.dateColumn);
+  const descIdx = findColumnIndex(detectedHeaders, mapper.descriptionColumn);
+  const refIdx = findColumnIndex(detectedHeaders, mapper.referenceColumn);
   const valueDateIdx = findColumnIndex(
     detectedHeaders,
-    "valueDateColumn" in config.mapper ? config.mapper.valueDateColumn : undefined,
+    "valueDateColumn" in mapper ? mapper.valueDateColumn : undefined,
   );
-  const balanceIdx = findColumnIndex(detectedHeaders, config.mapper.balanceColumn);
+  const balanceIdx = findColumnIndex(detectedHeaders, mapper.balanceColumn);
   const currencyIdx = findColumnIndex(
     detectedHeaders,
-    "currencyColumn" in config.mapper
-      ? config.mapper.currencyColumn
+    "currencyColumn" in mapper
+      ? mapper.currencyColumn
       : detectedHeaders.some((h) => h.toLowerCase() === "currency")
         ? "Currency"
         : undefined,
   );
 
-  const amountIdx = findColumnIndex(detectedHeaders, config.mapper.amountColumn);
-  const debitIdx = findColumnIndex(detectedHeaders, config.mapper.debitColumn);
-  const creditIdx = findColumnIndex(detectedHeaders, config.mapper.creditColumn);
+  const amountIdx = findColumnIndex(detectedHeaders, mapper.amountColumn);
+  const debitIdx = findColumnIndex(detectedHeaders, mapper.debitColumn);
+  const creditIdx = findColumnIndex(detectedHeaders, mapper.creditColumn);
 
   const errors: StatementRowError[] = [];
   if (dateIdx < 0) {
     errors.push({
       rowNo: headerIdx + 1, // financial-math-ok
       field: "dateColumn",
-      message: `Required date column "${config.mapper.dateColumn}" not found in CSV headers`,
+      message: `Required date column "${mapper.dateColumn}" not found in CSV headers`,
     });
   }
   if (descIdx < 0) {
     errors.push({
       rowNo: headerIdx + 1, // financial-math-ok
       field: "descriptionColumn",
-      message: `Required description column "${config.mapper.descriptionColumn}" not found in CSV headers`,
+      message: `Required description column "${mapper.descriptionColumn}" not found in CSV headers`,
     });
   }
-  if (config.mapper.amountMode === "signed" && amountIdx < 0) {
+  if (mapper.amountMode === "signed" && amountIdx < 0) {
     errors.push({
       rowNo: headerIdx + 1, // financial-math-ok
       field: "amountColumn",
-      message: `Required amount column "${config.mapper.amountColumn ?? ""}" not found in CSV headers`,
+      message: `Required amount column "${mapper.amountColumn ?? ""}" not found in CSV headers`,
     });
   }
-  if (config.mapper.amountMode === "split_debit_credit" && (debitIdx < 0 || creditIdx < 0)) {
+  if (mapper.amountMode === "split_debit_credit" && (debitIdx < 0 || creditIdx < 0)) {
     errors.push({
       rowNo: headerIdx + 1, // financial-math-ok
       field: "amountMode",
-      message: `Required debit/credit columns "${config.mapper.debitColumn ?? ""}" / "${config.mapper.creditColumn ?? ""}" not found in CSV headers`,
+      message: `Required debit/credit columns "${mapper.debitColumn ?? ""}" / "${mapper.creditColumn ?? ""}" not found in CSV headers`,
     });
   }
 
@@ -498,12 +503,12 @@ export function parseStatementRows(
     }
 
     const rawDate = (cols[dateIdx] ?? "").trim();
-    const txnDate = parseStatementDate(rawDate, config.mapper.dateFormat, config.mapper.yearOffset);
+    const txnDate = parseStatementDate(rawDate, mapper.dateFormat, mapper.yearOffset);
     if (!txnDate) {
       errors.push({
         rowNo,
-        field: config.mapper.dateColumn,
-        message: `Invalid date "${rawDate}" for format ${config.mapper.dateFormat}`,
+        field: mapper.dateColumn,
+        message: `Invalid date "${rawDate}" for format ${mapper.dateFormat}`,
       });
       continue;
     }
@@ -512,11 +517,7 @@ export function parseStatementRows(
     if (valueDateIdx >= 0) {
       const rawValDate = (cols[valueDateIdx] ?? "").trim();
       if (rawValDate.length > 0) {
-        valueDate = parseStatementDate(
-          rawValDate,
-          config.mapper.dateFormat,
-          config.mapper.yearOffset,
-        );
+        valueDate = parseStatementDate(rawValDate, mapper.dateFormat, mapper.yearOffset);
         if (!valueDate) {
           errors.push({
             rowNo,
@@ -529,13 +530,13 @@ export function parseStatementRows(
     }
 
     let signedAmountDec: Decimal | null = null;
-    if (config.mapper.amountMode === "signed") {
+    if (mapper.amountMode === "signed") {
       const rawAmt = (cols[amountIdx] ?? "").trim();
       signedAmountDec = parseStatementAmount(rawAmt);
       if (signedAmountDec === null) {
         errors.push({
           rowNo,
-          field: config.mapper.amountColumn ?? "amount",
+          field: mapper.amountColumn ?? "amount",
           message: `Invalid numeric amount "${rawAmt}"`,
         });
         continue;
@@ -551,9 +552,7 @@ export function parseStatementRows(
         errors.push({
           rowNo,
           field:
-            debitDec === null
-              ? (config.mapper.debitColumn ?? "debit")
-              : (config.mapper.creditColumn ?? "credit"),
+            debitDec === null ? (mapper.debitColumn ?? "debit") : (mapper.creditColumn ?? "credit"),
           message: `Invalid split debit/credit values "${rawDebit}" / "${rawCredit}"`,
         });
         continue;
@@ -578,7 +577,7 @@ export function parseStatementRows(
         if (runningBalanceDec === null) {
           errors.push({
             rowNo,
-            field: config.mapper.balanceColumn ?? "balance",
+            field: mapper.balanceColumn ?? "balance",
             message: `Invalid running balance "${rawBal}"`,
           });
           continue;

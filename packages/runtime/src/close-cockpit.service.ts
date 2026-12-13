@@ -234,6 +234,9 @@ export async function listTaxSnapshotsInTx(
     .leftJoin("ops.payments as p", (join) =>
       join.onRef("p.entity_id", "=", "dtl.entity_id").onRef("p.id", "=", "dtl.payment_id"),
     )
+    .leftJoin("ops.contacts as c", (join) =>
+      join.onRef("c.entity_id", "=", "cd.entity_id").onRef("c.id", "=", "cd.contact_id"),
+    )
     .select([
       "dtl.document_id",
       "cd.doc_number",
@@ -255,6 +258,7 @@ export async function listTaxSnapshotsInTx(
       "dtl.counterparty_tax_id_snapshot",
       "dtl.counterparty_branch_snapshot",
       "dtl.counterparty_name_snapshot",
+      sql<string | null>`c.ext->>'countryCode'`.as("counterparty_country"),
       sql<string | null>`(
         SELECT cdl.tax_borne_by
         FROM ops.commercial_document_lines cdl
@@ -308,6 +312,7 @@ export async function listTaxSnapshotsInTx(
     ...(r.counterparty_branch_snapshot
       ? { counterpartyBranch: r.counterparty_branch_snapshot }
       : {}),
+    ...(r.counterparty_country ? { counterpartyCountry: r.counterparty_country } : {}),
     counterpartyName: r.counterparty_name_snapshot,
   }));
 }

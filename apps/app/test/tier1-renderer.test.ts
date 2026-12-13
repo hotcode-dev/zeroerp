@@ -3,12 +3,10 @@ import { resolveTier1ModulePath } from "../src/lib/components/tier1-path.ts";
 
 describe("Tier-1 module path confinement", () => {
   it("resolves valid relative paths under /api/v1/m/<moduleId>", () => {
-    expect(resolveTier1ModulePath("ext.budgets", "/records")).toBe(
-      "/api/v1/m/ext.budgets/records",
+    expect(resolveTier1ModulePath("ext.budgets", "/records")).toBe("/api/v1/m/ext.budgets/records");
+    expect(resolveTier1ModulePath("ext.budgets", "/records/:id", { id: "abc-123" })).toBe(
+      "/api/v1/m/ext.budgets/records/abc-123",
     );
-    expect(
-      resolveTier1ModulePath("ext.budgets", "/records/:id", { id: "abc-123" }),
-    ).toBe("/api/v1/m/ext.budgets/records/abc-123");
   });
 
   it("URL-encodes :id parameters so traversal characters cannot escape module prefix", () => {

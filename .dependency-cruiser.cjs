@@ -54,6 +54,18 @@ module.exports = {
       to: { path: "^(packages/(?!contracts|pack-th)|apps/)" },
     },
     {
+      name: "pack-global-only-contracts",
+      severity: "error",
+      from: { path: "^packages/pack-global/src" },
+      to: { path: "^(packages/(?!contracts|pack-global)|apps/)" },
+    },
+    {
+      name: "connectors-only-contracts-and-sdk",
+      severity: "error",
+      from: { path: "^packages/connectors/src" },
+      to: { path: "^(packages/(?!contracts|plugin-sdk|connectors)|apps/)" },
+    },
+    {
       name: "runtime-no-packs-or-adapters",
       severity: "error",
       from: { path: "^packages/runtime/src" },

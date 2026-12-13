@@ -11,4 +11,5 @@ export * from "./modules/builtin-modules.ts";
 export * from "./sequences.service.ts";
 export * from "./settlements.service.ts";
 export * from "./statement-parser.ts";
+export * from "./statement-parser-xml.ts";
 export * from "./tax-registrations.service.ts";

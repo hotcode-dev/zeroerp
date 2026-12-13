@@ -39,7 +39,7 @@ export interface BankStatementImportRow {
   statement_closing_tx: string | null;
   row_count: number;
   status: string;
-  imported_by_user_id: string;
+  imported_by_user_id: string | null;
   created_at: Date;
   rolled_back_at: Date | null;
 }
@@ -261,7 +261,7 @@ export class BankAccountsService {
       orgId: string;
       entityId: string;
       bankAccountId: string;
-      sourceFormat: "csv";
+      sourceFormat: "csv" | "ofx" | "camt053" | "connector";
       presetUsed: string;
       originalFilename: string;
       fileSha256: string;
@@ -270,7 +270,7 @@ export class BankAccountsService {
       statementOpeningTx?: DecimalString | null;
       statementClosingTx?: DecimalString | null;
       rowCount: number;
-      importedByUserId: string;
+      importedByUserId: string | null;
     },
   ): Promise<BankStatementImportRow> {
     const id = newUuidV7();

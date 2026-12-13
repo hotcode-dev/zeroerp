@@ -35,6 +35,7 @@ import {
 } from "@zeroerp/ledger";
 import { BankReconciliationService, matchPreVatWhtAmount } from "./bank-reconciliation.service.ts";
 import { CloseCockpitService, listTaxSnapshotsInTx } from "./close-cockpit.service.ts";
+import { ConnectorSyncService } from "./connector-sync.service.ts";
 import { CpaPackService } from "./cpa-pack.service.ts";
 import { DraftService } from "./drafts.service.ts";
 import {
@@ -51,6 +52,7 @@ import { UpcasterRegistry } from "./upcasters.ts";
 
 export * from "./bank-reconciliation.service.ts";
 export * from "./close-cockpit.service.ts";
+export * from "./connector-sync.service.ts";
 export * from "./cpa-pack.service.ts";
 export * from "./drafts.service.ts";
 export * from "./fx-resolver.service.ts";
@@ -155,6 +157,13 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     bankReconciliation,
     ledgerAuditor,
     packRegistry,
+  );
+
+  const connectorSync = new ConnectorSyncService(
+    input.db.db,
+    moduleRegistry,
+    externalEvents,
+    bankAccounts,
   );
 
   const monthlyCap =
@@ -320,6 +329,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     bankReconciliation,
     closeCockpit,
     cpaPack,
+    connectorSync,
     sequences,
     taxRegistrations,
     cutover,

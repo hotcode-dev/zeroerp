@@ -53,6 +53,34 @@ const integrityRoute = createRoute({
   },
 });
 
+const StatutoryReportItemSchema = z.object({
+  id: z.string(),
+  titleEn: z.string(),
+  titleLocal: z.string().optional(),
+  supportsXlsx: z.boolean(),
+  supportsText: z.boolean(),
+});
+
+const listStatutoryReportsRoute = createRoute({
+  method: "get",
+  path: "/statutory",
+  tags: ["Reports"],
+  responses: {
+    200: {
+      description: "Active localization pack's statutory reports",
+      content: {
+        "application/json": {
+          schema: z.object({
+            packId: z.string(),
+            items: z.array(StatutoryReportItemSchema),
+          }),
+        },
+      },
+    },
+    503: { description: "Runtime unavailable" },
+  },
+});
+
 const cpaPackRoute = createRoute({
   method: "get",
   path: "/cpa-pack",
@@ -203,6 +231,36 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
     }
   });
 
+  app.openapi(listStatutoryReportsRoute, async (c) => {
+    if (!runtime) {
+      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    }
+    const db = runtime.db.db;
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const entity = await runInOrgTx(db, p.orgId, (tx) =>
+      tx
+        .selectFrom("sys.entities")
+        .select(["active_pack_id"])
+        .where("id", "=", entityId)
+        .executeTakeFirstOrThrow(),
+    );
+    const pack = runtime.packRegistry.get(entity.active_pack_id);
+    return c.json(
+      {
+        packId: pack.id,
+        items: pack.statutoryReports.map((r) => ({
+          id: r.id,
+          titleEn: r.titleEn,
+          ...(r.titleLocal ? { titleLocal: r.titleLocal } : {}),
+          supportsXlsx: Boolean(r.formatXlsx),
+          supportsText: Boolean(r.formatText),
+        })),
+      },
+      200,
+    );
+  });
+
   /**
    * GET /api/v1/reports/statutory/:reportId?taxMonth=YYYY-MM&format=xlsx|csv&includeAmendments=true|false
    */
@@ -215,14 +273,15 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
     const entityId = getEntityId(c);
     const reportId = c.req.param("reportId");
     const taxMonth = c.req.query("taxMonth") ?? new Date().toISOString().slice(0, 7);
-    const format = c.req.query("format") === "csv" ? "csv" : "xlsx";
+    const rawFormat = c.req.query("format");
+    const format = rawFormat === "csv" ? "csv" : rawFormat === "txt" ? "txt" : "xlsx";
     const includeAmendments =
       c.req.query("includeAmendments") === "true" || reportId === "amendments";
 
     const entity = await runInOrgTx(db, p.orgId, (tx) =>
       tx
         .selectFrom("sys.entities")
-        .select(["active_pack_id"])
+        .select(["active_pack_id", "tax_id", "branch_code", "legal_name"])
         .where("id", "=", entityId)
         .executeTakeFirstOrThrow(),
     );
@@ -240,6 +299,32 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
       taxMonth,
       includeAmendments,
     });
+
+    if (format === "txt") {
+      if (!report.formatText) {
+        return c.json(
+          {
+            code: "FORMAT_NOT_SUPPORTED",
+            message: `Statutory report '${reportId}' does not support text (RD Prep) export.`,
+          },
+          422,
+        );
+      }
+      const txt = report.formatText(snapshots, {
+        ...(entity.tax_id ? { payerTaxId: entity.tax_id } : {}),
+        payerBranch: entity.branch_code,
+        payerLegalName: entity.legal_name,
+        taxMonth,
+      });
+      return new Response(txt.content, {
+        status: 200,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "content-disposition": `attachment; filename="${reportId}-${taxMonth}-${txt.filenameSuffix}"`,
+          "x-zeroerp-filing-warnings": String(txt.warnings.length),
+        },
+      });
+    }
 
     if (format === "csv" || !report.formatXlsx) {
       const csv = report.formatCsv(snapshots);

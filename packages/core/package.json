@@ -17,6 +17,7 @@
     "@zeroerp/db": "workspace:*",
     "@zeroerp/plugin-sdk": "workspace:*",
     "decimal.js": "^10.6.0",
+    "fast-xml-parser": "^5.0.8",
     "zod": "^4.6.7"
   }
 }

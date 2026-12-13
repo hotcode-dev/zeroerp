@@ -274,7 +274,8 @@ export const budgetsModule = defineModule({
         readOnly: true,
         async execute(rawArgs, ctx) {
           const args = z.object({ periodMonth: z.string().optional() }).parse(rawArgs ?? {});
-          const rows = (await ctx.storage?.list({ recordType: BUDGET_RECORD_TYPE, limit: 200 })) ?? [];
+          const rows =
+            (await ctx.storage?.list({ recordType: BUDGET_RECORD_TYPE, limit: 200 })) ?? [];
           const filtered = args.periodMonth
             ? rows.filter((r) => r.data.periodMonth === args.periodMonth)
             : rows;

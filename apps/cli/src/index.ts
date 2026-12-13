@@ -16,6 +16,7 @@ import {
 } from "@zeroerp/db";
 import { LedgerIntegrityAuditor, LedgerQueryService } from "@zeroerp/ledger";
 import { runMcpStdio } from "@zeroerp/mcp";
+import { globalLocalizationPack } from "@zeroerp/pack-global";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
 import { createZeroErpRuntime, IntegrityWatchdogService } from "@zeroerp/runtime";
 import { defineCommand, runMain } from "citty";
@@ -136,7 +137,7 @@ export async function runLedgerVerify(opts: { orgId?: string; entityId?: string 
   const runtime = createZeroErpRuntime({
     db: zdb,
     blobStore,
-    packs: [thaiLocalizationPack],
+    packs: [thaiLocalizationPack, globalLocalizationPack],
   });
 
   try {
@@ -572,7 +573,7 @@ const main = defineCommand({
         const runtime = createZeroErpRuntime({
           db: zdb,
           blobStore: createBlobStoreFromEnv(),
-          packs: [thaiLocalizationPack],
+          packs: [thaiLocalizationPack, globalLocalizationPack],
           modules: [budgetsModule],
         });
         const gateway = runtime.createMcpGateway(orgId, entityId, apiKeyId);
@@ -607,7 +608,11 @@ const main = defineCommand({
     m: defineCommand({
       meta: { description: "Run a CLI command registered by an enabled ZeroERP module" },
       args: {
-        moduleId: { type: "positional", required: true, description: "Module slug (e.g. ext.budgets)" },
+        moduleId: {
+          type: "positional",
+          required: true,
+          description: "Module slug (e.g. ext.budgets)",
+        },
         command: { type: "positional", required: true, description: "Command name (e.g. list)" },
         orgId: { type: "string", required: true },
         entityId: { type: "string", required: true },
@@ -629,7 +634,7 @@ const main = defineCommand({
           const runtime = createZeroErpRuntime({
             db: zdb,
             blobStore: createBlobStoreFromEnv(),
-            packs: [thaiLocalizationPack],
+            packs: [thaiLocalizationPack, globalLocalizationPack],
             modules: [budgetsModule],
           });
           const mod = runtime.moduleRegistry.getModule(moduleId);

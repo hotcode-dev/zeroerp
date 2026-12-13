@@ -1,6 +1,13 @@
 import type { z } from "zod";
 import type { McpGatewayPort, ModuleStoragePort, TaxSnapshotQueryPort } from "./ports.ts";
-import type { ModuleSlug, RbacRole, UUIDv7 } from "./primitives.ts";
+import type {
+  CurrencyCode,
+  DecimalString,
+  FiscalDate,
+  ModuleSlug,
+  RbacRole,
+  UUIDv7,
+} from "./primitives.ts";
 import type { ModuleNavSlot, Tier1UiSchema } from "./ui-schema.ts";
 
 export type { ModuleNavSlot, Tier1UiSchema };
@@ -119,4 +126,38 @@ export interface ZeroErpModule {
     tier1Schemas?: readonly Tier1UiSchema[];
     tier2Pages?: readonly Tier2HtmlJsPage[];
   };
+}
+
+export interface NormalizedConnectorEvent {
+  readonly externalEventId: string;
+  readonly eventDate: FiscalDate;
+  readonly amountTx: DecimalString;
+  readonly currency: CurrencyCode;
+  readonly description: string;
+  readonly reference?: string;
+  readonly feeTx?: DecimalString;
+  readonly rawPayload: Record<string, unknown>;
+}
+
+export interface ExternalConnector extends ZeroErpModule {
+  readonly kind: "connector";
+  readonly connectorApiVersion: 1;
+  readonly provider: string;
+  verifyWebhook?(
+    req: Request,
+    rawBody: ArrayBuffer,
+    secrets: Readonly<Record<string, string>>,
+  ): Promise<boolean>;
+  parseWebhookEvent?(rawBody: string): NormalizedConnectorEvent[];
+  pullEvents?(input: {
+    config: Readonly<Record<string, unknown>>;
+    secrets: Readonly<Record<string, string>>;
+    cursor: Readonly<Record<string, unknown>>;
+    sinceDate?: FiscalDate;
+    maxPages?: number;
+  }): Promise<{
+    events: NormalizedConnectorEvent[];
+    nextCursor: Record<string, unknown>;
+    hasMore: boolean;
+  }>;
 }

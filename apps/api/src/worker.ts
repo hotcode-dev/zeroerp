@@ -6,6 +6,7 @@ import {
 } from "@zeroerp/channels";
 import type { DocumentExtractorPort } from "@zeroerp/contracts/server";
 import { createBlobStoreFromEnv, createZeroErpDb } from "@zeroerp/db";
+import { globalLocalizationPack } from "@zeroerp/pack-global";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
 import { createZeroErpRuntime, TypstPdfRenderer } from "@zeroerp/runtime";
 import { createZeroErpLogger } from "./logger.ts";
@@ -37,7 +38,7 @@ const blobStore = createBlobStoreFromEnv();
 const runtime = createZeroErpRuntime({
   db: zdb,
   blobStore,
-  packs: [thaiLocalizationPack],
+  packs: [thaiLocalizationPack, globalLocalizationPack],
 });
 
 function buildExtractor(): DocumentExtractorPort {

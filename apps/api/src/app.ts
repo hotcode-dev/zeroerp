@@ -27,6 +27,7 @@ import {
   createBankReconciliationLinkRoutes,
   createBankTransactionRoutes,
 } from "./routes/bank-accounts.ts";
+import { createConnectorRoutes } from "./routes/connectors.ts";
 import { createContactRoutes } from "./routes/contacts.ts";
 import { createDashboardRoutes } from "./routes/dashboard.ts";
 import { createDocumentRoutes } from "./routes/documents.ts";
@@ -397,6 +398,7 @@ export function createApiApp(deps: {
   app.route("/api/v1/bank-imports", createBankImportRoutes(deps.runtime));
   app.route("/api/v1/bank-reconciliation-links", createBankReconciliationLinkRoutes(deps.runtime));
   app.route("/api/v1/bank-transactions", createBankTransactionRoutes(deps.runtime));
+  app.route("/api/v1/connectors", createConnectorRoutes(deps.runtime));
   app.route("/api/v1/reports", createReportRoutes(deps.runtime));
   app.route("/api/v1/tax-documents", createTaxDocumentPdfRoutes(deps.runtime));
 
@@ -433,8 +435,10 @@ export function createApiApp(deps: {
     const entity = await gateway.getEntity();
     const activePackId = typeof entity?.active_pack_id === "string" ? entity.active_pack_id : null;
     const registry = deps.runtime.moduleRegistry;
-    const enabled = new Set(
-      (await gateway.listModules()).filter((row) => row.enabled).map((row) => row.module_id),
+    const enabled = new Set<string>(
+      (await gateway.listModules())
+        .filter((row) => row.enabled && typeof row.module_id === "string")
+        .map((row) => String(row.module_id)),
     );
     const mcpDb = deps.runtime.db.mcpDb ?? deps.runtime.db.db;
     const enabledSkills = registry.listEnabledSkills(enabled, activePackId);
@@ -443,7 +447,8 @@ export function createApiApp(deps: {
         ? [
             {
               name: "list_module_skills",
-              description: "List AI agent skills and usage instructions exposed by enabled ZeroERP modules.",
+              description:
+                "List AI agent skills and usage instructions exposed by enabled ZeroERP modules.",
               inputSchema: z.object({}),
               readOnly: true,
               async execute() {

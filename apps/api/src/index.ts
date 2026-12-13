@@ -1,5 +1,7 @@
+import { BUILTIN_CONNECTORS } from "@zeroerp/connectors";
 import { budgetsModule } from "@zeroerp/core";
 import { createBlobStoreFromEnv, createZeroErpDb, type PgBoss, type ZeroErpDb } from "@zeroerp/db";
+import { globalLocalizationPack } from "@zeroerp/pack-global";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
 import { createZeroErpRuntime } from "@zeroerp/runtime";
 import { createApiApp, loadApiConfigFromEnv } from "./app.ts";
@@ -45,8 +47,8 @@ const botFxClient = new BotFxClient();
 const runtime = createZeroErpRuntime({
   db: zdb,
   blobStore,
-  packs: [thaiLocalizationPack],
-  modules: [budgetsModule],
+  packs: [thaiLocalizationPack, globalLocalizationPack],
+  modules: [budgetsModule, ...BUILTIN_CONNECTORS],
   boss,
   fxTransport: botFxClient,
 });

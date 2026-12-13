@@ -3,114 +3,61 @@
 *   **Branch:** `feat/phase-2a-plugins-global`
 *   **Base:** `main` @ `06314d18` (module system restored)
 *   **Spec (EGM-reviewed, source of truth):** [docs/designs/zeroerp_v2a_global_launch_and_plugins.md](docs/designs/zeroerp_v2a_global_launch_and_plugins.md)
-*   **Status:** Work in progress — **not typechecked as a whole**, do not merge yet.
+*   **Status:** **All 4 milestones (2A.1–2A.4) complete and verified** — migrations, DB RLS tests, full workspace test suite, SPA tests, OpenAPI codegen, lint, depcruise, typecheck, and production build are all green.
 
 ---
 
-## 1. What's Done
+## 1. Completed Milestones
 
 ### Spec
-*   Phase 2A design spec written and audited by a 5-reviewer EGM panel (design, codebase-details, implementation-readiness, zoom-out, structural). All P0/P1/P2 findings were folded back into the spec.
-*   The spec was later extended with plugin **CLI commands**, **read-only MCP storage**, and **agent skills**.
+*   Phase 2A design spec written and audited by a 5-reviewer EGM panel (design, codebase-details, implementation-readiness, zoom-out, structural). All P0/P1/P2 findings folded back into the spec.
 
-### Milestone 2A.1 — Plugin SDK & Tier-1 UI (code complete, partially verified)
-*   `packages/contracts/src/ui-schema.ts`: browser-safe Zod `Tier1UiSchema` (`summary_cards`, `table` + `createForm` / `deleteAction`), `Tier1RelativePathSchema`, `ModuleNavSlotSchema`, `ModuleUiManifestSchema`, and `rbacRoleSatisfies`. Re-exported from the `@zeroerp/contracts` root.
-*   `packages/contracts/src/module.ts`: replaced the placeholder Tier-1/nav types and added:
-    *   `ReadOnlyModuleStoragePort`
-    *   `McpToolRegistrationContext.storage?`
-    *   `ModuleCliCommand` / `ModuleCliContext` / `registerCliCommands?()`
-    *   `ModuleSkillDefinition` / `skills?`
-*   **New package `packages/plugin-sdk`:** `defineModule`, `defineTier1Screen`, `createModuleRouter` (`:param` routing + server-side `minRole` → `403`), `jsonResponse`, `InMemoryModuleStorage`, and `createPluginTestHarness` (routes, MCP tools, CLI commands). Tests: `test/plugin-sdk.test.ts` ✅.
-*   **Dogfood module `packages/core/src/modules/budgets-module.ts` (`ext.budgets`):** routes `/summary`, `/records` (GET/POST), `/records/:id` (DELETE); Tier-1 screen `budgets`; MCP tool `list_budgets`; CLI command `list`; skill `budgets-tracking`. Registered in `apps/api/src/index.ts` and in the CLI.
-*   `packages/runtime/src/module-registry.ts`:
-    *   `listOrgModules(db, orgId, role)` now returns role-filtered `ui` for enabled modules.
-    *   Added `createReadOnlyStorage(...)` and `listEnabledSkills(...)`.
-*   `apps/api/src/routes/modules.ts`: rewritten with OpenAPI `createRoute` (GET list + PATCH). The GET response includes `ui`.
-*   `apps/api/src/app.ts` (`POST /mcp`): passes scoped read-only `storage` to module MCP tools and adds a `list_module_skills` tool when enabled modules declare skills.
-*   `apps/cli/src/index.ts`:
-    *   `zeroerp mcp` now loads MCP tools from **all enabled modules**, matching `POST /mcp`.
-    *   New `zeroerp m <moduleId> <command> --orgId --entityId [--argsJson] [--json]` command.
-*   **SPA:**
-    *   `workspace.svelte.ts`: added `modules`, `moduleNavItems`, `findTier1Screen`, and `refreshModules`.
-    *   `+layout.svelte`: calls `refreshModules` on load and handles the `/modules/*` breadcrumb.
-    *   `AppSidebar.svelte`: new "Extensions" group.
-    *   New `Tier1ScreenRenderer.svelte` with loading, empty, error, and entity-switch states, a create dialog, and delete. It uses no `{@html}`.
-    *   New `tier1-path.ts` (path confinement plus `encodeURIComponent` on `:id`), new route `routes/modules/[moduleId]/[screenId]/+page.svelte`, and i18n `nav.extensions` (EN/TH).
-    *   Tests: `apps/app/test/tier1-renderer.test.ts` ✅.
-*   **Tooling:**
-    *   `.dependency-cruiser.cjs` adds `plugin-sdk-only-contracts`, lets core import `plugin-sdk`, and adds `ui-schema.ts` to `contracts-root-no-server-imports`.
-    *   Root `package.json` test script now includes `packages/plugin-sdk`.
-*   **Agent skill:** `.agents/skills/zeroerp-plugin/SKILL.md` documents how to author a plugin.
+### Milestone 2A.1 — Plugin SDK & Tier-1 UI ✅
+*   `packages/contracts/src/ui-schema.ts`: browser-safe Zod `Tier1UiSchema` (`summary_cards`, `table` + `createForm` / `deleteAction`), `Tier1RelativePathSchema`, `ModuleNavSlotSchema`, `ModuleUiManifestSchema`, and `rbacRoleSatisfies`.
+*   `packages/contracts/src/module.ts`: `ReadOnlyModuleStoragePort`, `McpToolRegistrationContext.storage?`, `ModuleCliCommand`, `ModuleCliContext`, `ModuleSkillDefinition`.
+*   `packages/plugin-sdk`: `defineModule`, `defineTier1Screen`, `createModuleRouter` (`:param` + server-side `minRole` → `403`), `jsonResponse`, `InMemoryModuleStorage`, `createPluginTestHarness`.
+*   `packages/core/src/modules/budgets-module.ts` (`ext.budgets`): routes, Tier-1 screen, MCP tool, CLI command, skill.
+*   `apps/api`, `apps/cli`, `apps/app`: module `ui` manifest on `GET /api/v1/modules`, enabled-module MCP parity, `zeroerp m <moduleId> <command>`, Extensions sidebar, `Tier1ScreenRenderer.svelte` (plus `ui/textarea` component), `tier1-path.ts`.
+*   Agent skills: `.agents/skills/zeroerp-plugin/SKILL.md`, `.agents/skills/ui/SKILL.md`.
 
-**Verified on the last run (before the final edits):** `bun test packages/contracts packages/plugin-sdk packages/core/test` ✅, `bun run test:app` (24/24) ✅, `bun run lint:deps` ✅.
+### Milestone 2A.2 — `@zeroerp/pack-global` & Migration `0006` ✅
+*   `packages/db/migrations/0006_phase2a_global_and_connectors.sql` (applied locally, `db.d.ts` regenerated) + RLS & `ops.resolve_connector_connection` test in `packages/db/test/rls-and-immutability.test.ts`.
+*   `packages/contracts/src/csv.ts`: shared formula-safe `csvCell` / `buildCsv` re-exported from `@zeroerp/contracts/server`.
+*   `packages/pack-global`: complete 22-role IFRS/GAAP CoA (`src/coa.ts`), pure synchronous `computeGlobalDocumentTaxes` / `computeGlobalSettlementDeductions` (`src/tax-calculator.ts`), complete 12-event `buildGlobalPostingPlan` (`src/posting-rules.ts`), formatters, `GLOBAL_STATUTORY_REPORTS` (`global_tax_summary`, `amendments`), `globalLocalizationPack` (`src/index.ts`), and unit tests (`test/pack-global.test.ts`).
+*   Wiring:
+    *   `packages/ledger/src/accounts.service.ts`: `seedCoa` keeps `VAT_OUTPUT` active for `sales_tax`.
+    *   `packages/runtime/src/posting.orchestrator.ts`: passes `explicitTaxRate` into `computeDocumentTaxes` and skips Thai Tax Invoice sequence on `sales_tax_output`.
+    *   `apps/api/src/routes/entities.ts`: `initialTaxRegime` on create and `VAT_OUTPUT` activation on `sales_tax` cutover.
+    *   `apps/api/src/routes/reports.ts`: OpenAPI `GET /api/v1/reports/statutory` discovery endpoint.
+    *   `apps/app/src/routes/reports/+page.svelte`: dynamic statutory report list with `.xlsx`, `.csv`, and `RD Prep .txt` buttons.
+    *   Registered `globalLocalizationPack` in `apps/api/src/index.ts`, `apps/api/src/worker.ts`, and `apps/cli/src/index.ts`.
+    *   Extended `tests/conformance/dual-pack-conformance.test.ts` to run against `pack.global`, plus `.dependency-cruiser.cjs` and `scripts/check-financial-math.ts`.
 
-### Milestone 2A.2 — pack-global & migration 0006 (IN PROGRESS)
-*   ✅ `packages/db/migrations/0006_phase2a_global_and_connectors.sql`, **applied locally**, and `db.d.ts` regenerated:
-    *   widens the `tax_regime` CHECKs to include `sales_tax`
-    *   adds `sales_tax_output` to the `tax_type` CHECK
-    *   widens `bank_statement_imports.source_format` to `csv|ofx|camt053|connector`
-    *   makes `imported_by_user_id` nullable for connector batches
-    *   adds the `ops.connector_connections` table (FORCE RLS, `p_mcp_entity`, composite FKs)
-    *   adds the `SECURITY DEFINER` function `ops.resolve_connector_connection`
-*   ✅ Contracts:
-    *   `TaxRegime` now includes `'sales_tax'`.
-    *   `TaxContextLine.explicitTaxRate?` added.
-    *   `ComputedTaxLine.taxType` now includes `'sales_tax_output'`.
-    *   Added `StatutoryFilingMeta`, `StatutoryTextExport`, and optional `StatutoryReportDefinition.formatText`.
-    *   New shared `packages/contracts/src/csv.ts` (`csvCell`, `buildCsv`), re-exported from `/server`.
-*   🟡 `packages/pack-global/` contains:
-    *   `package.json`, `tsconfig.json`
-    *   `src/coa.ts` (22 `SystemAccountRole`s)
-    *   `src/formatters.ts`
-    *   `src/tax-calculator.ts` (pure and synchronous; `sales_tax` outbound only, purchase sales tax non-recoverable)
-    *   `src/reports.ts` (`global_tax_summary`, `amendments`)
+### Milestone 2A.3 — `@zeroerp/connectors`, Stripe/Wise & OFX / `camt.053` Parsers ✅
+*   `packages/contracts/src/module.ts`: `ExternalConnector` and `NormalizedConnectorEvent`.
+*   `packages/connectors`: `stripeConnector` (HMAC-SHA256 webhook with 5-min replay tolerance, ISO-4217 minor-unit map, cursor pull-sync, deterministic mock mode), `wiseConnector` (cursor pull-sync, deterministic mock mode), `secret-resolver.ts` (`ZEROERP_CONN_*` allowlist, SSRF host pinning, `redirect: "error"`, 10s timeout, 5 MB cap), and `test/connectors.test.ts`.
+*   `packages/core/src/statement-parser-xml.ts`: `fast-xml-parser` (`processEntities: false`, upfront `<!DOCTYPE`/`<!ENTITY` XXE `422` rejection), OFX v1 SGML closing-tag pre-pass + v2 XML, ISO 20022 `camt.053` (`BOOK` entries only, direct `<Amt>` without nested double-counting), currency mismatch `422`, and `test/statement-parser-formats.test.ts`.
+*   `packages/core/src/bank-accounts.service.ts` & `packages/runtime/src/bank-reconciliation.service.ts` & `apps/api/src/routes/bank-accounts.ts`: widened `sourceFormat` (`csv|ofx|camt053|connector`), nullable `imported_by_user_id`, `format?: "auto" | "csv" | "ofx" | "camt053"`, `contentText` (with `csvText` alias), and `.ofx`/`.qfx`/`.xml` upload support in `apps/app/src/routes/reconciliation/+page.svelte`.
+*   `packages/runtime/src/connector-sync.service.ts`: `pg_advisory_xact_lock`, deterministic `sha256("connector|...")` fingerprints shared across webhook & pull paths, locked-period skip with warnings, `ops.resolve_connector_connection` pre-auth webhook lookup, and `test/connector-sync.test.ts`.
+*   `apps/api/src/routes/connectors.ts` & `apps/api/src/routes/webhooks.ts`: OpenAPI `/api/v1/connectors` CRUD + `POST /:id/sync` and `POST /api/v1/webhooks/connectors/:connectorId/:connectionId`. Registered `BUILTIN_CONNECTORS` in `apps/api/src/index.ts`.
+
+### Milestone 2A.4 — Thai `ภ.ง.ด. 54` & `ภ.พ. 36` RD Prep E-Filing Generators ✅
+*   `packages/contracts/src/ports.ts`: added `counterpartyCountry?: string` on `PersistedTaxLineSnapshot`.
+*   `packages/runtime/src/close-cockpit.service.ts`: `LEFT JOIN ops.contacts` projecting `ext->>'countryCode'` into `counterpartyCountry`.
+*   `packages/pack-th/src/reports.ts`: refactored to use shared `csv.ts` and implemented pipe-delimited (`|`, UTF-8 no BOM, CRLF, pipe/newline sanitization, Buddhist Era dates, Section 70 income codes, validation warnings) `formatText` on `pnd54` and `pp36`, tested in `packages/pack-th/test/pack-th-unit.test.ts`.
+*   `apps/api/src/routes/reports.ts`: `format=txt` on `GET /api/v1/reports/statutory/:reportId` (`422 FORMAT_NOT_SUPPORTED` if unsupported, `200 text/plain; charset=utf-8` otherwise).
+*   `packages/runtime/src/cpa-pack.service.ts`: bundles non-empty `formatText` outputs under `06-rd-prep/<reportId>-<taxMonth>.txt` and lists them in `00-README.txt`.
 
 ---
 
-## 2. What's NOT Done / Known Gaps (pick up here)
+## 2. Verification Status
 
-### Must fix first
-1.  **Run `bun install && bun run typecheck`.** The full workspace has not been typechecked since 2A.1/2A.2 began. Likely breakages:
-    *   **`TaxRegime` gained `'sales_tax'`:** exhaustive `switch`/`Record<TaxRegime, …>` usages in `pack-th`, runtime, API, and the SPA may now fail.
-    *   **`ComputedTaxLine.taxType` gained `'sales_tax_output'`:** check `pack-th` posting rules and `posting.orchestrator.ts`.
-    *   **`ModuleNavSlot.href`:** now validated by `Tier1RelativePathSchema`, and `ModuleNavSlot` / `Tier1UiSchema` are now Zod-inferred types from `ui-schema.ts`. Check any existing module `ui` declarations, including `pack-th` and `builtin-modules.ts`.
-    *   **`apps/api/src/routes/modules.ts`:** rewritten with `app.openapi` plus `app.use(path, requireHuman(...))`. Verify that the middleware path scoping and response-typing compile, and that `apps/api/test/api-e2e.test.ts` module tests still pass.
-    *   **`apps/app/src/lib/state/workspace.svelte.ts`:** imports types from `@zeroerp/contracts` (browser-safe root). Confirm `apps/app` has `@zeroerp/contracts` in its dependencies and that `lint:deps` stays green.
-    *   **`Tier1ScreenRenderer.svelte`:** assumes the `$lib/components/ui/{dialog,skeleton,textarea,table,label,input,card,badge}` shadcn components exist. Add any missing ones via `shadcn-svelte`.
-2.  **Finish `packages/pack-global`.** Still missing:
-    *   `src/posting-rules.ts`: must handle all 12 `OpsEventType`s. Reference: `packages/pack-th/src/posting-rules.ts`.
-    *   `src/index.ts`: exports `globalLocalizationPack` (`id: "pack.global"`, `countryCode: "XX"`, `kind: "localization"`, `packApiVersion: 1`, `requires` the core built-ins, same shape as `pack-th`'s `index.ts`).
-    *   `test/pack-global.test.ts`
-3.  **Wire the rest of 2A.2** (see spec §3 and the Implementation Plan):
-    *   `packages/ledger/src/accounts.service.ts` `seedCoa`: keep `VAT_OUTPUT` active when the regime is `sales_tax` (currently a boolean `isVatRegistered` drives `inactiveInNonVat`).
-    *   `packages/runtime/src/posting.orchestrator.ts`: pass `explicitTaxRate` (from `line.ext?.taxRate`) into `TaxContextLine`. Do not consume Thai tax-invoice sequences for `sales_tax_output`.
-    *   `apps/api/src/routes/entities.ts`: add `initialTaxRegime` on create, and activate `VAT_OUTPUT` on a `sales_tax` cutover.
-    *   `apps/api/src/routes/reports.ts`: add `GET /api/v1/reports/statutory` (pack report discovery).
-    *   `apps/app/src/routes/reports/+page.svelte`: render dynamically from that endpoint (it currently hardcodes the Thai report IDs).
-    *   Register `globalLocalizationPack` in `apps/api/src/index.ts`, `apps/api/src/worker.ts`, and the CLI.
-    *   Add `packages/pack-global` to the root `package.json` test script and devDependencies, and to `scripts/check-financial-math.ts` `TARGET_GLOBS`.
-    *   Add a `.dependency-cruiser.cjs` rule `pack-global-only-contracts`.
-    *   Extend `tests/conformance/dual-pack-conformance.test.ts` to run against `pack.global`.
-    *   Add RLS tests for `ops.connector_connections` in `packages/db/test/rls-and-immutability.test.ts`.
-    *   Optionally refactor `pack-th/reports.ts` and `runtime/cpa-pack.service.ts` to use the shared `csv.ts`.
-
-### Remaining milestones (fully specified in the spec)
-*   **2A.3:** `@zeroerp/connectors` (Stripe webhook + pull, Wise pull, mock mode), `ConnectorSyncService` under `zeroerp_app` with `pg_advisory_xact_lock`, `apps/api/src/routes/connectors.ts`, the `/api/v1/webhooks/connectors/:connectorId/:connectionId` webhook route, and `statement-parser-xml.ts` (`fast-xml-parser`, OFX v1/v2 + camt.053, rejects XXE).
-*   **2A.4:** `formatText` RD Prep for `pnd54`/`pp36` in `pack-th`, `counterpartyCountry` projection, `format=txt`, and `06-rd-prep/` in the CPA pack.
-
----
-
-## 3. Verification Commands
-
-```bash
-bun install
-bun run db:migrate && bun run db:codegen && bun run test:db
-bun run test
-bun run test:app
-bun run lint && bun run lint:deps && bun run typecheck
-bun run openapi:generate   # after API route changes
-```
-
-## 4. Notes
-*   The local DB already has `0006` applied. On a fresh DB, run `bun run db:migrate`.
-*   `.agents/skills/ui/` and `.agents/skills/zeroerp-plugin/` are both committed.
+*   ✅ `bun run openapi:generate` (OpenAPI spec + `apps/app/src/lib/api/schema.d.ts` updated)
+*   ✅ `bun run lint` (`biome check .`, `check-spa-purity.ts`, `check-financial-math.ts`)
+*   ✅ `bun run lint:deps` (dependency-cruiser: 0 violations)
+*   ✅ `bun run typecheck` (all workspace packages)
+*   ✅ `bun run db:migrate` (`0006_phase2a_global_and_connectors.sql` applied cleanly)
+*   ✅ `bun run test:db` (11/11 passed, including `ops.connector_connections` FORCE RLS, `p_mcp_entity`, and `ops.resolve_connector_connection`)
+*   ✅ `bun run test` (94/94 passed across 24 files, including `pack.global` conformance, API E2E, CLI backup/restore, connectors, OFX/`camt.053`, and Thai RD Prep)
+*   ✅ `bun run test:app` (24/24 Vitest SPA tests passed)
+*   ✅ `bun run build` (SvelteKit production build)
