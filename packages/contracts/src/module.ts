@@ -1,5 +1,11 @@
 import type { z } from "zod";
-import type { McpGatewayPort, ModuleStoragePort, TaxSnapshotQueryPort } from "./ports.ts";
+import type {
+  McpGatewayPort,
+  ModuleAttachmentPort,
+  ModuleDraftStagingPort,
+  ModuleStoragePort,
+  TaxSnapshotQueryPort,
+} from "./ports.ts";
 import type {
   CurrencyCode,
   DecimalString,
@@ -40,6 +46,8 @@ export interface ModuleRouteContext {
   readonly principal: ModuleRoutePrincipal;
   readonly modules: ModuleServiceAccessor;
   readonly storage: ModuleStoragePort;
+  readonly drafts?: ModuleDraftStagingPort;
+  readonly attachments?: ModuleAttachmentPort;
 }
 
 export interface ModuleDraftContext {

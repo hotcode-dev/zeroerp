@@ -90,6 +90,30 @@ export interface ModuleStoragePort {
   restore(recordType: string, recordId: UUIDv7): Promise<boolean>;
 }
 
+// 2b. Scoped draft-staging & attachment ports for module HTTP route handlers.
+export interface ModuleDraftStagingPort {
+  stageDraft(input: {
+    kind: string;
+    payload: Record<string, unknown>;
+    idempotencyKey?: string;
+    attachmentSha256?: string;
+    initialWarnings?: readonly DraftWarning[];
+  }): Promise<DraftEnvelope>;
+}
+
+export interface ModuleAttachmentPort {
+  upload(input: {
+    bytes: Uint8Array;
+    mimeType: string;
+    originalFilename?: string;
+  }): Promise<{ id: UUIDv7; sha256: string; blobKey: string; duplicate: boolean }>;
+  download(sha256: string): Promise<{
+    stream: ReadableStream<Uint8Array>;
+    mimeType: string;
+    originalFilename?: string;
+  } | null>;
+}
+
 // 2. Tenant-namespaced content-addressed BlobStore (<orgId>/<entityId>/<sha256>).
 export interface BlobPutResult {
   blobKey: string;

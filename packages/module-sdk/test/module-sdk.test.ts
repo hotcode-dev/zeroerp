@@ -180,4 +180,111 @@ describe("@zeroerp/module-sdk", () => {
     const deleted = await harness.request("DELETE", `/notes/${createdBody.id}`);
     expect(deleted.status).toBe(200);
   });
+
+  test("validates Tier-1 form blocks, file_attachment fields, and conditional rowActions", () => {
+    const screen = defineTier1Screen({
+      schemaVersion: 1,
+      id: "claims",
+      titleEn: "Claims",
+      permission: "ext.claims:read:own",
+      blocks: [
+        {
+          type: "form",
+          id: "profile-form",
+          titleEn: "My Profile",
+          sourcePath: "/me",
+          submitPath: "/me",
+          method: "PUT",
+          permission: "ext.claims:write:own",
+          fields: [
+            { name: "employeeCode", labelEn: "Code", type: "text", readOnly: true },
+            {
+              name: "receiptSha256",
+              labelEn: "Receipt",
+              type: "file_attachment",
+              uploadPath: "/receipts",
+              accept: "image/*,application/pdf",
+            },
+          ],
+        },
+        {
+          type: "table",
+          id: "claims-table",
+          titleEn: "Claims",
+          sourcePath: "/claims",
+          columns: [{ key: "status", labelEn: "Status", format: "badge" }],
+          rowActions: [
+            {
+              id: "approve",
+              labelEn: "Approve",
+              method: "POST",
+              pathTemplate: "/claims/:id/approve",
+              permission: "ext.claims:approve:all",
+              visibleWhen: { field: "status", equals: "submitted" },
+            },
+            {
+              id: "reject",
+              labelEn: "Reject",
+              method: "POST",
+              pathTemplate: "/claims/:id/reject",
+              permission: "ext.claims:approve:all",
+              variant: "destructive",
+              promptField: {
+                name: "reason",
+                labelEn: "Reason",
+                required: false,
+              },
+              visibleWhen: { field: "status", equals: "submitted" },
+            },
+          ],
+        },
+      ],
+    });
+    expect(screen.blocks).toHaveLength(2);
+
+    // Reject path traversal in form submitPath or rowAction pathTemplate
+    expect(() =>
+      defineTier1Screen({
+        schemaVersion: 1,
+        id: "bad-form",
+        titleEn: "Bad",
+        blocks: [
+          {
+            type: "form",
+            id: "f1",
+            titleEn: "Bad Form",
+            sourcePath: "/me",
+            submitPath: "/../admin",
+            method: "PUT",
+            fields: [{ name: "name", labelEn: "Name", type: "text" }],
+          },
+        ],
+      }),
+    ).toThrow();
+
+    expect(() =>
+      defineTier1Screen({
+        schemaVersion: 1,
+        id: "bad-action",
+        titleEn: "Bad Action",
+        blocks: [
+          {
+            type: "table",
+            id: "t1",
+            titleEn: "Bad Table",
+            sourcePath: "/claims",
+            columns: [{ key: "id", labelEn: "ID" }],
+            rowActions: [
+              {
+                id: "evil",
+                labelEn: "Evil",
+                method: "POST",
+                pathTemplate: "https://evil.example/steal",
+              },
+            ],
+          },
+        ],
+      }),
+    ).toThrow();
+  });
 });

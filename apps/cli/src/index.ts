@@ -4,7 +4,12 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { newUuidV7 } from "@zeroerp/contracts";
-import { budgetsModule, ModuleRecordsService } from "@zeroerp/core";
+import {
+  budgetsModule,
+  ModuleRecordsService,
+  peopleModule,
+  reimbursementsModule,
+} from "@zeroerp/core";
 import {
   bootstrapWorkspace,
   createBlobStoreFromEnv,
@@ -623,7 +628,7 @@ const main = defineCommand({
           db: zdb,
           blobStore: createBlobStoreFromEnv(),
           packs: [thaiLocalizationPack, globalLocalizationPack],
-          modules: [budgetsModule],
+          modules: [budgetsModule, peopleModule, reimbursementsModule],
         });
         const gateway = runtime.createMcpGateway(orgId, entityId, apiKeyId);
         const taxSnapshots = runtime.createTaxSnapshotPort(orgId);
@@ -684,7 +689,7 @@ const main = defineCommand({
             db: zdb,
             blobStore: createBlobStoreFromEnv(),
             packs: [thaiLocalizationPack, globalLocalizationPack],
-            modules: [budgetsModule],
+            modules: [budgetsModule, peopleModule, reimbursementsModule],
           });
           const mod = runtime.moduleRegistry.getModule(moduleId);
           if (!mod) {

@@ -38,6 +38,7 @@ export const DraftWarningCodeSchema = z
     "NEW_OR_CHANGED_BANK_ACCOUNT",
     "AMOUNT_OUTLIER",
     "MISSING_TAX_INVOICE",
+    "MISSING_CONTACT",
     "UNVERIFIED_QR_FALLBACK",
   ])
   .meta({ id: "DraftWarningCode" });

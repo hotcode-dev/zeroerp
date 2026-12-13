@@ -4,7 +4,7 @@ import { httpInstrumentationMiddleware } from "@hono/otel";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { newUuidV7, type OtaPublicKeyEntry, permissionsSatisfy } from "@zeroerp/contracts";
 import { ModuleRecordsService } from "@zeroerp/core";
-import { type PgBoss, sql } from "@zeroerp/db";
+import { type PgBoss, runInOrgTx, sql } from "@zeroerp/db";
 import { handleStatelessMcpHttpRequest } from "@zeroerp/mcp";
 import {
   createOtaRoutes,
@@ -517,6 +517,55 @@ export function createApiApp(deps: {
         },
         modules: accessor,
         storage,
+        drafts: {
+          stageDraft(input) {
+            return rt.drafts.createDraft(rt.db.db, {
+              orgId: p.orgId,
+              entityId,
+              moduleId,
+              kind: input.kind,
+              payload: input.payload,
+              sourceActor: "human",
+              actorId: p.userId,
+              sourceChannel: "module",
+              ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+              ...(input.attachmentSha256 ? { attachmentSha256: input.attachmentSha256 } : {}),
+              ...(input.initialWarnings ? { initialWarnings: input.initialWarnings } : {}),
+            });
+          },
+        },
+        attachments: {
+          upload(input) {
+            return runInOrgTx(rt.db.db, p.orgId, (tx) =>
+              rt.attachments.upload(tx, {
+                orgId: p.orgId,
+                entityId,
+                bytes: input.bytes,
+                mimeType: input.mimeType,
+                ...(input.originalFilename ? { originalFilename: input.originalFilename } : {}),
+                uploadedByActor: `human:${p.userId}`,
+              }),
+            );
+          },
+          async download(sha256) {
+            const row = await runInOrgTx(rt.db.db, p.orgId, (tx) =>
+              tx
+                .selectFrom("ops.attachments")
+                .select(["blob_key", "mime_type", "original_filename"])
+                .where("entity_id", "=", entityId)
+                .where("sha256", "=", sha256)
+                .executeTakeFirst(),
+            );
+            if (!row) return null;
+            const stream = await rt.blobStore.getStream(row.blob_key);
+            if (!stream) return null;
+            return {
+              stream,
+              mimeType: row.mime_type,
+              ...(row.original_filename ? { originalFilename: row.original_filename } : {}),
+            };
+          },
+        },
       });
       const url = new URL(c.req.url);
       url.pathname = url.pathname.replace(/^\/api\/v1\/m\/[^/]+/, "") || "/";

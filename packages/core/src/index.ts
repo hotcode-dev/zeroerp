@@ -8,6 +8,8 @@ export * from "./items.service.ts";
 export * from "./module-records.service.ts";
 export * from "./modules/budgets-module.ts";
 export * from "./modules/builtin-modules.ts";
+export * from "./modules/people-module.ts";
+export * from "./modules/reimbursements-module.ts";
 export * from "./sequences.service.ts";
 export * from "./settlements.service.ts";
 export * from "./statement-parser.ts";

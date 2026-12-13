@@ -56,11 +56,15 @@ export const Tier1FieldSchema = z
       "boolean",
       "select",
       "currency",
+      "file_attachment",
     ]),
     required: z.boolean().optional(),
+    readOnly: z.boolean().optional(),
     placeholder: z.string().optional(),
     defaultValue: z.union([z.string(), z.number(), z.boolean()]).optional(),
     options: z.array(Tier1FieldOptionSchema).optional(),
+    uploadPath: Tier1RelativePathSchema.optional(),
+    accept: z.string().optional(),
   })
   .meta({ id: "Tier1Field" });
 export type Tier1Field = z.infer<typeof Tier1FieldSchema>;
@@ -109,6 +113,36 @@ export const Tier1DeleteActionSchema = z.object({
   confirmLocal: z.string().min(1).optional(),
 });
 
+export const Tier1RowActionPromptFieldSchema = z.object({
+  name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/, "Invalid field identifier"),
+  labelEn: z.string().min(1),
+  labelLocal: z.string().min(1).optional(),
+  placeholder: z.string().optional(),
+  required: z.boolean().optional(),
+});
+
+export const Tier1RowActionSchema = z
+  .object({
+    id: z.string().min(1),
+    labelEn: z.string().min(1),
+    labelLocal: z.string().min(1).optional(),
+    method: z.enum(["POST", "PATCH"]),
+    pathTemplate: Tier1RelativePathSchema,
+    permission: PermissionStringSchema.optional(),
+    variant: z.enum(["default", "secondary", "outline", "destructive"]).optional(),
+    confirmEn: z.string().min(1).optional(),
+    confirmLocal: z.string().min(1).optional(),
+    promptField: Tier1RowActionPromptFieldSchema.optional(),
+    visibleWhen: z
+      .object({
+        field: z.string().min(1),
+        equals: z.union([z.string(), z.number(), z.boolean()]),
+      })
+      .optional(),
+  })
+  .meta({ id: "Tier1RowAction" });
+export type Tier1RowAction = z.infer<typeof Tier1RowActionSchema>;
+
 export const Tier1TableBlockSchema = z
   .object({
     type: z.literal("table"),
@@ -122,13 +156,34 @@ export const Tier1TableBlockSchema = z
     columns: z.array(Tier1TableColumnSchema).min(1),
     createForm: Tier1CreateFormSchema.optional(),
     deleteAction: Tier1DeleteActionSchema.optional(),
+    rowActions: z.array(Tier1RowActionSchema).optional(),
   })
   .meta({ id: "Tier1TableBlock" });
 export type Tier1TableBlock = z.infer<typeof Tier1TableBlockSchema>;
 
+export const Tier1FormBlockSchema = z
+  .object({
+    type: z.literal("form"),
+    id: z.string().min(1),
+    titleEn: z.string().min(1),
+    titleLocal: z.string().min(1).optional(),
+    descriptionEn: z.string().optional(),
+    descriptionLocal: z.string().optional(),
+    sourcePath: Tier1RelativePathSchema,
+    submitPath: Tier1RelativePathSchema,
+    method: z.enum(["PUT", "PATCH"]).default("PUT"),
+    submitLabelEn: z.string().min(1).optional(),
+    submitLabelLocal: z.string().min(1).optional(),
+    permission: PermissionStringSchema.optional(),
+    fields: z.array(Tier1FieldSchema).min(1),
+  })
+  .meta({ id: "Tier1FormBlock" });
+export type Tier1FormBlock = z.infer<typeof Tier1FormBlockSchema>;
+
 export const Tier1BlockSchema = z.discriminatedUnion("type", [
   Tier1SummaryCardsBlockSchema,
   Tier1TableBlockSchema,
+  Tier1FormBlockSchema,
 ]);
 export type Tier1Block = z.infer<typeof Tier1BlockSchema>;
 

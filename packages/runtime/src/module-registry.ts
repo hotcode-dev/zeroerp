@@ -266,20 +266,32 @@ export class ModuleRegistry {
                 .filter((schema) => permissionsSatisfy(permissions, schema.permission))
                 .map((schema) => ({
                   ...schema,
-                  blocks: schema.blocks.map((block): Tier1Block => {
-                    if (block.type !== "table") return block;
-                    const { createForm, deleteAction, ...rest } = block;
-                    return {
-                      ...rest,
-                      ...(createForm && permissionsSatisfy(permissions, createForm.permission)
-                        ? { createForm }
-                        : {}),
-                      ...(deleteAction && permissionsSatisfy(permissions, deleteAction.permission)
-                        ? { deleteAction }
-                        : {}),
-                    };
-                  }),
-                })),
+                  blocks: schema.blocks
+                    .filter(
+                      (block) =>
+                        block.type !== "form" || permissionsSatisfy(permissions, block.permission),
+                    )
+                    .map((block): Tier1Block => {
+                      if (block.type !== "table") return block;
+                      const { createForm, deleteAction, rowActions, ...rest } = block;
+                      const allowedRowActions = rowActions?.filter((action) =>
+                        permissionsSatisfy(permissions, action.permission),
+                      );
+                      return {
+                        ...rest,
+                        ...(createForm && permissionsSatisfy(permissions, createForm.permission)
+                          ? { createForm }
+                          : {}),
+                        ...(deleteAction && permissionsSatisfy(permissions, deleteAction.permission)
+                          ? { deleteAction }
+                          : {}),
+                        ...(allowedRowActions && allowedRowActions.length > 0
+                          ? { rowActions: allowedRowActions }
+                          : {}),
+                      };
+                    }),
+                }))
+                .filter((schema) => schema.blocks.length > 0),
               ...(tier2Pages.length > 0 ? { tier2Pages } : {}),
             }
           : undefined;

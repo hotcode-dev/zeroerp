@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import {
+  type DraftEnvelope,
   newUuidV7,
   type PermissionString,
   permissionsSatisfy,
@@ -6,7 +8,9 @@ import {
 } from "@zeroerp/contracts";
 import type {
   McpGatewayPort,
+  ModuleAttachmentPort,
   ModuleCliContext,
+  ModuleDraftStagingPort,
   ModuleRecord,
   ModuleRouteContext,
   ModuleServiceAccessor,
@@ -124,6 +128,8 @@ export function createModuleTestHarness(
     permissions?: readonly PermissionString[];
     services?: Record<string, Record<string, unknown>>;
     gateway?: McpGatewayPort;
+    drafts?: ModuleDraftStagingPort;
+    attachments?: ModuleAttachmentPort;
   },
 ) {
   const orgId = opts?.orgId ?? newUuidV7();
@@ -132,6 +138,86 @@ export function createModuleTestHarness(
   const defaultPermissions: readonly PermissionString[] = opts?.permissions ?? ["*"];
   const storage = new InMemoryModuleStorage(mod.id);
   const serviceMap = opts?.services ?? {};
+
+  const stagedDrafts = new Map<string, DraftEnvelope>();
+  const defaultDrafts: ModuleDraftStagingPort = {
+    async stageDraft(input) {
+      if (input.idempotencyKey && stagedDrafts.has(input.idempotencyKey)) {
+        return stagedDrafts.get(input.idempotencyKey)!;
+      }
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const warnings = [...(input.initialWarnings ?? [])];
+      const envelope: DraftEnvelope = {
+        id: newUuidV7(),
+        orgId,
+        entityId,
+        moduleId: mod.id,
+        kind: input.kind,
+        schemaVersion: 1,
+        version: 1,
+        status: "pending",
+        riskTier: warnings.length > 0 ? "needs_attention" : "routine",
+        warnings,
+        payload: { ...input.payload },
+        contentSha256: createHash("sha256").update(JSON.stringify(input.payload)).digest("hex"),
+        sourceActor: "human",
+        sourceChannel: "module",
+        ...(input.attachmentSha256 ? { attachmentSha256: input.attachmentSha256 } : {}),
+        ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+        expiresAt,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      if (input.idempotencyKey) {
+        stagedDrafts.set(input.idempotencyKey, envelope);
+      }
+      return envelope;
+    },
+  };
+
+  const storedAttachments = new Map<
+    string,
+    { id: UUIDv7; bytes: Uint8Array; mimeType: string; originalFilename?: string; blobKey: string }
+  >();
+  const defaultAttachments: ModuleAttachmentPort = {
+    async upload(input) {
+      const sha256 = createHash("sha256").update(input.bytes).digest("hex");
+      const existing = storedAttachments.get(sha256);
+      if (existing) {
+        return { id: existing.id, sha256, blobKey: existing.blobKey, duplicate: true };
+      }
+      const id = newUuidV7();
+      const blobKey = `${orgId}/${entityId}/${sha256}`;
+      storedAttachments.set(sha256, {
+        id,
+        bytes: new Uint8Array(input.bytes),
+        mimeType: input.mimeType,
+        ...(input.originalFilename ? { originalFilename: input.originalFilename } : {}),
+        blobKey,
+      });
+      return { id, sha256, blobKey, duplicate: false };
+    },
+    async download(sha256) {
+      const entry = storedAttachments.get(sha256);
+      if (!entry) return null;
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(entry.bytes);
+          controller.close();
+        },
+      });
+      return {
+        stream,
+        mimeType: entry.mimeType,
+        ...(entry.originalFilename ? { originalFilename: entry.originalFilename } : {}),
+      };
+    },
+  };
+
+  const drafts = opts?.drafts ?? defaultDrafts;
+  const attachments = opts?.attachments ?? defaultAttachments;
 
   const modules: ModuleServiceAccessor = {
     getService<T = Record<string, unknown>>(moduleId: string): T {
@@ -160,6 +246,8 @@ export function createModuleTestHarness(
       },
       modules,
       storage,
+      drafts,
+      attachments,
     };
   }
 
@@ -168,6 +256,7 @@ export function createModuleTestHarness(
     path: string,
     init?: {
       body?: unknown;
+      formData?: FormData;
       permissions?: readonly PermissionString[];
       userId?: UUIDv7;
     },
@@ -177,12 +266,20 @@ export function createModuleTestHarness(
     }
     const handler = mod.registerRoutes(routeContext(init?.permissions, init?.userId));
     const url = new URL(path, "http://zeroerp.test");
-    const req = new Request(url.href, {
-      method,
-      headers: init?.body !== undefined ? { "content-type": "application/json" } : {},
-      ...(init?.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-    });
+    const reqInit: RequestInit = { method };
+    if (init?.formData !== undefined) {
+      reqInit.body = init.formData;
+    } else if (init?.body !== undefined) {
+      reqInit.headers = { "content-type": "application/json" };
+      reqInit.body = JSON.stringify(init.body);
+    }
+    const req = new Request(url.href, reqInit);
     return handler.fetch(req);
+  }
+
+  function getServices<T = Record<string, unknown>>(): T {
+    if (!mod.provideServices) return {} as T;
+    return mod.provideServices({ orgId, modules, storage }) as T;
   }
 
   function getMcpTools() {
@@ -224,6 +321,10 @@ export function createModuleTestHarness(
     entityId,
     userId,
     storage,
+    drafts,
+    attachments,
+    stagedDrafts,
+    getServices,
     request,
     getMcpTools,
     runCliCommand,
