@@ -23,7 +23,7 @@ body:
       options:
         - Core Ledger & Accounting
         - Localization Pack (pack.th / pack.global / new)
-        - Plugin SDK / Connectors
+        - Module SDK / Connectors
         - Web UI / Mobile
         - MCP / AI / Channels
         - Self-Hosting / Operations

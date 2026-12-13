@@ -150,7 +150,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@zeroerp/contracts": "workspace:*",
-        "@zeroerp/plugin-sdk": "workspace:*",
+        "@zeroerp/module-sdk": "workspace:*",
         "decimal.js": "^10.6.0",
         "zod": "^4.6.7",
       },
@@ -169,7 +169,7 @@
       "dependencies": {
         "@zeroerp/contracts": "workspace:*",
         "@zeroerp/db": "workspace:*",
-        "@zeroerp/plugin-sdk": "workspace:*",
+        "@zeroerp/module-sdk": "workspace:*",
         "decimal.js": "^10.6.0",
         "fast-xml-parser": "^5.0.8",
         "zod": "^4.6.7",
@@ -219,6 +219,14 @@
         "zod": "^4.6.7",
       },
     },
+    "packages/module-sdk": {
+      "name": "@zeroerp/module-sdk",
+      "version": "0.1.0",
+      "dependencies": {
+        "@zeroerp/contracts": "workspace:*",
+        "zod": "^4.6.7",
+      },
+    },
     "packages/ota": {
       "name": "@zeroerp/ota",
       "version": "0.1.0",
@@ -248,14 +256,6 @@
         "exceljs": "^4.4.0",
         "zod": "^4.6.7",
         "zxing-wasm": "^3.1.8",
-      },
-    },
-    "packages/plugin-sdk": {
-      "name": "@zeroerp/plugin-sdk",
-      "version": "0.1.0",
-      "dependencies": {
-        "@zeroerp/contracts": "workspace:*",
-        "zod": "^4.6.7",
       },
     },
     "packages/runtime": {
@@ -715,13 +715,13 @@
 
     "@zeroerp/mobile": ["@zeroerp/mobile@workspace:apps/mobile"],
 
+    "@zeroerp/module-sdk": ["@zeroerp/module-sdk@workspace:packages/module-sdk"],
+
     "@zeroerp/ota": ["@zeroerp/ota@workspace:packages/ota"],
 
     "@zeroerp/pack-global": ["@zeroerp/pack-global@workspace:packages/pack-global"],
 
     "@zeroerp/pack-th": ["@zeroerp/pack-th@workspace:packages/pack-th"],
-
-    "@zeroerp/plugin-sdk": ["@zeroerp/plugin-sdk@workspace:packages/plugin-sdk"],
 
     "@zeroerp/runtime": ["@zeroerp/runtime@workspace:packages/runtime"],
 

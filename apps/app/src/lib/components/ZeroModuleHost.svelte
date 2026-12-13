@@ -8,29 +8,29 @@
   import { mode } from "mode-watcher";
   import { onMount } from "svelte";
 
-  export interface Tier2PluginHostContext {
-    pluginId: string;
+  export interface Tier2ModuleHostContext {
+    moduleId: string;
     entityId: string;
     locale: string;
     theme: "light" | "dark";
     apiFetch: (subpath: string, init?: RequestInit) => Promise<Response>;
   }
 
-  export interface Tier2PluginModule {
+  export interface Tier2ModuleEntry {
     mount: (
       shadowRoot: ShadowRoot,
-      host: Tier2PluginHostContext,
+      host: Tier2ModuleHostContext,
     ) => Promise<(() => void) | void> | (() => void) | void;
   }
 
   interface Props {
-    pluginId: string;
+    moduleId: string;
     page: Tier2HtmlJsPage;
     /** Optional injectable importer for happy-dom unit tests where `import("blob:...")` is unavailable. */
-    importModule?: (blobUrl: string) => Promise<Tier2PluginModule>;
+    importModule?: (blobUrl: string) => Promise<Tier2ModuleEntry>;
   }
 
-  const { pluginId, page, importModule }: Props = $props();
+  const { moduleId, page, importModule }: Props = $props();
 
   let hostEl = $state<HTMLDivElement | null>(null);
   let errorMsg = $state("");
@@ -75,7 +75,7 @@
 }
 `;
 
-  function assertSafePluginSubpath(basePrefix: string, rawPath: string): string {
+  function assertSafeModuleSubpath(basePrefix: string, rawPath: string): string {
     const trimmed = rawPath.trim();
     if (
       !trimmed ||
@@ -85,12 +85,12 @@
       trimmed.startsWith("//") ||
       /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)
     ) {
-      throw new Error("Blocked unsafe Tier-2 plugin path.");
+      throw new Error("Blocked unsafe Tier-2 module path.");
     }
     const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost";
     const resolved = new URL(trimmed, `${origin}${basePrefix}`);
     if (resolved.origin !== origin || !resolved.pathname.startsWith(basePrefix)) {
-      throw new Error("Tier-2 plugin request escaped module prefix.");
+      throw new Error("Tier-2 module request escaped module prefix.");
     }
     return `${resolved.pathname}${resolved.search}`;
   }
@@ -124,16 +124,16 @@
         return;
       }
 
-      if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(pluginId)) {
-        errorMsg = "Invalid plugin identifier.";
+      if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(moduleId)) {
+        errorMsg = "Invalid module identifier.";
         loading = false;
         return;
       }
 
-      const modulePrefix = `/api/v1/m/${pluginId}/`;
+      const modulePrefix = `/api/v1/m/${moduleId}/`;
       let safeEsmUrl: string;
       try {
-        safeEsmUrl = assertSafePluginSubpath(modulePrefix, page.esmUrl);
+        safeEsmUrl = assertSafeModuleSubpath(modulePrefix, page.esmUrl);
       } catch (err) {
         errorMsg = err instanceof Error ? err.message : "Invalid Tier-2 esmUrl.";
         loading = false;
@@ -143,7 +143,7 @@
       try {
         const res = await authorizedFetch(safeEsmUrl);
         if (!res.ok) {
-          errorMsg = `Failed to fetch Tier-2 plugin asset (HTTP ${res.status}).`;
+          errorMsg = `Failed to fetch Tier-2 module asset (HTTP ${res.status}).`;
           loading = false;
           return;
         }
@@ -180,14 +180,14 @@
         }
 
         const lockedEntityId = getActiveEntityId();
-        const hostCtx: Tier2PluginHostContext = {
-          pluginId,
+        const hostCtx: Tier2ModuleHostContext = {
+          moduleId,
           entityId: lockedEntityId,
           locale: workspace.locale,
           theme: mode.current === "dark" ? "dark" : "light",
           apiFetch: async (subpath: string, init?: RequestInit) => {
             const rel = subpath.replace(/^\/+/, "");
-            const targetPath = assertSafePluginSubpath(modulePrefix, rel);
+            const targetPath = assertSafeModuleSubpath(modulePrefix, rel);
             const headers = new Headers(init?.headers);
             if (lockedEntityId) headers.set("X-ZeroERP-Entity-Id", lockedEntityId);
             return authorizedFetch(targetPath, { ...init, headers, entityId: lockedEntityId });
@@ -197,10 +197,10 @@
         const blobUrl = URL.createObjectURL(new Blob([bytes], { type: "text/javascript" }));
         try {
           const loader =
-            importModule ?? ((url: string) => import(/* @vite-ignore */ url) as Promise<Tier2PluginModule>);
+            importModule ?? ((url: string) => import(/* @vite-ignore */ url) as Promise<Tier2ModuleEntry>);
           const mod = await loader(blobUrl);
           if (typeof mod?.mount !== "function") {
-            throw new Error("Tier-2 plugin module does not export mount(shadowRoot, host).");
+            throw new Error("Tier-2 module does not export mount(shadowRoot, host).");
           }
           cleanup = await mod.mount(shadowRoot, hostCtx);
         } finally {
@@ -208,7 +208,7 @@
         }
       } catch (err) {
         if (!cancelled) {
-          errorMsg = err instanceof Error ? err.message : "Tier-2 plugin failed to load.";
+          errorMsg = err instanceof Error ? err.message : "Tier-2 module failed to load.";
         }
       } finally {
         if (!cancelled) loading = false;
@@ -234,4 +234,4 @@
   <p class="text-muted-foreground text-sm">{workspace.t.common.loading}</p>
 {/if}
 
-<div bind:this={hostEl} data-zero-plugin-host={pluginId} class="w-full"></div>
+<div bind:this={hostEl} data-zero-module-host={moduleId} class="w-full"></div>

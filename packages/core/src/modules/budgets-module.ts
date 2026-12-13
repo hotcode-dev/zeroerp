@@ -5,7 +5,7 @@ import {
   defineModule,
   defineTier1Screen,
   jsonResponse,
-} from "@zeroerp/plugin-sdk";
+} from "@zeroerp/module-sdk";
 import Decimal from "decimal.js";
 import { z } from "zod";
 
@@ -136,7 +136,7 @@ const budgetsScreen = defineTier1Screen({
 });
 
 /**
- * First-party optional feature module exercising the full ZeroERP plugin surface:
+ * First-party optional feature module exercising the full ZeroERP module surface:
  * scoped `ops.module_records` storage, RBAC-enforced routes, Tier-1 declarative UI,
  * read-only MCP tool (`list_budgets`), and CLI command (`zeroerp m ext.budgets list`).
  */

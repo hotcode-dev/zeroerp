@@ -64,7 +64,7 @@ class WorkspaceState {
     for (const mod of this.modules) {
       if (!mod.enabled || !mod.ui?.tier2Pages) continue;
       for (const p of mod.ui.tier2Pages) {
-        items.push({ ...p, moduleId: mod.moduleId, href: `/p/${mod.moduleId}/${p.subpath}` });
+        items.push({ ...p, moduleId: mod.moduleId, href: `/m/${mod.moduleId}/${p.subpath}` });
       }
     }
     return items;

@@ -78,7 +78,7 @@ export interface ApiAppConfig {
   otaChannel: string;
   otaPublicCdnBaseUrl?: string;
   otaStore?: OtaObjectStore;
-  tier2PluginsEnabled: boolean;
+  tier2ModulesEnabled: boolean;
   trustProxy: boolean;
   authRateLimit?: Omit<AuthRateLimitOptions, "trustProxy">;
 }
@@ -128,7 +128,7 @@ export function loadApiConfigFromEnv(): ApiAppConfig {
     ...(process.env.ZEROERP_OTA_PUBLIC_CDN_BASE_URL?.trim()
       ? { otaPublicCdnBaseUrl: process.env.ZEROERP_OTA_PUBLIC_CDN_BASE_URL.trim() }
       : {}),
-    tier2PluginsEnabled: process.env.ZEROERP_TIER2_PLUGINS_ENABLED === "true",
+    tier2ModulesEnabled: process.env.ZEROERP_TIER2_MODULES_ENABLED === "true",
     trustProxy: process.env.ZEROERP_TRUST_PROXY === "true",
   };
 }
@@ -252,7 +252,7 @@ export function createApiApp(deps: {
     "*",
     securityHeadersMiddleware({
       publicOrigin: config.publicOrigin,
-      tier2PluginsEnabled: config.tier2PluginsEnabled,
+      tier2ModulesEnabled: config.tier2ModulesEnabled,
     }),
   );
   app.use("*", async (c, next) => {
@@ -516,12 +516,12 @@ export function createApiApp(deps: {
       // Split-Trust enforcement for Tier-2 static ESM assets (/assets/*):
       // Web-cookie self-hosted sessions only, `.js`/`.mjs` only, strict nosniff + JS MIME.
       if (url.pathname.startsWith("/assets/")) {
-        if (!config.tier2PluginsEnabled || p.authSurface !== "web_cookie") {
+        if (!config.tier2ModulesEnabled || p.authSurface !== "web_cookie") {
           return c.json(
             {
-              code: "TIER2_PLUGINS_DISABLED",
+              code: "TIER2_MODULES_DISABLED",
               message:
-                "Tier-2 plugin assets are only available on opt-in self-hosted Web sessions.",
+                "Tier-2 module assets are only available on opt-in self-hosted Web sessions.",
             },
             403,
           );
@@ -530,7 +530,7 @@ export function createApiApp(deps: {
           return c.json(
             {
               code: "TIER2_FORBIDDEN_ASSET_TYPE",
-              message: "Tier-2 plugin assets must be .js or .mjs ES modules.",
+              message: "Tier-2 module assets must be .js or .mjs ES modules.",
             },
             403,
           );
@@ -549,7 +549,7 @@ export function createApiApp(deps: {
 
   app.route(
     "/api/v1/modules",
-    createModuleRoutes(deps.runtime, { tier2PluginsEnabled: config.tier2PluginsEnabled }),
+    createModuleRoutes(deps.runtime, { tier2ModulesEnabled: config.tier2ModulesEnabled }),
   );
   app.route("/api/v1/entities", createEntityRoutes(deps.runtime));
   app.route("/api/v1/dashboard", createDashboardRoutes(deps.runtime));

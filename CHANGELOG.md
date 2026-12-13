@@ -23,6 +23,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Localization Packs**:
   - `pack.th` — Thai statutory accounting, VAT (PP30), WHT (PND3/53/50 Tawi), Bank of Thailand FX integration, and Typst-rendered statutory PDFs.
   - `pack.global` — Multi-currency international accounting pack with OFX / ISO 20022 `camt.053` bank statement parsers and Stripe / Wise connectors.
-- **Extensibility & Plugins**: `@zeroerp/plugin-sdk` with scoped `ops.module_records`, RBAC routes, Tier-1 declarative UI, MCP tools, CLI commands, and opt-in Tier-2 sandboxed plugin host.
+- **Extensibility & Modules**: `@zeroerp/module-sdk` with scoped `ops.module_records`, RBAC routes, Tier-1 declarative UI, MCP tools, CLI commands, and opt-in Tier-2 sandboxed module host.
 - **E-Invoicing**: ETDA PDF/A-3 embedded XML and UBL / PEPPOL e-invoicing pipelines.
 - **Clients & AI Interfaces**: SvelteKit 5 static SPA (`apps/app`), Capacitor 9 native mobile (`apps/mobile`) with clean-room Apache 2.0 OTA (`@zeroerp/ota`), CLI (`apps/cli`), and read+draft-only Streamable HTTP & stdio MCP server (`@zeroerp/mcp`).

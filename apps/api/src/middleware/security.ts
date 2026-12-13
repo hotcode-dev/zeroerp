@@ -101,7 +101,7 @@ export function assertProductionSecurityConfig(
 
 export interface SecurityHeadersOptions {
   publicOrigin: string;
-  tier2PluginsEnabled: boolean;
+  tier2ModulesEnabled: boolean;
 }
 
 /**
@@ -119,7 +119,7 @@ export function securityHeadersMiddleware(
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self'",
-    options.tier2PluginsEnabled ? "frame-src 'self' blob:" : "frame-src 'none'",
+    options.tier2ModulesEnabled ? "frame-src 'self' blob:" : "frame-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

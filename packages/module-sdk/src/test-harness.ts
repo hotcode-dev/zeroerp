@@ -14,7 +14,7 @@ interface StoredRecord extends ModuleRecord {
 }
 
 /**
- * In-memory `ModuleStoragePort` for zero-DB plugin unit testing.
+ * In-memory `ModuleStoragePort` for zero-DB module unit testing.
  */
 export class InMemoryModuleStorage implements ModuleStoragePort {
   private readonly records = new Map<string, StoredRecord>();
@@ -110,7 +110,7 @@ export class InMemoryModuleStorage implements ModuleStoragePort {
  * Zero-DB test harness for `ZeroErpModule` authors:
  * exercises routes (with RBAC), storage, MCP tools, and CLI commands in isolation.
  */
-export function createPluginTestHarness(
+export function createModuleTestHarness(
   mod: ZeroErpModule,
   opts?: {
     orgId?: UUIDv7;

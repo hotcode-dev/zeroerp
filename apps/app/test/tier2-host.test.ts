@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { render, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __setPlatformTestOverride } from "#lib/platform/bridge.ts";
-import ZeroPluginHost from "$lib/components/ZeroPluginHost.svelte";
+import ZeroModuleHost from "$lib/components/ZeroModuleHost.svelte";
 
-describe("Phase 2C.4 — ZeroPluginHost (Tier-2 SRI, Shadow DOM & Mobile Refusal)", () => {
+describe("Phase 2C.4 — ZeroModuleHost (Tier-2 SRI, Shadow DOM & Mobile Refusal)", () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
@@ -22,9 +22,9 @@ describe("Phase 2C.4 — ZeroPluginHost (Tier-2 SRI, Shadow DOM & Mobile Refusal
     const fetchSpy = vi.fn();
     globalThis.fetch = fetchSpy as typeof fetch;
 
-    const { getByText } = render(ZeroPluginHost, {
+    const { getByText } = render(ZeroModuleHost, {
       props: {
-        pluginId: "ext.budgets",
+        moduleId: "ext.budgets",
         page: {
           id: "overview",
           subpath: "overview",
@@ -36,7 +36,7 @@ describe("Phase 2C.4 — ZeroPluginHost (Tier-2 SRI, Shadow DOM & Mobile Refusal
     });
 
     await waitFor(() => {
-      expect(getByText(/Tier-2 web plugins are disabled on mobile/i)).toBeTruthy();
+      expect(getByText(/Tier-2 web modules are disabled on mobile/i)).toBeTruthy();
     });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -50,9 +50,9 @@ describe("Phase 2C.4 — ZeroPluginHost (Tier-2 SRI, Shadow DOM & Mobile Refusal
     }) as typeof fetch;
 
     const importSpy = vi.fn();
-    const { getByText } = render(ZeroPluginHost, {
+    const { getByText } = render(ZeroModuleHost, {
       props: {
-        pluginId: "ext.budgets",
+        moduleId: "ext.budgets",
         page: {
           id: "overview",
           subpath: "overview",
@@ -83,9 +83,9 @@ describe("Phase 2C.4 — ZeroPluginHost (Tier-2 SRI, Shadow DOM & Mobile Refusal
 
     let mountedInShadow = false;
     let escapedRejected = false;
-    const { container } = render(ZeroPluginHost, {
+    const { container } = render(ZeroModuleHost, {
       props: {
-        pluginId: "ext.budgets",
+        moduleId: "ext.budgets",
         page: {
           id: "overview",
           subpath: "overview",
@@ -116,7 +116,7 @@ describe("Phase 2C.4 — ZeroPluginHost (Tier-2 SRI, Shadow DOM & Mobile Refusal
       expect(mountedInShadow).toBe(true);
     });
     expect(escapedRejected).toBe(true);
-    const hostDiv = container.querySelector('[data-zero-plugin-host="ext.budgets"]');
+    const hostDiv = container.querySelector('[data-zero-module-host="ext.budgets"]');
     expect(hostDiv?.shadowRoot?.textContent).toContain("Tier2Mounted");
   });
 });

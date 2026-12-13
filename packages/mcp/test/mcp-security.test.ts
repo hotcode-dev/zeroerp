@@ -201,10 +201,10 @@ function makeMockGateway(): McpGatewayPort {
   };
 }
 
-describe("@zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards", () => {
+describe("@zeroerp/mcp read+draft-only server, module tools & Host/Origin guards", () => {
   test("never exposes approve/post/period-lock tools and returns plain Markdown + approval link", async () => {
     const gw = makeMockGateway();
-    const pluginTool: McpToolDefinition = {
+    const moduleTool: McpToolDefinition = {
       name: "th_estimate_wht",
       description: "Estimate Thai WHT",
       readOnly: true,
@@ -215,7 +215,7 @@ describe("@zeroerp/mcp read+draft-only server, plugin tools & Host/Origin guards
     };
     const tools = buildZeroErpMcpTools(gw, {
       publicOrigin: "http://localhost:3000",
-      extraTools: [pluginTool],
+      extraTools: [moduleTool],
     });
     const names = tools.map((t) => t.name);
     expect(names).toContain("stage_invoice_draft");

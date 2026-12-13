@@ -14,7 +14,7 @@
     "typecheck": "bun --workspaces --if-present run typecheck",
     "lint": "bun x biome check . && bun scripts/check-spa-purity.ts && bun scripts/check-financial-math.ts",
     "lint:deps": "bun x depcruise --config .dependency-cruiser.cjs packages $(test -d apps && echo apps)",
-    "test": "bun test packages/contracts packages/plugin-sdk packages/ledger packages/core packages/pack-th packages/pack-global packages/connectors packages/ota packages/einvoice packages/runtime packages/mcp packages/ai packages/channels apps/api/test apps/cli/test tests/conformance",
+    "test": "bun test packages/contracts packages/module-sdk packages/ledger packages/core packages/pack-th packages/pack-global packages/connectors packages/ota packages/einvoice packages/runtime packages/mcp packages/ai packages/channels apps/api/test apps/cli/test tests/conformance",
     "test:app": "bun run --cwd apps/app test",
     "test:db": "bun test packages/db/test",
     "db:migrate": "bun packages/db/src/migrator.ts",

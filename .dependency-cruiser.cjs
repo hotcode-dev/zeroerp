@@ -30,16 +30,16 @@ module.exports = {
       to: { path: "^(packages/(?!contracts|db)|apps/)" },
     },
     {
-      name: "plugin-sdk-only-contracts",
+      name: "module-sdk-only-contracts",
       severity: "error",
-      from: { path: "^packages/plugin-sdk/src" },
-      to: { path: "^(packages/(?!contracts|plugin-sdk)|apps/)" },
+      from: { path: "^packages/module-sdk/src" },
+      to: { path: "^(packages/(?!contracts|module-sdk)|apps/)" },
     },
     {
       name: "core-no-ledger-or-layer3",
       severity: "error",
       from: { path: "^packages/core/src" },
-      to: { path: "^(packages/(?!contracts|db|plugin-sdk|core)|apps/)" },
+      to: { path: "^(packages/(?!contracts|db|module-sdk|core)|apps/)" },
     },
     {
       name: "ledger-no-core-or-layer3",
@@ -63,7 +63,7 @@ module.exports = {
       name: "connectors-only-contracts-and-sdk",
       severity: "error",
       from: { path: "^packages/connectors/src" },
-      to: { path: "^(packages/(?!contracts|plugin-sdk|connectors)|apps/)" },
+      to: { path: "^(packages/(?!contracts|module-sdk|connectors)|apps/)" },
     },
     {
       name: "runtime-no-packs-or-adapters",

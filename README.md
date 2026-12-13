@@ -4,7 +4,7 @@
 
 ZeroERP enforces accounting integrity and multi-tenant isolation inside PostgreSQL itself — unbalanced entries, mutable posted journals, and cross-organization reads are rejected at the database layer, even if application code or AI agents misbehave.
 
-> **Status: `v0.1.0` Public Preview** — self-hosted Docker Compose & GitHub source release. Database migrations are forward-only; npm SDK packages (`@zeroerp/plugin-sdk`, `@zeroerp/cli`) will be published once APIs stabilize.
+> **Status: `v0.1.0` Public Preview** — self-hosted Docker Compose & GitHub source release. Database migrations are forward-only; npm SDK packages (`@zeroerp/module-sdk`, `@zeroerp/cli`) will be published once APIs stabilize.
 
 ## Key Capabilities
 
@@ -15,7 +15,7 @@ ZeroERP enforces accounting integrity and multi-tenant isolation inside PostgreS
   - `pack.global` — Multi-currency international accounting with OFX / ISO 20022 `camt.053` bank statement imports and Stripe / Wise connectors.
 - **E-Invoicing**: ETDA PDF/A-3 embedded XML and UBL / PEPPOL pipelines (`@zeroerp/einvoice`).
 - **AI-Native & Agent-Safe**: Built-in Streamable HTTP & stdio MCP server (`@zeroerp/mcp`) scoped strictly to read + draft operations — AI agents can prepare drafts and reconcile data but can never post to the ledger without human approval.
-- **Modular Plugin SDK**: Scoped `ops.module_records` storage, RBAC routes, Tier-1 declarative UI, CLI/MCP hooks, and opt-in Tier-2 sandboxed web plugins (`@zeroerp/plugin-sdk`).
+- **Modular SDK**: Scoped `ops.module_records` storage, RBAC routes, Tier-1 declarative UI, CLI/MCP hooks, and opt-in Tier-2 sandboxed web modules (`@zeroerp/module-sdk`).
 - **Web, CLI & Mobile**: Static SvelteKit 5 SPA (`apps/app`), full operational CLI (`apps/cli`), and Capacitor 9 native mobile shell (`apps/mobile`) with Apache 2.0 OTA updates (`@zeroerp/ota`).
 
 ## Architecture
@@ -27,7 +27,7 @@ ZeroERP enforces accounting integrity and multi-tenant isolation inside PostgreS
 | `packages/ledger` | Double-entry posting engine, trial balance, financial statements, integrity auditor |
 | `packages/core` | Operational ERP modules (invoicing, expenses, settlements, bank recon, budgets) |
 | `packages/pack-th` & `packages/pack-global` | Country/regional tax, statutory reporting, and COA packs |
-| `packages/plugin-sdk` & `packages/connectors` | Plugin contract + built-in Stripe/Wise connectors |
+| `packages/module-sdk` & `packages/connectors` | Module SDK + built-in Stripe/Wise connectors |
 | `packages/einvoice` | ETDA PDF/A-3 and UBL/PEPPOL e-invoicing |
 | `packages/mcp`, `packages/ai`, `packages/channels` | MCP server, OCR extraction, Telegram/LINE approval channels |
 | `packages/runtime` | Composed runtime wiring & Typst PDF renderer |

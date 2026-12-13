@@ -102,11 +102,11 @@ describe("Phase 2C — E-Invoicing (ETDA PDF/A-3 + UBL 2.1) & Tier-2 Split-Trust
 
     apiTier2Off = createApiApp({
       runtime,
-      config: { tier2PluginsEnabled: false, jwtSecret: "phase2c-test-jwt-secret-32chars!" },
+      config: { tier2ModulesEnabled: false, jwtSecret: "phase2c-test-jwt-secret-32chars!" },
     }).app;
     apiTier2On = createApiApp({
       runtime,
-      config: { tier2PluginsEnabled: true, jwtSecret: "phase2c-test-jwt-secret-32chars!" },
+      config: { tier2ModulesEnabled: true, jwtSecret: "phase2c-test-jwt-secret-32chars!" },
     }).app;
 
     // Seed Thai + Global entities using the real API
@@ -339,7 +339,7 @@ describe("Phase 2C — E-Invoicing (ETDA PDF/A-3 + UBL 2.1) & Tier-2 Split-Trust
     expect(regenRes.status).toBe(409);
   });
 
-  test("enforces Tier-2 Split-Trust gating across tier2PluginsEnabled and web_cookie vs jwt_bearer", async () => {
+  test("enforces Tier-2 Split-Trust gating across tier2ModulesEnabled and web_cookie vs jwt_bearer", async () => {
     const cookieOff = await loginCookie(apiTier2Off);
     const cookieOn = await loginCookie(apiTier2On);
     const bearerOn = await loginBearer(apiTier2On);

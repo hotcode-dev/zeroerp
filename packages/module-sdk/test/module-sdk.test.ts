@@ -2,14 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import {
   createModuleRouter,
-  createPluginTestHarness,
+  createModuleTestHarness,
   defineModule,
   defineTier1Screen,
   jsonResponse,
   Tier1RelativePathSchema,
 } from "../src/index.ts";
 
-describe("@zeroerp/plugin-sdk", () => {
+describe("@zeroerp/module-sdk", () => {
   test("rejects path traversal, percent-encoding, and protocol prefixes in Tier-1 paths", () => {
     expect(Tier1RelativePathSchema.safeParse("/records").success).toBe(true);
     expect(Tier1RelativePathSchema.safeParse("/records/:id").success).toBe(true);
@@ -123,7 +123,7 @@ describe("@zeroerp/plugin-sdk", () => {
       },
     });
 
-    const harness = createPluginTestHarness(notesModule, { role: "accountant" });
+    const harness = createModuleTestHarness(notesModule, { role: "accountant" });
 
     // Member cannot POST to accountant-only route
     const forbidden = await harness.request("POST", "/notes", {
