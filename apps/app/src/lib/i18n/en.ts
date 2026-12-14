@@ -74,7 +74,6 @@ export const en = {
     draftReview: "Draft Review",
     copyFailed: "Unable to copy to clipboard.",
     activeEntity: "Active Entity",
-    keyboardShortcuts: "Keyboard triage shortcuts",
   },
   nav: {
     workspace: "Workspace",
@@ -233,10 +232,6 @@ export const en = {
     kpiPending: "Pending Approval",
     kpiRoutine: "Routine (Bulk-Eligible)",
     kpiNeedsAttention: "Needs Attention",
-    shortcutNavigate: "navigate",
-    shortcutApprove: "approve",
-    shortcutInspect: "inspect",
-    shortcutReject: "reject",
     uploadTitle: "Upload Receipt / Attachment",
     uploadDesc:
       "Store a PDF or image in the entity vault and optionally queue AI OCR extraction into the Approval Inbox.",

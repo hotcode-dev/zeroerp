@@ -22,7 +22,6 @@
   import * as Empty from "$lib/components/ui/empty";
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
-  import { Kbd } from "$lib/components/ui/kbd";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import { Spinner } from "$lib/components/ui/spinner";
   import { Switch } from "$lib/components/ui/switch";
@@ -330,12 +329,6 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <div class="text-muted-foreground hidden items-center gap-1.5 text-xs md:flex" aria-label={workspace.t.common.keyboardShortcuts}>
-        <Kbd>j</Kbd><Kbd>k</Kbd><span>{workspace.t.inbox.shortcutNavigate}</span>
-        <Kbd>a</Kbd><span>{workspace.t.inbox.shortcutApprove}</span>
-        <Kbd>e</Kbd><span>{workspace.t.inbox.shortcutInspect}</span>
-        <Kbd>x</Kbd><span>{workspace.t.inbox.shortcutReject}</span>
-      </div>
       <label class="flex items-center gap-2 text-xs font-medium">
         <Switch
           bind:checked={showRejected}

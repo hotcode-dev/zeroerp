@@ -75,7 +75,6 @@ export const th: I18nDict = {
     draftReview: "ตรวจสอบรายการร่าง",
     copyFailed: "ไม่สามารถคัดลอกไปยังคลิปบอร์ดได้",
     activeEntity: "นิติบุคคลที่ใช้งานอยู่",
-    keyboardShortcuts: "คีย์ลัดสำหรับคัดกรองรายการ",
   },
   nav: {
     workspace: "พื้นที่ทำงาน",
@@ -227,10 +226,6 @@ export const th: I18nDict = {
     kpiPending: "รออนุมัติทั้งหมด",
     kpiRoutine: "รายการปกติ (อนุมัติชุดได้)",
     kpiNeedsAttention: "ต้องตรวจสอบ",
-    shortcutNavigate: "เลื่อนดู",
-    shortcutApprove: "อนุมัติ",
-    shortcutInspect: "ตรวจสอบ",
-    shortcutReject: "ปฏิเสธ",
     uploadTitle: "อัปโหลดใบเสร็จ / เอกสารแนบ",
     uploadDesc: "จัดเก็บไฟล์ PDF หรือรูปภาพในคลังเอกสารของนิติบุคคล และส่งเข้าคิว AI OCR เพื่อสร้างรายการร่างได้",
     uploadFileLabel: "ไฟล์ (PDF, PNG, JPEG, WebP)",
