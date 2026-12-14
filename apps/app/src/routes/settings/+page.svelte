@@ -35,6 +35,7 @@
 
   interface OrgModuleRow {
     moduleId: string;
+    description?: string;
     version: string;
     kind: string;
     builtin: boolean;
@@ -102,9 +103,11 @@
     }
   }
 
-  async function loadModules() {
+  async function loadModules(locale: string) {
     try {
-      const res = await apiFetch<{ items: OrgModuleRow[] }>("/api/v1/modules");
+      const res = await apiFetch<{ items: OrgModuleRow[] }>(
+        `/api/v1/modules?locale=${encodeURIComponent(locale)}`,
+      );
       modules = res.items;
     } catch (err) {
       moduleError = err instanceof Error ? err.message : workspace.t.toasts.loadFailed;
@@ -115,7 +118,10 @@
 
   onMount(() => {
     void loadSettingsData();
-    void loadModules();
+  });
+
+  $effect(() => {
+    void loadModules(workspace.locale);
   });
 
   async function toggle(m: OrgModuleRow, nextEnabled: boolean) {
@@ -337,7 +343,7 @@
                   <Separator />
                 {/if}
                 <div class="flex flex-wrap items-center justify-between gap-4 p-4">
-                  <div class="flex flex-col gap-1">
+                  <div class="flex min-w-0 flex-1 flex-col gap-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="font-numeric text-sm font-semibold">{m.moduleId}</span>
                       <Badge variant="outline" class="font-numeric text-[11px]">v{m.version}</Badge>
@@ -345,6 +351,11 @@
                         {translateCode(workspace.t, m.kind)}
                       </Badge>
                     </div>
+                    {#if m.description}
+                      <p class="text-muted-foreground text-xs leading-relaxed">
+                        {m.description}
+                      </p>
+                    {/if}
                     {#if Object.keys(m.requires).length > 0}
                       <p class="text-muted-foreground font-numeric text-xs">
                         {workspace.t.settings.requiresPrefix} {Object.entries(m.requires)
@@ -354,7 +365,7 @@
                     {/if}
                   </div>
 
-                  <div class="flex items-center gap-2">
+                  <div class="flex shrink-0 items-center gap-2">
                     {#if m.builtin}
                       <Badge variant="secondary">
                         <LockIcon data-icon="inline-start" />

@@ -54,6 +54,16 @@ export interface ModuleRouteContext {
   readonly ledger?: {
     listAccountCodes(): Promise<readonly string[]>;
   };
+  readonly users?: {
+    listOrgUsers(): Promise<
+      readonly {
+        id: UUIDv7;
+        email: string;
+        displayName: string | null;
+        isActive: boolean;
+      }[]
+    >;
+  };
 }
 
 export interface ModuleDraftContext {
@@ -131,9 +141,15 @@ export interface ModuleContributedRoleDefinition {
   readonly permissions: readonly PermissionString[];
 }
 
+export type LocaleCode = string;
+export type ModuleTranslationCatalog = Readonly<Record<string, string>>;
+export type ModuleTranslations = Readonly<Record<LocaleCode, ModuleTranslationCatalog>>;
+
 export interface ZeroErpModule {
   readonly moduleApiVersion: 1;
   readonly id: ModuleSlug;
+  readonly description?: string;
+  readonly translations?: ModuleTranslations;
   readonly packageName?: string;
   readonly version: string;
   readonly kind: "system" | "feature" | "localization" | "connector";

@@ -165,6 +165,12 @@ export const BUDGETS_OVERVIEW_SRI = `sha256-${createHash("sha256").update(BUDGET
 export const budgetsModule = defineModule({
   moduleApiVersion: 1,
   id: "ext.budgets",
+  description: "Monthly departmental budget targets and budget-vs-actual variance tracking.",
+  translations: {
+    th: {
+      "module.description": "กำหนดงบประมาณรายเดือนตามแผนกและติดตามเทียบกับค่าใช้จ่ายจริง",
+    },
+  },
   packageName: "@zeroerp/core",
   version: "0.1.0",
   kind: "feature",

@@ -239,6 +239,14 @@ export const thaiLocalizationPack: LocalizationPack = {
     "core.settlements": "^0.1.0",
   },
   id: "pack.th",
+  description:
+    "Thailand localization pack: Thai COA, 7% VAT, WHT (PND.3/53), 50 Tawi certificates, BOT FX rates, and ETDA e-Tax Invoice.",
+  translations: {
+    th: {
+      "module.description":
+        "ชุดกฎหมายบัญชีไทย: ผังบัญชีไทย VAT 7% ภาษีหัก ณ ที่จ่าย (ภ.ง.ด.3/53) หนังสือรับรอง 50 ทวิ อัตราแลกเปลี่ยน ธปท. และ ETDA e-Tax Invoice",
+    },
+  },
   packageName: "@zeroerp/pack-th",
   version: "0.1.0",
   kind: "localization",

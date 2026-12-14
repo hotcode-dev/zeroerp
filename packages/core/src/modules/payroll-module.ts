@@ -616,6 +616,14 @@ const compensationScreen = defineTier1Screen({
 export const payrollModule = defineModule({
   moduleApiVersion: 1,
   id: "ext.payroll",
+  description:
+    "Employee compensation, monthly payroll runs, statutory tax/SSO calculations, PDF payslips, and journal staging.",
+  translations: {
+    th: {
+      "module.description":
+        "จัดการเงินเดือนพนักงาน รอบจ่ายเงินเดือนรายเดือน คำนวณภาษี/ประกันสังคม สลิปเงินเดือน PDF และร่างบันทึกบัญชี",
+    },
+  },
   packageName: "@zeroerp/core",
   version: "0.1.0",
   kind: "feature",

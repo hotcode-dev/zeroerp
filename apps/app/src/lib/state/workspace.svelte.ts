@@ -22,6 +22,7 @@ export interface WorkspaceEntity {
 
 export interface WorkspaceModuleItem {
   moduleId: string;
+  description?: string;
   version: string;
   kind: "system" | "feature" | "localization" | "connector";
   builtin: boolean;
@@ -143,7 +144,9 @@ class WorkspaceState {
 
   async refreshModules() {
     try {
-      const res = await apiFetch<{ items: WorkspaceModuleItem[] }>("/api/v1/modules");
+      const res = await apiFetch<{ items: WorkspaceModuleItem[] }>(
+        `/api/v1/modules?locale=${encodeURIComponent(this.locale)}`,
+      );
       this.modules = res.items ?? [];
     } catch {
       this.modules = [];
@@ -238,6 +241,9 @@ class WorkspaceState {
     this.locale = next;
     if (typeof document !== "undefined") {
       document.documentElement.lang = next;
+    }
+    if (this.authenticated) {
+      void this.refreshModules();
     }
     await apiFetch("/api/v1/auth/preferences", {
       method: "PATCH",

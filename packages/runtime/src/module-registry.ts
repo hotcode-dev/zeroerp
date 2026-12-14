@@ -16,6 +16,7 @@ import type {
 import { ModuleRecordsService } from "@zeroerp/core";
 import { type DbTx, runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import semver from "semver";
+import { resolveModuleDescription, resolveModuleUiForLocale } from "./module-i18n.ts";
 
 export type ModuleRegistryErrorCode =
   | "MODULE_NOT_FOUND"
@@ -47,6 +48,7 @@ export class ModuleRegistryError extends Error {
 
 export interface OrgModuleState {
   moduleId: ModuleSlug;
+  description?: string;
   version: string;
   kind: ZeroErpModule["kind"];
   builtin: boolean;
@@ -237,7 +239,7 @@ export class ModuleRegistry {
     db: ZeroErpKysely,
     orgId: UUIDv7,
     permissions: readonly string[] = [],
-    opts?: { includeTier2?: boolean },
+    opts?: { includeTier2?: boolean; locale?: string },
   ): Promise<OrgModuleState[]> {
     const rows = await runInOrgTx(db, orgId, (tx) =>
       tx.selectFrom("sys.org_modules").selectAll().execute(),
@@ -295,8 +297,13 @@ export class ModuleRegistry {
               ...(tier2Pages.length > 0 ? { tier2Pages } : {}),
             }
           : undefined;
+      const resolvedUi = ui
+        ? resolveModuleUiForLocale(mod.translations, ui, opts?.locale)
+        : undefined;
+      const description = resolveModuleDescription(mod, opts?.locale);
       return {
         moduleId: mod.id,
+        ...(description ? { description } : {}),
         version: mod.version,
         kind: mod.kind,
         builtin: mod.builtin,
@@ -304,9 +311,11 @@ export class ModuleRegistry {
         requires: mod.requires ?? {},
         optionalRequires: mod.optionalRequires ?? {},
         config,
-        ...(ui &&
-        (ui.navItems.length > 0 || ui.tier1Schemas.length > 0 || (ui.tier2Pages?.length ?? 0) > 0)
-          ? { ui }
+        ...(resolvedUi &&
+        (resolvedUi.navItems.length > 0 ||
+          resolvedUi.tier1Schemas.length > 0 ||
+          (resolvedUi.tier2Pages?.length ?? 0) > 0)
+          ? { ui: resolvedUi }
           : {}),
       };
     });

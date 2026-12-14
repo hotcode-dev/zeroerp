@@ -59,4 +59,55 @@ test.describe("Phase 2D Employee Portal, ext.people & ext.reimbursements", () =>
     expect(ownerErrors.pageErrors).toEqual([]);
     await ownerCtx.close();
   });
+
+  test("owner creates an employee in People Directory without entering a raw UUID", async ({
+    browser,
+  }) => {
+    const session = loadE2ESession();
+    const ownerCtx = await browser.newContext({ storageState: session.storageStatePath });
+    const page = await ownerCtx.newPage();
+    const { consoleErrors, pageErrors } = attachErrorCollectors(page);
+
+    await page.goto("/modules/ext.people/directory", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: /People Directory/i })).toBeVisible();
+
+    const [usersRes] = await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/m/ext.people/users") && res.request().method() === "GET",
+      ),
+      page.getByRole("button", { name: /Add Employee/i }).click(),
+    ]);
+    expect(usersRes.ok()).toBe(true);
+
+    // Linked User Account is a select defaulting to auto-generated ID (no raw UUID input required)
+    const userSelect = page.locator("#tier1-userId");
+    await expect(userSelect).toBeVisible();
+    await expect(userSelect).toHaveValue("");
+
+    const uniqueSuffix = Date.now().toString().slice(-5);
+    const employeeCode = `EMP-${uniqueSuffix}`;
+    const displayName = `Somchai Contractor ${uniqueSuffix}`;
+
+    await page.locator("#tier1-employeeCode").fill(employeeCode);
+    await page.locator("#tier1-displayName").fill(displayName);
+    await page.locator("#tier1-department").fill("Operations");
+    await page.locator("#tier1-jobTitle").fill("Operations Analyst");
+
+    const [createRes] = await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/m/ext.people/profiles") && res.request().method() === "POST",
+      ),
+      page.getByRole("button", { name: /^Create$/i }).click(),
+    ]);
+    expect(createRes.status()).toBe(201);
+
+    await expect(page.getByText(employeeCode).first()).toBeVisible();
+    await expect(page.getByText(displayName).first()).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+    await ownerCtx.close();
+  });
 });

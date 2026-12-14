@@ -138,6 +138,14 @@ export const globalLocalizationPack: LocalizationPack = {
     "core.settlements": "^0.1.0",
   },
   id: "pack.global",
+  description:
+    "International localization pack: multi-currency accounting, OFX/ISO 20022 camt.053 statements, and UBL/Peppol e-invoicing.",
+  translations: {
+    th: {
+      "module.description":
+        "ชุดกฎหมายบัญชีสากล: บัญชีหลายสกุลเงิน รายการเดินบัญชี OFX/ISO 20022 camt.053 และใบกำกับภาษี UBL/Peppol",
+    },
+  },
   packageName: "@zeroerp/pack-global",
   version: "0.1.0",
   kind: "localization",

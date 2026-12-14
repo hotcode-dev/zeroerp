@@ -12,7 +12,7 @@
 
 <svelte:head>
   <title>
-    {tier2Page ? (workspace.locale === "th" && tier2Page.labelLocal ? tier2Page.labelLocal : tier2Page.labelEn) : workspace.t.nav.extensions}
+    {tier2Page ? (workspace.locale !== "en" && tier2Page.labelLocal ? tier2Page.labelLocal : tier2Page.labelEn) : workspace.t.nav.extensions}
     · {workspace.t.appName}
   </title>
 </svelte:head>

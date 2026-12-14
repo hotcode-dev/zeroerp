@@ -258,7 +258,7 @@
               </Sidebar.MenuButton>
             </Sidebar.MenuItem>
             {#each workspace.employeeModuleNavItems as item (`${item.moduleId}:${item.id}`)}
-              {@const label = workspace.locale === "th" && item.labelLocal ? item.labelLocal : item.labelEn}
+              {@const label = workspace.locale !== "en" && item.labelLocal ? item.labelLocal : item.labelEn}
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
                   {#snippet child({ props })}
@@ -352,7 +352,7 @@
         <Sidebar.GroupContent>
           <Sidebar.Menu>
             {#each workspace.erpModuleNavItems as item (`${item.moduleId}:${item.id}`)}
-              {@const label = workspace.locale === "th" && item.labelLocal ? item.labelLocal : item.labelEn}
+              {@const label = workspace.locale !== "en" && item.labelLocal ? item.labelLocal : item.labelEn}
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
                   {#snippet child({ props })}
@@ -366,7 +366,7 @@
             {/each}
             {#if !isNativePlatform()}
               {#each workspace.tier2NavItems as item (`t2:${item.moduleId}:${item.id}`)}
-                {@const label = workspace.locale === "th" && item.labelLocal ? item.labelLocal : item.labelEn}
+                {@const label = workspace.locale !== "en" && item.labelLocal ? item.labelLocal : item.labelEn}
                 <Sidebar.MenuItem>
                   <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
                     {#snippet child({ props })}

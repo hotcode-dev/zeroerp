@@ -2,7 +2,12 @@ import { existsSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { httpInstrumentationMiddleware } from "@hono/otel";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { newUuidV7, type OtaPublicKeyEntry, permissionsSatisfy } from "@zeroerp/contracts";
+import {
+  newUuidV7,
+  type OtaPublicKeyEntry,
+  permissionsSatisfy,
+  type UUIDv7,
+} from "@zeroerp/contracts";
 import type { EmailDeliveryPort } from "@zeroerp/contracts/server";
 import { ModuleRecordsService } from "@zeroerp/core";
 import { type PgBoss, runInOrgTx, sql } from "@zeroerp/db";
@@ -597,6 +602,30 @@ export function createApiApp(deps: {
                 .where("is_active", "=", true)
                 .execute();
               return rows.map((r) => r.code);
+            });
+          },
+        },
+        users: {
+          async listOrgUsers() {
+            return runInOrgTx(rt.db.db, p.orgId, async (tx) => {
+              const rows = await tx
+                .selectFrom("sys.org_memberships as m")
+                .innerJoin("sys.users as u", "u.id", "m.user_id")
+                .select([
+                  "m.user_id as id",
+                  "u.email",
+                  "u.display_name as displayName",
+                  "m.is_active as isActive",
+                ])
+                .where("m.is_active", "=", true)
+                .orderBy("u.email", "asc")
+                .execute();
+              return rows.map((r) => ({
+                id: r.id as UUIDv7,
+                email: r.email,
+                displayName: r.displayName,
+                isActive: r.isActive,
+              }));
             });
           },
         },

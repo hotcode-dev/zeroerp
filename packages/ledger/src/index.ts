@@ -10,6 +10,14 @@ export * from "./query.service.ts";
 export const coreLedgerModule: ZeroErpModule = {
   moduleApiVersion: 1,
   id: "core.ledger",
+  description:
+    "Double-entry general ledger, chart of accounts, fiscal periods, FX rates, and integrity auditing.",
+  translations: {
+    th: {
+      "module.description":
+        "บัญชีแยกประเภทระบบบัญชีคู่ ผังบัญชี งวดบัญชี อัตราแลกเปลี่ยน และตรวจสอบความถูกต้องของบัญชี",
+    },
+  },
   packageName: "@zeroerp/ledger",
   version: "0.1.0",
   kind: "system",

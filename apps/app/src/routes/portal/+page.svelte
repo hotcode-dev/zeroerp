@@ -34,7 +34,7 @@
   {#if workspace.employeeModuleNavItems.length > 0}
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {#each workspace.employeeModuleNavItems as item (`${item.moduleId}:${item.id}`)}
-        {@const label = workspace.locale === "th" && item.labelLocal ? item.labelLocal : item.labelEn}
+        {@const label = workspace.locale !== "en" && item.labelLocal ? item.labelLocal : item.labelEn}
         <a href={item.href} class="group block">
           <Card.Root class="hover:border-primary/50 h-full transition-colors">
             <Card.Header class="flex flex-row items-center justify-between space-y-0 pb-2">

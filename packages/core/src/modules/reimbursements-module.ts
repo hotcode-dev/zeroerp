@@ -300,6 +300,14 @@ const reimbursementQueueScreen = defineTier1Screen({
 export const reimbursementsModule = defineModule({
   moduleApiVersion: 1,
   id: "ext.reimbursements",
+  description:
+    "Employee out-of-pocket expense claims, receipt uploads, approvals, and AP draft staging.",
+  translations: {
+    th: {
+      "module.description":
+        "คำขอเบิกค่าใช้จ่ายพนักงาน อัปโหลดใบเสร็จ ขั้นตอนอนุมัติ และสร้างร่างบันทึกค่าใช้จ่ายอัตโนมัติ",
+    },
+  },
   packageName: "@zeroerp/core",
   version: "0.1.0",
   kind: "feature",

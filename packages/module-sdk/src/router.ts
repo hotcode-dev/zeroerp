@@ -99,6 +99,24 @@ export function createModuleRouter(
             ctx,
           });
         } catch (err) {
+          if (
+            err instanceof Error &&
+            err.name === "ZodError" &&
+            "issues" in err &&
+            Array.isArray((err as { issues: unknown }).issues)
+          ) {
+            const issues = (err as { issues: { path?: PropertyKey[]; message?: string }[] }).issues;
+            const summary = issues
+              .map((issue) => {
+                const field = issue.path?.length ? `${issue.path.map(String).join(".")}: ` : "";
+                return `${field}${issue.message ?? "Invalid value"}`;
+              })
+              .join("; ");
+            return jsonResponse(
+              { code: "VALIDATION_ERROR", message: summary || "Validation failed.", issues },
+              400,
+            );
+          }
           const message = err instanceof Error ? err.message : "Module route error";
           return jsonResponse({ code: "MODULE_ROUTE_ERROR", message }, 400);
         }

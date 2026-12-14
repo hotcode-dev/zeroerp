@@ -110,6 +110,54 @@ describe("Phase 2D.2 — ext.people & ext.reimbursements unit tests (zero-DB)", 
     expect(getOut.markdown).toContain("Alice W.");
   });
 
+  test("ext.people auto-generates userId when omitted or blank and formats invalid UUID errors cleanly", async () => {
+    const people = createModuleTestHarness(peopleModule, {
+      permissions: ["ext.people:read:all", "ext.people:manage:all"],
+    });
+
+    // Omitting userId succeeds and generates a valid UUID
+    const noUserRes = await people.request("POST", "/profiles", {
+      body: {
+        employeeCode: "EMP-100",
+        displayName: "Bob Contractor",
+        department: "Operations",
+        status: "active",
+      },
+    });
+    expect(noUserRes.status).toBe(201);
+    const noUser = (await noUserRes.json()) as { userId: string; employeeCode: string };
+    expect(noUser.userId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+    expect(noUser.employeeCode).toBe("EMP-100");
+
+    // Blank string userId also auto-generates a valid UUID
+    const blankUserRes = await people.request("POST", "/profiles", {
+      body: {
+        userId: "",
+        employeeCode: "EMP-101",
+        displayName: "Carol Intern",
+        status: "active",
+      },
+    });
+    expect(blankUserRes.status).toBe(201);
+    const blankUser = (await blankUserRes.json()) as { userId: string };
+    expect(blankUser.userId).not.toBe(noUser.userId);
+
+    // Invalid non-UUID userId returns clean VALIDATION_ERROR
+    const invalidRes = await people.request("POST", "/profiles", {
+      body: {
+        userId: "not-a-uuid",
+        employeeCode: "EMP-102",
+        displayName: "Dave Invalid",
+      },
+    });
+    expect(invalidRes.status).toBe(400);
+    const invalidBody = (await invalidRes.json()) as { code: string; message: string };
+    expect(invalidBody.code).toBe("VALIDATION_ERROR");
+    expect(invalidBody.message).toContain("userId: Expected UUID");
+  });
+
   test("ext.reimbursements enforces :own isolation, receipt ownership, self-approval block, and idempotent draft staging", async () => {
     const aliceId = newUuidV7();
     const bobId = newUuidV7();

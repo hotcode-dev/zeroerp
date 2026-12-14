@@ -63,6 +63,7 @@ export const Tier1FieldSchema = z
     placeholder: z.string().optional(),
     defaultValue: z.union([z.string(), z.number(), z.boolean()]).optional(),
     options: z.array(Tier1FieldOptionSchema).optional(),
+    optionsSourcePath: Tier1RelativePathSchema.optional(),
     uploadPath: Tier1RelativePathSchema.optional(),
     accept: z.string().optional(),
   })

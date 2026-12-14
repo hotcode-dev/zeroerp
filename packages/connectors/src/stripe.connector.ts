@@ -156,6 +156,13 @@ export const stripeConnector: ExternalConnector = {
   moduleApiVersion: 1,
   connectorApiVersion: 1,
   id: "connector.stripe",
+  description:
+    "Stripe payment gateway webhook and balance transaction sync for automatic reconciliation.",
+  translations: {
+    th: {
+      "module.description": "เชื่อมต่อ Stripe webhook และดึงรายการธุรกรรมเพื่อกระทบยอดบัญชีอัตโนมัติ",
+    },
+  },
   packageName: "@zeroerp/connectors",
   version: "0.1.0",
   kind: "connector",

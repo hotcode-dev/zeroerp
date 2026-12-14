@@ -11,12 +11,13 @@ describe("Settings workspace & Legal Entity Settings", () => {
   it("keeps active pack metadata and lets admins toggle optional modules", async () => {
     const entityId = "01950000-0000-7000-8000-000000000001";
     const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-      if (url === "/api/v1/modules") {
+      if (url === "/api/v1/modules" || url.startsWith("/api/v1/modules?")) {
         return Promise.resolve(
           Response.json({
             items: [
               {
                 moduleId: "ext.crm",
+                description: "Manage customer pipelines and sales leads.",
                 version: "1.0.0",
                 kind: "feature",
                 enabled: false,
@@ -70,6 +71,7 @@ describe("Settings workspace & Legal Entity Settings", () => {
 
     expect(await screen.findByText("v0.1.0")).toBeTruthy();
     await fireEvent.click(screen.getByRole("tab", { name: "Modules" }));
+    expect(await screen.findByText("Manage customer pipelines and sales leads.")).toBeTruthy();
     await fireEvent.click(await screen.findByRole("switch", { name: "Toggle ext.crm" }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(

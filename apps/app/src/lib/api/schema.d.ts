@@ -215,7 +215,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    locale?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -231,6 +233,7 @@ export interface paths {
                         "application/json": {
                             items: {
                                 moduleId: string;
+                                description?: string;
                                 version: string;
                                 /** @enum {string} */
                                 kind: "system" | "feature" | "localization" | "connector";
@@ -2322,6 +2325,7 @@ export interface components {
                 labelEn: string;
                 labelLocal?: string;
             }[];
+            optionsSourcePath?: components["schemas"]["Tier1RelativePath"];
             uploadPath?: components["schemas"]["Tier1RelativePath"];
             accept?: string;
         };

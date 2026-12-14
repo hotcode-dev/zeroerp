@@ -37,6 +37,10 @@
   let blockLoading = $state<Record<string, boolean>>({});
   let blockErrors = $state<Record<string, string>>({});
 
+  // Dynamic select options keyed by optionsSourcePath
+  type FieldOption = { value: string; labelEn: string; labelLocal?: string };
+  let dynamicFieldOptions = $state<Record<string, FieldOption[]>>({});
+
   // Create-dialog state
   let activeCreateBlock = $state<Tier1TableBlock | null>(null);
   let formValues = $state<Record<string, string | boolean>>({});
@@ -62,7 +66,7 @@
   let promptSubmitting = $state(false);
 
   function labelFor(en: string, local?: string): string {
-    return workspace.locale === "th" && local ? local : en;
+    return workspace.locale !== "en" && local ? local : en;
   }
 
   function formatCell(
@@ -121,6 +125,36 @@
     return payload;
   }
 
+  function optionsForField(field: Tier1Field): FieldOption[] {
+    const staticOpts = field.options ?? [];
+    const dynamicOpts = field.optionsSourcePath
+      ? (dynamicFieldOptions[field.optionsSourcePath] ?? [])
+      : [];
+    if (dynamicOpts.length === 0) return staticOpts;
+    const seen = new Set(staticOpts.map((o) => o.value));
+    return [...staticOpts, ...dynamicOpts.filter((o) => !seen.has(o.value))];
+  }
+
+  async function loadDynamicOptionsForFields(fields: readonly Tier1Field[]) {
+    const paths = new Set<string>();
+    for (const field of fields) {
+      if (field.type === "select" && field.optionsSourcePath) {
+        paths.add(field.optionsSourcePath);
+      }
+    }
+    await Promise.all(
+      [...paths].map(async (sourcePath) => {
+        try {
+          const path = resolveTier1ModulePath(moduleId, sourcePath);
+          const data = await apiFetch<{ items?: FieldOption[] }>(path);
+          dynamicFieldOptions[sourcePath] = Array.isArray(data?.items) ? data.items : [];
+        } catch {
+          dynamicFieldOptions[sourcePath] = [];
+        }
+      }),
+    );
+  }
+
   async function loadBlock(block: Tier1Block) {
     blockLoading[block.id] = true;
     blockErrors[block.id] = "";
@@ -132,6 +166,7 @@
         const record =
           data && typeof data === "object" ? (data as Record<string, unknown>) : undefined;
         singletonFormValues[block.id] = buildInitialFieldValues(block.fields, record);
+        void loadDynamicOptionsForFields(block.fields);
       }
     } catch (err) {
       blockErrors[block.id] = err instanceof Error ? err.message : workspace.t.common.error;
@@ -156,6 +191,7 @@
     formValues = buildInitialFieldValues(block.createForm.fields);
     formError = "";
     activeCreateBlock = block;
+    void loadDynamicOptionsForFields(block.createForm.fields);
   }
 
   async function handleFileUpload(
@@ -454,7 +490,7 @@
                           };
                         }}
                       >
-                        {#each field.options ?? [] as opt (opt.value)}
+                        {#each optionsForField(field) as opt (opt.value)}
                           <option value={opt.value}>{labelFor(opt.labelEn, opt.labelLocal)}</option>
                         {/each}
                       </select>
@@ -707,7 +743,7 @@
                   formValues[field.name] = e.currentTarget.value;
                 }}
               >
-                {#each field.options ?? [] as opt (opt.value)}
+                {#each optionsForField(field) as opt (opt.value)}
                   <option value={opt.value}>{labelFor(opt.labelEn, opt.labelLocal)}</option>
                 {/each}
               </select>

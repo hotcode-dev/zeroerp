@@ -1,4 +1,4 @@
-import { type UUIDv7, UuidSchema } from "@zeroerp/contracts";
+import { newUuidV7, type UUIDv7, UuidSchema } from "@zeroerp/contracts";
 import {
   createModuleRouter,
   defineModule,
@@ -32,6 +32,10 @@ export const EmployeeProfileSchema = z.object({
 });
 
 export type EmployeeProfileData = z.infer<typeof EmployeeProfileSchema>;
+
+const CreateEmployeeProfileSchema = EmployeeProfileSchema.extend({
+  userId: z.preprocess(emptyToUndefined, UuidSchema.optional()),
+});
 
 export interface EmployeeProfileRecord extends EmployeeProfileData {
   id: UUIDv7;
@@ -227,10 +231,19 @@ const peopleDirectoryScreen = defineTier1Screen({
         fields: [
           {
             name: "userId",
-            labelEn: "User ID (UUID)",
-            labelLocal: "รหัสผู้ใช้ (UUID)",
-            type: "text",
-            required: true,
+            labelEn: "Linked User Account",
+            labelLocal: "บัญชีผู้ใช้ที่เชื่อมต่อ",
+            type: "select",
+            required: false,
+            defaultValue: "",
+            options: [
+              {
+                value: "",
+                labelEn: "No linked account (auto-generate ID)",
+                labelLocal: "ไม่เชื่อมต่อบัญชีผู้ใช้ (สร้างรหัสอัตโนมัติ)",
+              },
+            ],
+            optionsSourcePath: "/users",
           },
           {
             name: "employeeCode",
@@ -287,6 +300,13 @@ const peopleDirectoryScreen = defineTier1Screen({
 export const peopleModule = defineModule({
   moduleApiVersion: 1,
   id: "ext.people",
+  description:
+    "Employee directory, manager hierarchy, AP payout links, and self-service Employee Portal.",
+  translations: {
+    th: {
+      "module.description": "ทำเนียบพนักงาน โครงสร้างหัวหน้างาน การผูกบัญชีจ่ายเงิน และพอร์ทัลพนักงาน",
+    },
+  },
   packageName: "@zeroerp/core",
   version: "0.1.0",
   kind: "feature",
@@ -481,6 +501,32 @@ export const peopleModule = defineModule({
       },
       {
         method: "GET",
+        path: "/users",
+        permission: "ext.people:manage:all",
+        async handler() {
+          const [orgUsers, existingProfiles] = await Promise.all([
+            ctx.users ? ctx.users.listOrgUsers() : Promise.resolve([]),
+            ctx.storage.list({
+              recordType: EMPLOYEE_PROFILE_RECORD_TYPE,
+              limit: 500,
+            }),
+          ]);
+          const linkedUserIds = new Set(
+            existingProfiles
+              .map((r) => (typeof r.data.userId === "string" ? r.data.userId : null))
+              .filter((id): id is string => id !== null),
+          );
+          const items = orgUsers
+            .filter((u) => u.isActive && !linkedUserIds.has(u.id))
+            .map((u) => ({
+              value: u.id,
+              labelEn: u.displayName ? `${u.displayName} (${u.email})` : u.email,
+            }));
+          return jsonResponse({ items });
+        },
+      },
+      {
+        method: "GET",
         path: "/profiles",
         permission: "ext.people:read:all",
         async handler({ query }) {
@@ -499,7 +545,11 @@ export const peopleModule = defineModule({
         path: "/profiles",
         permission: "ext.people:manage:all",
         async handler({ request }) {
-          const parsed = EmployeeProfileSchema.parse(await request.json());
+          const input = CreateEmployeeProfileSchema.parse(await request.json());
+          const parsed: EmployeeProfileData = {
+            ...input,
+            userId: input.userId ?? newUuidV7(),
+          };
           const rec = await ctx.storage.put({
             recordType: EMPLOYEE_PROFILE_RECORD_TYPE,
             schemaVersion: 1,

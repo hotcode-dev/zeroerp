@@ -49,6 +49,12 @@ export const wiseConnector: ExternalConnector = {
   moduleApiVersion: 1,
   connectorApiVersion: 1,
   id: "connector.wise",
+  description: "Wise multi-currency business account statement and transfer sync.",
+  translations: {
+    th: {
+      "module.description": "เชื่อมต่อบัญชีธุรกิจหลายสกุลเงิน Wise เพื่อดึงรายการเดินบัญชีและการโอนเงิน",
+    },
+  },
   packageName: "@zeroerp/connectors",
   version: "0.1.0",
   kind: "connector",

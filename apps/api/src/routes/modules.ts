@@ -6,6 +6,7 @@ import { getEffectivePermissions } from "../services/auth.service.ts";
 
 const OrgModuleStateSchema = z.object({
   moduleId: z.string(),
+  description: z.string().optional(),
   version: z.string(),
   kind: z.enum(["system", "feature", "localization", "connector"]),
   builtin: z.boolean(),
@@ -20,6 +21,11 @@ const listModulesRoute = createRoute({
   method: "get",
   path: "/",
   tags: ["Modules"],
+  request: {
+    query: z.object({
+      locale: z.string().min(2).max(35).optional(),
+    }),
+  },
   responses: {
     200: {
       description: "Organization modules and role-filtered Tier-1 UI manifests for enabled modules",
@@ -103,6 +109,8 @@ export function createModuleRoutes(
     const p = getPrincipal(c);
     const entityId = c.req.header("x-zeroerp-entity-id") || undefined;
     const effectivePermissions = getEffectivePermissions(p.roleAssignments, entityId);
+    const { locale: queryLocale } = c.req.valid("query");
+    const locale = queryLocale ?? c.req.header("accept-language") ?? "en";
     const includeTier2 = Boolean(opts?.tier2ModulesEnabled) && p.authSurface === "web_cookie";
     const items = await runtime.moduleRegistry.listOrgModules(
       runtime.db.db,
@@ -110,6 +118,7 @@ export function createModuleRoutes(
       effectivePermissions,
       {
         includeTier2,
+        locale,
       },
     );
     return c.json({ items }, 200);
