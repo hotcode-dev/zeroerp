@@ -206,7 +206,7 @@
       </p>
     </div>
 
-    <Button size="sm" onclick={openCreate}>
+    <Button id="contacts-new-btn" data-testid="contacts-new-btn" size="sm" onclick={openCreate}>
       <PlusIcon data-icon="inline-start" />
       {workspace.t.contacts.newContact}
     </Button>
@@ -217,6 +217,8 @@
       <div class="relative w-full lg:max-w-xs">
         <SearchIcon class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
         <Input
+          id="contacts-search-input"
+          data-testid="contacts-search-input"
           type="search"
           bind:value={search}
           placeholder={workspace.t.contacts.searchPlaceholder}
@@ -236,14 +238,16 @@
           class="bg-muted rounded-lg p-1"
           aria-label={workspace.t.contacts.colRole}
         >
-          <ToggleGroup.Item value="all" class="px-3 text-xs">{workspace.t.common.all}</ToggleGroup.Item>
-          <ToggleGroup.Item value="vendor" class="px-3 text-xs">{workspace.t.statuses.vendor}</ToggleGroup.Item>
-          <ToggleGroup.Item value="customer" class="px-3 text-xs">{workspace.t.statuses.customer}</ToggleGroup.Item>
-          <ToggleGroup.Item value="both" class="px-3 text-xs">{workspace.t.statuses.both}</ToggleGroup.Item>
+          <ToggleGroup.Item id="contacts-filter-all" data-testid="contacts-filter-all" value="all" class="px-3 text-xs">{workspace.t.common.all}</ToggleGroup.Item>
+          <ToggleGroup.Item id="contacts-filter-vendor" data-testid="contacts-filter-vendor" value="vendor" class="px-3 text-xs">{workspace.t.statuses.vendor}</ToggleGroup.Item>
+          <ToggleGroup.Item id="contacts-filter-customer" data-testid="contacts-filter-customer" value="customer" class="px-3 text-xs">{workspace.t.statuses.customer}</ToggleGroup.Item>
+          <ToggleGroup.Item id="contacts-filter-both" data-testid="contacts-filter-both" value="both" class="px-3 text-xs">{workspace.t.statuses.both}</ToggleGroup.Item>
         </ToggleGroup.Root>
 
         <label class="flex min-h-11 items-center gap-2 text-xs font-medium sm:min-h-0">
           <Switch
+            id="contacts-show-archived-switch"
+            data-testid="contacts-show-archived-switch"
             bind:checked={includeArchived}
             onCheckedChange={() => void load()}
             aria-label={workspace.t.common.showArchived}
@@ -319,11 +323,19 @@
                   </Table.Cell>
                   <Table.Cell class="text-right">
                     <div class="flex justify-end gap-1.5">
-                      <Button variant="ghost" size="xs" onclick={() => openEdit(c)}>
+                      <Button
+                        data-testid="contacts-edit-btn"
+                        data-contact-id={c.id}
+                        variant="ghost"
+                        size="xs"
+                        onclick={() => openEdit(c)}
+                      >
                         <PencilIcon data-icon="inline-start" />
                         {workspace.t.common.edit}
                       </Button>
                       <Button
+                        data-testid="contacts-archive-btn"
+                        data-contact-id={c.id}
                         variant="outline"
                         size="xs"
                         disabled={togglingId === c.id}
@@ -509,10 +521,21 @@
         </Field.FieldGroup>
 
         <Dialog.Footer>
-          <Button type="button" variant="outline" onclick={() => (dialogOpen = false)}>
+          <Button
+            id="contacts-dialog-cancel-btn"
+            data-testid="contacts-dialog-cancel-btn"
+            type="button"
+            variant="outline"
+            onclick={() => (dialogOpen = false)}
+          >
             {workspace.t.common.cancel}
           </Button>
-          <Button type="submit" disabled={submitting || !name.trim()}>
+          <Button
+            id="contacts-dialog-submit-btn"
+            data-testid="contacts-dialog-submit-btn"
+            type="submit"
+            disabled={submitting || !name.trim()}
+          >
             {#if submitting}
               <Spinner data-icon="inline-start" />
               {workspace.t.common.saving}

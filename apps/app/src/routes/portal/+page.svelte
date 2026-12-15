@@ -35,7 +35,12 @@
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {#each workspace.employeeModuleNavItems as item (`${item.moduleId}:${item.id}`)}
         {@const label = workspace.locale !== "en" && item.labelLocal ? item.labelLocal : item.labelEn}
-        <a href={item.href} class="group block">
+        <a
+          id={`portal-card-${item.moduleId}-${item.id}`}
+          data-testid={`portal-card-${item.moduleId}-${item.id}`}
+          href={item.href}
+          class="group block"
+        >
           <Card.Root class="hover:border-primary/50 h-full transition-colors">
             <Card.Header class="flex flex-row items-center justify-between space-y-0 pb-2">
               <Card.Title class="text-base font-medium">{label}</Card.Title>

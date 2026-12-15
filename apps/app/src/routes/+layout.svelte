@@ -205,7 +205,13 @@
         {#if workspace.upgradeTarget === "native"}
           <span class="text-xs font-medium">{workspace.t.common.updateFromStore}</span>
         {:else}
-          <Button size="sm" variant="outline" onclick={() => void handleWebUpgradeAction()}>
+          <Button
+            id="upgrade-reload-btn"
+            data-testid="upgrade-reload-btn"
+            size="sm"
+            variant="outline"
+            onclick={() => void handleWebUpgradeAction()}
+          >
             {workspace.t.common.reloadWorkspace}
           </Button>
         {/if}
@@ -227,7 +233,12 @@
           class="no-print bg-background/95 supports-backdrop-filter:bg-background/80 sticky top-0 z-20 flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur-sm sm:px-6"
         >
           <div class="flex min-w-0 items-center gap-2">
-            <Sidebar.Trigger class="-ml-1" aria-label={workspace.t.common.toggleSidebar} />
+            <Sidebar.Trigger
+              id="header-sidebar-toggle"
+              data-testid="header-sidebar-toggle"
+              class="-ml-1"
+              aria-label={workspace.t.common.toggleSidebar}
+            />
             <Separator orientation="vertical" class="mr-1 h-4" />
             <Breadcrumb.Root>
               <Breadcrumb.List>
@@ -262,10 +273,20 @@
                 class="bg-muted rounded-lg p-1"
                 aria-label={workspace.t.common.workspacePerspective}
               >
-                <ToggleGroup.Item value="founder" class="min-w-11 px-3 text-xs sm:min-w-0">
+                <ToggleGroup.Item
+                  id="header-view-founder"
+                  data-testid="header-view-founder"
+                  value="founder"
+                  class="min-w-11 px-3 text-xs sm:min-w-0"
+                >
                   {workspace.t.views.founderShort}
                 </ToggleGroup.Item>
-                <ToggleGroup.Item value="cpa" class="min-w-11 px-3 text-xs sm:min-w-0">
+                <ToggleGroup.Item
+                  id="header-view-cpa"
+                  data-testid="header-view-cpa"
+                  value="cpa"
+                  class="min-w-11 px-3 text-xs sm:min-w-0"
+                >
                   {workspace.t.views.cpaShort}
                 </ToggleGroup.Item>
               </ToggleGroup.Root>
@@ -283,11 +304,27 @@
               class="bg-muted flex rounded-lg p-1"
               aria-label={workspace.t.common.interfaceLanguage}
             >
-              <ToggleGroup.Item value="en" class="px-2 text-xs font-medium">EN</ToggleGroup.Item>
-              <ToggleGroup.Item value="th" class="px-2 text-xs font-medium">TH</ToggleGroup.Item>
+              <ToggleGroup.Item
+                id="header-locale-en"
+                data-testid="header-locale-en"
+                value="en"
+                class="px-2 text-xs font-medium"
+              >
+                EN
+              </ToggleGroup.Item>
+              <ToggleGroup.Item
+                id="header-locale-th"
+                data-testid="header-locale-th"
+                value="th"
+                class="px-2 text-xs font-medium"
+              >
+                TH
+              </ToggleGroup.Item>
             </ToggleGroup.Root>
 
             <Button
+              id="header-theme-toggle"
+              data-testid="header-theme-toggle"
               variant="ghost"
               size="icon-sm"
               onclick={toggleMode}

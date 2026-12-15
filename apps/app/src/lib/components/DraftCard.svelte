@@ -116,13 +116,22 @@
   <Card.Footer class="flex flex-wrap items-center justify-between gap-2 pt-3">
     <div class="flex flex-wrap items-center gap-2">
       {#if onApprove}
-        <Button size="sm" onclick={() => onApprove(draft)}>
+        <Button
+          data-testid={`draft-approve-btn-${draft.id}`}
+          size="sm"
+          onclick={() => onApprove(draft)}
+        >
           <CheckIcon data-icon="inline-start" />
           {workspace.t.inbox.approve}
         </Button>
       {/if}
       {#if onInspect}
-        <Button size="sm" variant="outline" onclick={() => onInspect(draft)}>
+        <Button
+          data-testid={`draft-review-btn-${draft.id}`}
+          size="sm"
+          variant="outline"
+          onclick={() => onInspect(draft)}
+        >
           <EyeIcon data-icon="inline-start" />
           {workspace.t.inbox.review}
         </Button>
@@ -130,7 +139,13 @@
     </div>
 
     {#if onReject}
-      <Button size="sm" variant="ghost" class="text-destructive hover:text-destructive" onclick={() => onReject(draft)}>
+      <Button
+        data-testid={`draft-reject-btn-${draft.id}`}
+        size="sm"
+        variant="ghost"
+        class="text-destructive hover:text-destructive"
+        onclick={() => onReject(draft)}
+      >
         <XIcon data-icon="inline-start" />
         {workspace.t.inbox.reject}
       </Button>

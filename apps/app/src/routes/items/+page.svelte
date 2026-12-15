@@ -209,7 +209,7 @@
       </p>
     </div>
 
-    <Button size="sm" onclick={openCreate}>
+    <Button id="items-new-btn" data-testid="items-new-btn" size="sm" onclick={openCreate}>
       <PlusIcon data-icon="inline-start" />
       {workspace.t.items.newItem}
     </Button>
@@ -220,6 +220,8 @@
       <div class="relative w-full sm:max-w-xs">
         <SearchIcon class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
         <Input
+          id="items-search-input"
+          data-testid="items-search-input"
           type="search"
           bind:value={search}
           placeholder={workspace.t.items.searchPlaceholder}
@@ -230,6 +232,8 @@
 
       <label class="flex min-h-11 items-center gap-2 text-xs font-medium sm:min-h-0">
         <Switch
+          id="items-show-archived-switch"
+          data-testid="items-show-archived-switch"
           bind:checked={includeArchived}
           onCheckedChange={() => void load()}
           aria-label={workspace.t.common.showArchived}
@@ -304,11 +308,19 @@
                   </Table.Cell>
                   <Table.Cell class="text-right">
                     <div class="flex justify-end gap-1.5">
-                      <Button variant="ghost" size="xs" onclick={() => openEdit(item)}>
+                      <Button
+                        data-testid="items-edit-btn"
+                        data-item-id={item.id}
+                        variant="ghost"
+                        size="xs"
+                        onclick={() => openEdit(item)}
+                      >
                         <PencilIcon data-icon="inline-start" />
                         {workspace.t.common.edit}
                       </Button>
                       <Button
+                        data-testid="items-archive-btn"
+                        data-item-id={item.id}
                         variant="outline"
                         size="xs"
                         disabled={togglingId === item.id}
@@ -458,10 +470,21 @@
         </Field.FieldGroup>
 
         <Dialog.Footer>
-          <Button type="button" variant="outline" onclick={() => (dialogOpen = false)}>
+          <Button
+            id="items-dialog-cancel-btn"
+            data-testid="items-dialog-cancel-btn"
+            type="button"
+            variant="outline"
+            onclick={() => (dialogOpen = false)}
+          >
             {workspace.t.common.cancel}
           </Button>
-          <Button type="submit" disabled={submitting || !name.trim()}>
+          <Button
+            id="items-dialog-submit-btn"
+            data-testid="items-dialog-submit-btn"
+            type="submit"
+            disabled={submitting || !name.trim()}
+          >
             {#if submitting}
               <Spinner data-icon="inline-start" />
               {workspace.t.common.saving}

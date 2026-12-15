@@ -642,12 +642,20 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <Button variant="outline" size="sm" onclick={() => (addBankOpen = true)}>
+      <Button
+        id="recon-add-bank-btn"
+        data-testid="recon-add-bank-btn"
+        variant="outline"
+        size="sm"
+        onclick={() => (addBankOpen = true)}
+      >
         <PlusIcon data-icon="inline-start" />
         {workspace.t.reconciliation.addBankAccount}
       </Button>
       {#if selectedBank}
         <Button
+          id="recon-import-statement-btn"
+          data-testid="recon-import-statement-btn"
           size="sm"
           onclick={() => {
             importPreset = selectedBank.presetId ?? "wise_csv";
@@ -678,7 +686,12 @@
         <Empty.Description>{workspace.t.reconciliation.noAccountsDesc}</Empty.Description>
       </Empty.Header>
       <Empty.Content>
-        <Button size="sm" onclick={() => (addBankOpen = true)}>
+        <Button
+          id="recon-empty-add-bank-btn"
+          data-testid="recon-empty-add-bank-btn"
+          size="sm"
+          onclick={() => (addBankOpen = true)}
+        >
           <PlusIcon data-icon="inline-start" />
           {workspace.t.reconciliation.addBankAccount}
         </Button>

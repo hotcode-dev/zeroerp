@@ -219,7 +219,12 @@
             }
           }}
         >
-          <Select.Trigger class="h-9 w-44 text-xs" aria-label={workspace.t.cockpit.periodLabel}>
+          <Select.Trigger
+            id="cockpit-period-select"
+            data-testid="cockpit-period-select"
+            class="h-9 w-44 text-xs"
+            aria-label={workspace.t.cockpit.periodLabel}
+          >
             {summary.periods.find((p) => p.id === selectedPeriodId)?.name ??
               workspace.t.cockpit.periodLabel}
           </Select.Trigger>
@@ -233,6 +238,8 @@
         </Select.Root>
       {/if}
       <Button
+        id="cockpit-refresh-btn"
+        data-testid="cockpit-refresh-btn"
         variant="outline"
         size="sm"
         disabled={loading}
@@ -289,15 +296,32 @@
           <Card.Description>{workspace.t.cockpit.day0Desc}</Card.Description>
         </Card.Header>
         <Card.Content class="flex flex-wrap gap-2">
-          <Button size="sm" href="/reconciliation">
+          <Button
+            id="cockpit-day0-add-bank-btn"
+            data-testid="cockpit-day0-add-bank-btn"
+            size="sm"
+            href="/reconciliation"
+          >
             <LandmarkIcon data-icon="inline-start" />
             {workspace.t.cockpit.day0AddBank}
           </Button>
-          <Button variant="outline" size="sm" href="/inbox">
+          <Button
+            id="cockpit-day0-open-inbox-btn"
+            data-testid="cockpit-day0-open-inbox-btn"
+            variant="outline"
+            size="sm"
+            href="/inbox"
+          >
             {workspace.t.cockpit.day0OpenInbox}
             <ArrowRightIcon data-icon="inline-end" />
           </Button>
-          <Button variant="outline" size="sm" href="/ledger">
+          <Button
+            id="cockpit-day0-open-ledger-btn"
+            data-testid="cockpit-day0-open-ledger-btn"
+            variant="outline"
+            size="sm"
+            href="/ledger"
+          >
             {workspace.t.cockpit.day0OpenLedger}
           </Button>
         </Card.Content>
@@ -322,6 +346,8 @@
           <div class="flex flex-wrap items-center gap-2">
             {#if summary.activePeriod.status === "open"}
               <Button
+                id="cockpit-soft-close-btn"
+                data-testid="cockpit-soft-close-btn"
                 size="sm"
                 disabled={transitioning ||
                   !summary.readiness.canSoftClose ||
@@ -335,6 +361,8 @@
               </Button>
             {:else if summary.activePeriod.status === "soft_closed"}
               <Button
+                id="cockpit-reopen-btn"
+                data-testid="cockpit-reopen-btn"
                 variant="outline"
                 size="sm"
                 disabled={transitioning}
@@ -344,6 +372,8 @@
                 {workspace.t.cockpit.reopenAction}
               </Button>
               <Button
+                id="cockpit-download-cpa-pack-btn"
+                data-testid="cockpit-download-cpa-pack-btn"
                 variant="outline"
                 size="sm"
                 disabled={downloadingPack}
@@ -353,6 +383,8 @@
                 {workspace.t.cockpit.downloadCpaPack}
               </Button>
               <Button
+                id="cockpit-finalize-lock-btn"
+                data-testid="cockpit-finalize-lock-btn"
                 size="sm"
                 disabled={transitioning ||
                   !summary.readiness.canLock ||
@@ -364,6 +396,8 @@
               </Button>
             {:else}
               <Button
+                id="cockpit-download-cpa-pack-btn"
+                data-testid="cockpit-download-cpa-pack-btn"
                 variant="outline"
                 size="sm"
                 disabled={downloadingPack}

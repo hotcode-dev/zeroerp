@@ -331,6 +331,8 @@
     <div class="flex flex-wrap items-center gap-2">
       <label class="flex items-center gap-2 text-xs font-medium">
         <Switch
+          id="inbox-show-rejected-switch"
+          data-testid="inbox-show-rejected-switch"
           bind:checked={showRejected}
           onCheckedChange={() => void refresh()}
           aria-label={workspace.t.inbox.rejectedHeading}
@@ -338,20 +340,45 @@
         <span>{workspace.t.inbox.rejectedToggle}</span>
       </label>
       {#if isNativePlatform()}
-        <Button variant="outline" size="sm" onclick={() => void handleCaptureReceipt()} disabled={uploading}>
+        <Button
+          id="inbox-capture-receipt-btn"
+          data-testid="inbox-capture-receipt-btn"
+          variant="outline"
+          size="sm"
+          onclick={() => void handleCaptureReceipt()}
+          disabled={uploading}
+        >
           <UploadIcon data-icon="inline-start" />
           {workspace.t.common.captureReceipt}
         </Button>
       {/if}
-      <Button variant="outline" size="sm" onclick={() => (uploadOpen = true)}>
+      <Button
+        id="inbox-upload-receipt-btn"
+        data-testid="inbox-upload-receipt-btn"
+        variant="outline"
+        size="sm"
+        onclick={() => (uploadOpen = true)}
+      >
         <UploadIcon data-icon="inline-start" />
         {workspace.t.inbox.uploadReceipt}
       </Button>
-      <Button variant="outline" size="sm" onclick={refresh} disabled={refreshing}>
+      <Button
+        id="inbox-refresh-btn"
+        data-testid="inbox-refresh-btn"
+        variant="outline"
+        size="sm"
+        onclick={refresh}
+        disabled={refreshing}
+      >
         <RefreshCwIcon data-icon="inline-start" class={refreshing ? "animate-spin" : ""} />
         {workspace.t.common.refresh}
       </Button>
-      <Button size="sm" onclick={openNewDocument}>
+      <Button
+        id="inbox-new-document-btn"
+        data-testid="inbox-new-document-btn"
+        size="sm"
+        onclick={openNewDocument}
+      >
         <PlusIcon data-icon="inline-start" />
         {workspace.t.inbox.newDocument}
       </Button>

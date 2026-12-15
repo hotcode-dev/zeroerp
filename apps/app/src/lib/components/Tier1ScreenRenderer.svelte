@@ -390,7 +390,13 @@
         </p>
       {/if}
     </div>
-    <Button variant="outline" size="sm" onclick={() => loadAllBlocks()}>
+    <Button
+      id="tier1-refresh-btn"
+      data-testid="tier1-refresh-btn"
+      variant="outline"
+      size="sm"
+      onclick={() => loadAllBlocks()}
+    >
       <RefreshCwIcon class="mr-1.5 size-4" />
       {workspace.t.common.refresh}
     </Button>
@@ -542,6 +548,8 @@
                             <span class="font-mono">{currentSha.slice(0, 12)}…</span>
                             {#if !field.readOnly}
                               <button
+                                id={`tier1-form-${block.id}-${field.name}-clear`}
+                                data-testid={`tier1-form-${block.id}-${field.name}-clear`}
                                 type="button"
                                 class="text-destructive underline"
                                 onclick={() => {
@@ -582,7 +590,12 @@
               {/if}
 
               <div class="flex justify-end">
-                <Button type="submit" disabled={Boolean(singletonFormSaving[block.id])}>
+                <Button
+                  id={`tier1-form-${block.id}-submit`}
+                  data-testid={`tier1-form-${block.id}-submit`}
+                  type="submit"
+                  disabled={Boolean(singletonFormSaving[block.id])}
+                >
                   {singletonFormSaving[block.id]
                     ? labelFor("Saving…", "กำลังบันทึก…")
                     : labelFor(block.submitLabelEn ?? "Save Changes", block.submitLabelLocal ?? "บันทึก")}
@@ -602,7 +615,12 @@
             {labelFor(block.titleEn, block.titleLocal)}
           </Card.Title>
           {#if block.createForm}
-            <Button size="sm" onclick={() => openCreateDialog(block)}>
+            <Button
+              id={`tier1-table-${block.id}-create-btn`}
+              data-testid={`tier1-table-${block.id}-create-btn`}
+              size="sm"
+              onclick={() => openCreateDialog(block)}
+            >
               <PlusIcon class="mr-1.5 size-4" />
               {labelFor(block.createForm.buttonLabelEn, block.createForm.buttonLabelLocal)}
             </Button>
@@ -663,6 +681,8 @@
                               {#if isRowActionVisible(action, row)}
                                 {@const actionKey = `${block.id}:${action.id}:${rowIdStr}`}
                                 <Button
+                                  data-testid={`tier1-row-action-${block.id}-${action.id}`}
+                                  data-row-id={rowIdStr}
                                   variant={action.variant ?? "outline"}
                                   size="sm"
                                   disabled={runningActionKey === actionKey}
@@ -674,6 +694,8 @@
                             {/each}
                             {#if block.deleteAction}
                               <Button
+                                data-testid={`tier1-row-delete-${block.id}`}
+                                data-row-id={rowIdStr}
                                 variant="ghost"
                                 size="icon"
                                 disabled={deletingKey === rowKey}
@@ -787,6 +809,8 @@
                     <UploadIcon class="size-3.5" />
                     <span class="font-mono">{currentSha.slice(0, 12)}…</span>
                     <button
+                      id={`tier1-${field.name}-clear`}
+                      data-testid={`tier1-${field.name}-clear`}
                       type="button"
                       class="text-destructive underline"
                       onclick={() => {
@@ -818,10 +842,21 @@
         {/if}
 
         <Dialog.Footer>
-          <Button type="button" variant="outline" onclick={() => (activeCreateBlock = null)}>
+          <Button
+            id="tier1-create-cancel-btn"
+            data-testid="tier1-create-cancel-btn"
+            type="button"
+            variant="outline"
+            onclick={() => (activeCreateBlock = null)}
+          >
             {workspace.t.common.cancel}
           </Button>
-          <Button type="submit" disabled={submitting || uploadingField !== null}>
+          <Button
+            id="tier1-create-submit-btn"
+            data-testid="tier1-create-submit-btn"
+            type="submit"
+            disabled={submitting || uploadingField !== null}
+          >
             {submitting ? workspace.t.common.creating : workspace.t.common.create}
           </Button>
         </Dialog.Footer>
@@ -866,10 +901,18 @@
           <p class="text-destructive text-sm">{promptError}</p>
         {/if}
         <Dialog.Footer>
-          <Button type="button" variant="outline" onclick={() => (activePromptAction = null)}>
+          <Button
+            id="tier1-prompt-cancel-btn"
+            data-testid="tier1-prompt-cancel-btn"
+            type="button"
+            variant="outline"
+            onclick={() => (activePromptAction = null)}
+          >
             {workspace.t.common.cancel}
           </Button>
           <Button
+            id="tier1-prompt-submit-btn"
+            data-testid="tier1-prompt-submit-btn"
             type="submit"
             variant={activePromptAction.action.variant ?? "default"}
             disabled={promptSubmitting}

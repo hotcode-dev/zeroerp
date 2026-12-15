@@ -378,7 +378,13 @@ async function main() {
       .execute();
   });
 
-  // Enable ext.people, ext.reimbursements, and ext.payroll
+  // Enable ext.budgets, ext.people, ext.reimbursements, and ext.payroll
+  await runtime.moduleRegistry.setModuleEnabled(db.db, {
+    orgId,
+    moduleId: "ext.budgets",
+    enabled: true,
+    enableWithDependencies: true,
+  });
   await runtime.moduleRegistry.setModuleEnabled(db.db, {
     orgId,
     moduleId: "ext.reimbursements",

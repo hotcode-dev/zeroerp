@@ -236,8 +236,8 @@
       class="bg-muted rounded-lg p-1"
       aria-label={workspace.t.common.interfaceLanguage}
     >
-      <ToggleGroup.Item value="en" class="px-2 text-xs font-medium">EN</ToggleGroup.Item>
-      <ToggleGroup.Item value="th" class="px-2 text-xs font-medium">TH</ToggleGroup.Item>
+      <ToggleGroup.Item id="login-locale-en" data-testid="login-locale-en" value="en" class="px-2 text-xs font-medium">EN</ToggleGroup.Item>
+      <ToggleGroup.Item id="login-locale-th" data-testid="login-locale-th" value="th" class="px-2 text-xs font-medium">TH</ToggleGroup.Item>
     </ToggleGroup.Root>
   </div>
 
@@ -365,7 +365,14 @@
                   />
                 </Field.Field>
               </Field.FieldGroup>
-              <Button type="submit" disabled={connectingServer} size="lg" class="w-full">
+              <Button
+                id="login-connect-server-btn"
+                data-testid="login-connect-server-btn"
+                type="submit"
+                disabled={connectingServer}
+                size="lg"
+                class="w-full"
+              >
                 {#if connectingServer}
                   <Spinner data-icon="inline-start" />
                   {workspace.t.common.connectingServer}
@@ -384,7 +391,14 @@
                     · v{serverVersion}
                   {/if}
                 </span>
-                <Button type="button" variant="ghost" size="sm" onclick={() => void onSwitchServer()}>
+                <Button
+                  id="login-switch-server-btn"
+                  data-testid="login-switch-server-btn"
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onclick={() => void onSwitchServer()}
+                >
                   {workspace.t.common.switchServer}
                 </Button>
               </div>
@@ -419,7 +433,14 @@
                 </Field.Field>
               </Field.FieldGroup>
 
-              <Button type="submit" disabled={submitting} size="lg" class="w-full">
+              <Button
+                id="login-submit-btn"
+                data-testid="login-submit-btn"
+                type="submit"
+                disabled={submitting}
+                size="lg"
+                class="w-full"
+              >
                 {#if submitting}
                   <Spinner data-icon="inline-start" />
                   {workspace.t.login.signingIn}
@@ -439,6 +460,8 @@
               <div class="flex flex-col gap-2">
                 {#each ssoProviders as sp (sp.providerId)}
                   <Button
+                    id={`login-sso-btn-${sp.providerId}`}
+                    data-testid={`login-sso-btn-${sp.providerId}`}
                     type="button"
                     variant="outline"
                     size="lg"

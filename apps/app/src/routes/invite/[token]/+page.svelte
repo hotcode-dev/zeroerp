@@ -211,7 +211,13 @@
             </Field.Field>
           {/if}
 
-          <Button type="submit" class="w-full" disabled={submitting}>
+          <Button
+            id="invite-submit-btn"
+            data-testid="invite-submit-btn"
+            type="submit"
+            class="w-full"
+            disabled={submitting}
+          >
             {submitting
               ? "Saving…"
               : preview.kind === "password_reset"
@@ -224,6 +230,8 @@
               <p class="text-muted-foreground text-center text-xs">Or accept with SSO</p>
               {#each ssoProviders as sp (sp.providerId)}
                 <Button
+                  id={`invite-sso-btn-${sp.providerId}`}
+                  data-testid={`invite-sso-btn-${sp.providerId}`}
                   type="button"
                   variant="outline"
                   class="w-full"

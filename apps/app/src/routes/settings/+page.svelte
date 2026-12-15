@@ -267,33 +267,33 @@
   <Tabs.Root value="entities" class="flex flex-col gap-4">
     <div class="max-w-full overflow-x-auto">
       <Tabs.List class="w-full sm:w-fit">
-        <Tabs.Trigger value="entities" class="px-2 text-xs sm:px-3 sm:text-sm">
+        <Tabs.Trigger id="settings-tab-entities" data-testid="settings-tab-entities" value="entities" class="px-2 text-xs sm:px-3 sm:text-sm">
           <Building2Icon data-icon="inline-start" class="hidden sm:inline" />
           {workspace.t.settings.tabEntities}
         </Tabs.Trigger>
         {#if workspace.hasAnyPermission(["users:manage", "roles:manage"])}
-          <Tabs.Trigger value="team" class="px-2 text-xs sm:px-3 sm:text-sm">
+          <Tabs.Trigger id="settings-tab-team" data-testid="settings-tab-team" value="team" class="px-2 text-xs sm:px-3 sm:text-sm">
             <ShieldIcon data-icon="inline-start" class="hidden sm:inline" />
             Team & Roles
           </Tabs.Trigger>
         {/if}
-        <Tabs.Trigger value="sso" class="px-2 text-xs sm:px-3 sm:text-sm">
+        <Tabs.Trigger id="settings-tab-sso" data-testid="settings-tab-sso" value="sso" class="px-2 text-xs sm:px-3 sm:text-sm">
           <KeyRoundIcon data-icon="inline-start" class="hidden sm:inline" />
           Security / SSO
         </Tabs.Trigger>
-        <Tabs.Trigger value="modules" class="px-2 text-xs sm:px-3 sm:text-sm">
+        <Tabs.Trigger id="settings-tab-modules" data-testid="settings-tab-modules" value="modules" class="px-2 text-xs sm:px-3 sm:text-sm">
           <BlocksIcon data-icon="inline-start" class="hidden sm:inline" />
           {workspace.t.settings.tabModules}
         </Tabs.Trigger>
-        <Tabs.Trigger value="apikeys" class="px-2 text-xs sm:px-3 sm:text-sm">
+        <Tabs.Trigger id="settings-tab-apikeys" data-testid="settings-tab-apikeys" value="apikeys" class="px-2 text-xs sm:px-3 sm:text-sm">
           <ShieldIcon data-icon="inline-start" class="hidden sm:inline" />
           {workspace.t.settings.tabApiKeys}
         </Tabs.Trigger>
-        <Tabs.Trigger value="pairing" class="px-2 text-xs sm:px-3 sm:text-sm">
+        <Tabs.Trigger id="settings-tab-pairing" data-testid="settings-tab-pairing" value="pairing" class="px-2 text-xs sm:px-3 sm:text-sm">
           <MessageSquareIcon data-icon="inline-start" class="hidden sm:inline" />
           {workspace.t.settings.tabPairing}
         </Tabs.Trigger>
-        <Tabs.Trigger value="tax" class="px-2 text-xs sm:px-3 sm:text-sm">
+        <Tabs.Trigger id="settings-tab-tax" data-testid="settings-tab-tax" value="tax" class="px-2 text-xs sm:px-3 sm:text-sm">
           <ReceiptPercentIcon data-icon="inline-start" class="hidden sm:inline" />
           {workspace.t.settings.tabTax}
         </Tabs.Trigger>
@@ -373,6 +373,8 @@
                       </Badge>
                     {:else}
                       <Switch
+                        id={`settings-module-toggle-${m.moduleId}`}
+                        data-testid={`settings-module-toggle-${m.moduleId}`}
                         bind:checked={m.enabled}
                         disabled={!!togglingModuleId}
                         onCheckedChange={(nextEnabled) => toggle(m, nextEnabled)}
@@ -404,7 +406,12 @@
 
         <Card.Content class="flex flex-col gap-4">
           <div>
-            <Button onclick={issuePairingToken} disabled={issuingToken}>
+            <Button
+              id="settings-generate-pairing-btn"
+              data-testid="settings-generate-pairing-btn"
+              onclick={issuePairingToken}
+              disabled={issuingToken}
+            >
               {#if issuingToken}
                 <Spinner data-icon="inline-start" />
                 {workspace.t.settings.generating}
@@ -418,7 +425,13 @@
           {#if pairingToken}
             <div class="bg-muted/60 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3.5">
               <code class="font-numeric text-xs break-all">/pair {pairingToken}</code>
-              <Button variant="outline" size="xs" onclick={copyPairingCommand}>
+              <Button
+                id="settings-copy-pairing-btn"
+                data-testid="settings-copy-pairing-btn"
+                variant="outline"
+                size="xs"
+                onclick={copyPairingCommand}
+              >
                 {#if copiedToken}
                   <CheckIcon data-icon="inline-start" />
                   {workspace.t.common.copied}
@@ -480,6 +493,8 @@
             </div>
             <div>
               <Button
+                id="settings-confirm-pairing-btn"
+                data-testid="settings-confirm-pairing-btn"
                 type="submit"
                 variant="outline"
                 size="sm"

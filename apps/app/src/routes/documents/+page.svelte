@@ -222,7 +222,7 @@
       <p class="text-muted-foreground text-sm">{workspace.t.documents.subtitle}</p>
     </div>
 
-    <Button size="sm" onclick={openNewDocument}>
+    <Button id="documents-new-btn" data-testid="documents-new-btn" size="sm" onclick={openNewDocument}>
       <PlusIcon data-icon="inline-start" />
       {workspace.t.documents.newDocument}
     </Button>
@@ -275,11 +275,22 @@
       </Card.Content>
 
       <Card.Footer class="no-print flex flex-wrap justify-end gap-2 border-t pt-4">
-        <Button variant="outline" size="sm" onclick={() => (printDoc = null)}>
+        <Button
+          id="documents-close-preview-btn"
+          data-testid="documents-close-preview-btn"
+          variant="outline"
+          size="sm"
+          onclick={() => (printDoc = null)}
+        >
           <XIcon data-icon="inline-start" />
           {workspace.t.documents.closePreview}
         </Button>
-        <Button size="sm" onclick={() => window.print()}>
+        <Button
+          id="documents-print-pdf-btn"
+          data-testid="documents-print-pdf-btn"
+          size="sm"
+          onclick={() => window.print()}
+        >
           <PrinterIcon data-icon="inline-start" />
           {workspace.t.documents.printSavePdf}
         </Button>
@@ -292,6 +303,8 @@
       <div class="relative w-full sm:max-w-xs">
         <SearchIcon class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
         <Input
+          id="documents-search-input"
+          data-testid="documents-search-input"
           type="search"
           bind:value={query}
           placeholder={workspace.t.documents.searchPlaceholder}
@@ -310,13 +323,13 @@
         class="bg-muted rounded-lg p-1"
         aria-label={workspace.t.documents.colStatus}
       >
-        <ToggleGroup.Item value="all" class="min-w-11 px-3 text-xs sm:min-w-0">
+        <ToggleGroup.Item id="documents-filter-all" data-testid="documents-filter-all" value="all" class="min-w-11 px-3 text-xs sm:min-w-0">
           {workspace.t.common.all}
         </ToggleGroup.Item>
-        <ToggleGroup.Item value="posted" class="min-w-11 px-3 text-xs sm:min-w-0">
+        <ToggleGroup.Item id="documents-filter-posted" data-testid="documents-filter-posted" value="posted" class="min-w-11 px-3 text-xs sm:min-w-0">
           {workspace.t.statuses.posted}
         </ToggleGroup.Item>
-        <ToggleGroup.Item value="voided" class="min-w-11 px-3 text-xs sm:min-w-0">
+        <ToggleGroup.Item id="documents-filter-voided" data-testid="documents-filter-voided" value="voided" class="min-w-11 px-3 text-xs sm:min-w-0">
           {workspace.t.statuses.voided}
         </ToggleGroup.Item>
       </ToggleGroup.Root>
@@ -377,6 +390,8 @@
                   <Table.Cell class="text-right">
                     <div class="flex justify-end gap-1.5">
                       <Button
+                        data-testid="documents-row-details-btn"
+                        data-doc-id={d.id}
                         variant="ghost"
                         size="xs"
                         onclick={() => {
@@ -387,7 +402,13 @@
                         <EyeIcon data-icon="inline-start" />
                         {workspace.t.common.details}
                       </Button>
-                      <Button variant="ghost" size="xs" onclick={() => (printDoc = d)}>
+                      <Button
+                        data-testid="documents-row-print-btn"
+                        data-doc-id={d.id}
+                        variant="ghost"
+                        size="xs"
+                        onclick={() => (printDoc = d)}
+                      >
                         <PrinterIcon data-icon="inline-start" />
                         {workspace.t.common.print}
                       </Button>
@@ -396,6 +417,8 @@
                           <DropdownMenu.Trigger>
                             {#snippet child({ props })}
                               <Button
+                                data-testid="documents-row-menu-btn"
+                                data-doc-id={d.id}
                                 variant="outline"
                                 size="icon-xs"
                                 aria-label={`${workspace.t.common.actions}: ${d.doc_number}`}

@@ -78,6 +78,8 @@
 
     <div class="flex flex-wrap items-center gap-2">
       <Button
+        id="bulk-select-all-btn"
+        data-testid="bulk-select-all-btn"
         variant="outline"
         size="sm"
         disabled={eligible.length === 0}
@@ -86,6 +88,7 @@
         {allSelected ? workspace.t.inbox.clearSelection : workspace.t.inbox.selectAllRoutine}
       </Button>
       <Button
+        id="bulk-approve-submit"
         size="sm"
         disabled={selectedIds.length === 0}
         onclick={submitBulk}

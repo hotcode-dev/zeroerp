@@ -261,7 +261,12 @@
       </p>
     </div>
 
-    <Button size="sm" onclick={openDialog}>
+    <Button
+      id="settlements-record-btn"
+      data-testid="settlements-record-btn"
+      size="sm"
+      onclick={openDialog}
+    >
       <PlusIcon data-icon="inline-start" />
       {workspace.t.settlements.recordSettlement}
     </Button>

@@ -285,6 +285,8 @@
     </div>
 
     <Button
+      id="ledger-new-manual-journal-btn"
+      data-testid="ledger-new-manual-journal-btn"
       size="sm"
       disabled={loading || accounts.length === 0}
       onclick={() => {

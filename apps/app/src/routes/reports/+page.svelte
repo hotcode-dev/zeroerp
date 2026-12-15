@@ -236,7 +236,14 @@
         <Label for="rep-asof" class="text-[11px]">{workspace.t.reports.asOfLabel}</Label>
         <Input id="rep-asof" type="date" bind:value={asOfDate} class="font-numeric h-9 w-36 text-xs" />
       </div>
-      <Button variant="outline" size="sm" onclick={loadReports} disabled={loading}>
+      <Button
+        id="reports-refresh-btn"
+        data-testid="reports-refresh-btn"
+        variant="outline"
+        size="sm"
+        onclick={loadReports}
+        disabled={loading}
+      >
         <RefreshCwIcon data-icon="inline-start" class={loading ? "animate-spin" : ""} />
         {workspace.t.common.update}
       </Button>
@@ -292,6 +299,8 @@
             </code>
             {#if tbDigest}
               <Button
+                id="reports-copy-digest-btn"
+                data-testid="reports-copy-digest-btn"
                 variant="ghost"
                 size="icon-xs"
                 class="shrink-0"
@@ -345,6 +354,8 @@
           </Select.Content>
         </Select.Root>
         <Button
+          id="reports-download-cpa-pack-btn"
+          data-testid="reports-download-cpa-pack-btn"
           size="sm"
           disabled={!selectedPackPeriodId || downloadingCpaPack}
           onclick={downloadCpaPack}
@@ -376,6 +387,8 @@
           <Card.Description>{workspace.t.reports.watchdogDesc}</Card.Description>
         </div>
         <Button
+          id="reports-watchdog-run-btn"
+          data-testid="reports-watchdog-run-btn"
           variant="outline"
           size="xs"
           disabled={checkingWatchdog}
@@ -449,6 +462,8 @@
             <div class="flex shrink-0 items-center gap-1.5">
               {#if rep.supportsXlsx}
                 <Button
+                  id={`reports-download-${rep.id}-xlsx`}
+                  data-testid={`reports-download-${rep.id}-xlsx`}
                   variant="outline"
                   size="xs"
                   disabled={downloadingKey !== null}

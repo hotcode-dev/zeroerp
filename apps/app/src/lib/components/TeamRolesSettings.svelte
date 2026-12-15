@@ -351,6 +351,8 @@
         <Alert.Description class="mt-1 flex flex-wrap items-center justify-between gap-2">
           <code class="bg-muted rounded px-2 py-1 text-xs break-all">{generatedLink}</code>
           <Button
+            id="team-copy-invite-link-btn"
+            data-testid="team-copy-invite-link-btn"
             size="sm"
             variant={generatedDeliveryStatus === "failed" ? "default" : "outline"}
             onclick={() => void copyLink(generatedLink)}
@@ -375,6 +377,8 @@
             </Card.Description>
           </div>
           <Button
+            id="team-send-test-email-btn"
+            data-testid="team-send-test-email-btn"
             size="sm"
             variant="outline"
             disabled={testEmailBusy}
@@ -420,7 +424,13 @@
               </select>
             </Field.Field>
             <div class="flex items-end">
-              <Button type="submit" class="w-full" disabled={inviteBusy}>
+              <Button
+                id="team-generate-invite-btn"
+                data-testid="team-generate-invite-btn"
+                type="submit"
+                class="w-full"
+                disabled={inviteBusy}
+              >
                 {inviteBusy ? "Generating…" : "Generate Invite Link"}
               </Button>
             </div>
@@ -454,10 +464,18 @@
                     </div>
                   </div>
                   <div class="flex items-center gap-2">
-                    <Button size="sm" variant="outline" onclick={() => void handleResetPassword(u)}>
+                    <Button
+                      data-testid="team-user-reset-password-btn"
+                      data-user-id={u.userId}
+                      size="sm"
+                      variant="outline"
+                      onclick={() => void handleResetPassword(u)}
+                    >
                       Reset Password
                     </Button>
                     <Button
+                      data-testid="team-user-toggle-status-btn"
+                      data-user-id={u.userId}
                       size="sm"
                       variant={u.isActive ? "destructive" : "secondary"}
                       onclick={() => void handleToggleUserStatus(u)}
@@ -482,7 +500,13 @@
                       <span class="font-medium">{inv.email}</span>
                       <Badge variant="outline" class="ml-2 text-[10px]">{inv.kind}</Badge>
                     </div>
-                    <Button size="sm" variant="ghost" onclick={() => void handleRevokeInvite(inv.id)}>
+                    <Button
+                      data-testid="team-revoke-invite-btn"
+                      data-invite-id={inv.id}
+                      size="sm"
+                      variant="ghost"
+                      onclick={() => void handleRevokeInvite(inv.id)}
+                    >
                       Revoke
                     </Button>
                   </div>
@@ -506,7 +530,13 @@
               Customize built-in preset roles or create custom roles using core and enabled-module permissions.
             </Card.Description>
           </div>
-          <Button size="sm" variant="outline" onclick={startNewRole}>
+          <Button
+            id="roles-new-btn"
+            data-testid="roles-new-btn"
+            size="sm"
+            variant="outline"
+            onclick={startNewRole}
+          >
             <PlusIcon class="mr-1 size-3.5" />
             New Role
           </Button>
@@ -531,11 +561,22 @@
                 </div>
                 <div class="flex items-center gap-1">
                   {#if !r.isLocked}
-                    <Button size="sm" variant="outline" onclick={() => startEditRole(r)}>
+                    <Button
+                      data-testid={`roles-edit-btn-${r.slug}`}
+                      size="sm"
+                      variant="outline"
+                      onclick={() => startEditRole(r)}
+                    >
                       Edit
                     </Button>
                     {#if !r.isSystem}
-                      <Button size="icon-sm" variant="ghost" onclick={() => void handleDeleteRole(r)} aria-label="Delete role">
+                      <Button
+                        data-testid={`roles-delete-btn-${r.slug}`}
+                        size="icon-sm"
+                        variant="ghost"
+                        onclick={() => void handleDeleteRole(r)}
+                        aria-label="Delete role"
+                      >
                         <Trash2Icon class="size-4" />
                       </Button>
                     {/if}
@@ -608,7 +649,12 @@
               </div>
             {/if}
 
-            <Button type="submit" disabled={roleBusy}>
+            <Button
+              id="roles-save-btn"
+              data-testid="roles-save-btn"
+              type="submit"
+              disabled={roleBusy}
+            >
               {roleBusy ? "Saving…" : editingRoleId ? "Save Role Changes" : "Create Role"}
             </Button>
           </form>

@@ -233,6 +233,7 @@
                 </p>
               </div>
               <Button
+                data-testid={`sso-unlink-${ident.provider_id}`}
                 size="sm"
                 variant="outline"
                 onclick={() => void handleUnlinkIdentity(ident.id)}
@@ -249,6 +250,8 @@
         <div class="flex flex-wrap gap-2">
           {#each providers.filter((p) => p.enabled) as p (p.providerId)}
             <Button
+              id={`sso-link-${p.providerId}`}
+              data-testid={`sso-link-${p.providerId}`}
               size="sm"
               variant="outline"
               onclick={() => void handleLinkProvider(p.providerId)}
@@ -277,6 +280,8 @@
           {#each (["auth.google", "auth.microsoft", "auth.oidc"] as ProviderId[]) as pid (pid)}
             {@const configured = providers.find((p) => p.providerId === pid)}
             <Button
+              id={`sso-select-provider-${pid}`}
+              data-testid={`sso-select-provider-${pid}`}
               type="button"
               size="sm"
               variant={selectedProviderId === pid ? "default" : "outline"}
@@ -385,6 +390,8 @@
           <div class="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
             {#if providers.some((p) => p.providerId === selectedProviderId)}
               <Button
+                id="sso-remove-provider-btn"
+                data-testid="sso-remove-provider-btn"
                 type="button"
                 variant="destructive"
                 size="sm"
@@ -395,7 +402,12 @@
             {:else}
               <span></span>
             {/if}
-            <Button type="submit" disabled={saving}>
+            <Button
+              id="sso-save-provider-btn"
+              data-testid="sso-save-provider-btn"
+              type="submit"
+              disabled={saving}
+            >
               {saving ? "Saving…" : "Save SSO Provider"}
             </Button>
           </div>

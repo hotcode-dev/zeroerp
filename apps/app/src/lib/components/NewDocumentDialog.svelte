@@ -307,10 +307,20 @@
             class="bg-muted w-full rounded-lg p-1"
             aria-label={workspace.t.documents.docTypeLabel}
           >
-            <ToggleGroup.Item value="core.expense" class="flex-1 text-xs">
+            <ToggleGroup.Item
+              id="new-doc-type-expense"
+              data-testid="new-doc-type-expense"
+              value="core.expense"
+              class="flex-1 text-xs"
+            >
               {workspace.t.documents.vendorBillExpense}
             </ToggleGroup.Item>
-            <ToggleGroup.Item value="core.invoice" class="flex-1 text-xs">
+            <ToggleGroup.Item
+              id="new-doc-type-invoice"
+              data-testid="new-doc-type-invoice"
+              value="core.invoice"
+              class="flex-1 text-xs"
+            >
               {workspace.t.documents.salesInvoice}
             </ToggleGroup.Item>
           </ToggleGroup.Root>
@@ -323,6 +333,8 @@
             </Field.FieldLabel>
             {#if onCreateContact}
               <Button
+                id="new-doc-quick-add-contact-toggle"
+                data-testid="new-doc-quick-add-contact-toggle"
                 type="button"
                 variant="ghost"
                 size="xs"
@@ -339,6 +351,8 @@
           {#if addingContact && onCreateContact}
             <div class="bg-muted/40 flex flex-col gap-2 rounded-lg border p-3">
               <Input
+                id="new-doc-quick-contact-name"
+                data-testid="new-doc-quick-contact-name"
                 type="text"
                 placeholder={kind === "core.invoice"
                   ? workspace.t.documents.customerNamePlaceholder
@@ -379,6 +393,8 @@
                   </Select.Content>
                 </Select.Root>
                 <Button
+                  id="new-doc-quick-add-contact-submit"
+                  data-testid="new-doc-quick-add-contact-submit"
                   type="button"
                   size="xs"
                   disabled={!newContactName.trim() || creatingContact}
@@ -778,10 +794,19 @@
       </Field.FieldGroup>
 
       <Dialog.Footer class="flex-wrap gap-2">
-        <Button type="button" variant="outline" onclick={onClose} disabled={submitting}>
+        <Button
+          id="new-doc-cancel-btn"
+          data-testid="new-doc-cancel-btn"
+          type="button"
+          variant="outline"
+          onclick={onClose}
+          disabled={submitting}
+        >
           {workspace.t.common.cancel}
         </Button>
         <Button
+          id="new-doc-save-draft-btn"
+          data-testid="new-doc-save-draft-btn"
           type="button"
           variant="secondary"
           disabled={submitting || !canSubmit}
@@ -795,7 +820,12 @@
             {workspace.t.documents.saveAsDraft}
           {/if}
         </Button>
-        <Button type="submit" disabled={submitting || !canSubmit}>
+        <Button
+          id="new-doc-create-post-btn"
+          data-testid="new-doc-create-post-btn"
+          type="submit"
+          disabled={submitting || !canSubmit}
+        >
           {#if submitting && submitMode === "post"}
             <Spinner data-icon="inline-start" />
             {workspace.t.documents.posting}

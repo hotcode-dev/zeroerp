@@ -153,7 +153,12 @@
       <Sidebar.MenuItem>
         <Sidebar.MenuButton size="lg" tooltipContent={workspace.t.appName}>
           {#snippet child({ props })}
-            <a href={inEmployeeMode ? "/portal" : "/"} {...props}>
+            <a
+              id="nav-brand-home"
+              data-testid="nav-brand-home"
+              href={inEmployeeMode ? "/portal" : "/"}
+              {...props}
+            >
               <ZeroLogo />
               <div class="grid flex-1 text-left text-sm leading-tight">
                 <span class="truncate font-semibold tracking-tight">{workspace.t.appName}</span>
@@ -170,6 +175,8 @@
     {#if workspace.hasErpSurface && workspace.hasEmployeeSurface}
       <div class="flex gap-1 px-1 pt-1 group-data-[collapsible=icon]:hidden">
         <button
+          id="nav-surface-erp"
+          data-testid="nav-surface-erp"
           type="button"
           class="flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors {!inEmployeeMode
             ? 'bg-primary text-primary-foreground'
@@ -182,6 +189,8 @@
           ERP
         </button>
         <button
+          id="nav-surface-employee"
+          data-testid="nav-surface-employee"
           type="button"
           class="flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors {inEmployeeMode
             ? 'bg-primary text-primary-foreground'
@@ -206,6 +215,8 @@
           }}
         >
           <Select.Trigger
+            id="nav-entity-switcher"
+            data-testid="nav-entity-switcher"
             aria-label={workspace.t.common.activeEntity}
             class="bg-background h-9 w-full justify-between text-xs font-medium"
           >
@@ -250,7 +261,7 @@
             <Sidebar.MenuItem>
               <Sidebar.MenuButton isActive={pathname === "/portal"} tooltipContent="Employee Portal">
                 {#snippet child({ props })}
-                  <a href="/portal" {...props}>
+                  <a id="nav-portal-home" data-testid="nav-portal-home" href="/portal" {...props}>
                     <LayoutDashboardIcon />
                     <span>Home</span>
                   </a>
@@ -262,7 +273,12 @@
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
                   {#snippet child({ props })}
-                    <a href={item.href} {...props}>
+                    <a
+                      id={`nav-employee-mod-${item.moduleId}-${item.id}`}
+                      data-testid={`nav-employee-mod-${item.moduleId}-${item.id}`}
+                      href={item.href}
+                      {...props}
+                    >
                       <PuzzleIcon />
                       <span>{label}</span>
                     </a>
@@ -284,7 +300,12 @@
             <Sidebar.MenuItem>
               <Sidebar.MenuButton isActive={item.active} tooltipContent={item.label}>
                 {#snippet child({ props })}
-                  <a href={item.href} {...props}>
+                  <a
+                    id={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                    data-testid={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                    href={item.href}
+                    {...props}
+                  >
                     <Icon />
                     <span>{item.label}</span>
                   </a>
@@ -310,7 +331,12 @@
             <Sidebar.MenuItem>
               <Sidebar.MenuButton isActive={item.active} tooltipContent={item.label}>
                 {#snippet child({ props })}
-                  <a href={item.href} {...props}>
+                  <a
+                    id={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                    data-testid={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                    href={item.href}
+                    {...props}
+                  >
                     <Icon />
                     <span>{item.label}</span>
                   </a>
@@ -333,7 +359,12 @@
             <Sidebar.MenuItem>
               <Sidebar.MenuButton isActive={item.active} tooltipContent={item.label}>
                 {#snippet child({ props })}
-                  <a href={item.href} {...props}>
+                  <a
+                    id={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                    data-testid={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                    href={item.href}
+                    {...props}
+                  >
                     <Icon />
                     <span>{item.label}</span>
                   </a>
@@ -356,7 +387,12 @@
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
                   {#snippet child({ props })}
-                    <a href={item.href} {...props}>
+                    <a
+                      id={`nav-erp-mod-${item.moduleId}-${item.id}`}
+                      data-testid={`nav-erp-mod-${item.moduleId}-${item.id}`}
+                      href={item.href}
+                      {...props}
+                    >
                       <PuzzleIcon />
                       <span>{label}</span>
                     </a>
@@ -370,7 +406,12 @@
                 <Sidebar.MenuItem>
                   <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
                     {#snippet child({ props })}
-                      <a href={item.href} {...props}>
+                      <a
+                        id={`nav-tier2-mod-${item.moduleId}-${item.id}`}
+                        data-testid={`nav-tier2-mod-${item.moduleId}-${item.id}`}
+                        href={item.href}
+                        {...props}
+                      >
                         <PuzzleIcon />
                         <span>{label}</span>
                       </a>
@@ -394,7 +435,12 @@
             <Sidebar.MenuItem>
               <Sidebar.MenuButton isActive={item.active} tooltipContent={item.label}>
                 {#snippet child({ props })}
-                  <a href={item.href} {...props}>
+                  <a
+                    id={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                    data-testid={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
+                    href={item.href}
+                    {...props}
+                  >
                     <Icon />
                     <span>{item.label}</span>
                   </a>
@@ -424,6 +470,8 @@
             <DropdownMenu.Trigger>
               {#snippet child({ props })}
                 <Sidebar.MenuButton
+                  id="nav-user-menu-btn"
+                  data-testid="nav-user-menu-btn"
                   size="lg"
                   class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                   tooltipContent={workspace.userEmail}
@@ -461,7 +509,12 @@
               </DropdownMenu.Group>
               <DropdownMenu.Separator />
               <DropdownMenu.Group>
-                <DropdownMenu.Item onclick={handleLogout} variant="destructive">
+                <DropdownMenu.Item
+                  id="nav-logout-btn"
+                  data-testid="nav-logout-btn"
+                  onclick={handleLogout}
+                  variant="destructive"
+                >
                   <LogOutIcon />
                   <span>{workspace.t.nav.logout}</span>
                 </DropdownMenu.Item>
