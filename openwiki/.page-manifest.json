@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "pages": {
+    "/openwiki/architecture.md": {
+      "gitHead": "aff462c49c06cf93fc2ba816a82791f99012d599",
+      "sourceFingerprint": "sha256:4cc274817474c82634f9882a1b144e94d2cc2d9790c51dc54d2de05761775864",
+      "pageVersion": "sha256:62c1b4e9c5f741b62d691aad76790bf806e0bdbcba614c9b819aa2916854ae91",
+      "completedBy": "hermes",
+      "completedRunId": "e4b1362c-5d28-4bea-9ff1-5e5a42b33066"
+    },
+    "/openwiki/ledger-and-database.md": {
+      "gitHead": "aff462c49c06cf93fc2ba816a82791f99012d599",
+      "sourceFingerprint": "sha256:4cc274817474c82634f9882a1b144e94d2cc2d9790c51dc54d2de05761775864",
+      "pageVersion": "sha256:84cdb42c5a8cfdffc4ac7ca7f95ac80ba89830f355c19e57bddd57ae01c363a4",
+      "completedBy": "hermes",
+      "completedRunId": "e4b1362c-5d28-4bea-9ff1-5e5a42b33066"
+    },
+    "/openwiki/operations-and-testing.md": {
+      "gitHead": "aff462c49c06cf93fc2ba816a82791f99012d599",
+      "sourceFingerprint": "sha256:4cc274817474c82634f9882a1b144e94d2cc2d9790c51dc54d2de05761775864",
+      "pageVersion": "sha256:55d7a8df2e9b3cfb6edc2d865938ff1c6008b0fc0f5389c43b7db0fe2e8ab0db",
+      "completedBy": "hermes",
+      "completedRunId": "e4b1362c-5d28-4bea-9ff1-5e5a42b33066"
+    },
+    "/openwiki/quickstart.md": {
+      "gitHead": "aff462c49c06cf93fc2ba816a82791f99012d599",
+      "sourceFingerprint": "sha256:4cc274817474c82634f9882a1b144e94d2cc2d9790c51dc54d2de05761775864",
+      "pageVersion": "sha256:29b3a1f7dd5ed4e1f5bc38d7f795fadfc73dd59f4a4980264225ee1c9bbed0f0",
+      "completedBy": "hermes",
+      "completedRunId": "e4b1362c-5d28-4bea-9ff1-5e5a42b33066"
+    }
+  }
+}

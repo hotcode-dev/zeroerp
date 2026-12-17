@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:55d7a8df2e9b3cfb6edc2d865938ff1c6008b0fc0f5389c43b7db0fe2e8ab0db",
+  "claims": [
+    {
+      "id": "claim_94280ea9e9e8460095cd35014e7bfdcc",
+      "statement": "The canonical local verification suite (bun run lint, lint:deps, typecheck, build, test, test:app, test:db) matches CI and is required before opening a pull request.",
+      "evidence": [
+        {
+          "resource": "repo://CONTRIBUTING.md#L58-L69",
+          "version": "repo-lines-v1:sha256:0d270b4ed8fdd235118b109a46ac7e69cb3d55309b210dc08773376e801f38bc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyODBiZDVjNjM5NzMwMDUxOTA4NTdiOGZhNzY2Njg5N2NhNjYzYWExMGNmODkzZTM2OWJlODNjNDI2OTQ3ODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3MGRjOGE5NzA4OGU2ZDk3ZTE4MDllYjVjNDFkYjgzYjRmYWE1ZDkwY2VmYjRiMWEzYzM3NzliNzNiOGJjM2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYzYTg1YThiMzJhNmIyMDJhMGU4ZmEyZjgwMDI2YTY3MDVmODk4NThhMzZjZDRjNGZmZDYwMjI3YTdmZTVjMGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3OWNhODc0YmYzMDhhYzFiODcyYjRlODkxMDNjOTc3ZjJiOTRhYmY4YzA1NWE5ODAzMmY1ODcxZDM0ZTRhMDgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_918f6331e71e4fbc8d7a95267e8a2f1f",
+      "statement": "The ci.yml verify workflow runs against a postgres:19-alpine service: it bootstraps the five roles via init-roles.sql, runs db:migrate, asserts zero codegen drift with git diff --exit-code on the generated Kysely and OpenAPI types, then lint/typecheck/build and the unit, app, and DB test suites.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/ci.yml#L1-L67",
+          "version": "repo-lines-v1:sha256:66aaf99238d4337a054f71c5d8471db2ca1be23282308cd7e656ee634d698e63:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA2ZTFiMzJmYTA5MDc5YWUyZjAwMDFmZmYwZWNhMjdiNDk4NTk1N2Q0ZWI0ODU3OTI5YjNjZjA1OGZhYWU1NDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzNzQ1ZGZhOGYyNjhhZmUwMGFkMzI3YTI5ODQzNGY0MjA2ZjA2OTBjYjc0MGNmZmJmYmNhZTQ4Y2NlOTRiYjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_059f9a1e944b4ff99311bcad64ca5a66",
+      "statement": "The e2e.yml workflow installs Playwright Chromium, runs the test:e2e suite (WCAG 2.1 AA axe-core), and then runs qa:visual with if: always() so design-QA results upload even on failure.",
+      "evidence": [
+        {
+          "resource": "repo://.github/workflows/e2e.yml#L44-L55",
+          "version": "repo-lines-v1:sha256:21347a890baf07a1af1fddd6b474dcce445ce3aff1fc4950a66753071fd24510:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwYjQzNjA4ODNmYzc5ZTk1NjQ3NDViMGYwY2FjMWMwOGUwNzgyMDA0MjkwNmJmNjczYzYwNDc5YzYyZWNjYjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkMDc3YTExZmMwN2RlMjQ0NDJjMjYyOTIyOWRlNmI3YWRjMzkyOWYxMjEwNTdkNjljMzFkZGUzY2U5M2FhYzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIwYzJhMzkxNTg1MzUzNTg0ZWQ2MGE5MDE0NjdhMjNjYWQ2Y2ZlYzE2NmI5MTFhNWRjMGRlNTQ5YTE0ZGU1NTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmYWJkNWE4ODBiN2RmMGMyYjkyMzVjNTQ5YjBkYzAwMmFkYmNlOTg3NDEzZDE0MGI4ZGEwNGExNGQ1ODI1MzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f31a273c290a45608ca7f459a1c81850",
+      "statement": "Playwright runs serially (fullyParallel: false, workers: 1) with one retry on CI.",
+      "evidence": [
+        {
+          "resource": "repo://playwright.config.ts#L103-L105",
+          "version": "repo-lines-v1:sha256:3da08841ec70ceabc5e42495b022b459b0556ee1c055ccd934377d2d6a93f16e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ0Zjc3MTE0ZjliMDZjYmFlMWZhZmI1YjNiYWNhZDBhYTRlYWIzYTYxMTk5NGExODE4YWQxOWQzYTliMWJjOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjg3NDc0ZGQzYTQxZGFiYjg1MjVjY2ZjODQxMWEwYWY1OWJlMGYwMTQ5ZWZjMWRiMTNkODk4MDI5ZGFjMjc0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2ZhMzJjOWRkOTUyNzQ1YTI5MjNjZWU1OTQyZDU5MzZkODBjN2I3MWNhNGNiODhmYzkzNGFjMzMxNzczZGMzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmJmMDZkNTdkYTU0N2JlZjdlYWQ1YTAwMGQ1MDAxNTVjZjg5ODU1ZWRkYWMxZGRjY2JlMzY3YWQ0Y2VmZjliOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_aeff2a5330c94a7495e97a1719004807",
+      "statement": "The production compose stack starts postgres:19-alpine, then a one-shot migrate init container (restart: \"no\"), and api and worker start only on service_completed_successfully.",
+      "evidence": [
+        {
+          "resource": "repo://docker-compose.prod.yml#L103-L104",
+          "version": "repo-lines-v1:sha256:e61e519f874b92da22a24dc11ca592b616d64fd466b0cd665b4b45a673503b8f:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzNlNWM5MjQ4MzBjYTVlOTM1MzVkZmUyNDc2NWM4MDE3OTJjZDJlNmFlMDM0YWI5NDlhZjIwMDcxNzQ1ODlkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGU0YTc5MTAwYTZiM2ZjYWE5MGUwZWQ4ZjRjZjg1YjdmNTkxNjZhZmUxYzZjZTcwODBhNWFiMjBiMjE1NDhhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2I2YzI4ZTFmZjZiMzEzYjBiMTViMzkyYTRkZjRhZjIzMTExYjI2NjU4NTg0MmFlYTYzNDNiZjgyOWQxYTY4ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmY2ZDYzMjY3Y2FmNmFjMjZmNGZjMmJlZGVlOWNlZmYwY2NmOWU2ZTk5MzQ2YmU5YWUwZjBlNWYyMTExMjFiMiJ9"
+        },
+        {
+          "resource": "repo://docker-compose.prod.yml#L33-L56",
+          "version": "repo-lines-v1:sha256:3751fbbfd0bd4d4f2186b4251d863f2eabcbc80dd096cf5612693f47a72be2d2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YjQ4NDIyZDhiZjBiOTEyNzEwYTVmMWU0NTc2NWRlY2JjYzY3MGQxYTA0N2VkN2NhZDRmYzhkN2M3YzJlNTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlNGE3OTEwMGE2YjNmY2FhOTBlMGVkOGY0Y2Y4NWI3ZjU5MTY2YWZlMWM2Y2U3MDgwYTVhYjIwYjIxNTQ4YWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjNjQwMGRkODA4ZDFkMWZlYjViYzQ2NTNmZWY5NjA5NmQzMzMzZGE5MDE5ODk4YWNhNGFmMWU3ODMzY2U5NDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1ZWM5NTc0ZDM4MGVkMzU4Y2NjNTE0ZGM5ZGE4M2ZiYzE1NTMyMjA0ZGQwYmMwYTJmMWZiMTAwZDMzZDQyYzgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_77042832b569418aad7505663023eec4",
+      "statement": "assertProductionSecurityConfig refuses to boot in production when ZEROERP_JWT_SECRET or ZEROERP_PAIRING_SECRET is missing, dev-only-* prefixed, or shorter than 32 characters.",
+      "evidence": [
+        {
+          "resource": "repo://apps/api/src/middleware/security.ts#L42-L69",
+          "version": "repo-lines-v1:sha256:9d0cbe6ca2facf5e1e38745bbaa70701df46a43fa64db32047f227ba8987e66d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0ZTBhY2I0YmVmYjk3ZDcwYzQ2NWJhN2RkNDgxZjc1MDkwODdhODAzZTliNWJkN2IwNDMxNzNmMzViMjNhYjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljZWM5ZDMzZDcyOTliZmI5ZWQyZDYzNGVlNzIxMjdhM2IwZjkyZGI1NWI5YWY3NWM5ZWFjNTBhZGRkYTNkY2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2ODRlZWU5YjllMDk3NzJhZjM1YzYzN2E1OWY4ZmQzOTJmM2M0OTQ5NTFmOWYxOGNhMjI0NjlmNGE3MjJmNTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkYjNlN2NkMGMzYTYyMzA0NzY2ODE2MWQxMDRlOTlkODYyMDljYTNlNzc1NGEyNWIxMTlhNDkwNzg3ODA0MjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7a09fbe1a2fd448bb8092c56c276b412",
+      "statement": "Mobile OTA release manifests are Ed25519-signed (signOtaManifest over a canonicalized payload) and verified independently by verifyOtaManifestSignature, so the deployed server never holds a signing private key.",
+      "evidence": [
+        {
+          "resource": "repo://packages/ota/src/signing.ts#L35-L68",
+          "version": "repo-lines-v1:sha256:d1f941bcaaefc05b75ab3d69944fba3642a86c62e13e0b6f1006aa8b89311cbd:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhMjM0MWM3ZGRmN2VkNTJlYmEzNGZlYzY2ZTRkOTAxMWRlYWZjOGVkMGMwNTNmOGNkZmQzZTkxZGI4MDU1NjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4Y2FlYWIwNzQ4NDE2MzU2MzVhNDc5ODkxNDc4NGI5NDZiYTc1ZTY5NzJlMGMwYWNlYzY3NTkwNmJhZTY3MWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1ZGMzNjc4NDEzYjM4YThiY2NiN2Y4YzM5M2U0NWEwNzdiOWY3OWRlMGNkZTg2YmNjMDhhYjIzMzMyMzRiZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5ZjQ3MDdjY2QyMGE1Mzk4MTRkNjBlYjRmOWNkNGM5MGVkODJhMGZlNjVhOGFhZmFkMjUwNjBlZGI5MTQ0N2EifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-17T20:58:32.616Z"
+  }
+}

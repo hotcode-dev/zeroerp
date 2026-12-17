@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:29b3a1f7dd5ed4e1f5bc38d7f795fadfc73dd59f4a4980264225ee1c9bbed0f0",
+  "claims": [
+    {
+      "id": "claim_306180111fd444daa68a4533abec7c98",
+      "statement": "The documented 2-minute local setup is: cp .env.example .env, docker compose up -d postgres, bun install, bun run db:migrate, bun run db:seed, bun run dev, with development-only demo credentials founder@zeroerp.local / zeroerp-demo-password.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L41-L54",
+          "version": "repo-lines-v1:sha256:78435e52f81ca610fd7085ebd8baac168c86bff24cb2f7ea9b261bcdc7949952:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmNzRhOWVmMzMyNzY4M2YwZDRjNjU2MTk3NmFiNDRjZGZhZTE0NjBiMTkwNmQ0ZDkwOTExNjhkZWMwYmU2ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1MmI4OTQ0OTM0MjhjNWE3YjcyYTU0YjdjMDE4YzNmODhiMmYxOTZkZjQ4N2MxOTcxNTEyZjE4NjMzM2JmZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5MTk4YzM3MzIzMjZmZGUyYTM2YTJlMjhkZjRhYTE4N2JlOGU2MTgyZDc0ZDkwZTFjNmYzNGI4MzMzNmYxNmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0ZGU5YzdjZDRlMWRmMmEyZjIyZTY0ZmRhZDEzMGIzYTQ4YTVmZjIwOWU3ZTYxNmFhM2Q2MzJmYTdiODczNGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1edd776ed4d943a393fac486ab9b63a0",
+      "statement": "Prerequisites are Bun 1.4.5+, Docker & Docker Compose for PostgreSQL 19, and Typst 0.15.1+ specifically for statutory PDF generation tests.",
+      "evidence": [
+        {
+          "resource": "repo://CONTRIBUTING.md#L5-L9",
+          "version": "repo-lines-v1:sha256:9229fd1c35ee7155ea91ea4219d69d84f491b10cf61ad73ac0cc77b3880243aa:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQ4ZmVmZGY0MjlkMDg5NzkzNGYzMDZlMmJhYjM5ZDFiNmJlMjdjYWEzNmY4MzRhYjNhYWQ2YzNlY2U5OTc2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTA1MmJkZWQwMjdiOTY1ZGM2ZDcxMWM5YzQzYWM4YTEzYWRmYjdlMGUyZGM1ZDRhNzExNGU0ZjQ0MGY5NjUzMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmU3ZDI3NjEyZDUxZjAwN2RmYmFkNDFjNzQwMzZjMzM5NjdhMDBhZDgxNzc0NDVhNzdkOWVlOWQ5ZDNlNDFmZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjAzNGY1NTZiMWE1YzhlNzlkMWYzOGJhNmJjYTdkNWQwNjUxYjNiNzNjZjlmMjdmNDhjOTVmOGNiNWY4YWNhNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7a3049024b0947489a665eef60270d64",
+      "statement": "Local configuration uses four role-scoped database URLs — DATABASE_MIGRATOR_URL, DATABASE_URL, DATABASE_MCP_URL, DATABASE_WORKER_URL — each bound to a different PostgreSQL role.",
+      "evidence": [
+        {
+          "resource": "repo://.env.example#L10-L13",
+          "version": "repo-lines-v1:sha256:6dc6ddd5fdf1443e7de5a8192223fece6ecd7d7e00d909c8991190c585fef578:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWFjZjlhYjI2ODEzZGFjZDg1ODcxOGQ3MjQzMGJkYzljNmE5ZWM2OTdlNTg1MmQ2MzE1ZTU5NTRjNmJhNTUzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQ2NDZjZDIyYzU5ZTIxY2VjZWRlOTc3YjU3OTYzMDM4NGNmZmZiMWZiODdmNjRhODExNDA3OTZkYjI2ZWI5NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTMwYjUwNmFiZjBhNjcwYTJiM2ZmZTdkNTAzZDJlNjBiMTFhZjZmMjljZmU4YjVkYjE2ODlhN2NhNGU3YTcwZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmJkMjIzZmMyMWRiY2Y1ZjgyMzcwMTM3M2EzOWUyOGJjZGZkM2M0NTZlYzJiOTA3ZTMxODBiY2M2OWI5MGZlNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6eb7144ae3694bf48ee7c7e5d205c210",
+      "statement": "Zero-API-key defaults: ZEROERP_AI_MODE=mock and ZEROERP_BOT_FX_MODE=mock run the AI extractor and BOT FX rates without any external keys.",
+      "evidence": [
+        {
+          "resource": "repo://.env.example#L43-L50",
+          "version": "repo-lines-v1:sha256:4705738c7db0b464ea3a6222631f7aeff474a3a7934902446a142962b3894129:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGExNDgyYTFmNzA3MDYwYTJlZDM4MGY4M2IyZTI1MGQ5M2E0N2I0YWFkMTU0ZTg2NmEzMmRlMThlNjM2NzYyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTlhZGM0M2M0MjQ2OGI5MThhZmIyNDM2NTBiZjUxOWUwODE1NjQxYzJhY2JhZjVmZWYyNGMxZDE5MGU3NzAyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGE2MjcyNDgwZWI4OWJlODlmOTEwZjhmYTFkNWRhZTdjMGZkMzFiMDcxMjkwODJkNzE5NjVmMjA4ZDk2ZGEyMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjQ1ZDMwY2IyN2IwNzdlZjE2ZTBhNjhhNjY4ZmFkNTIwZmY5OWQyODk4YzUxYjU3N2M4YWE2MGM1OThmZGJlMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6279352d89f741b58f79eb4ab5eb18a3",
+      "statement": "init-roles.sql grants zeroerp_ledger_writer to zeroerp_app WITH INHERIT FALSE, SET TRUE, so the ledger-writer role can only be assumed via explicit SET LOCAL ROLE.",
+      "evidence": [
+        {
+          "resource": "repo://docker/postgres/init-roles.sql#L25-L25",
+          "version": "repo-lines-v1:sha256:e4ca58901e84caa913b114a520b6e901a6a106c2f6a3a30bf6606b52f7f8650b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRjYTU4OTAxZTg0Y2FhOTEzYjExNGE1MjBiNmU5MDFhNmExMDZjMmY2YTNhMzBiZjY2MDZiNTJmN2Y4NjUwYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRjYTU4OTAxZTg0Y2FhOTEzYjExNGE1MjBiNmU5MDFhNmExMDZjMmY2YTNhMzBiZjY2MDZiNTJmN2Y4NjUwYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTliMzE3MDI1ZjVjMTEwMTg4YmNlMjY2YTk4MjdlYjA1YmZiOWEzZWI5NmQ0Njc4MjMwNGZiNmFkNzQxYWM5MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDVmZWJlZjBlMWUzYWNlMTkyNzcxNGYyYjAzODk3MzQ0NzE1YTEzNTEyYjg0MDJjYzQ5ZWVmNDhiOWEwZmY3ZSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-17T20:58:32.616Z"
+  }
+}

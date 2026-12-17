@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:62c1b4e9c5f741b62d691aad76790bf806e0bdbcba614c9b819aa2916854ae91",
+  "claims": [
+    {
+      "id": "claim_2a0a743be756439a9d8e6aedfaf3b314",
+      "statement": "The monorepo declares Bun workspaces packages/* and apps/*, published internally under the @zeroerp scope.",
+      "evidence": [
+        {
+          "resource": "repo://package.json#L7-L10",
+          "version": "repo-lines-v1:sha256:56ab9de322578f9586ab2c6ae2a4e13894656b837c87a194e9a64062e4d070e9:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWRhZWViY2I3ZGEwOWIzYTdjOTU4YzE0OWMxNmJiYmY5MTYxMmVjNjFkNDQyN2IzZWUxZTYzMjJhOGYyYmEwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTY0ZDhjMDczNDI5ODkzMTAxNTc2ZDg4ZDk5MTI3ZTg5ZDY4OTFkM2IxN2U4OWRmMDJlYzlhZTcwNzA1ZDhiZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTIxY2Q3NmUwMWEzMTI4MzdiMmM4Mjg4YWEyMzVkZjE4OWQ3MGIwYjYzMTM2NDUwMTk4N2Q0ZWZlNzllNzVkNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzViMGYzMDUwMTM0ZWJjNTNjNWY2YmVjMmNjM2MyMTIyN2M5NzdlM2VkNjYwNzk0MzY2ZWVlYTEwMjgxNDM1YSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_46879a50a29f4a79846116dde68deffc",
+      "statement": "Package boundaries are machine-enforced by dependency-cruiser rules: contracts is a leaf with no internal dependencies, foundation packages depend only on contracts, runtime may not import packs or adapters (mcp, channels, einvoice, ota, ai), mcp may not import LLM SDKs, apps/app is browser-only, and no app imports another app.",
+      "evidence": [
+        {
+          "resource": "repo://.dependency-cruiser.cjs#L1-L137",
+          "version": "repo-lines-v1:sha256:7e998652c2e3f4182fcece728eb38451dfe9185dca42eb0282c72872ab47229f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzNzg4ZThlNGQ2NWE4YWMwMzZiMzVhZDE2M2VmYzc3OGY3Y2I1YzY0ZmJmOGM5ZGVlYTU3Y2JmOWMxZTk5MTg5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYTFkMWE2MzM5MDIyOWM3OTgzNDdlODNhMDQwNTQ0MWM5NDAwMDM1Mjg0YWQxNjhjMWJmNmNkZjFkNzBhMzcwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_b507a196849d45a0b13c1b70057aa81a",
+      "statement": "createZeroErpRuntime is the single composition point: it builds the ModuleRegistry (built-in plus injected modules and packs), LocalizationPackRegistry, ledger services, and PostingOrchestrator from a ZeroErpDb, BlobStore, and pluggable ports.",
+      "evidence": [
+        {
+          "resource": "repo://packages/runtime/src/index.ts#L96-L140",
+          "version": "repo-lines-v1:sha256:da7d5d947adc26785009c69ec36c02047c601f3657b554863a601cc170b41107:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MWZhYWM2YWFjMWQ1MDI2YmFiMzE3ZTYyZjkxZmNmYzg4M2M3ODhlZjQ5MDI4NzI0MzQxOTI2MDdkOWY2MDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxMmJkNmYzODBhMThmY2E0OWRkNmJkMDU5ZGI3NmVlZmFmNjY1OTFhZmMwMDVhMmU2ZDVhZjU2ZjFhZjdiOTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllZmE3NTA1MTE2ZDFjNDc5YjRkNmM3ZjljMzVhYzEwYzk0ZTcwNDdjZDdkOGFhOTJjOWNlNjZlMzI3Y2JiMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjYTJlZmJlN2UyOTA5ZmJmZjRhZGY3OGI1NmNkYzY0Yjc1NjFjMWM1ODNiMzZhNGZlMGU1ZGQ4MDZkNzU5ZjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e44ce527cd624d79af96cad8ce331319",
+      "statement": "ModuleRegistry validates moduleApiVersion === 1 and valid semver, topologically sorts requires with Kahn's algorithm, and rejects missing dependencies, cycles, and version conflicts.",
+      "evidence": [
+        {
+          "resource": "repo://packages/runtime/src/module-registry.ts#L73-L96",
+          "version": "repo-lines-v1:sha256:e92bd4befaf692d5bc0e69267aad355e6b2491da7d3b6c55cb9d62c570436e11:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3MTBkYjhiNjVlNjA3OWY1ZGUxNTY3Yjg0N2JmY2Q4NTdmNmE1YTRhZDVlMmU4N2IzNThmZTFlYTU1NWVjZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3NGI4NzEzYzk4YzUwMmI1NzNiMWUxZjg2MzYzNmRkZGI4ZDI1YmFmNWE4NjViZTkwYzA1ZDQ5ZmJlN2ZmNjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiNjNiODM5OGQ2NmMxMjBjY2EwMTNjMWFmMzhlZGNkYjBiY2ZmZGIzZTVkYTVlMjA1ZDExMjhlMzhlNTkwZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjOTkxMzJhYTlkZDVhYmQwNGI4NDExYjhlYzMxZDk3MzZhNDlhNzU0MjE3NTVlYzJkMGU3YTQ3NDEyNjkzM2UifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_335b0733f82b4d60813801f542ed7f12",
+      "statement": "The API server runs pg-boss enqueue-only (noSupervisor: true) while the separate worker process connects strictly as zeroerp_worker_ro_draft with zero ledger writes, isolating job execution from the HTTP surface.",
+      "evidence": [
+        {
+          "resource": "repo://apps/api/src/index.ts#L46-L47",
+          "version": "repo-lines-v1:sha256:4fd8b878b073fcf844526327948883a068b6b0eda22a048631915289d81479a2:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjVjYzkxMzNhOGY1MTVhNjU5NGY3OThiOGI1NTJiY2NlZGQzNzNjYjY0ZWQwNzJhNDQ2YTNkYzJlOTkxNDY3NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjIzZTFjYTE4YTcxNjg5OGM2MjJlMDk0ZmFlODk0ZmJkMmM5NWQxNmNlMTNlYTE3ZWM0NzNmODgxYzZkZmRjOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2JlZmRiNDY4MjZjMWVmMzU3ZDE3YWIwNmQzMTkxN2MyMTA3NWIwZDU2YjRkNTI2NTU1YTkyOTA5NDQ4Y2M3YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDExMWU1MDIyNTFiMWYyOWQ0ZjM5NjFkYTZmYWFkY2RlNTNlODY5ZTExM2M2ZTIxYTU1ODczZWJmYWNhNjRmNSJ9"
+        },
+        {
+          "resource": "repo://apps/api/src/worker.ts#L30-L31",
+          "version": "repo-lines-v1:sha256:efba8905f362f9f48ffaeedde860af436ed6cf3a91899ab52a77722a72a5b184:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzRlZjZkNjYwZTUwMzFmZmNiN2NlYmViMzkxMmUxMGQ0NDg1YmNhOWEwMTI2ZjI0NzYyNmMyYWJjY2U5N2M4NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2MwOWNjNTU1YjQ3NTA4NzU2Y2NkMzVmMjY0YWE1YjA0MTkzNmZjMWU0M2RhNzMzN2Q3ZjlkNzYxMmY0NDc0NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWZmNTg0MTM1ZDEyODczY2NiMTQwOTNiMjQwYjdhNjc1MmMxNjQzMzVjNDBkMzFlMjQ5YWUyNmJiOTQzMmE5OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDg1YTBhZjEwOTlhZmFlZmEwZjZjYjQxMmM3YjcxYWJiZWRjZDQ2ZjViMjFkNDEyMjRiNDNkNjNkYzE5NzcwZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f2084415c3634eeda97134a62c036229",
+      "statement": "Three tool-enforced guardrails define done: check-financial-math.ts bans float math in financial files (escape hatch // financial-math-ok), check-spa-purity.ts bans +server/hooks.server files under apps/app/src, and check-codegen-drift.ts fails when the committed generated types drift.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/check-codegen-drift.ts#L1-L28",
+          "version": "repo-lines-v1:sha256:f20c6fbd8db9e8460ca9a9c40979af8c6edbe6a9af79da01bf09c05e9569db40:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhZjlmNzI0ZDg2YTYyNjhhYTcyYzhhMTg3MjQ4YzFkMDY5Mzc1MDE3ODRkYTQwMGI1YTMxOTkyNzBiYzNjNDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5OTY3ZWMxZWQzODM2ZjhlYjE3YWZmMTcyYjViZmVmN2RlNjA0ODVhNDM5YzZjYTExYzU5MWUxNzU1NzM5YWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://scripts/check-financial-math.ts#L1-L100",
+          "version": "repo-lines-v1:sha256:0aff79e97f0430de39901f564b4fc41ac1da47bf4152ce463611af5ae0e0f200:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxMjk5NGU1NjEyNTBlNDU2Y2Q5N2M1YzI3Mjc3MDhlMzlhMGZmMmMyNTZkMTQ2MjBhNDZjNzk3NzU2NTU0MmEyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1ZWYzYmFmYmVmYWVkMDI4MjNlMTYwNmY2NGQwNTA3MzY4ZGZhMjdjMzA0ZTY2YTkyYWM1ZmQ3ZTc2YjY5MzZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        },
+        {
+          "resource": "repo://scripts/check-spa-purity.ts#L1-L21",
+          "version": "repo-lines-v1:sha256:19f2a1941d3dd2fc508ef16f46c7581158b0fed3f988955b5baf9aa0d052bae3:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyOTk0ZTU2MTI1MGU0NTZjZDk3YzVjMjcyNzcwOGUzOWEwZmYyYzI1NmQxNDYyMGE0NmM3OTc3NTY1NTQyYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxNmExZDlhOTMzYmJhZGZjMDNkMjQ0ZmY0NzM0MTEzN2RlYWI3OTJiNDk0ZWZjZjI1ZThlZjcxMTcyZDhiYzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6c89d0f0155441e5a5208ba5a10653f1",
+      "statement": "The MCP tool surface is read + draft only: buildZeroErpMcpTools never registers approve, post, period-lock, or hard-delete tools, and module HTTP routes are mounted behind requireHuman() so agent actors cannot reach approval paths.",
+      "evidence": [
+        {
+          "resource": "repo://apps/api/src/app.ts#L509-L509",
+          "version": "repo-lines-v1:sha256:710f200b857b5a09f8fa23e5111f430ee74327f2b60c85b49f0251bf801e75dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTUyYTI5YjU5YjU4NDY5NGE5MGEyZWFhZmJiMTk3Nzg5YTdiMTc4Mzc0OWQ0NTc3MDYxYTMzYTYxYjMwMjM5MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDE1Mjc0Mzc0ODNkMTVmYmY3MzAzNjU0YjI5ZDlmN2E1NmRhM2YzYzE4MzFmZDRkMTNiZjNiYzA0N2VkMWU1ZCJ9"
+        },
+        {
+          "resource": "repo://packages/mcp/src/tools.ts#L30-L34",
+          "version": "repo-lines-v1:sha256:2e14e5f9fa2eca9bcae8453829feeb8b419830fb0505878fe40381ce64cec8f9:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRkMTBlNGE3Mjg4ZWFlYjI5N2VjOTVmM2M4ZmVjYzQ1YjdmMGE4ZTU1MTU4NzQyOGQwYzkwYjZkOTJkMGNhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGU5MjEzNjkzOTMyYzAwYmJlNzE5YjNiOGY2MjM2OGMzYjg3YTAyMGU0OWI0ZDdjZGI3MGNmOWRlNDQ2M2RiMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzc5MjllOTFlMGY5OWMzZTgyNWRlNjliNDM1ZmI2NDg0ZDFiMGExZGYyZjQ2NTYxYWJmMWEyOWYwNDE4OGI4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNkN2U4NDAyNzBiNWE5ODdmYjA3ZmUyMGM3ZjI2MjI3OWE5NDU2ZWFmYzBmNGVkMTNjMTAzNjg1OGE1MDRhZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_cf9bdd8b9b454952a873416fd68cee35",
+      "statement": "defineModule validates slug, moduleApiVersion, semver, and permission strings at load time, giving module authors load-time contract enforcement.",
+      "evidence": [
+        {
+          "resource": "repo://packages/module-sdk/src/builders.ts#L20-L45",
+          "version": "repo-lines-v1:sha256:36be052967200731134201aa971f828fe6bb13028347b8ec4076ad911ed2676b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3ODMyMTQwZGNkY2YxYjE2MDM5YTBhNDRhYmI5ZjJjYjhjZjkzMDU1YjEwMjQ5NDZiNGFkMTk0OGFjMzFiMmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2N2Q4NDBmYzY4NDcwNzRmZDE1NTcxNGMxY2MwMzc4OTY5MzZkYmFhMzFjZjcyZDk3YzBhOGZiZjNmMzk5ODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdjYzhkY2RjMWRkY2FjODg4NTMwMmE5NjVhNDViYzAxMTAyYmVlZmQwYTgzMDljN2RkNzMxZGM4ZjY4ODE3YTUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-17T20:58:32.616Z"
+  }
+}
