@@ -1,0 +1,75 @@
+---
+type: "Reference"
+title: "Quickstart"
+description: "ZeroERP local setup in two minutes, env handling, verification commands, local-environment gotchas, and the routing table to the deep-dive pages."
+tags: [quickstart, setup, environment, testing]
+verified:
+  - by: openwiki/0.9.0
+    at: 2026-12-17T20:58:32.616Z
+sources:
+  - id: openwiki-source-5f5b95b3d6a215fa02ceb945
+    resource: repo://.env.example
+  - id: openwiki-source-f317ee207e1653d2033c81a4
+    resource: repo://CONTRIBUTING.md
+  - id: openwiki-source-7e9091de2d6558ec69b77d2a
+    resource: repo://docker/postgres/init-roles.sql
+  - id: openwiki-source-23775c3de52f3ab95a13cb8b
+    resource: repo://README.md
+generated: { by: "hermes", at: "2026-12-17T20:58:32.616Z" }
+---
+
+# Quickstart
+
+ZeroERP is an open-source, modular, AI-native ERP (Bun monorepo, PostgreSQL 19, Apache 2.0). **Three hard guardrails before changing anything**: never use float math for money, never cross a package boundary the DAG forbids, and never edit a shipped migration.
+
+## Prerequisites
+
+Bun `1.4.5+`; Docker & Docker Compose (PostgreSQL 19); Typst `0.15.1+` — only for statutory PDF generation tests.
+
+## 2-minute local setup
+
+```bash
+cp .env.example .env          # kysely-codegen requires .env to exist
+docker compose up -d postgres # init-roles.sql auto-applies at the entrypoint
+bun install
+bun run db:migrate
+bun run db:seed
+bun run dev                   # API + web app in dev mode
+```
+
+Default local demo credentials (development only): `founder@zeroerp.local` / `zeroerp-demo-password`.
+
+## Env handling
+
+`.env.example` is the single source of local configuration:
+
+- Four role-scoped DB URLs — `DATABASE_MIGRATOR_URL`, `DATABASE_URL` (app), `DATABASE_MCP_URL`, `DATABASE_WORKER_URL` — each bound to a different PostgreSQL role (see [Ledger core](ledger-and-database.md#five-least-privilege-postgresql-roles)).
+- **Zero-API-key defaults**: `ZEROERP_AI_MODE=mock` and `ZEROERP_BOT_FX_MODE=mock` run the AI extractor and BOT FX rates without external keys.
+- kysely-codegen reads `.env` (`envFile`); CI creates an empty `.env` because DB URLs come from job environment variables.
+
+## Verification (match CI before opening a PR)
+
+```bash
+bun run lint && bun run lint:deps && bun run typecheck && bun run build
+bun run test      # unit + conformance (needs PostgreSQL)
+bun run test:app  # component tests
+bun run test:db   # DB security tests (needs PostgreSQL)
+```
+
+Full CI/e2e/production picture: [Operations and testing](operations-and-testing.md).
+
+## Local-environment gotchas
+
+- **`init-roles.sql` grants `WITH INHERIT FALSE, SET TRUE`**, which requires PostgreSQL 16+; on older clusters (e.g. PG15) use a plain `GRANT zeroerp_ledger_writer TO zeroerp_app;` for local dev.
+- **`pg_dump`/client must match the server major version** (CI installs `postgresql-client-19` alongside the PG19 server).
+- **Migrations are forward-only with SHA-256 checksums** — editing a shipped migration hard-fails `db:migrate`; write a new forward file instead.
+- **After changing migrations or API routes**, regenerate and commit the generated types (`bun run db:codegen`, `bun run openapi:generate`) or the drift check fails CI.
+- DB-backed tests (`test`, `test:db`, conformance) need a migrated database with the five roles bootstrapped.
+
+## Routing table
+
+| If you are… | Read |
+| --- | --- |
+| Changing package boundaries, adding a workspace, or wiring the runtime | [Monorepo architecture](architecture.md) |
+| Touching the ledger, migrations, RLS, PG roles, or fiscal periods | [Ledger core and database security](ledger-and-database.md) |
+| Deploying, running OTA releases, or debugging CI/pre-commit gates | [Operations and testing](operations-and-testing.md) |

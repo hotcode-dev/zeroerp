@@ -1,0 +1,97 @@
+---
+type: "Reference"
+title: "Monorepo architecture"
+description: "ZeroERP Bun monorepo topology, the machine-enforced dependency DAG, the composed runtime, the api/worker/app/cli process split, tool-enforced guardrails, and the module/agent-safety boundary."
+tags: [architecture, monorepo, runtime, dependency-graph, module-system, agent-safety]
+verified:
+  - by: openwiki/0.9.0
+    at: 2026-12-17T20:58:32.616Z
+sources:
+  - id: openwiki-source-739d3ff1d3f2cc6c1de83f4b
+    resource: repo://.dependency-cruiser.cjs
+  - id: openwiki-source-4292db9d44d00e7ab74ca188
+    resource: repo://apps/api/src/app.ts
+  - id: openwiki-source-d04d22ac02c0c45a07baad16
+    resource: repo://apps/api/src/index.ts
+  - id: openwiki-source-10f08283e46121fb17e90f14
+    resource: repo://apps/api/src/worker.ts
+  - id: openwiki-source-5b54a58d1b51cd490b0e7162
+    resource: repo://package.json
+  - id: openwiki-source-0a2eb5f434397bcd383ac872
+    resource: repo://packages/mcp/src/tools.ts
+  - id: openwiki-source-e2b74bfbc63b283e3c9e512c
+    resource: repo://packages/module-sdk/src/builders.ts
+  - id: openwiki-source-cb48c7ca6ed62a53617dd305
+    resource: repo://packages/runtime/src/index.ts
+  - id: openwiki-source-0ab7fb037ba03d219814f1a3
+    resource: repo://packages/runtime/src/module-registry.ts
+  - id: openwiki-source-934de130cf1f751f99580cdc
+    resource: repo://scripts/check-codegen-drift.ts
+  - id: openwiki-source-03e41e2d27a072f0811d06d7
+    resource: repo://scripts/check-financial-math.ts
+  - id: openwiki-source-0c22a3a0b774bcb390c764b2
+    resource: repo://scripts/check-spa-purity.ts
+generated: { by: "hermes", at: "2026-12-17T20:58:32.616Z" }
+---
+
+# Monorepo architecture
+
+ZeroERP is a private Bun workspaces monorepo (`zeroerp-monorepo`, ESM, Apache 2.0) built around a **composed runtime** (`packages/runtime`) that wires ledger, operational modules, and localization packs behind tool-enforced package boundaries. Setup and verification: [Quickstart](quickstart.md); ledger internals: [Ledger core](ledger-and-database.md); CI and production: [Operations and testing](operations-and-testing.md).
+
+## Workspace topology
+
+Workspaces are `packages/*` and `apps/*`, published internally as `@zeroerp/*`.
+
+| Package | Responsibility |
+| --- | --- |
+| `contracts` | Shared Zod schemas, UUIDv7, money/CSV helpers; browser-safe root exports plus a `server` subpath for ports and module contracts |
+| `db` | Kysely client, forward-only PostgreSQL migrations, RLS/RBAC helpers, blob store, pg-boss wiring, seed/bootstrap |
+| `ledger` | Double-entry posting engine, fiscal periods, FX rates, trial balance/query, integrity auditor |
+| `core` | Operational ERP services (contacts, items, documents, settlements, bank accounts, tax registrations, sequences, attachments) and built-in modules |
+| `pack-th`, `pack-global` | Localization packs: Thai statutory; global multi-currency accounting |
+| `module-sdk`, `connectors` | Module authoring SDK; built-in Stripe/Wise connectors |
+| `einvoice`, `ota` | ETDA PDF/A-3 + UBL/PEPPOL e-invoicing; signed OTA update store for mobile |
+| `mcp`, `ai`, `channels` | MCP server (read + draft only), document OCR extraction, Telegram/LINE approval channels |
+| `runtime` | Composition root: registries, orchestrators, Typst PDF renderer |
+
+| App | Surface |
+| --- | --- |
+| `apps/api` | Hono `OpenAPIHono` server (Bun.serve), static SPA host, MCP HTTP endpoint, pg-boss worker entry |
+| `apps/app` | SvelteKit 5 static SPA (Vite build); depends only on browser-safe `@zeroerp/contracts` |
+| `apps/cli` | `zeroerp` CLI (citty): migrate, bootstrap, seed, doctor, mcp stdio, backup/verify |
+| `apps/mobile` | Capacitor 9 iOS/Android shell wrapping the SPA, with OTA updates |
+
+## Enforced dependency DAG
+
+Boundaries are machine-enforced by dependency-cruiser (`bun run lint:deps`, `.dependency-cruiser.cjs`): no circular imports; **`contracts` is the leaf** (no internal deps; root entries may not import the `server`/`ports`/`module`/`localization` subpaths); foundation packages (`db`, `module-sdk`, `pack-th`, `pack-global`, `mcp`, `ai`, `channels`, `ota`, `einvoice`) depend only on `contracts`; `core` may add `db` + `module-sdk`, `ledger` may add `db`; **`runtime` may not import packs or adapters** (mcp, channels, einvoice, ota, ai) — they are injected, never imported; **`mcp` may not import LLM SDKs**; `apps/app` is browser-only (contracts root subpath only) and no app imports another app.
+
+## Composed runtime
+
+`createZeroErpRuntime` (`packages/runtime/src/index.ts`) is the single composition point. It accepts a `ZeroErpDb`, a `BlobStore`, optional packs/modules/pg-boss, and pluggable ports (PDF renderer, PDF/A-3 embedder, document signer, e-invoice transport, FX transport), then builds:
+
+- **`ModuleRegistry`** — built-in + injected `ZeroErpModule` graph; validates slugs, requires `moduleApiVersion === 1` and valid semver, topologically sorts `requires` (Kahn), rejects missing deps, cycles, and version conflicts with typed errors; per-org enable/disable and builtin lock.
+- **`LocalizationPackRegistry`** — the module graph filtered to `kind === "localization"` packs.
+- **Ledger services** — accounts, posting, query, fiscal periods, FX rates + pack-aware `FxRateService`/`FxResolverService`, integrity auditor, watchdog.
+- **`PostingOrchestrator`** — the single path from documents/settlements into posted journals (sequences, periods, upcasters, FX, pg-boss).
+- **Domain services** — `DraftService` (+ `UpcasterRegistry`), e-invoice, bank reconciliation, close cockpit, CPA pack, and the core operational services.
+
+Default PDF rendering is `TypstPdfRenderer`; every port is swappable by the host app.
+
+## Process split
+
+- **API server** (`apps/api/src/index.ts`): composes the runtime with both packs, core modules, and `BUILTIN_CONNECTORS`, serves via `Bun.serve`; pg-boss runs **enqueue-only** (`noSupervisor: true`) so job execution belongs to the worker; asserts production security config at boot; graceful SIGINT/SIGTERM shutdown.
+- **Worker** (`apps/api/src/worker.ts`): separate process connecting strictly as `zeroerp_worker_ro_draft` (zero ledger writes); executes OCR, PDF render, and channel-notify jobs; Telegram polling updates are forwarded to the API webhook endpoint, never acted on locally.
+- **HTTP app** (`apps/api/src/app.ts`): auth (`requireAuth`/`requireEntity`/`requireHuman`), CSRF origin guard, security headers, rate limiting, client-version guards; mounts the stateless MCP HTTP endpoint (`POST /mcp`), OTA routes, and serves the built SPA with a path-traversal-guarded `index.html` fallback.
+- **CLI** (`apps/cli`): operational commands including `doctor`, which verifies the five PostgreSQL roles exist and that only `zeroerp_migrator` holds `BYPASSRLS`.
+
+## Guardrails that define "done"
+
+1. **Financial math** — money never uses floating point; `scripts/check-financial-math.ts` compiles the financial files and fails on `Number()`/`parseFloat()` calls or arithmetic on number types (escape hatch: explicit `// financial-math-ok`). Use integer minor units or `decimal.js`.
+2. **SPA purity** — `scripts/check-spa-purity.ts` fails if any `+server.*` or `hooks.server.*` file appears under `apps/app/src`.
+3. **Committed generated types** — `bun run db:codegen` (kysely-codegen; numeric/date columns typed `string`) and `bun run openapi:generate` outputs are committed contracts; `scripts/check-codegen-drift.ts` re-runs both pipelines and fails on drift.
+
+## Extension seams and the agent-safety boundary
+
+- **Modules**: implement `ZeroErpModule` (`moduleApiVersion: 1`) via `@zeroerp/module-sdk`; `defineModule` validates slug, semver, permissions, and Tier-1 UI schemas at load time. Capabilities: scoped storage (`ops.module_records` under FORCE RLS), API routes mounted at `/api/v1/m/<moduleId>/*` only when enabled in `sys.org_modules` and behind `requireHuman()`, Tier-1 declarative UI, MCP tools, CLI commands, agent skills. Built-in graph: `CORE_BUILTIN_MODULES` (core.parties/invoicing/expenses/settlements) plus optional budgets/people/reimbursements/payroll registered by `apps/api`.
+- **Packs**: implement `LocalizationPack` and inject via `packs`; the runtime never imports packs (dependency-cruiser `runtime-no-packs-or-adapters`).
+- **Agents never post**: `buildZeroErpMcpTools` registers entity-scoped read queries, draft staging/reject/restore, and reversible master-data CRUD — it *never registers approve, post, period-lock, or hard-delete tools*. MCP sessions run on the `zeroerp_mcp_ro_draft` role (zero ledger writes, draft writes guarded to `status='pending'`, restrictive per-entity RLS), and approval paths sit behind `requireHuman()`, which rejects `agent_mcp`/`service` actors. The MCP server creates a fresh stateless `Server` per HTTP request, bound to one `(orgId, entityId)` gateway.

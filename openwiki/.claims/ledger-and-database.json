@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:84cdb42c5a8cfdffc4ac7ca7f95ac80ba89830f355c19e57bddd57ae01c363a4",
+  "claims": [
+    {
+      "id": "claim_b0b99c4d64ac4a5792f66da6e56f38cf",
+      "statement": "Monetary amounts are integer minor units carried as decimal strings: pg type parsers preserve PostgreSQL NUMERIC (OID 1700) and DATE (OID 1082) as strings, and all ledger arithmetic uses decimal.js.",
+      "evidence": [
+        {
+          "resource": "repo://packages/db/src/client.ts#L6-L8",
+          "version": "repo-lines-v1:sha256:395d671594cf15b7aa8823de624bebcd14c76048d832bddd23bc3d7fe894afa0:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2U0NDBlZDAwYTNmODk2MzYxMzg0MWM5YzY1ZjUyZjE2OWQ4OGRhODcxNTVkNDZlMjJhOTJlNWIxYzhmN2I5YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjY3ODNkZWJmM2VmMTM4N2JiNDk4NGNjYWJmNzY2MGRjNzM4ZDRhMjkzOWZjZmIwNmU2YWQ1YTFhYjc2ZjMxNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmYwN2IxNDMyYTQ4YjViMjY3NzcyNmI0Mzc1ZGM1MDBmYTc3MTc2ZWJiNThlMDI5NGI4ZDNmOWY3YWYyMjNlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2FmOTcxN2EzY2EyNzRmZGVlN2Q3NzBkNzQ3YzI3N2MxYjVmOTlkMzQ5MmJmNDMxNzUwMzJlODhhYTAyMGVlMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b5c5cb4dc18e44e2bdf483b60fc9cf31",
+      "statement": "Five least-privilege PostgreSQL roles (zeroerp_migrator, zeroerp_app, zeroerp_ledger_writer, zeroerp_mcp_ro_draft, zeroerp_worker_ro_draft) are bootstrapped by init-roles.sql, and zeroerp_app may assume zeroerp_ledger_writer only via SET LOCAL ROLE confined to one transaction by withLedgerWriterRole.",
+      "evidence": [
+        {
+          "resource": "repo://docker/postgres/init-roles.sql#L9-L25",
+          "version": "repo-lines-v1:sha256:dfe0e04454ede7b298d9efe4f12f7c3f8b273628feca05eff74984b8c3cd77d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDk4ZmE2Njg2N2RkYTY3YTQyNzM2N2Y4N2M2MjQ3Mjc3MTI2ZTJhOWQwZGE5MzBhOTg1NDg2ZWU4ODEzN2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0Y2E1ODkwMWU4NGNhYTkxM2IxMTRhNTIwYjZlOTAxYTZhMTA2YzJmNmEzYTMwYmY2NjA2YjUyZjdmODY1MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJhZTQ3M2JkYjE3NGE3MjE5ZWY0MzBhYTg0MzNlN2MxZWYyYjkzMDI0NmY3MzYyOTgwNzM4NTU5ZGM2NWQzNWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA1ZmViZWYwZTFlM2FjZTE5Mjc3MTRmMmIwMzg5NzM0NDcxNWExMzUxMmI4NDAyY2M0OWVlZjQ4YjlhMGZmN2UifQ"
+        },
+        {
+          "resource": "repo://packages/db/src/tx.ts#L42-L48",
+          "version": "repo-lines-v1:sha256:913490ad87b9c155efed20e1af3243845c669b55f9e3663f68c37fa0c7f46375:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjEyMDM1YjhjZjc0YzJiNTJkOGQxMjc4OTRhYWUyMzcwZThkZGJmNTNhMjFhM2MxYTU3OGE5OWMyZTM4ZGJiOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDg5NmFkMTIwODYyMTE4MGNiMDNmMjdjMzdmY2NlYmM2MjllMDhmZTkyNWQ1OTgxOTU0ZjdjOGYyMzAzYzljZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2EwYzdmNDA0ZmQ2ZWYxMGIyZDVmYmY0MGViMzQyMjk0NDM2NGZjYzE2MTI4YWNmOWQ3YzY3Yzc5MDc1NmJmZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGE0NjE2ODE3OGJjMTA3MDEzNjg2MTA5MGU5NzVmMGQzNTlkN2ZjN2IxMzE3NDg0Y2U3NWFjMzVkZTUxMDIyNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4d85064044e44a2bb948647e91f0bce4",
+      "statement": "Tenant isolation is fail-closed: org_id-scoped tables use ENABLE + FORCE ROW LEVEL SECURITY with policies compared against the transaction-local app.current_org_id GUC, and runInOrgTx is the sanctioned entry that sets the GUC via set_config(..., true) with transaction-scoped lock and statement timeouts.",
+      "evidence": [
+        {
+          "resource": "repo://packages/db/migrations/0003_ledger_schema.sql#L346-L355",
+          "version": "repo-lines-v1:sha256:0a8c2e149d58843d0c1f1e1fef76d5200cf121bdd02120ad999011875a1c40d8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2ZWY5ZTA0MDhiOGZjNmRmYjA4MTFiMTE2YzI2NDNiOWY2NzFlODNjZTNmNWQ0MWU0ZTNiYTI2ZGE0ZTBkMWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3MTFhNmE3NmQzYTkxMzBmM2ZmY2Q2MDM1MzhlZGQwOWFjYzZlMDBmOGQ3OTg1ZDYyNGZjNjVhOWQ1Y2E0MjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhODdmYTA1YzFjY2EzYmY2OTdiYzA5OGRjZTA3NWQzN2ZkNzVhNjIxNjcyNTZiZmUzZmJhNzFjNTZkZTg0YzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZiNDgyYTQzYzEwMjcyMzMyMzFhZjM1NTg0YTYwMjBjNzczZDgwN2NhNjAyNjQ2MDY3NTMzMWIwNzIwN2NiNjEifQ"
+        },
+        {
+          "resource": "repo://packages/db/src/tx.ts#L18-L35",
+          "version": "repo-lines-v1:sha256:a1dd0416886c4abed0d32afe9325aca933efc51aacb7d7af2b77d405663adb14:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIyMGJkODVkN2U5ZDVkMzljMDVlOTcxN2FjMTliMDY2NGQ5NmY3ZGM0YzVhMDUzMmIzOTlkYjE0ODQwNDZiOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzNTU2YWRmODU3MjAzODY4ZDhmZWJiYjMwOWU3NTNjNzI3ZTI1Nzk4NDZlN2ViOGVjNGU1MTI0ZDk4ZDU3ODIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVkNTM1ZjhkNzI1MDUwMmM2NWYwOGMwZDgxNzMxYTBjODVmNjljZjViN2Y2NDUxZjE4NTMzN2EyZWIwZTk1MDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjExNTM2ZmRmM2E5OWYyM2E5ZDUzN2RhNmM2ZjM3MTMzZDU4NjJlZTM5M2RjMTFiMjdhZDkwZGFmZmQ0NjBlOTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_17a944efa1d94f9792ed296a3a164ef7",
+      "statement": "Migrations are forward-only raw SQL executed strictly as zeroerp_migrator: files apply in name order, each in its own transaction, tracked in public._migrations with SHA-256 checksums, and a changed applied file is a hard error.",
+      "evidence": [
+        {
+          "resource": "repo://packages/db/src/migrator.ts#L17-L53",
+          "version": "repo-lines-v1:sha256:acd6651517d147f025144b14bd2dab0f1d56475c989d4b0d921f867d2f905979:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllODc4ZDg0NDA3YjIwZDMxZmVlMGE4ZjNhYWI3N2E1NjM4OGM2NzNjNWE2NzdmMDNhOGVlNzM5M2E2OGZjZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZmU5ZTIzNmNhZDY5ZjkyY2YyNTI0YWM4NDM3YWY4ZWQ3MmIyMjFhOWQwZDI5MzkwNWVjNGFlNjE5ZTViYTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3OTI5ZTkxZTBmOTljM2U4MjVkZTY5YjQzNWZiNjQ4NGQxYjBhMWRmMmY0NjU2MWFiZjFhMjlmMDQxODhiODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJiNzViYWVlZDlmNmZkZTVlYzM2OTZkYzkyMWExMzFjMDM2Y2QyN2FkNTU5OThkMzYwNzZkNzY5NDZkM2JmOGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ee9c222be3c449a890ac8b00150b114d",
+      "statement": "LedgerPostingService.postEntry is the single write path into the journals: it rejects manual reversals touching control accounts, absorbs balance diffs of at most 0.01 into the rounding account, inserts inside withLedgerWriterRole, and validates the deferred balance constraint trigger IMMEDIATE before restoring it.",
+      "evidence": [
+        {
+          "resource": "repo://packages/ledger/src/posting.service.ts#L166-L214",
+          "version": "repo-lines-v1:sha256:ebe91f7995ccb2c842706976ea9825b79d751d71cba5f829986d0c3a8b7a80ff:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliODY3OWFiNjc5NzQzMTU3MmZhM2U4MTBhZWM2M2ZmZTIwYWIzYjQ0NTJkMTM5ODA0ZDViOWUwNzJlMTY3YzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMmQzOTMyZTY2MTdmYzVmYThlMWE0YThkZTY2YmI5M2EwMDFkM2Y0YmFjZWMwOTNhZjZmYjg4NDEyODRiMWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiZThlYTQxMDY3ODA2NjYwNTA0ODBhYzcyYWY1NDU5YTFiMjI4NGIzNDM0NGNhMDBiZTgzMTVlYzNkN2U5MzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzOWY1MDE5M2JiMjIwYTM2NzE4MWNhYWI0YmY0ZmM5OWE2ZmUxNWI2ZWJkYmI2ZmUyZTIyNzA0NWU5MmI5NTcifQ"
+        },
+        {
+          "resource": "repo://packages/ledger/src/posting.service.ts#L285-L332",
+          "version": "repo-lines-v1:sha256:6f3da40be97b22f789ce3ca13c087b7f362e17bb37f765ab67b94ea3966f3869:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxMGNlY2ZjYjQ5ZDQ3NGE1ODZlOWEzNWU2ZDMwYjk1MzhjZDljNmM3MmFmMjhhMWZhODA2MjZhMTY2MWY2MzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkYTZhMjdmY2M3Y2I2YzBiNTI1MTczMWJkMjY2MjkzNzA3YzY1MjIzNDEzNzhkMjQwMWNhNTRkZGE5ZGViODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3MzkxOGI4YTAyZWQwM2JjMzkwZTcwMmY3YzNmOThiZmYxNDZiYWJiZmIxYTJjZDYxODc4NzA2YTg5ZGI2MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4NmE4OGI5ZTQ3YTkxMzExMGZiYjZkYWYwZjc5OGUxYTcyMDQ0ODBjY2Y0MDU0MTg3NDkxNDg2M2MyYjZkN2QifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b5a693b587e24072ac5dd82f0b685c79",
+      "statement": "Posted journal rows are immutable at the database level: unconditional BEFORE UPDATE OR DELETE triggers on ledger.journal_entries and journal_lines raise LEDGER_IMMUTABLE_ENTRY (P0001) at any privilege level, so corrections must be offsetting reversal entries.",
+      "evidence": [
+        {
+          "resource": "repo://packages/db/migrations/0003_ledger_schema.sql#L127-L145",
+          "version": "repo-lines-v1:sha256:6b19a12ffe69366783c0a2d122a1fc2e02b8a26b4faa5139d2ece6d25ff906ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiZWY2NTllMDIwYzE5YTM0NGUyY2MxZTE0MmVmMGM1MTk1MjEzMzIyOWI1MmY3ODZlNjg2MTQzNmNhNWEwOTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ0NjU2MWVjYjk4M2IyODdlYTBiNTliZDk4MTc0ZjhkNzRkZGIzNzBlYzkyZGI3YTRkM2RkYmRkOWNiNGFmNDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI2NmM5ZTg2MzZhNWI5YzdlZjA4NTA3NmI1NzgwNWExYmFiODYyZjRkZTAzZWMxY2RhNDU0ZTlhY2FlZTY2YzQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_56410298ef934e95834e22c46ac609d5",
+      "statement": "Fiscal periods move through open | soft_closed | locked with locked irreversible via the guard_fiscal_period_transition trigger, and transitionStatus serializes closes with a FOR UPDATE row lock plus an optimistic COUNT(*) : MAX(id) snapshot token over the append-only journals.",
+      "evidence": [
+        {
+          "resource": "repo://packages/db/migrations/0003_ledger_schema.sql#L147-L162",
+          "version": "repo-lines-v1:sha256:76bef88a98bee363bef716d9aacdc7e088efd8cd55daaf93b8ad6ba973663e1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1NmZlNGNlNTIyM2JiNzFmOTQzZWRmNTc1MzZiY2Y4Yzg2MTdmMjBjOGFiMDI5M2IwMDNhNGE0ZWExZDJlY2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5Y2QyMjIxMzE1ZTZlZjE0OTNlOTA2NzM2OWM0NDRlYmRjYTRkMDVhYWFkNzdmYWFiMjYzZjMzOGU1OThlMDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU0NjYwMmE0NzViNDEwODdhMjM2NDI0ZTc1MTEzNTNhMWNiODBmNWNkNzk1ZTBmNzhjZGQ5ODg4ZTNlNTg1ZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjM2U2NTBhYjEzZTFkNjcwYmVkN2RhZTM5NzNmY2Q3NTJiZTg4MTU3YzRkMzIxMmQ5NDcxYjQ0OTZkZmJmN2IifQ"
+        },
+        {
+          "resource": "repo://packages/ledger/src/periods.service.ts#L33-L65",
+          "version": "repo-lines-v1:sha256:29481f35f0299f9d2c69d473818c07a6c21cc9715fa582691e6031edbd7be00f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4YTc4N2ZmZjZhZjAyNTAyYWFkMjYwZDYwZjZmNzhhODMzYjM3NTdlNmY5OTY1NzM4ZGIyMWY2ZmQwZGMxN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0NDg0ZjEzNjU4MWI5NDI5Njk3Yjk3Zjg5Y2UxZTA0N2MxYTA1ZTY5NWJlNzZmNDAzNmI3ZmVlMWVhMmZmYzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVhOTI5M2ZkODA1NGI2ZTQ3MjQ4MzczZjM5ZjRkZDc3ODAwMTA1ZWI3NTgzNDg2ODcyNTQyODVjZDEyODJiNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI5ZDJiNTJiODg3NWJkYTY2ZDBhZTk5MmVlNzU4YjY2NTM2OTZhZjA1NDU4MDliZjg0NDM5NGMyZWUyYzA3YmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_918ad3eacb3247a28aff5d8329ed6f0f",
+      "statement": "LedgerIntegrityAuditor is strictly ledger.*-scoped with zero ops.* queries, while cross-schema reconciliation runs one layer up in packages/runtime's IntegrityWatchdogService on the pg-boss integrity.watchdog queue.",
+      "evidence": [
+        {
+          "resource": "repo://packages/ledger/src/auditor.service.ts#L14-L18",
+          "version": "repo-lines-v1:sha256:426f346799aa439658859372e7e9c91c76d69af3656af4de1356076e7d8ffea7:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjVhYWRiMWM1MjQyNTQ1ZTQ0OGVjNDMyMzMzMDQ4YjE3MjFhMGQ1YzU3Nzg1NGI1YTc1ZGM3OGI5OGU5NTljYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDA5MmJhNDliMjQ3OWZjMDYxNjM4NTZiYTBiOWZhNDc2YTRlZjBiYmJjODc1YThiODM5NDRjYjQ2NGYxMTE5ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzc5MjllOTFlMGY5OWMzZTgyNWRlNjliNDM1ZmI2NDg0ZDFiMGExZGYyZjQ2NTYxYWJmMWEyOWYwNDE4OGI4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjBiNGFiZmM3MjEwOGZjYmY2MzEzYjU0ZGFlNDQ1MTRkNDg0ZThmYzQwYWY5ZjQ3ZTdkNjk3NjFjOTk5MmNhOCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-17T20:58:32.616Z"
+  }
+}
