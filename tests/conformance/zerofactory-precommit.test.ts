@@ -57,13 +57,17 @@ function runGate(dir: string, args: string[]): string {
 
 describe("Zero Factory precommit gate (.zerofactory/precommit.sh)", () => {
   test("exists, is executable, and carries the required header", () => {
-    expect(existsSync(SCRIPT)).toBe(true);
-    accessSync(SCRIPT, constants.X_OK);
-    const head = readFileSync(SCRIPT, "utf8").split("\n").slice(0, 16).join("\n");
+    // Read first, probe permissions after: readFileSync throws ENOENT when the
+    // gate script is missing, so existence is proven without an existsSync
+    // pre-check. Keeping the X_OK probe after the read also keeps this clear
+    // of CodeQL's js/file-system-race heuristic (check-then-read on one path).
+    const src = readFileSync(SCRIPT, "utf8");
+    const head = src.split("\n").slice(0, 16).join("\n");
     expect(head).toContain("#!/usr/bin/env bash");
     expect(head).toContain("set -e");
     // biome-ignore lint/suspicious/noTemplateCurlyInString: literal bash syntax from precommit.sh
     expect(head).toContain('ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"');
+    accessSync(SCRIPT, constants.X_OK);
   });
 
   test("defines phase functions, hook installer and subcommand dispatcher", () => {
