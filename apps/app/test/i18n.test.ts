@@ -13,7 +13,7 @@ const ALLOWED_LOANWORD_ONLY_KEYS = new Set([
   "views.cpaShort",
   "settlements.colWht",
   "items.colSku",
-  "settings.tabApiKeys",
+  "settings.tabMcp",
 ]);
 
 function flattenEntries(obj: Record<string, unknown>, prefix = ""): Array<[string, string]> {
@@ -126,7 +126,7 @@ describe("Thai UI rendering when workspace.locale === 'th'", () => {
 
     expect(await screen.findByText(th.settings.title)).toBeTruthy();
     expect(screen.getByRole("tab", { name: th.settings.tabEntities })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: th.settings.tabApiKeys })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: th.settings.tabMcp })).toBeTruthy();
     expect(screen.getByRole("tab", { name: th.settings.tabPairing })).toBeTruthy();
     expect(screen.getByRole("tab", { name: th.settings.tabTax })).toBeTruthy();
   });

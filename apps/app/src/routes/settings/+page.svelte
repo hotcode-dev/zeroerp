@@ -287,7 +287,7 @@
         </Tabs.Trigger>
         <Tabs.Trigger id="settings-tab-apikeys" data-testid="settings-tab-apikeys" value="apikeys" class="px-2 text-xs sm:px-3 sm:text-sm">
           <ShieldIcon data-icon="inline-start" class="hidden sm:inline" />
-          {workspace.t.settings.tabApiKeys}
+          {workspace.t.settings.tabMcp}
         </Tabs.Trigger>
         <Tabs.Trigger id="settings-tab-pairing" data-testid="settings-tab-pairing" value="pairing" class="px-2 text-xs sm:px-3 sm:text-sm">
           <MessageSquareIcon data-icon="inline-start" class="hidden sm:inline" />

@@ -175,4 +175,97 @@ describe("Settings workspace & Legal Entity Settings", () => {
       });
     });
   });
+
+  it("displays MCP tab title, client setup instructions, and live MCP tools catalog", async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url === "/runtime-config.json") {
+        return Promise.resolve(
+          Response.json({
+            apiBaseUrl: "/api/v1",
+            publicOrigin: "https://erp.example.com",
+            minWebVersion: "0.1.0",
+            aiMode: "mock",
+          }),
+        );
+      }
+      if (url === "/api/v1/mcp/tools") {
+        return Promise.resolve(
+          Response.json({
+            items: [
+              {
+                name: "get_trial_balance",
+                description: "Read-only Trial Balance for the session-bound entity and date range.",
+                readOnly: true,
+                source: "core",
+                category: "read",
+              },
+              {
+                name: "stage_invoice_draft",
+                description:
+                  "Stages a pending sales invoice draft in sys.drafts for human approval.",
+                readOnly: false,
+                source: "core",
+                category: "draft",
+              },
+              {
+                name: "list_budgets",
+                description: "Read-only list of monthly budgets.",
+                readOnly: true,
+                source: "ext.budgets",
+                category: "module",
+              },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(SettingsPage);
+
+    const mcpTab = await screen.findByRole("tab", { name: "MCP" });
+    await fireEvent.click(mcpTab);
+
+    expect(await screen.findByText("Connect AI Clients")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'npx add-mcp https://erp.example.com/mcp --name zeroerp --header "Authorization: Bearer <YOUR_API_KEY>"',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'claude mcp add --transport http --header "Authorization: Bearer <YOUR_API_KEY>" zeroerp https://erp.example.com/mcp',
+      ),
+    ).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole("tab", { name: "Codex" }));
+    expect(
+      await screen.findByText(/codex mcp add zeroerp --url https:\/\/erp\.example\.com\/mcp/),
+    ).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole("tab", { name: "Antigravity" }));
+    expect(
+      await screen.findByText(
+        'agy mcp add --type http -H "Authorization: Bearer <YOUR_API_KEY>" zeroerp https://erp.example.com/mcp',
+      ),
+    ).toBeTruthy();
+
+    expect(await screen.findByText("Available MCP Tools")).toBeTruthy();
+    expect(await screen.findByText("get_trial_balance")).toBeTruthy();
+    expect(screen.getByText("stage_invoice_draft")).toBeTruthy();
+    expect(screen.getByText("list_budgets")).toBeTruthy();
+
+    const searchInput = screen.getByPlaceholderText(
+      "Filter tools by name, module, or description…",
+    );
+    await fireEvent.input(searchInput, { target: { value: "ext.budgets" } });
+    expect(screen.getByText("list_budgets")).toBeTruthy();
+    expect(screen.queryByText("get_trial_balance")).toBeNull();
+  });
 });

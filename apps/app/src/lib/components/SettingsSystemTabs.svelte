@@ -1,5 +1,7 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import McpSetupCard from "$lib/components/McpSetupCard.svelte";
+  import McpToolsCard from "$lib/components/McpToolsCard.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -702,88 +704,93 @@
   </Card.Root>
 </Tabs.Content>
 
-<!-- MCP API Keys Tab -->
+<!-- MCP Tab -->
 <Tabs.Content value="apikeys">
-  <Card.Root>
-    <Card.Header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex flex-col gap-1">
-        <Card.Title class="text-base">{workspace.t.settings.apiKeysTitle}</Card.Title>
-        <Card.Description>
-          {workspace.t.settings.apiKeysDesc}
-        </Card.Description>
-      </div>
-      <Button size="xs" onclick={() => (keyDialogOpen = true)}>
-        <KeyRoundIcon data-icon="inline-start" />
-        {workspace.t.settings.createApiKey}
-      </Button>
-    </Card.Header>
-    <Card.Content class="flex flex-col gap-4">
-      {#if mintedToken}
-        <Alert.Root variant="warning">
-          <ShieldAlertIcon />
-          <Alert.Title>{workspace.t.settings.copyTokenTitle}</Alert.Title>
-          <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
-            <code class="font-numeric text-xs break-all">{mintedToken}</code>
-            <Button variant="outline" size="xs" onclick={copyMintedToken}>
-              {#if copiedMinted}
-                <CheckIcon data-icon="inline-start" />
-                {workspace.t.common.copied}
-              {:else}
-                <CopyIcon data-icon="inline-start" />
-                {workspace.t.settings.copyToken}
-              {/if}
-            </Button>
-          </Alert.Description>
-        </Alert.Root>
-      {/if}
+  <div class="flex flex-col gap-4">
+    <Card.Root>
+      <Card.Header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-1">
+          <Card.Title class="text-base">{workspace.t.settings.mcpApiKeysTitle}</Card.Title>
+          <Card.Description>
+            {workspace.t.settings.apiKeysDesc}
+          </Card.Description>
+        </div>
+        <Button size="xs" onclick={() => (keyDialogOpen = true)}>
+          <KeyRoundIcon data-icon="inline-start" />
+          {workspace.t.settings.createApiKey}
+        </Button>
+      </Card.Header>
+      <Card.Content class="flex flex-col gap-4">
+        {#if mintedToken}
+          <Alert.Root variant="warning">
+            <ShieldAlertIcon />
+            <Alert.Title>{workspace.t.settings.copyTokenTitle}</Alert.Title>
+            <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
+              <code class="font-numeric text-xs break-all">{mintedToken}</code>
+              <Button variant="outline" size="xs" onclick={copyMintedToken}>
+                {#if copiedMinted}
+                  <CheckIcon data-icon="inline-start" />
+                  {workspace.t.common.copied}
+                {:else}
+                  <CopyIcon data-icon="inline-start" />
+                  {workspace.t.settings.copyToken}
+                {/if}
+              </Button>
+            </Alert.Description>
+          </Alert.Root>
+        {/if}
 
-      <div class="overflow-x-auto rounded-lg border">
-        <Table.Root>
-          <Table.Header>
-            <Table.Row class="bg-muted/40 hover:bg-muted/40">
-              <Table.Head>{workspace.t.contacts.colName}</Table.Head>
-              <Table.Head>{workspace.t.settings.colPrefix}</Table.Head>
-              <Table.Head>{workspace.t.settings.colActor}</Table.Head>
-              <Table.Head>{workspace.t.common.status}</Table.Head>
-              <Table.Head class="text-right">{workspace.t.common.actions}</Table.Head>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {#each apiKeys as k (k.id)}
-              <Table.Row class={k.revoked_at ? "opacity-65" : ""}>
-                <Table.Cell class="font-medium">{k.name}</Table.Cell>
-                <Table.Cell class="font-numeric text-xs">{k.key_prefix}…</Table.Cell>
-                <Table.Cell>
-                  <Badge variant="outline" class="font-mono text-[11px]">{k.actor_type}</Badge>
-                </Table.Cell>
-                <Table.Cell>
-                  <Badge variant={k.revoked_at ? "secondary" : "success"}>
-                    {k.revoked_at ? workspace.t.common.revoked : workspace.t.common.active}
-                  </Badge>
-                </Table.Cell>
-                <Table.Cell class="text-right">
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    disabled={busyId === k.id}
-                    onclick={() => toggleKeyRevoke(k)}
-                  >
-                    {#if k.revoked_at}
-                      <RotateCcwIcon data-icon="inline-start" />
-                      {workspace.t.common.restore}
-                    {:else}
-                      <ArchiveIcon data-icon="inline-start" />
-                      {workspace.t.settings.revoke}
-                    {/if}
-                  </Button>
-                </Table.Cell>
+        <div class="overflow-x-auto rounded-lg border">
+          <Table.Root>
+            <Table.Header>
+              <Table.Row class="bg-muted/40 hover:bg-muted/40">
+                <Table.Head>{workspace.t.contacts.colName}</Table.Head>
+                <Table.Head>{workspace.t.settings.colPrefix}</Table.Head>
+                <Table.Head>{workspace.t.settings.colActor}</Table.Head>
+                <Table.Head>{workspace.t.common.status}</Table.Head>
+                <Table.Head class="text-right">{workspace.t.common.actions}</Table.Head>
               </Table.Row>
-            {/each}
-          </Table.Body>
-        </Table.Root>
-      </div>
-    </Card.Content>
-  </Card.Root>
+            </Table.Header>
+            <Table.Body>
+              {#each apiKeys as k (k.id)}
+                <Table.Row class={k.revoked_at ? "opacity-65" : ""}>
+                  <Table.Cell class="font-medium">{k.name}</Table.Cell>
+                  <Table.Cell class="font-numeric text-xs">{k.key_prefix}…</Table.Cell>
+                  <Table.Cell>
+                    <Badge variant="outline" class="font-mono text-[11px]">{k.actor_type}</Badge>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <Badge variant={k.revoked_at ? "secondary" : "success"}>
+                      {k.revoked_at ? workspace.t.common.revoked : workspace.t.common.active}
+                    </Badge>
+                  </Table.Cell>
+                  <Table.Cell class="text-right">
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={busyId === k.id}
+                      onclick={() => toggleKeyRevoke(k)}
+                    >
+                      {#if k.revoked_at}
+                        <RotateCcwIcon data-icon="inline-start" />
+                        {workspace.t.common.restore}
+                      {:else}
+                        <ArchiveIcon data-icon="inline-start" />
+                        {workspace.t.settings.revoke}
+                      {/if}
+                    </Button>
+                  </Table.Cell>
+                </Table.Row>
+              {/each}
+            </Table.Body>
+          </Table.Root>
+        </div>
+      </Card.Content>
+    </Card.Root>
+
+    <McpSetupCard token={mintedToken} />
+    <McpToolsCard />
+  </div>
 </Tabs.Content>
 
 <!-- New Entity Dialog -->

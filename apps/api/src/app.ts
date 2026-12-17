@@ -11,7 +11,7 @@ import {
 import type { EmailDeliveryPort } from "@zeroerp/contracts/server";
 import { ModuleRecordsService } from "@zeroerp/core";
 import { type PgBoss, runInOrgTx, sql } from "@zeroerp/db";
-import { handleStatelessMcpHttpRequest } from "@zeroerp/mcp";
+import { buildZeroErpMcpTools, handleStatelessMcpHttpRequest } from "@zeroerp/mcp";
 import {
   createOtaRoutes,
   createOtaStoreFromEnv,
@@ -759,6 +759,73 @@ export function createApiApp(deps: {
   app.route("/api/v1/connectors", createConnectorRoutes(deps.runtime));
   app.route("/api/v1/reports", createReportRoutes(deps.runtime));
   app.route("/api/v1/tax-documents", createTaxDocumentPdfRoutes(deps.runtime));
+
+  // Live MCP tool catalog for the active entity & enabled modules (shown in Settings -> MCP)
+  if (deps.runtime) {
+    const runtime = deps.runtime;
+    app.get("/api/v1/mcp/tools", requireEntity(runtime.db.db), async (c) => {
+      const p = getPrincipal(c);
+      const entityId = getEntityId(c);
+      const gateway = runtime.createMcpGateway(p.orgId, entityId, "ui-catalog");
+      const taxSnapshots = runtime.createTaxSnapshotPort(p.orgId);
+
+      const entity = await gateway.getEntity();
+      const activePackId =
+        typeof entity?.active_pack_id === "string" ? entity.active_pack_id : null;
+      const registry = runtime.moduleRegistry;
+      const enabled = new Set<string>(
+        (await gateway.listModules())
+          .filter((row) => row.enabled && typeof row.module_id === "string")
+          .map((row) => String(row.module_id)),
+      );
+      const mcpDb = runtime.db.mcpDb ?? runtime.db.db;
+      const enabledSkills = registry.listEnabledSkills(enabled, activePackId);
+
+      const coreTools = buildZeroErpMcpTools(gateway, {
+        publicOrigin: config.publicOrigin,
+        taxSnapshots,
+      }).map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        readOnly: tool.readOnly,
+        source: "core",
+        category: tool.readOnly
+          ? ("read" as const)
+          : tool.name.includes("_draft")
+            ? ("draft" as const)
+            : ("master_data" as const),
+      }));
+
+      const skillCatalog =
+        enabledSkills.length > 0
+          ? [
+              {
+                name: "list_module_skills",
+                description:
+                  "List AI agent skills and usage instructions exposed by enabled ZeroERP modules.",
+                readOnly: true,
+                source: "modules",
+                category: "module" as const,
+              },
+            ]
+          : [];
+
+      const moduleTools = registry.getAllModules().flatMap((mod) => {
+        if (!mod.builtin && !enabled.has(mod.id)) return [];
+        if (mod.kind === "localization" && mod.id !== activePackId) return [];
+        const storage = registry.createReadOnlyStorage(mcpDb, p.orgId, entityId, mod.id);
+        return (mod.registerMcpTools?.({ gateway, taxSnapshots, storage }) ?? []).map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          readOnly: tool.readOnly,
+          source: mod.id,
+          category: "module" as const,
+        }));
+      });
+
+      return c.json({ items: [...coreTools, ...skillCatalog, ...moduleTools] });
+    });
+  }
 
   // Stateless Streamable HTTP MCP endpoint: POST /mcp (agent_mcp PAT + Host/Origin allowlists)
   app.post("/mcp", async (c) => {
