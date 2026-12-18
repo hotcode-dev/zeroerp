@@ -7,7 +7,7 @@ import type {
   StatutoryDocKind,
 } from "@zeroerp/contracts/server";
 import { runInOrgTx, type ZeroErpDb } from "@zeroerp/db";
-import { type ZeroErpRuntime, zeroerpMetrics } from "@zeroerp/runtime";
+import { TypstBinUnavailableError, type ZeroErpRuntime, zeroerpMetrics } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
 import { loadTaxDocumentPdfPayload } from "./statutory-pdf.service.ts";
 
@@ -369,12 +369,30 @@ export async function handlePdfRenderJob(
     return null;
   }
 
-  const bytes = await deps.pdfRenderer.render({
-    templatePath: templateSpec.templatePath,
-    rootDir: templateSpec.rootDir,
-    fontDirs: templateSpec.fontDirs,
-    data: templateData,
-  });
+  let bytes: Uint8Array;
+  try {
+    bytes = await deps.pdfRenderer.render({
+      templatePath: templateSpec.templatePath,
+      rootDir: templateSpec.rootDir,
+      fontDirs: templateSpec.fontDirs,
+      data: templateData,
+    });
+  } catch (err) {
+    // Log the actionable unavailable-binary message instead of a silent ENOENT
+    // in job logs, then preserve the existing failure semantics (rethrow).
+    if (err instanceof TypstBinUnavailableError) {
+      deps.logger?.error(
+        {
+          orgId: d.orgId,
+          entityId: d.entityId,
+          taxDocumentId: d.taxDocumentId ?? null,
+          docKind: d.docKind ?? null,
+        },
+        err.message,
+      );
+    }
+    throw err;
+  }
 
   const stored = await deps.blobStore.put(d.orgId, d.entityId, bytes, "application/pdf");
 

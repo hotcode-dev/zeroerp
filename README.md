@@ -40,7 +40,7 @@ For deep design documentation, see [docs/designs/zeroerp_v1_architecture.md](doc
 
 ## 2-Minute Local Quickstart (Development)
 
-Requires [Bun 1.4.5+](https://bun.sh/) and Docker.
+Requires [Bun 1.4.5+](https://bun.sh/), Docker, and [Typst 0.15.1+](https://typst.app/) (a runtime dependency for statutory PDF generation — the API and worker shell out to the `typst` binary when rendering PP30 / PND3 / PND53 / 50 Tawi PDFs).
 
 ```bash
 cp .env.example .env
@@ -53,6 +53,8 @@ bun run dev:worker   # terminal 2: background worker (job consumer)
 ```
 
 `bun run dev` and `bun run dev:worker` run in **separate terminals**: the API only enqueues `pg-boss` jobs (receipt OCR extraction, statutory PDF rendering, channel notifications), and the worker is their sole consumer. Without it, uploaded receipts are never extracted and statutory PDFs never render.
+
+Without the Typst binary the stack still starts, but statutory PDF downloads that are not already cached in the blob store return `503 PDF_RENDERER_UNAVAILABLE` with install instructions (previously cached PDFs keep serving); set `TYPST_BIN` in `.env` if `typst` is not on `PATH`. Tests that require Typst (or poppler for PDF text extraction) skip with a printed reason when the binary is missing.
 
 Default local demo credentials (development only): `founder@zeroerp.local` / `zeroerp-demo-password`.
 
