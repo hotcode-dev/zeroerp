@@ -18,7 +18,11 @@ import {
   type OtaObjectStore,
   parseOtaPublicKeysJson,
 } from "@zeroerp/ota";
-import { createEmailDeliveryFromEnv, type ZeroErpRuntime } from "@zeroerp/runtime";
+import {
+  createEmailDeliveryFromEnv,
+  TypstBinUnavailableError,
+  type ZeroErpRuntime,
+} from "@zeroerp/runtime";
 import { cors } from "hono/cors";
 import { ZodError } from "zod";
 import { apiLogger } from "./logger.ts";
@@ -264,6 +268,11 @@ export function createApiApp(deps: {
         },
         400,
       );
+    }
+    // Statutory PDF rendering requires the Typst binary at runtime; surface an
+    // actionable 503 (matching the UNAVAILABLE 503 pattern) instead of a bare 500.
+    if (err instanceof TypstBinUnavailableError) {
+      return c.json({ code: "PDF_RENDERER_UNAVAILABLE", message: err.message }, 503);
     }
     apiLogger.error({ traceId: c.get("traceId"), err: err.message }, "Unhandled API error");
     return c.json({ code: "INTERNAL_ERROR", message: "Internal server error." }, 500);

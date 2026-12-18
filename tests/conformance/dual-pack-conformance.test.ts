@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,7 +27,7 @@ import {
   THAI_STATUTORY_REPORTS,
   thaiLocalizationPack,
 } from "@zeroerp/pack-th";
-import { createZeroErpRuntime, TypstPdfRenderer } from "@zeroerp/runtime";
+import { createZeroErpRuntime, isTypstBinAvailable, TypstPdfRenderer } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
 import cuj4Fixture from "./fixtures/cpa-golden/cuj4-usd-service-wht-fx.json";
 import delayedFixture from "./fixtures/cpa-golden/delayed-tax-invoice-and-prior-amendment.json";
@@ -44,6 +45,28 @@ const appUrl =
 const mcpUrl =
   process.env.DATABASE_MCP_URL ??
   "postgres://zeroerp_mcp_ro_draft:zeroerp_mcp_dev@localhost:5439/zeroerp";
+
+// Milestone 1B.2 compiles a real Typst PDF and extracts text with poppler; skip it
+// (with a printed reason) when either binary is absent. Note: the test also carries
+// the PP30 CSV/XLSX parity assertions, which are skipped along with it.
+function hasCommandOnPath(name: string): boolean {
+  return (process.env.PATH ?? "")
+    .split(":")
+    .some((dir) => dir !== "" && existsSync(join(dir, name)));
+}
+
+const typstAvailable = isTypstBinAvailable();
+const popplerAvailable = hasCommandOnPath("pdftotext") && hasCommandOnPath("pdffonts");
+if (!typstAvailable || !popplerAvailable) {
+  const missing = [
+    ...(typstAvailable ? [] : ["Typst binary (install Typst 0.15.1+ or set TYPST_BIN)"]),
+    ...(popplerAvailable ? [] : ["poppler-utils (pdftotext/pdffonts)"]),
+  ];
+  console.log(
+    `[conformance] Skipping Milestone 1B.2 (Typst 50 Tawi PDF + PP30 CSV/XLSX parity): missing ${missing.join(", ")}.`,
+  );
+}
+const milestone1b2Test = typstAvailable && popplerAvailable ? test : test.skip;
 
 describe("Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures", () => {
   let zdb: ZeroErpDb;
@@ -914,108 +937,111 @@ describe("Goal G7 Dual-Pack Conformance & 6 Thai CPA Golden Fixtures", () => {
     expect(pp30Res.markdown).toContain(upgradeFixture.expectedPostUpgradeOutputVatBase);
   });
 
-  test("Milestone 1B.2: Typst compiles Thai 50 Tawi PDF with embedded Sarabun, Buddhist Era & บาทถ้วน + PP30 cancelled 0.00 Excel/CSV parity", async () => {
-    // 1. Real Typst >= 0.13 compilation of wht-50-tawi.typ with bundled Sarabun fonts (--ignore-system-fonts)
-    const renderer = new TypstPdfRenderer();
-    const spec = resolveThaiDocumentTemplate("wht_50_tawi");
-    const pdfBytes = await renderer.render({
-      templatePath: spec.templatePath,
-      rootDir: spec.rootDir,
-      fontDirs: spec.fontDirs,
-      data: {
-        docNumber: "WHT-2027-0001",
-        bookNo: "001",
-        issueDate: "2027-08-15",
-        issueDateBe: formatThaiLegalDate("2027-08-15", "th"),
-        paymentDateBe: formatThaiLegalDate("2027-08-15", "th"),
-        pndFormLabel: "ภ.ง.ด. 53",
-        issuerName: "บริษัท ฮอตโค้ด จำกัด",
-        issuerTaxId: "0105560000026",
-        issuerBranchLabel: "สำนักงานใหญ่",
-        counterpartyName: "บริษัท ที่ปรึกษาไทย จำกัด",
-        counterpartyTaxId: "0105560000018",
-        counterpartyBranchLabel: "สำนักงานใหญ่",
-        incomeTypeLabel: "ค่าบริการวิชาชีพ (3%)",
-        paidBaseThb: "10000.00",
-        whtAmountThb: "300.00",
-        amountInWordsTh: formatThaiAmountInWords("300.00", "THB", "th"),
-        taxBorneByLabel: "หัก ณ ที่จ่าย",
-      },
-    });
+  milestone1b2Test(
+    "Milestone 1B.2: Typst compiles Thai 50 Tawi PDF with embedded Sarabun, Buddhist Era & บาทถ้วน + PP30 cancelled 0.00 Excel/CSV parity",
+    async () => {
+      // 1. Real Typst >= 0.13 compilation of wht-50-tawi.typ with bundled Sarabun fonts (--ignore-system-fonts)
+      const renderer = new TypstPdfRenderer();
+      const spec = resolveThaiDocumentTemplate("wht_50_tawi");
+      const pdfBytes = await renderer.render({
+        templatePath: spec.templatePath,
+        rootDir: spec.rootDir,
+        fontDirs: spec.fontDirs,
+        data: {
+          docNumber: "WHT-2027-0001",
+          bookNo: "001",
+          issueDate: "2027-08-15",
+          issueDateBe: formatThaiLegalDate("2027-08-15", "th"),
+          paymentDateBe: formatThaiLegalDate("2027-08-15", "th"),
+          pndFormLabel: "ภ.ง.ด. 53",
+          issuerName: "บริษัท ฮอตโค้ด จำกัด",
+          issuerTaxId: "0105560000026",
+          issuerBranchLabel: "สำนักงานใหญ่",
+          counterpartyName: "บริษัท ที่ปรึกษาไทย จำกัด",
+          counterpartyTaxId: "0105560000018",
+          counterpartyBranchLabel: "สำนักงานใหญ่",
+          incomeTypeLabel: "ค่าบริการวิชาชีพ (3%)",
+          paidBaseThb: "10000.00",
+          whtAmountThb: "300.00",
+          amountInWordsTh: formatThaiAmountInWords("300.00", "THB", "th"),
+          taxBorneByLabel: "หัก ณ ที่จ่าย",
+        },
+      });
 
-    // Assert valid PDF header + embedded Sarabun font name inside PDF binary
-    const pdfLatin1 = Buffer.from(pdfBytes).toString("latin1");
-    expect(pdfLatin1.startsWith("%PDF-")).toBe(true);
-    expect(pdfLatin1).toContain("Sarabun");
+      // Assert valid PDF header + embedded Sarabun font name inside PDF binary
+      const pdfLatin1 = Buffer.from(pdfBytes).toString("latin1");
+      expect(pdfLatin1.startsWith("%PDF-")).toBe(true);
+      expect(pdfLatin1).toContain("Sarabun");
 
-    // Extract PDF text & embedded font table via Poppler (`pdftotext` + `pdffonts`)
-    const pdfPath = join(tmpdir(), `zeroerp-50tawi-${Date.now()}.pdf`);
-    await Bun.write(pdfPath, pdfBytes);
-    try {
-      const txtProc = Bun.spawnSync(["pdftotext", pdfPath, "-"]);
-      expect(txtProc.exitCode).toBe(0);
-      const fullText = txtProc.stdout.toString("utf8");
-      expect(fullText).toContain("WHT-2027-0001");
-      expect(fullText).toContain("15 สิงหาคม 2570");
-      expect(fullText).toContain("สามร้อยบาทถ้วน");
-      expect(fullText).toContain("ภ.ง.ด. 53");
-      expect(fullText).toContain("บริษัท ฮอตโค้ด จำกัด");
+      // Extract PDF text & embedded font table via Poppler (`pdftotext` + `pdffonts`)
+      const pdfPath = join(tmpdir(), `zeroerp-50tawi-${Date.now()}.pdf`);
+      await Bun.write(pdfPath, pdfBytes);
+      try {
+        const txtProc = Bun.spawnSync(["pdftotext", pdfPath, "-"]);
+        expect(txtProc.exitCode).toBe(0);
+        const fullText = txtProc.stdout.toString("utf8");
+        expect(fullText).toContain("WHT-2027-0001");
+        expect(fullText).toContain("15 สิงหาคม 2570");
+        expect(fullText).toContain("สามร้อยบาทถ้วน");
+        expect(fullText).toContain("ภ.ง.ด. 53");
+        expect(fullText).toContain("บริษัท ฮอตโค้ด จำกัด");
 
-      const fontProc = Bun.spawnSync(["pdffonts", pdfPath]);
-      expect(fontProc.exitCode).toBe(0);
-      const fontsOut = fontProc.stdout.toString("utf8");
-      expect(fontsOut).toContain("Sarabun-Regular");
-      expect(fontsOut).toContain("Sarabun-Bold");
-    } finally {
-      await rm(pdfPath, { force: true });
-    }
+        const fontProc = Bun.spawnSync(["pdffonts", pdfPath]);
+        expect(fontProc.exitCode).toBe(0);
+        const fontsOut = fontProc.stdout.toString("utf8");
+        expect(fontsOut).toContain("Sarabun-Regular");
+        expect(fontsOut).toContain("Sarabun-Bold");
+      } finally {
+        await rm(pdfPath, { force: true });
+      }
 
-    // 2. Statutory PP30 .csv (UTF-8 BOM) & .xlsx (exceljs) parity including cancelled 0.00 Tax Invoice row
-    const pp30 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pp30")!;
-    const snapshots = [
-      {
-        documentId: newUuidV7(),
-        docNumber: "INV-202708-0001",
-        taxDocumentNo: "TIV-202708-0001",
-        taxDocumentStatus: "issued" as const,
-        taxType: "vat_output",
-        taxRate: "0.07",
-        taxableBaseBaseCcy: "10000.00",
-        taxAmountBaseCcy: "700.00",
-        taxPointDate: "2027-08-10",
-        taxMonth: "2027-08",
-        taxReportingAction: "normal" as const,
-        counterpartyTaxId: "0105560000018",
-        counterpartyBranch: "00000",
-        counterpartyName: "Thai Enterprise Client Co., Ltd.",
-      },
-      {
-        documentId: newUuidV7(),
-        docNumber: "INV-202708-0002",
-        taxDocumentNo: "TIV-202708-0002",
-        taxDocumentStatus: "cancelled" as const,
-        taxType: "vat_output",
-        taxRate: "0.07",
-        taxableBaseBaseCcy: "5000.00",
-        taxAmountBaseCcy: "350.00",
-        taxPointDate: "2027-08-11",
-        taxMonth: "2027-08",
-        taxReportingAction: "normal" as const,
-        counterpartyTaxId: "0105560000018",
-        counterpartyBranch: "00000",
-        counterpartyName: "Cancelled Client",
-      },
-    ];
-    const csv = pp30.formatCsv(snapshots);
-    expect(csv.startsWith("\uFEFF")).toBe(true);
-    expect(csv).toContain("TIV-202708-0001,ISSUED");
-    expect(csv).toContain(
-      "TIV-202708-0002,CANCELLED,Cancelled Client,0105560000018,00000,0.00,0.00",
-    );
+      // 2. Statutory PP30 .csv (UTF-8 BOM) & .xlsx (exceljs) parity including cancelled 0.00 Tax Invoice row
+      const pp30 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pp30")!;
+      const snapshots = [
+        {
+          documentId: newUuidV7(),
+          docNumber: "INV-202708-0001",
+          taxDocumentNo: "TIV-202708-0001",
+          taxDocumentStatus: "issued" as const,
+          taxType: "vat_output",
+          taxRate: "0.07",
+          taxableBaseBaseCcy: "10000.00",
+          taxAmountBaseCcy: "700.00",
+          taxPointDate: "2027-08-10",
+          taxMonth: "2027-08",
+          taxReportingAction: "normal" as const,
+          counterpartyTaxId: "0105560000018",
+          counterpartyBranch: "00000",
+          counterpartyName: "Thai Enterprise Client Co., Ltd.",
+        },
+        {
+          documentId: newUuidV7(),
+          docNumber: "INV-202708-0002",
+          taxDocumentNo: "TIV-202708-0002",
+          taxDocumentStatus: "cancelled" as const,
+          taxType: "vat_output",
+          taxRate: "0.07",
+          taxableBaseBaseCcy: "5000.00",
+          taxAmountBaseCcy: "350.00",
+          taxPointDate: "2027-08-11",
+          taxMonth: "2027-08",
+          taxReportingAction: "normal" as const,
+          counterpartyTaxId: "0105560000018",
+          counterpartyBranch: "00000",
+          counterpartyName: "Cancelled Client",
+        },
+      ];
+      const csv = pp30.formatCsv(snapshots);
+      expect(csv.startsWith("\uFEFF")).toBe(true);
+      expect(csv).toContain("TIV-202708-0001,ISSUED");
+      expect(csv).toContain(
+        "TIV-202708-0002,CANCELLED,Cancelled Client,0105560000018,00000,0.00,0.00",
+      );
 
-    const xlsxBytes = await pp30.formatXlsx!(snapshots);
-    // Valid OOXML zip archive header PK\x03\x04
-    expect(xlsxBytes[0]).toBe(0x50);
-    expect(xlsxBytes[1]).toBe(0x4b);
-  });
+      const xlsxBytes = await pp30.formatXlsx!(snapshots);
+      // Valid OOXML zip archive header PK\x03\x04
+      expect(xlsxBytes[0]).toBe(0x50);
+      expect(xlsxBytes[1]).toBe(0x4b);
+    },
+  );
 });
