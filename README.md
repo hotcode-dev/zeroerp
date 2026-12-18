@@ -48,8 +48,11 @@ docker compose up -d postgres
 bun install
 bun run db:migrate
 bun run db:seed
-bun run dev
+bun run dev          # terminal 1: API + web app
+bun run dev:worker   # terminal 2: background worker (job consumer)
 ```
+
+`bun run dev` and `bun run dev:worker` run in **separate terminals**: the API only enqueues `pg-boss` jobs (receipt OCR extraction, statutory PDF rendering, channel notifications), and the worker is their sole consumer. Without it, uploaded receipts are never extracted and statutory PDFs never render.
 
 Default local demo credentials (development only): `founder@zeroerp.local` / `zeroerp-demo-password`.
 

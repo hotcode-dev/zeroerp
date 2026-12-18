@@ -19,10 +19,11 @@ bun run db:migrate
 bun run db:seed
 ```
 
-Start the API and web app in development mode:
+Start the API and web app in development mode (terminal 1), then start the background worker in a second terminal (terminal 2). The API only enqueues `pg-boss` jobs — receipt OCR extraction, statutory PDF rendering, channel notifications — and the worker is their sole consumer:
 
 ```bash
-bun run dev
+bun run dev          # terminal 1: API + web app
+bun run dev:worker   # terminal 2: background worker (job consumer)
 ```
 
 ## Architecture & Invariants
