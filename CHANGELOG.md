@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Local Dev Stack**: root `bun run dev:worker` script that runs the `pg-boss` background worker (receipt OCR extraction, statutory PDF rendering, channel notifications) alongside `bun run dev`, so the documented local setup consumes jobs end to end. Documented in README, CONTRIBUTING, and the OpenWiki quickstart.
 - **OSS Launch Hardening**:
   - Production startup security guards failing fast on default/weak JWT and pairing secrets, insecure HTTPS cookies, and development database passwords.
   - Global HTTP security headers middleware (`CSP`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).

@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "dev": "bun --filter '@zeroerp/*' dev",
+    "dev:worker": "cd apps/api && bun --env-file=../../.env src/worker.ts",
     "build": "bun run --cwd apps/app build",
     "build:packages": "bun scripts/build-packages.ts",
     "publish:dry-run": "bun scripts/publish-packages.ts --dry-run",

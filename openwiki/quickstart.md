@@ -34,8 +34,11 @@ docker compose up -d postgres # init-roles.sql auto-applies at the entrypoint
 bun install
 bun run db:migrate
 bun run db:seed
-bun run dev                   # API + web app in dev mode
+bun run dev                   # terminal 1: API + web app
+bun run dev:worker            # terminal 2: background worker (job consumer)
 ```
+
+`bun run dev` and `bun run dev:worker` run in **separate terminals**: the API only enqueues `pg-boss` jobs (receipt OCR extraction, statutory PDF rendering, channel notifications), and the worker is their sole consumer.
 
 Default local demo credentials (development only): `founder@zeroerp.local` / `zeroerp-demo-password`.
 
