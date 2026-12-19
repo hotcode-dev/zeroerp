@@ -10,6 +10,22 @@ Thank you for your interest in contributing to ZeroERP! ZeroERP is licensed unde
 
 ## Local Development Setup
 
+**Recommended — one command.** After `cp .env.example .env` and `bun install`, run the shipped CLI to bootstrap the whole stack:
+
+```bash
+bunx zeroerp dev
+```
+
+`zeroerp dev` starts PostgreSQL (via `docker compose up -d postgres` when `DATABASE_URL` is unset), runs the forward-only migrations, idempotently seeds the demo workspace, and then launches the API, the background worker, and the SPA together in one process tree (Ctrl-C stops all three).
+
+Post-setup health check — `zeroerp doctor` machine-verifies the environment: the five least-privilege PostgreSQL roles, non-migrator `BYPASSRLS=0`, FORCE RLS on the `sys`/`ledger`/`ops` tables, and the ledger triggers. It exits non-zero on any failure:
+
+```bash
+bunx zeroerp doctor
+```
+
+**Fallback — manual setup.** For contributors who prefer running services in separate terminals (or need to bootstrap roles by hand on older clusters):
+
 ```bash
 cp .env.example .env
 docker compose up -d postgres

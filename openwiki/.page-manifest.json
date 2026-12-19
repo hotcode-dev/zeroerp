@@ -23,11 +23,11 @@
       "completedRunId": "e4b1362c-5d28-4bea-9ff1-5e5a42b33066"
     },
     "/openwiki/quickstart.md": {
-      "gitHead": "aff462c49c06cf93fc2ba816a82791f99012d599",
-      "sourceFingerprint": "sha256:4cc274817474c82634f9882a1b144e94d2cc2d9790c51dc54d2de05761775864",
-      "pageVersion": "sha256:29b3a1f7dd5ed4e1f5bc38d7f795fadfc73dd59f4a4980264225ee1c9bbed0f0",
+      "pageVersion": "sha256:c6989787cb0c3cc9f9367ee070e2dc01f1ccbd7f7c49c38175b5acee41507bad",
       "completedBy": "hermes",
-      "completedRunId": "e4b1362c-5d28-4bea-9ff1-5e5a42b33066"
+      "completedRunId": "4ce91075-6000-4973-b176-a59c25b4ccba",
+      "gitHead": "f1eae0b46dc1820c1b9d5ddd360ce03d8cc62388",
+      "sourceFingerprint": "sha256:bf59f07a5f3b28244159c518ffb104500abbace61ad92cd83d829eb09241d8cf"
     }
   }
 }

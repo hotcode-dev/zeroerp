@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:29b3a1f7dd5ed4e1f5bc38d7f795fadfc73dd59f4a4980264225ee1c9bbed0f0",
+  "pageVersion": "sha256:c6989787cb0c3cc9f9367ee070e2dc01f1ccbd7f7c49c38175b5acee41507bad",
   "claims": [
     {
       "id": "claim_306180111fd444daa68a4533abec7c98",
-      "statement": "The documented 2-minute local setup is: cp .env.example .env, docker compose up -d postgres, bun install, bun run db:migrate, bun run db:seed, bun run dev, with development-only demo credentials founder@zeroerp.local / zeroerp-demo-password.",
+      "statement": "The documented 2-minute local setup is: cp .env.example .env, bun install, then `bunx zeroerp dev` — the recommended one-command path that starts PostgreSQL (via docker compose up -d postgres when DATABASE_URL is unset), runs the forward-only migrations, idempotently seeds the demo workspace, and launches the API, background worker, and SPA together in one process tree; the manual two-terminal flow (docker compose up -d postgres, bun run db:migrate, bun run db:seed, bun run dev, bun run dev:worker) remains the documented fallback, and the development-only demo credentials founder@zeroerp.local / zeroerp-demo-password are unchanged for both paths.",
       "evidence": [
         {
-          "resource": "repo://README.md#L41-L54",
-          "version": "repo-lines-v1:sha256:78435e52f81ca610fd7085ebd8baac168c86bff24cb2f7ea9b261bcdc7949952:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmNzRhOWVmMzMyNzY4M2YwZDRjNjU2MTk3NmFiNDRjZGZhZTE0NjBiMTkwNmQ0ZDkwOTExNjhkZWMwYmU2ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1MmI4OTQ0OTM0MjhjNWE3YjcyYTU0YjdjMDE4YzNmODhiMmYxOTZkZjQ4N2MxOTcxNTEyZjE4NjMzM2JmZWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5MTk4YzM3MzIzMjZmZGUyYTM2YTJlMjhkZjRhYTE4N2JlOGU2MTgyZDc0ZDkwZTFjNmYzNGI4MzMzNmYxNmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0ZGU5YzdjZDRlMWRmMmEyZjIyZTY0ZmRhZDEzMGIzYTQ4YTVmZjIwOWU3ZTYxNmFhM2Q2MzJmYTdiODczNGYifQ"
+          "resource": "repo://README.md#L41-L69",
+          "version": "repo-lines-v1:sha256:4fdacac27b6ca137ea4af5980537b2b0feb2b4b4b891a32fc205d7d254560297:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmNzRhOWVmMzMyNzY4M2YwZDRjNjU2MTk3NmFiNDRjZGZhZTE0NjBiMTkwNmQ0ZDkwOTExNjhkZWMwYmU2ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjOWZhZGE5ZGM2OGQ2NGQ5NDJiZTBmMDIxMmQ2YWY0YTdhNTdjNmNkNzM3YTNlYWI2MWM5OTMxNmJkNGYyZDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5MTk4YzM3MzIzMjZmZGUyYTM2YTJlMjhkZjRhYTE4N2JlOGU2MTgyZDc0ZDkwZTFjNmYzNGI4MzMzNmYxNmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0ZGU5YzdjZDRlMWRmMmEyZjIyZTY0ZmRhZDEzMGIzYTQ4YTVmZjIwOWU3ZTYxNmFhM2Q2MzJmYTdiODczNGYifQ"
         }
       ]
     },
@@ -51,10 +51,24 @@
           "version": "repo-lines-v1:sha256:e4ca58901e84caa913b114a520b6e901a6a106c2f6a3a30bf6606b52f7f8650b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRjYTU4OTAxZTg0Y2FhOTEzYjExNGE1MjBiNmU5MDFhNmExMDZjMmY2YTNhMzBiZjY2MDZiNTJmN2Y4NjUwYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRjYTU4OTAxZTg0Y2FhOTEzYjExNGE1MjBiNmU5MDFhNmExMDZjMmY2YTNhMzBiZjY2MDZiNTJmN2Y4NjUwYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTliMzE3MDI1ZjVjMTEwMTg4YmNlMjY2YTk4MjdlYjA1YmZiOWEzZWI5NmQ0Njc4MjMwNGZiNmFkNzQxYWM5MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDVmZWJlZjBlMWUzYWNlMTkyNzcxNGYyYjAzODk3MzQ0NzE1YTEzNTEyYjg0MDJjYzQ5ZWVmNDhiOWEwZmY3ZSJ9"
         }
       ]
+    },
+    {
+      "id": "claim_41824a48b04f4c99a498be5f70511b3c",
+      "statement": "`zeroerp doctor` is the post-setup health check: it verifies the five least-privilege PostgreSQL roles with non-migrator BYPASSRLS=0, FORCE ROW LEVEL SECURITY on the sys/ledger/ops tables, and non-internal ledger triggers (plus optional typst/AI/channels diagnostics), and exits non-zero if any check fails.",
+      "evidence": [
+        {
+          "resource": "repo://apps/cli/src/index.ts#L46-L130",
+          "version": "repo-lines-v1:sha256:e15142bb5ec12c9bfc68810299515aabade4e827f32ac799fbb49c3e840ac35f:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyNTMxY2JhMjM1NzlhYTlmYTNmZmQ4YTRiOWFlMTIwMWFhMzUxZTg5Nzk4NDIxNWRkM2FkNjNiOWE3ZmI1YWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwYzBmNTQ5ZjJhZjMwYTcyZTJlZmJjYTNlOTI0MDY2NjdkNDMwODI4ODk3NTkxZDZhNzZlOGQzMmVlZTIzZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjZjQ1ZTVjY2JkOTM4OTQ4ZGNmNDAzNDYwYWJmNzlmNDkwM2JlODhkMTVhNzk3ZWEzMjcwOGZlMzRhYWEwNTcifQ"
+        },
+        {
+          "resource": "repo://apps/cli/src/index.ts#L728-L735",
+          "version": "repo-lines-v1:sha256:4e0e20a355f9f0ef3261de16c3fcef150234bf4ff18ffcb098abafccc2eb2115:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTA3NTQ0YjEwMmVhOWFlMTMzZGM4NzVlOTU5MzlhYTlhNDcxMDIwZDkzNTg4YWUwNjU0YmQwZmI5OGRkMGQ3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjk3OGUyNTAzYjhjZjM3YTA2ZjdkNmYwYTNhNmI2ZmUzNTY5MWZiY2FiNTBiODc3NWNhYjZmYWJjNzFjNTkyYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzQ3YWY2NThmOGY4YTM1MTI3ZTk1Yzg2MzU3NzQyN2E4OGRjYzhmZTBlNWYxY2MyYzMzYWQwMDM3YjNjNmYzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzdiNjQ1Yjk0ZGMwMjI2ZGFiNGE4NGI0Mjk0ZjhhOTY1ODFmY2Y1NDhlOGY2NWYxMGFjZjllNDdmNWNlYWY0MyJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-17T20:58:32.616Z"
+    "at": "2026-12-19T23:13:40.991Z"
   }
 }
