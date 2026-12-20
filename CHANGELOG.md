@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **Statutory PDF dependency UX**: Typst is now documented as a runtime dependency (not test-only) and the missing-binary failure is actionable. `TypstPdfRenderer` probes binary availability (`TYPST_BIN` -> `~/.local/bin/typst` -> PATH) and raises a typed `TypstBinUnavailableError`; the API maps it to `503 { code: "PDF_RENDERER_UNAVAILABLE" }` (was a bare 500 ENOENT) on `GET /api/v1/tax-documents/:id/pdf`, its `/api/v1/reports` alias, and module PDF routes, while the worker logs the install hint on `pdf.render` failures. Previously cached PDF downloads are unaffected. The `TYPST_BIN` override is documented in `.env.example`; Typst/poppler-dependent tests skip with a printed reason when the binaries are missing.
+
 ### Added
 - **Local Dev Stack**: root `bun run dev:worker` script that runs the `pg-boss` background worker (receipt OCR extraction, statutory PDF rendering, channel notifications) alongside `bun run dev`, so the documented local setup consumes jobs end to end. Documented in README, CONTRIBUTING, and the OpenWiki quickstart.
 - **OSS Launch Hardening**:

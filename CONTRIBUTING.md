@@ -6,7 +6,7 @@ Thank you for your interest in contributing to ZeroERP! ZeroERP is licensed unde
 
 - [Bun](https://bun.sh/) `1.4.5+`
 - Docker & Docker Compose (for PostgreSQL 19)
-- [Typst](https://typst.app/) `0.15.1+` (for statutory PDF generation tests)
+- [Typst](https://typst.app/) `0.15.1+` — runtime dependency for statutory PDF generation (PP30 / PND3 / PND53 / 50 Tawi), not just tests; the API and worker shell out to the binary on PDF renders. If it is not on `PATH`, set `TYPST_BIN` in `.env`.
 
 ## Local Development Setup
 
@@ -88,6 +88,8 @@ bun run test
 bun run test:app
 bun run test:db
 ```
+
+Tests that render statutory PDFs with the real Typst binary — and the conformance milestone that extracts PDF text with poppler — skip with a printed reason when those binaries are missing; the suite still exits 0 without them.
 
 ## Pull Request Process
 
