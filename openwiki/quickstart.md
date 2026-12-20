@@ -1,21 +1,23 @@
 ---
 type: "Reference"
 title: "Quickstart"
-description: "ZeroERP local setup in two minutes, env handling, verification commands, local-environment gotchas, and the routing table to the deep-dive pages."
-tags: [quickstart, setup, environment, testing]
+description: "ZeroERP local setup in two minutes via the one-command `zeroerp dev` path (with the manual two-terminal fallback), the `zeroerp doctor` health check, env handling, verification commands, local-environment gotchas, and the routing table to the deep-dive pages."
+tags: [quickstart, setup, environment, testing, cli]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-17T20:58:32.616Z
+    at: 2026-12-19T23:47:39.630Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
+  - id: openwiki-source-748d6806e86495e1cb036718
+    resource: repo://apps/cli/src/index.ts
   - id: openwiki-source-f317ee207e1653d2033c81a4
     resource: repo://CONTRIBUTING.md
   - id: openwiki-source-7e9091de2d6558ec69b77d2a
     resource: repo://docker/postgres/init-roles.sql
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-generated: { by: "hermes", at: "2026-12-17T20:58:32.616Z" }
+generated: { by: "hermes", at: "2026-12-19T23:47:39.630Z" }
 ---
 
 # Quickstart
@@ -28,8 +30,25 @@ Bun `1.4.5+`; Docker & Docker Compose (PostgreSQL 19); Typst `0.15.1+` — only 
 
 ## 2-minute local setup
 
+**Recommended — one command.** The `zeroerp` CLI in this checkout bootstraps the whole stack:
+
 ```bash
 cp .env.example .env          # kysely-codegen requires .env to exist
+bun install
+docker compose up -d postgres
+bun apps/cli/src/index.ts dev
+```
+
+`zeroerp dev` runs the forward-only migrations, idempotently seeds the demo workspace, and then launches the API, the background worker, and the SPA together in one process tree (Ctrl-C stops all three). PostgreSQL must be running first — `docker compose up -d postgres` starts it; the command only auto-starts it when `DATABASE_URL` is unset, and `.env` sets it.
+
+Invoke the repo's CLI as `bun apps/cli/src/index.ts <command>`: `bunx zeroerp` resolves to the npm-published `zeroerp` package, not this checkout.
+
+Post-setup health check — `bun apps/cli/src/index.ts doctor` machine-verifies the environment: the five least-privilege PostgreSQL roles, non-migrator `BYPASSRLS=0`, FORCE RLS on the `sys`/`ledger`/`ops` tables, and the ledger triggers. It exits non-zero on any failure.
+
+**Fallback — manual two-terminal flow.** The API only enqueues `pg-boss` jobs (receipt OCR extraction, statutory PDF rendering, channel notifications), and the worker is their sole consumer:
+
+```bash
+cp .env.example .env
 docker compose up -d postgres # init-roles.sql auto-applies at the entrypoint
 bun install
 bun run db:migrate
@@ -38,9 +57,9 @@ bun run dev                   # terminal 1: API + web app
 bun run dev:worker            # terminal 2: background worker (job consumer)
 ```
 
-`bun run dev` and `bun run dev:worker` run in **separate terminals**: the API only enqueues `pg-boss` jobs (receipt OCR extraction, statutory PDF rendering, channel notifications), and the worker is their sole consumer.
+Without the worker, uploaded receipts are never extracted and statutory PDFs never render.
 
-Default local demo credentials (development only): `founder@zeroerp.local` / `zeroerp-demo-password`.
+Default local demo credentials (development only): `founder@zeroerp.local` / `zeroerp-demo-password` — unchanged for both paths.
 
 ## Env handling
 
