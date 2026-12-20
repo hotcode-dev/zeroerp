@@ -42,6 +42,21 @@ For deep design documentation, see [docs/designs/zeroerp_v1_architecture.md](doc
 
 Requires [Bun 1.4.5+](https://bun.sh/) and Docker.
 
+**Recommended — one command.** The `zeroerp` CLI in this checkout bootstraps everything: it runs the forward-only migrations, idempotently seeds the demo workspace, and then launches the API, the background worker, and the SPA together in one process tree (Ctrl-C stops all three). PostgreSQL must be running first — `docker compose up -d postgres` starts it (the CLI only auto-starts it when `DATABASE_URL` is unset, and `.env` sets it):
+
+```bash
+cp .env.example .env
+bun install
+docker compose up -d postgres
+bun apps/cli/src/index.ts dev
+```
+
+Invoke the repo's CLI as `bun apps/cli/src/index.ts <command>`: `bunx zeroerp` resolves to the npm-published `zeroerp` package, not this checkout.
+
+Once the stack is up, run `bun apps/cli/src/index.ts doctor` for a machine-checked environment diagnosis: it verifies the five least-privilege PostgreSQL roles, FORCE RLS on the ledger/sys/ops tables, and the ledger triggers, exiting non-zero on any failure.
+
+**Fallback — manual two-terminal flow.** The API only enqueues `pg-boss` jobs (receipt OCR extraction, statutory PDF rendering, channel notifications), and the worker is their sole consumer, so they run in **separate terminals**:
+
 ```bash
 cp .env.example .env
 docker compose up -d postgres
@@ -52,9 +67,9 @@ bun run dev          # terminal 1: API + web app
 bun run dev:worker   # terminal 2: background worker (job consumer)
 ```
 
-`bun run dev` and `bun run dev:worker` run in **separate terminals**: the API only enqueues `pg-boss` jobs (receipt OCR extraction, statutory PDF rendering, channel notifications), and the worker is their sole consumer. Without it, uploaded receipts are never extracted and statutory PDFs never render.
+Without the worker, uploaded receipts are never extracted and statutory PDFs never render.
 
-Default local demo credentials (development only): `founder@zeroerp.local` / `zeroerp-demo-password`.
+Default local demo credentials (development only): `founder@zeroerp.local` / `zeroerp-demo-password` — unchanged for both paths.
 
 Run the test suite:
 
