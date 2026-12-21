@@ -1,5 +1,4 @@
 import type { DraftConflictDiff, StructuredLedgerError } from "@zeroerp/contracts";
-import createClient from "openapi-fetch";
 import {
   clearServerUrl,
   getNativeVersion,
@@ -9,7 +8,6 @@ import {
   saveOrShareBlob,
   tokenStore,
 } from "#lib/platform/bridge.ts";
-import type { paths } from "./schema.d.ts";
 
 export type UpgradeTarget = "web" | "native";
 
@@ -220,8 +218,8 @@ async function refreshNativeTokensSingleFlight(): Promise<string | null> {
 }
 
 /**
- * Unified fetch wrapper shared by `apiFetch`, `apiDownload`, `loadRuntimeConfig`, and `createTypedApiClient`.
- * Handles dynamic native server URLs, `openapi-fetch` `Request` URL rewriting, split credentials,
+ * Unified fetch wrapper shared by `apiFetch`, `apiDownload`, and `loadRuntimeConfig`.
+ * Handles dynamic native server URLs, `Request` URL rewriting, split credentials,
  * and native-only single-flight `401` refresh with `authEpoch` race protection.
  */
 export async function authorizedFetch(
@@ -332,13 +330,6 @@ export async function loadRuntimeConfig(): Promise<RuntimeConfig> {
     // Fallback to defaults
   }
   return fallback;
-}
-
-export function createTypedApiClient(baseUrl = "") {
-  return createClient<paths>({
-    baseUrl,
-    fetch: (request) => authorizedFetch(request),
-  });
 }
 
 function parseUpgradeTarget(raw: unknown): UpgradeTarget {
