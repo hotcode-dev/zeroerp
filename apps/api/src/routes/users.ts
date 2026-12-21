@@ -11,7 +11,7 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 import { type ApiEnv, getPrincipal, requirePermission } from "../middleware/auth.ts";
-import { UserRoleError, UserRoleService } from "../services/user-role.service.ts";
+import { handleUserRoleError, UserRoleService } from "../services/user-role.service.ts";
 
 const EMAIL_TEST_WINDOW_MS = 15 * 60 * 1000;
 const EMAIL_TEST_MAX_PER_WINDOW = 5;
@@ -50,16 +50,6 @@ const ReplaceRolesBodySchema = z.object({
 const SetStatusBodySchema = z.object({
   isActive: z.boolean(),
 });
-
-function handleUserRoleError(err: unknown) {
-  if (err instanceof UserRoleError) {
-    return { body: { code: err.code, message: err.message }, status: err.status };
-  }
-  if (err instanceof z.ZodError) {
-    return { body: { code: "VALIDATION_ERROR", message: err.message }, status: 400 as const };
-  }
-  throw err;
-}
 
 async function resolveOrgName(db: ZeroErpKysely, orgId: string): Promise<string> {
   try {

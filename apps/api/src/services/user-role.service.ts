@@ -8,6 +8,7 @@ import {
 } from "@zeroerp/contracts";
 import { runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import type { ModuleRegistry } from "@zeroerp/runtime";
+import { z } from "zod";
 import {
   type AuthenticatedPrincipal,
   generateOpaqueToken,
@@ -24,6 +25,21 @@ export class UserRoleError extends Error {
     super(message);
     this.name = "UserRoleError";
   }
+}
+
+/**
+ * Shared route error responder for UserRoleError/ZodError failures:
+ * maps them to a `{ body, status }` pair for `c.json(body, status)`.
+ * Anything else is rethrown so the caller can apply its own fallback.
+ */
+export function handleUserRoleError(err: unknown) {
+  if (err instanceof UserRoleError) {
+    return { body: { code: err.code, message: err.message }, status: err.status };
+  }
+  if (err instanceof z.ZodError) {
+    return { body: { code: "VALIDATION_ERROR", message: err.message }, status: 400 as const };
+  }
+  throw err;
 }
 
 export interface RoleRecord {

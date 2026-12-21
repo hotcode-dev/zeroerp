@@ -4,7 +4,7 @@ import type { ModuleRegistry } from "@zeroerp/runtime";
 import { Hono } from "hono";
 import { z } from "zod";
 import { type ApiEnv, getPrincipal, requirePermission } from "../middleware/auth.ts";
-import { UserRoleError, UserRoleService } from "../services/user-role.service.ts";
+import { handleUserRoleError, UserRoleService } from "../services/user-role.service.ts";
 
 const CreateRoleBodySchema = z.object({
   slug: z.string().min(2).max(50),
@@ -18,16 +18,6 @@ const UpdateRoleBodySchema = z.object({
   description: z.string().max(300).optional(),
   permissions: z.array(PermissionStringSchema).optional(),
 });
-
-function handleRoleError(err: unknown) {
-  if (err instanceof UserRoleError) {
-    return { body: { code: err.code, message: err.message }, status: err.status };
-  }
-  if (err instanceof z.ZodError) {
-    return { body: { code: "VALIDATION_ERROR", message: err.message }, status: 400 as const };
-  }
-  throw err;
-}
 
 export function createRoleRoutes(db: ZeroErpKysely | null, moduleRegistry?: ModuleRegistry) {
   const app = new Hono<ApiEnv>();
@@ -50,7 +40,7 @@ export function createRoleRoutes(db: ZeroErpKysely | null, moduleRegistry?: Modu
       const role = await service.createRole(p, body);
       return c.json({ role }, 201);
     } catch (err) {
-      const { body, status } = handleRoleError(err);
+      const { body, status } = handleUserRoleError(err);
       return c.json(body, status);
     }
   });
@@ -64,7 +54,7 @@ export function createRoleRoutes(db: ZeroErpKysely | null, moduleRegistry?: Modu
       const role = await service.updateRole(p, roleId, body);
       return c.json({ role }, 200);
     } catch (err) {
-      const { body, status } = handleRoleError(err);
+      const { body, status } = handleUserRoleError(err);
       return c.json(body, status);
     }
   });
@@ -77,7 +67,7 @@ export function createRoleRoutes(db: ZeroErpKysely | null, moduleRegistry?: Modu
       await service.deleteRole(p, roleId);
       return c.json({ ok: true }, 200);
     } catch (err) {
-      const { body, status } = handleRoleError(err);
+      const { body, status } = handleUserRoleError(err);
       return c.json(body, status);
     }
   });
