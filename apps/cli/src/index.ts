@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { rm } from "node:fs/promises";
+import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { newUuidV7 } from "@zeroerp/contracts";
@@ -41,6 +42,87 @@ function withDbName(connUrl: string, dbName: string): string {
   const u = new URL(connUrl);
   u.pathname = `/${dbName}`;
   return u.toString();
+}
+
+const DEFAULT_DEV_DB_URL =
+  "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5432/zeroerp";
+const PROBE_TIMEOUT_MS = 1_500;
+const READINESS_ATTEMPTS = 30;
+const READINESS_INTERVAL_MS = 1_000;
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+
+export async function isTcpPortReachable(
+  host: string,
+  port: number,
+  timeoutMs = PROBE_TIMEOUT_MS,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = createConnection({ host, port });
+    let settled = false;
+    const settle = (ok: boolean): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      socket.destroy();
+      resolve(ok);
+    };
+    // Hard-deadline backstop: bounds the probe even if the runtime never fires
+    // "timeout"/"error" during a pending connect (dropped-SYN hosts). The settled
+    // flag makes every path safe to call more than once.
+    const deadline = setTimeout(() => settle(false), timeoutMs);
+    socket.once("connect", () => settle(true));
+    socket.once("timeout", () => settle(false));
+    socket.once("error", () => settle(false));
+    socket.setTimeout(timeoutMs);
+  });
+}
+
+export function resolveDevDbHostPort(): { host: string; port: number } {
+  const raw = process.env.DATABASE_MIGRATOR_URL ?? process.env.DATABASE_URL ?? DEFAULT_DEV_DB_URL;
+  try {
+    const u = new URL(raw); // same URL-parsing pattern as withDbName / toContainerLocalUrl
+    return { host: u.hostname || "localhost", port: Number(u.port || "5432") };
+  } catch {
+    return { host: "localhost", port: 5432 };
+  }
+}
+
+function isLocalHost(host: string): boolean {
+  return LOCAL_HOSTS.has(host);
+}
+
+async function ensureDevDatabase(): Promise<void> {
+  // docker-compose.yml:13 publishes postgres on ${ZEROERP_PG_PORT:-5432}:5432 — a
+  // non-default ZEROERP_PG_PORT must match the DB URL's port for the readiness wait
+  // to line up (pre-existing config coupling; noted, not changed).
+  const { host, port } = resolveDevDbHostPort();
+  let reachable = await isTcpPortReachable(host, port);
+
+  // Auto-start only makes sense for a local compose stack; a remote URL points at
+  // a server we cannot start from this machine (no wasted docker call + 30s wait
+  // + misleading local hint for remote configurations).
+  if (!reachable && isLocalHost(host) && Bun.which("docker")) {
+    const up = Bun.spawnSync(["docker", "compose", "up", "-d", "postgres"], {
+      stdout: "inherit",
+      stderr: "inherit",
+    });
+    if (up.exitCode === 0) {
+      for (let i = 0; i < READINESS_ATTEMPTS && !reachable; i++) {
+        await Bun.sleep(READINESS_INTERVAL_MS);
+        reachable = await isTcpPortReachable(host, port);
+      }
+    }
+  }
+
+  // No redundant re-probe when the docker branch was not entered: `reachable`
+  // still holds the first probe's result.
+  if (!reachable) {
+    const hint = isLocalHost(host)
+      ? "start it with `docker compose up -d postgres` or point the DB URL at a running server"
+      : "check that the server is running and the DB URL is correct";
+    console.error(`PostgreSQL at ${host}:${port} is not reachable; ${hint}.`);
+    process.exit(1); // single line, no stack trace — matches doctor/ledger/backup exit(1)
+  }
 }
 
 export async function runDoctor(): Promise<{
@@ -503,15 +585,11 @@ const main = defineCommand({
         description: "Start PostgreSQL, run migrations + demo seed, and launch API/worker/SPA",
       },
       async run() {
-        if (!process.env.DATABASE_URL) {
-          Bun.spawnSync(["docker", "compose", "up", "-d", "postgres"], {
-            stdout: "inherit",
-            stderr: "inherit",
-          });
-        }
-        const migUrl =
-          process.env.DATABASE_MIGRATOR_URL ??
-          "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5432/zeroerp";
+        await ensureDevDatabase();
+        // Migrations run as zeroerp_migrator, so migUrl intentionally omits the DATABASE_URL
+        // fallback the probe uses (resolveDevDbHostPort); with .env.example both resolve to
+        // localhost:5432, so probe target == migration target in practice.
+        const migUrl = process.env.DATABASE_MIGRATOR_URL ?? DEFAULT_DEV_DB_URL;
         await runMigrations(migUrl);
         await seedDemoWorkspace(migUrl);
 

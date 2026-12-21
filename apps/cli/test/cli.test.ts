@@ -1,9 +1,17 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { seedDemoWorkspace } from "@zeroerp/db";
-import { runBackupCreate, runBackupVerify, runDoctor, runLedgerVerify } from "../src/index.ts";
+import {
+  isTcpPortReachable,
+  resolveDevDbHostPort,
+  runBackupCreate,
+  runBackupVerify,
+  runDoctor,
+  runLedgerVerify,
+} from "../src/index.ts";
 
 describe("apps/cli (zeroerp) doctor, ledger verify & backup verify", () => {
   const dumpFile = join(tmpdir(), `zeroerp-cli-test-${Date.now()}.dump`);
@@ -54,4 +62,57 @@ describe("apps/cli (zeroerp) doctor, ledger verify & backup verify", () => {
     expect(autoVerified.ok).toBe(true);
     expect(autoVerified.rowCountParity.ok).toBe(true);
   }, 30_000);
+});
+
+describe("dev: PostgreSQL reachability probe (no DB or Docker required)", () => {
+  test("isTcpPortReachable resolves true for an open port on 127.0.0.1", async () => {
+    // Explicit 127.0.0.1 bind (audit R1-N2): deterministic under localhost/IPv6 resolution quirks.
+    const server = createServer((socket) => socket.end());
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : -1;
+    try {
+      expect(await isTcpPortReachable("127.0.0.1", port, 1_500)).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  test("isTcpPortReachable resolves false for a closed port within the timeout", async () => {
+    const server = createServer();
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : -1;
+    // Free the port so the probe hits ECONNREFUSED (the closed-port error path).
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    const started = Date.now();
+    const reachable = await isTcpPortReachable("127.0.0.1", port, 1_500);
+    expect(reachable).toBe(false);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  test("resolveDevDbHostPort honors the DATABASE_MIGRATOR_URL -> DATABASE_URL -> default chain", () => {
+    const savedMigrator = process.env.DATABASE_MIGRATOR_URL;
+    const savedApp = process.env.DATABASE_URL;
+    try {
+      // DATABASE_MIGRATOR_URL wins, with an explicit port.
+      process.env.DATABASE_MIGRATOR_URL = "postgres://localhost:6543/zeroerp";
+      delete process.env.DATABASE_URL;
+      expect(resolveDevDbHostPort()).toEqual({ host: "localhost", port: 6543 });
+
+      // DATABASE_URL fallback; port defaults to 5432 when omitted.
+      delete process.env.DATABASE_MIGRATOR_URL;
+      process.env.DATABASE_URL = "postgres://localhost/zeroerp";
+      expect(resolveDevDbHostPort()).toEqual({ host: "localhost", port: 5432 });
+
+      // Both unset -> built-in default (localhost:5432).
+      delete process.env.DATABASE_URL;
+      expect(resolveDevDbHostPort()).toEqual({ host: "localhost", port: 5432 });
+    } finally {
+      if (savedMigrator === undefined) delete process.env.DATABASE_MIGRATOR_URL;
+      else process.env.DATABASE_MIGRATOR_URL = savedMigrator;
+      if (savedApp === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = savedApp;
+    }
+  });
 });

@@ -42,12 +42,11 @@ For deep design documentation, see [docs/designs/zeroerp_v1_architecture.md](doc
 
 Requires [Bun 1.4.5+](https://bun.sh/), Docker, and [Typst 0.15.1+](https://typst.app/) (a runtime dependency for statutory PDF generation — the API and worker shell out to the `typst` binary when rendering PP30 / PND3 / PND53 / 50 Tawi PDFs).
 
-**Recommended — one command.** The `zeroerp` CLI in this checkout bootstraps everything: it runs the forward-only migrations, idempotently seeds the demo workspace, and then launches the API, the background worker, and the SPA together in one process tree (Ctrl-C stops all three). PostgreSQL must be running first — `docker compose up -d postgres` starts it (the CLI only auto-starts it when `DATABASE_URL` is unset, and `.env` sets it):
+**Recommended — one command.** The `zeroerp` CLI in this checkout bootstraps everything: if PostgreSQL is not reachable, it starts the `postgres` service with `docker compose up -d postgres` (when Docker is available) and waits for readiness; then it runs the forward-only migrations, idempotently seeds the demo workspace, and launches the API, the background worker, and the SPA together in one process tree (Ctrl-C stops all three). If PostgreSQL still cannot be reached, it exits non-zero with a single line telling you how to start it:
 
 ```bash
 cp .env.example .env
 bun install
-docker compose up -d postgres
 bun apps/cli/src/index.ts dev
 ```
 

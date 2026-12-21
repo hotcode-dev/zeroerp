@@ -10,14 +10,13 @@ Thank you for your interest in contributing to ZeroERP! ZeroERP is licensed unde
 
 ## Local Development Setup
 
-**Recommended — one command.** After `cp .env.example .env` and `bun install`, start PostgreSQL, then run the CLI in this checkout to bootstrap the whole stack:
+**Recommended — one command.** After `cp .env.example .env` and `bun install`, run the CLI in this checkout to bootstrap the whole stack:
 
 ```bash
-docker compose up -d postgres
 bun apps/cli/src/index.ts dev
 ```
 
-`zeroerp dev` runs the forward-only migrations, idempotently seeds the demo workspace, and then launches the API, the background worker, and the SPA together in one process tree (Ctrl-C stops all three). PostgreSQL must be running first — `docker compose up -d postgres` starts it; the command only auto-starts it when `DATABASE_URL` is unset, and `.env` sets it.
+`zeroerp dev` probes PostgreSQL first: when the database is not reachable it starts it with `docker compose up -d postgres` (when Docker is available) and waits for readiness, then runs the forward-only migrations, idempotently seeds the demo workspace, and launches the API, the background worker, and the SPA together in one process tree (Ctrl-C stops all three). If PostgreSQL still cannot be reached, it exits non-zero with a single line explaining how to start it.
 
 Invoke the repo's CLI as `bun apps/cli/src/index.ts <command>`: `bunx zeroerp` resolves to the npm-published `zeroerp` package, not this checkout.
 
