@@ -106,16 +106,82 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --no-dep
 
 ## 4. Backups & Restore
 
-Back up both PostgreSQL (`zeroerp_pgdata`) and uploaded attachments (`zeroerp_blobs`, or your S3 bucket).
+Back up both PostgreSQL (`zeroerp_pgdata`) and uploaded attachments (`zeroerp_blobs`, or your S3 bucket). The shipped, tested `zeroerp backup` CLI captures the database **and** the attachment blobs in one command, and `zeroerp backup verify` mechanically proves a restore works.
 
-### Database backup
+### 4.1 One-command backup (database + attachments)
+
+The `api` service already has `DATABASE_MIGRATOR_URL`, `ZEROERP_BLOB_LOCAL_DIR=/data/blobs`, and the `zeroerp_blobs` volume mounted, so run the backup from inside it. Choose a timestamp once and reuse the same `${TS}` string for every artifact name below:
+
+```bash
+TS=$(date -u +%Y%m%dT%H%M%SZ)
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T api \
+  bun apps/cli/src/index.ts backup --out "/tmp/zeroerp-${TS}.dump"
+```
+
+`zeroerp backup` runs `pg_dump -Fc` and, because `ZEROERP_BLOB_LOCAL_DIR` exists in the `api` container, also copies `/data/blobs` to a sibling `<dump>.blobs` directory. Retrieve **both** artifacts to the host (`${TS}` is the same value used for `--out`):
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml cp \
+  "api:/tmp/zeroerp-${TS}.dump" "./zeroerp-${TS}.dump"
+docker compose --env-file .env.prod -f docker-compose.prod.yml cp \
+  "api:/tmp/zeroerp-${TS}.dump.blobs" "./zeroerp-${TS}.dump.blobs"
+```
+
+The container runs as the non-root `zeroerp` user (uid `10001`) on an ephemeral filesystem, so anything written under `/tmp` — or to the `backup` default `--out ./zeroerp-backup-<ts>.dump`, which is relative to the container's `/app` working directory — is lost when the container is removed. `docker compose cp` the artifacts off the host immediately (above), or point `--out` at a bind-mounted backup directory for durability.
+
+### 4.2 Verified restore drill
+
+`zeroerp backup verify` restores the dump into an isolated scratch database (`zeroerp_verify_*`, dropped afterwards) and asserts: the connecting role has `BYPASSRLS`/`SUPERUSER` (a `NOBYPASSRLS` role would silently export 0 rows under `FORCE ROW LEVEL SECURITY`), row-count parity for `ledger.journal_entries`, `ops.commercial_documents`, and `ops.bank_statement_lines`, per-entity Trial-Balance SHA-256 digests, the `IntegrityWatchdogService`, and — when a `.dump.blobs` sibling is present — the attachment blobs. On success it writes a `backup.verified` row to `sys.audit_log` per verified entity and exits `0`; any failure exits `1`.
+
+`backup verify` needs a superuser connection to create the scratch database. In production the `api` container has no `POSTGRES_USER`/`POSTGRES_PASSWORD`, and the command's derived fallback would default to the dev password `zeroerp_postgres_dev` and fail. Supply the superuser explicitly — either `DATABASE_SUPERUSER_URL` (a full PostgreSQL superuser URL) or `POSTGRES_USER` + `POSTGRES_PASSWORD` (which the fallback assembles the URL from):
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T api \
+  -e DATABASE_SUPERUSER_URL="postgres://postgres:<postgres-superuser-password>@postgres:5432/postgres" \
+  bun apps/cli/src/index.ts backup verify --file "/tmp/zeroerp-${TS}.dump"
+```
+
+or, equivalently:
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T api \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=***<changeme> \
+  bun apps/cli/src/index.ts backup verify --file "/tmp/zeroerp-${TS}.dump"
+```
+
+Run the drill against the dump you just created, or copy an archived dump back into the container first: `docker compose ... cp "./zeroerp-${TS}.dump" api:/tmp/zeroerp-${TS}.dump`.
+
+### 4.3 Attachment (blob) restore
+
+Blob keys are content-addressed (`<org_id>/<entity_id>/<sha256>`), so copying a `.dump.blobs` archive back into the `zeroerp_blobs` volume is additive and collision-safe. Use `docker compose cp` (no extra image pull, same volume the `api`/`worker` services mount):
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml cp \
+  "./zeroerp-${TS}.dump.blobs/." api:/data/blobs/
+```
+
+For a full replacement (e.g. rolling back to a pre-incident blob set), clear the volume inside the container first, then copy:
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T api \
+  sh -c 'find /data/blobs -mindepth 1 -delete'
+docker compose --env-file .env.prod -f docker-compose.prod.yml cp \
+  "./zeroerp-${TS}.dump.blobs/." api:/data/blobs/
+```
+
+With `ZEROERP_BLOB_BACKEND=s3`, restore the `.dump.blobs` tree into the bucket with your S3 tooling instead — the archive mirrors the `<org_id>/<entity_id>/<sha256>` key layout.
+
+### 4.4 Manual fallback (`pg_dump` / `pg_restore`)
+
+If the CLI is unavailable, the raw commands still work but capture **only** the database — back up and restore the blobs separately (§4.3):
 
 ```bash
 docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T postgres \
   pg_dump -U postgres -Fc zeroerp > "zeroerp-$(date -u +%Y%m%dT%H%M%SZ).dump"
 ```
 
-### Database restore (into a clean database)
+Restore into a clean database:
 
 ```bash
 docker compose --env-file .env.prod -f docker-compose.prod.yml stop api worker
@@ -146,5 +212,5 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml up -d
 - [ ] `ZEROERP_PUBLIC_ORIGIN` uses `https://` and `ZEROERP_COOKIE_SECURE=true`
 - [ ] `ZEROERP_TRUST_PROXY=true` **only** when traffic passes exclusively through your trusted reverse proxy (never bind `api` directly to `0.0.0.0` with `ZEROERP_TRUST_PROXY=true`)
 - [ ] PostgreSQL port `5432` is not published on the host
-- [ ] Automated daily `pg_dump` + blob backups are verified with a test restore
+- [ ] Regular `pg_dump` + blob backups are verified with a test restore (`zeroerp backup verify` — see §4.2)
 - [ ] Firewall restricts inbound ports to `80`/`443` (and SSH)
