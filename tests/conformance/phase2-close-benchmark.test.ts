@@ -14,7 +14,7 @@ import {
   type ZeroErpDb,
 } from "@zeroerp/db";
 import { csvCell, thaiLocalizationPack } from "@zeroerp/pack-th";
-import { createZeroErpRuntime, formatSafeCsvCell } from "@zeroerp/runtime";
+import { createZeroErpRuntime } from "@zeroerp/runtime";
 import { createApiApp, loadApiConfigFromEnv } from "../../apps/api/src/app.ts";
 import { BotFxClient } from "../../apps/api/src/services/bot-fx-client.ts";
 import { runBackupCreate, runBackupVerify } from "../../apps/cli/src/index.ts";
@@ -194,8 +194,8 @@ describe("Milestone 2.3 — 50-Transaction / 3-Account Monthly Close Benchmark &
     expect(csvCell("+CMD|' /C calc'!A0")).toBe("'+CMD|' /C calc'!A0");
     expect(csvCell("@SUM(1+1)")).toBe("'@SUM(1+1)");
     expect(csvCell("-100.00")).toBe("-100.00");
-    expect(formatSafeCsvCell("=IMPORTXML()")).toBe("'=IMPORTXML()");
-    expect(formatSafeCsvCell("-250.50")).toBe("-250.50");
+    expect(csvCell("=IMPORTXML()")).toBe("'=IMPORTXML()");
+    expect(csvCell("-250.50")).toBe("-250.50");
 
     // 1. Seed 3 bank accounts (KBank THB, Wise USD, Stripe USD)
     const kbank = await runtime.bankReconciliation.createBankAccount({
