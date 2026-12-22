@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { buildCsv, csvCell } from "../src/csv.ts";
 import * as rootContracts from "../src/index.ts";
 import {
   ActorTypeSchema,
@@ -75,5 +76,46 @@ describe("@zeroerp/contracts root (browser-safe) schemas", () => {
 
   test("root entrypoint exports zero server-only symbols", () => {
     expect("ZeroErpModule" in rootContracts).toBe(false);
+  });
+});
+
+describe("@zeroerp/contracts/server CSV helpers", () => {
+  test("csvCell neutralizes formula injection for =, +, -, @ prefixes", () => {
+    expect(csvCell("=SUM(A1)")).toBe("'=SUM(A1)");
+    expect(csvCell("+CMD")).toBe("'+CMD");
+    expect(csvCell("-100")).toBe("-100"); // signed numeric exempt
+    expect(csvCell("@SUM")).toBe("'@SUM");
+  });
+
+  test("csvCell handles numeric, null, undefined inputs", () => {
+    expect(csvCell(42)).toBe("42");
+    expect(csvCell(-3.14)).toBe("-3.14");
+    expect(csvCell(null)).toBe("");
+    expect(csvCell(undefined)).toBe("");
+  });
+
+  test("buildCsv accepts widened row types (string | number | null | undefined)", () => {
+    const headers = ["a", "b", "c"];
+    const rows: Array<Array<string | number | null | undefined>> = [
+      ["x", 1, null],
+      ["y", undefined, "z"],
+      [42, "-5.00", "=SUM()"],
+    ];
+    const result = buildCsv(headers, rows);
+    // Should contain BOM, CRLF, and neutralized formula
+    expect(result).toContain("\uFEFF");
+    expect(result).toContain("x,1,");
+    expect(result).toContain("y,,z");
+    expect(result).toContain("42,-5.00,'=SUM()");
+    expect(result).toMatch(/\r\n/);
+  });
+
+  test("buildCsv escapes RFC 4180 special characters", () => {
+    const headers = ["col"];
+    const rows = [['has"quote'], ["has,comma"], ["has\nnewline"]];
+    const result = buildCsv(headers, rows);
+    expect(result).toContain('"has""quote"');
+    expect(result).toContain('"has,comma"');
+    expect(result).toContain('"has\nnewline"');
   });
 });

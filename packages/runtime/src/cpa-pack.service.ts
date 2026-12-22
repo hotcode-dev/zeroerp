@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { type FiscalDate, type UUIDv7, UuidSchema } from "@zeroerp/contracts";
-import type { BlobStore, PersistedTaxLineSnapshot } from "@zeroerp/contracts/server";
+import { type BlobStore, buildCsv, type PersistedTaxLineSnapshot } from "@zeroerp/contracts/server";
 import type { BankAccountsService } from "@zeroerp/core";
 import { sql, type ZeroErpKysely } from "@zeroerp/db";
 import {
@@ -18,30 +18,13 @@ import { listTaxSnapshotsInTx, runSqlWatchdogInTx } from "./close-cockpit.servic
 import type { FullIntegrityReport } from "./integrity-watchdog.service.ts";
 import type { LocalizationPackRegistry } from "./pack-registry.ts";
 
-const UTF8_BOM = "\uFEFF";
-const SIGNED_NUMERIC_RE = /^[+-]?\d+(?:\.\d+)?$/;
 const PDF_PREFLIGHT_CONCURRENCY = 8;
-
-/**
- * RFC 4180 CSV cell formatter with formula-injection neutralization.
- * Prefixes non-numeric text starting with `=`, `+`, `-`, or `@` with a leading `'`,
- * while leaving signed numeric strings (e.g. `-100.00`) unprefixed.
- */
-export function formatSafeCsvCell(val: string | number | undefined | null): string {
-  const raw = String(val ?? "");
-  const safe = /^[=+\-@]/.test(raw) && !SIGNED_NUMERIC_RE.test(raw) ? `'${raw}` : raw;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
 
 function buildUtf8BomCsv(
   headers: readonly string[],
   rows: ReadonlyArray<ReadonlyArray<string | number | null | undefined>>,
 ): Buffer {
-  const lines = [
-    headers.map(formatSafeCsvCell).join(","),
-    ...rows.map((r) => r.map(formatSafeCsvCell).join(",")),
-  ];
-  return Buffer.from(`${UTF8_BOM}${lines.join("\r\n")}\r\n`, "utf8");
+  return Buffer.from(buildCsv(headers, rows), "utf8");
 }
 
 function sanitizeZipFilename(name: string): string {

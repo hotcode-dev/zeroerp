@@ -17,7 +17,7 @@ export function csvCell(val: string | number | undefined | null): string {
  */
 export function buildCsv(
   headers: readonly string[],
-  rows: ReadonlyArray<readonly string[]>,
+  rows: ReadonlyArray<readonly (string | number | null | undefined)[]>,
 ): string {
   const lines = [headers.map(csvCell).join(","), ...rows.map((r) => r.map(csvCell).join(","))];
   return `${UTF8_BOM}${lines.join("\r\n")}\r\n`;
