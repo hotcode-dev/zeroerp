@@ -26,7 +26,7 @@ ZeroERP is an open-source, modular, AI-native ERP (Bun monorepo, PostgreSQL 19, 
 
 ## Prerequisites
 
-Bun `1.4.5+`; Docker & Docker Compose (PostgreSQL 19); Typst `0.15.1+` — only for statutory PDF generation tests.
+Bun `1.4.5+`; Docker & Docker Compose (PostgreSQL 19); Typst `0.15.1+` — a runtime dependency for statutory PDF generation (PP30 / PND3 / PND53 / 50 Tawi), not just tests: the API and worker shell out to the `typst` binary. Without it the stack still starts, but uncached statutory PDF renders return `503 PDF_RENDERER_UNAVAILABLE` with install instructions; if `typst` is not on `PATH`, set `TYPST_BIN` in `.env`.
 
 ## 2-minute local setup
 
@@ -39,11 +39,11 @@ docker compose up -d postgres
 bun apps/cli/src/index.ts dev
 ```
 
-`zeroerp dev` runs the forward-only migrations, idempotently seeds the demo workspace, and then launches the API, the background worker, and the SPA together in one process tree (Ctrl-C stops all three). PostgreSQL must be running first — `docker compose up -d postgres` starts it; the command only auto-starts it when `DATABASE_URL` is unset, and `.env` sets it.
+`zeroerp dev` probes PostgreSQL reachability first: when the database is not reachable and the host is local, it starts it with `docker compose up -d postgres` (when Docker is available) and waits for readiness, then runs the forward-only migrations, idempotently seeds the demo workspace, and launches the API, the background worker, and the SPA together in one process tree (Ctrl-C stops all three). If PostgreSQL still cannot be reached, it exits non-zero with a single line telling you how to start it.
 
 Invoke the repo's CLI as `bun apps/cli/src/index.ts <command>`: `bunx zeroerp` resolves to the npm-published `zeroerp` package, not this checkout.
 
-Post-setup health check — `bun apps/cli/src/index.ts doctor` machine-verifies the environment: the five least-privilege PostgreSQL roles, non-migrator `BYPASSRLS=0`, FORCE RLS on the `sys`/`ledger`/`ops` tables, and the ledger triggers. It exits non-zero on any failure.
+Post-setup health check — `bun apps/cli/src/index.ts doctor` machine-verifies the environment: the five least-privilege PostgreSQL roles, non-migrator `BYPASSRLS=0`, FORCE RLS on the `sys`/`ledger`/`ops` tables, the ledger triggers, and the Typst binary — resolved exactly as the PDF renderer does (`TYPST_BIN` → `~/.local/bin/typst` → PATH). The Typst check is non-fatal: it always passes; the check's detail carries the install hint and the note that uncached statutory PDF renders return `503 PDF_RENDERER_UNAVAILABLE`. It exits non-zero on any other failure.
 
 **Fallback — manual two-terminal flow.** The API only enqueues `pg-boss` jobs (receipt OCR extraction, statutory PDF rendering, channel notifications), and the worker is their sole consumer:
 
