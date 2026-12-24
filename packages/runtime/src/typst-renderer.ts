@@ -10,7 +10,9 @@ export interface TypstRendererOptions {
   timeoutMs?: number;
 }
 
-function resolveTypstBin(explicit?: string): string {
+// Shared with `zeroerp doctor` so the health check can never drift from the
+// renderer's resolution order (TYPST_BIN -> ~/.local/bin/typst -> PATH).
+export function resolveTypstBin(explicit?: string): string {
   if (explicit) return explicit;
   if (process.env.TYPST_BIN) return process.env.TYPST_BIN;
   const localBin = join(homedir(), ".local", "bin", "typst");

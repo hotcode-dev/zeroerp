@@ -27,7 +27,13 @@ import { LedgerIntegrityAuditor, LedgerQueryService } from "@zeroerp/ledger";
 import { runMcpStdio } from "@zeroerp/mcp";
 import { globalLocalizationPack } from "@zeroerp/pack-global";
 import { thaiLocalizationPack } from "@zeroerp/pack-th";
-import { createZeroErpRuntime, IntegrityWatchdogService } from "@zeroerp/runtime";
+import {
+  createZeroErpRuntime,
+  IntegrityWatchdogService,
+  isTypstBinAvailable,
+  resolveTypstBin,
+  TypstBinUnavailableError,
+} from "@zeroerp/runtime";
 import { defineCommand, runMain } from "citty";
 
 function emit(data: unknown, asJson: boolean) {
@@ -125,6 +131,26 @@ async function ensureDevDatabase(): Promise<void> {
   }
 }
 
+/**
+ * Doctor's Typst check. Resolves the binary with the runtime's own helpers —
+ * the exact order the PDF renderer uses (`TYPST_BIN` -> `~/.local/bin/typst`
+ * -> PATH) — so a working statutory-PDF stack is never reported missing.
+ * Non-fatal (`ok: true`): a missing binary is the documented degraded mode
+ * (uncached renders answer 503), not a doctor failure.
+ */
+export function checkTypstBin(): { ok: boolean; detail: string } {
+  const bin = resolveTypstBin();
+  // Probe the resolved value explicitly so doctor checks the very binary the renderer would spawn.
+  const available = isTypstBinAvailable(bin);
+  return {
+    ok: true,
+    detail: available
+      ? `available at ${bin}`
+      : // Install hint stays single-sourced from the runtime's typed error (no version drift).
+        `${new TypstBinUnavailableError(bin).message} Uncached statutory PDF renders return 503 PDF_RENDERER_UNAVAILABLE until the binary is available.`,
+  };
+}
+
 export async function runDoctor(): Promise<{
   ok: boolean;
   checks: Record<string, { ok: boolean; detail: string }>;
@@ -191,15 +217,7 @@ export async function runDoctor(): Promise<{
     await zdb.close();
   }
 
-  // Optional Typst check (non-fatal in Phase 1A, required in Phase 1B.2 PDF export)
-  const typstProc = Bun.spawnSync(["which", "typst"]);
-  checks.typst = {
-    ok: true,
-    detail:
-      typstProc.exitCode === 0
-        ? `available at ${typstProc.stdout.toString().trim()}`
-        : "not installed (optional in Phase 1A; required for Phase 1B Typst PDFs)",
-  };
+  checks.typst = checkTypstBin();
 
   checks.aiConfig = {
     ok: true,
