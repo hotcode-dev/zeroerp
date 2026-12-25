@@ -5,7 +5,7 @@ description: "ZeroERP's trust core: integer-minor-unit money, five least-privile
 tags: [ledger, postgresql, rls, migrations, double-entry, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-17T20:58:32.616Z
+    at: 2026-12-25T22:26:41.661Z
 sources:
   - id: openwiki-source-7e9091de2d6558ec69b77d2a
     resource: repo://docker/postgres/init-roles.sql

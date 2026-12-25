@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:55d7a8df2e9b3cfb6edc2d865938ff1c6008b0fc0f5389c43b7db0fe2e8ab0db",
+  "pageVersion": "sha256:c3303647b8c8fcd32d0a4d728beb08851979bdde6ec92438aa7cda9a07056810",
   "claims": [
     {
       "id": "claim_94280ea9e9e8460095cd35014e7bfdcc",
       "statement": "The canonical local verification suite (bun run lint, lint:deps, typecheck, build, test, test:app, test:db) matches CI and is required before opening a pull request.",
       "evidence": [
         {
-          "resource": "repo://CONTRIBUTING.md#L58-L69",
-          "version": "repo-lines-v1:sha256:0d270b4ed8fdd235118b109a46ac7e69cb3d55309b210dc08773376e801f38bc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyODBiZDVjNjM5NzMwMDUxOTA4NTdiOGZhNzY2Njg5N2NhNjYzYWExMGNmODkzZTM2OWJlODNjNDI2OTQ3ODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3MGRjOGE5NzA4OGU2ZDk3ZTE4MDllYjVjNDFkYjgzYjRmYWE1ZDkwY2VmYjRiMWEzYzM3NzliNzNiOGJjM2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYzYTg1YThiMzJhNmIyMDJhMGU4ZmEyZjgwMDI2YTY3MDVmODk4NThhMzZjZDRjNGZmZDYwMjI3YTdmZTVjMGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3OWNhODc0YmYzMDhhYzFiODcyYjRlODkxMDNjOTc3ZjJiOTRhYmY4YzA1NWE5ODAzMmY1ODcxZDM0ZTRhMDgifQ"
+          "resource": "repo://CONTRIBUTING.md#L78-L89",
+          "version": "repo-lines-v1:sha256:0d270b4ed8fdd235118b109a46ac7e69cb3d55309b210dc08773376e801f38bc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcyODBiZDVjNjM5NzMwMDUxOTA4NTdiOGZhNzY2Njg5N2NhNjYzYWExMGNmODkzZTM2OWJlODNjNDI2OTQ3ODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3MGRjOGE5NzA4OGU2ZDk3ZTE4MDllYjVjNDFkYjgzYjRmYWE1ZDkwY2VmYjRiMWEzYzM3NzliNzNiOGJjM2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYzYTg1YThiMzJhNmIyMDJhMGU4ZmEyZjgwMDI2YTY3MDVmODk4NThhMzZjZDRjNGZmZDYwMjI3YTdmZTVjMGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0MTQ3NTdjYWM4N2M2ZDQwZGFhZTVjMGVlZmQzMzdhM2JjODg5YTA1ODcxM2RkMjEzYTAxN2U1MjljN2VjOTcifQ"
         }
       ]
     },
@@ -75,10 +75,34 @@
           "version": "repo-lines-v1:sha256:d1f941bcaaefc05b75ab3d69944fba3642a86c62e13e0b6f1006aa8b89311cbd:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhMjM0MWM3ZGRmN2VkNTJlYmEzNGZlYzY2ZTRkOTAxMWRlYWZjOGVkMGMwNTNmOGNkZmQzZTkxZGI4MDU1NjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4Y2FlYWIwNzQ4NDE2MzU2MzVhNDc5ODkxNDc4NGI5NDZiYTc1ZTY5NzJlMGMwYWNlYzY3NTkwNmJhZTY3MWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI1ZGMzNjc4NDEzYjM4YThiY2NiN2Y4YzM5M2U0NWEwNzdiOWY3OWRlMGNkZTg2YmNjMDhhYjIzMzMyMzRiZTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5ZjQ3MDdjY2QyMGE1Mzk4MTRkNjBlYjRmOWNkNGM5MGVkODJhMGZlNjVhOGFhZmFkMjUwNjBlZGI5MTQ0N2EifQ"
         }
       ]
+    },
+    {
+      "id": "claim_d1949ab3b13742598b2405a46a56382d",
+      "statement": "The Zero Factory precommit gate .zerofactory/precommit.sh runs three phases — format (biome check --write in place), build (lint, lint:deps, typecheck, static SPA build), and test (db:migrate plus the unit, component, and DB suites against a reachable PostgreSQL, auto-creating .env from .env.example when missing) — and its install-hook phase symlinks .git/hooks/pre-commit to the script.",
+      "evidence": [
+        {
+          "resource": "repo://.zerofactory/precommit.sh#L1-L139",
+          "version": "repo-lines-v1:sha256:54b494e258ff85cf5e1869910d47074dc04949d4d40a7e1c1c43c6893521ad50:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxZDk1ZmMwNGE4MGM5NTJmNDljZTQxODg2MjdjNTNiMGZiZThjNDQwNDFiOTUyZDU5MmFjZDFkZTk5ODYxNDY2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJlYmM2MjIwZDA3MGUwMjBhODY3NDMyNTlmNzU5OTg4MDc4N2EwODAwY2JjNTdhN2U5MmNmODY5NDEwNTk5ZTMyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_d2de7f72a4f947008c2804db6e227c92",
+      "statement": "The production runbook (§4) documents backups with the shipped CLI: `zeroerp backup` captures PostgreSQL (pg_dump -Fc) and the attachment blobs in one command (sibling <dump>.blobs when ZEROERP_BLOB_LOCAL_DIR is set), and `zeroerp backup verify` mechanically proves a restore in an isolated scratch database (BYPASSRLS, row-count parity, per-entity Trial-Balance SHA-256 digests, IntegrityWatchdog, blobs when present), with a manual pg_dump/pg_restore fallback.",
+      "evidence": [
+        {
+          "resource": "repo://apps/cli/src/index.ts#L888-L925",
+          "version": "repo-lines-v1:sha256:8b54bd1a3fb95d8ee01c8636221a742a01eecc1875ccc25e7b9948ca7bd5bd68:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlZWZiNzI1Njk4YzUyNjhjYjE2NDc0NzBlOTk3NjliMmUxNjlmZWQ1Nzk1ZjVmODhiNmQ0NWFkNmZjNTFiNzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5OTBlYjZjY2RiMGZlZmNjM2M5YTg4M2M4NzljOTg2NmJlMzM5MzFjYWFhYmYzNjYyZDdhYzRjNDEzZWM4YjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0N2FmNjU4ZjhmOGEzNTEyN2U5NWM4NjM1Nzc0MjdhODhkY2M4ZmUwZTVmMWNjMmMzM2FkMDAzN2IzYzZmMzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzODNhYzE5OThhZDg4Mjg4NDVjNzBlZGZmOWQyNWZjYzc4OTU3ZjU1MzBhNzk4MzhkNTE4NGExZTE3MGZlNDIifQ"
+        },
+        {
+          "resource": "repo://docs/runbooks/self-hosting.md#L107-L191",
+          "version": "repo-lines-v1:sha256:022df2f381f91ba03ec69f01560e37f3e4f7ef19e71a0c8ef088ed75c0dd0b4f:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4NzliNmI3NjI3NmI3OTdiY2FjOWYyY2NkZmQxMTczNDAxNTQyNjNmOTA2YTdlNjdkMWQxOWU1YzQ3NzdiZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2NGEyZjY4MTI0ZmRmYjU5NWUyMzQxZWE2ZWE3Nzk1ZDU3OWEyOGI2YWIwYzE1YTBjNTk0OGQyNjEyNjg1ZTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiMzBkYmI5ZmM0MThmMTkxNzk4Y2RlZGNjMmMyNTgyYzI0OWQzOGNkYjU5OTVlOTg0YjVhNmI2MzlmODkzZGQifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-17T20:58:32.616Z"
+    "at": "2026-12-25T22:26:41.661Z"
   }
 }
