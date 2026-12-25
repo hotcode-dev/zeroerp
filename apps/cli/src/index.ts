@@ -16,6 +16,8 @@ import {
   bootstrapWorkspace,
   createBlobStoreFromEnv,
   createZeroErpDb,
+  DEMO_OWNER_EMAIL,
+  DEMO_OWNER_PASSWORD,
   LocalFsBlobStore,
   normalizePackId,
   runInOrgTx,
@@ -91,6 +93,32 @@ export function resolveDevDbHostPort(): { host: string; port: number } {
   } catch {
     return { host: "localhost", port: 5432 };
   }
+}
+
+/**
+ * Resolves the dev stack URLs from environment variables.
+ * SPA URL is pinned to 5173 (apps/app/vite.config.ts); the API URL mirrors
+ * apps/api/src/index.ts: `Number(process.env.ZEROERP_PORT ?? "3000")`.
+ */
+export function resolveDevUrls(): { spaUrl: string; apiUrl: string } {
+  const apiPort = Number(process.env.ZEROERP_PORT ?? "3000");
+  return {
+    spaUrl: "http://localhost:5173",
+    apiUrl: `http://localhost:${apiPort}`,
+  };
+}
+
+/**
+ * Formats the concise dev ready banner: SPA URL (with Vite port-shift note),
+ * API URL, and the dev-only demo login — credentials single-sourced from the
+ * @zeroerp/db seed constants (no hardcoded strings).
+ */
+export function formatDevReadyBanner(): string {
+  const { spaUrl, apiUrl } = resolveDevUrls();
+  return `ZeroERP dev stack is starting:
+  SPA   ${spaUrl}  (Vite shifts the port if 5173 is busy)
+  API   ${apiUrl}
+  Demo  ${DEMO_OWNER_EMAIL} / ${DEMO_OWNER_PASSWORD}  (dev only)`;
 }
 
 function isLocalHost(host: string): boolean {
@@ -625,6 +653,8 @@ const main = defineCommand({
             stderr: "inherit",
           }),
         ];
+        // Prints immediately after spawn; interleaving with child logs is acceptable.
+        console.log(formatDevReadyBanner());
         const stopAll = () => {
           for (const p of procs) p.kill();
           process.exit(0);

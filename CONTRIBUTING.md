@@ -15,6 +15,7 @@ Thank you for your interest in contributing to ZeroERP! ZeroERP is licensed unde
 ```bash
 bun apps/cli/src/index.ts dev
 ```
+Once up, open `http://localhost:5173` and sign in with the demo credentials (`founder@zeroerp.local` / `zeroerp-demo-password`).
 
 `zeroerp dev` probes PostgreSQL first: when the database is not reachable it starts it with `docker compose up -d postgres` (when Docker is available) and waits for readiness, then runs the forward-only migrations, idempotently seeds the demo workspace, and launches the API, the background worker, and the SPA together in one process tree (Ctrl-C stops all three). If PostgreSQL still cannot be reached, it exits non-zero with a single line explaining how to start it.
 
