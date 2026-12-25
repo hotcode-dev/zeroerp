@@ -55,7 +55,7 @@ jobs:
         run: bun run qa:visual
       - name: Upload Playwright & ZeroVisual QA Artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-and-zerovisual-artifacts
           path: |
