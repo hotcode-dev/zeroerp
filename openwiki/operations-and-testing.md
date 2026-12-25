@@ -5,23 +5,29 @@ description: "ZeroERP verification gates, CI workflows, layered test strategy, p
 tags: [operations, testing, ci, docker, ota, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-17T20:58:32.616Z
+    at: 2026-12-25T22:26:41.661Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
   - id: openwiki-source-ca04911f6e4b45f5834a6f2e
     resource: repo://.github/workflows/e2e.yml
+  - id: openwiki-source-9ab161c6e9774cf771b19ced
+    resource: repo://.zerofactory/precommit.sh
   - id: openwiki-source-4ebb5fa53b02dceeada37550
     resource: repo://apps/api/src/middleware/security.ts
+  - id: openwiki-source-748d6806e86495e1cb036718
+    resource: repo://apps/cli/src/index.ts
   - id: openwiki-source-f317ee207e1653d2033c81a4
     resource: repo://CONTRIBUTING.md
   - id: openwiki-source-11ef2d56dffda152beeb9f84
     resource: repo://docker-compose.prod.yml
+  - id: openwiki-source-12b71eb1602cd5a2dd34b2b8
+    resource: repo://docs/runbooks/self-hosting.md
   - id: openwiki-source-383bdcb41a38b6ba082bd23b
     resource: repo://packages/ota/src/signing.ts
   - id: openwiki-source-5e753d9d77984cb67aae1517
     resource: repo://playwright.config.ts
-generated: { by: "hermes", at: "2026-12-17T20:58:32.616Z" }
+generated: { by: "hermes", at: "2026-12-25T22:26:41.661Z" }
 ---
 
 # Operations and testing
@@ -49,11 +55,13 @@ bun run test:db     # PostgreSQL security & DB tests (needs a migrated DB)
 
 **Pre-commit** (`bun run hooks:install`, all with `bun run ci:local`) mirrors CI locally and adds a staged Gitleaks secret scan, a dependency audit when `package.json`/`bun.lock` change, the codegen-drift check, and the e2e/visual suites.
 
+A second deterministic gate — `.zerofactory/precommit.sh` (the Zero Factory precommit script) — runs three phases: **format** (`biome check --write` in place), **build** (lint + lint:deps + typecheck + static SPA build), and **test** (`db:migrate` plus the unit, component, and DB suites against a reachable PostgreSQL; it auto-creates `.env` from `.env.example` when missing). Its `install-hook` phase symlinks `.git/hooks/pre-commit` to the script — overwriting the pre-commit framework's hook — so pick one hook owner per checkout (`bun run ci:local` runs the framework hooks either way).
+
 ## Layered test strategy
 
 | Layer | Command | Scope |
 | --- | --- | --- |
-| Unit + conformance | `bun run test` | All `packages/*` test dirs plus `tests/conformance` (dual-pack contract, Thai CPA golden fixtures, close benchmark) |
+| Unit + conformance | `bun run test` | All `packages/*` test dirs plus `tests/conformance` (dual-pack contract, Thai CPA golden fixtures, close benchmark, dev-stack workers, and the pre-commit gate self-test) |
 | App components | `bun run test:app` | SvelteKit component tests (vitest) |
 | DB security | `bun run test:db` | PostgreSQL role/RLS/immutability behavior against a live database |
 | E2E flows | `bun run test:e2e` (+ `:flows`, `:modules`, `:mobile`, `:a11y`) | Playwright, `apps/app/e2e` |
@@ -69,6 +77,7 @@ The hardened stack is `docker-compose.prod.yml` (images from `ghcr.io/hotcode-de
 - **Fail-fast secret validation**: `assertProductionSecurityConfig` (`apps/api/src/middleware/security.ts`) refuses to boot in production when `ZEROERP_JWT_SECRET`/`ZEROERP_PAIRING_SECRET` are missing, `dev-only-*` prefixed, or shorter than 32 characters; when `ZEROERP_PUBLIC_ORIGIN` is https but `ZEROERP_COOKIE_SECURE` is not `true`; or when any DB URL uses a known development password. Compose additionally enforces required vars with `${VAR:?}` interpolation.
 - **Container hardening**: non-root `zeroerp` user (uid 10001), `no-new-privileges`, `/api/v1/health` healthchecks, API port bound to `127.0.0.1` by default (`ZEROERP_BIND_ADDR`), worker capped at 512 MB. Optional Caddy profile (`--profile caddy`) for automatic HTTPS.
 - **Bootstrap, not seed**: production never runs `db:seed` (it creates hardcoded demo credentials). Run the idempotent `bun run db:bootstrap` / `zeroerp bootstrap` once; it exits cleanly if an organization already exists.
+- **Backups & restore**: the shipped `zeroerp backup` captures PostgreSQL (`pg_dump -Fc`) **and** the attachment blobs in one command (a sibling `<dump>.blobs` directory when `ZEROERP_BLOB_LOCAL_DIR` is set); `zeroerp backup verify` mechanically proves a restore in an isolated scratch database — BYPASSRLS check, row-count parity, per-entity Trial-Balance SHA-256 digests, IntegrityWatchdog, and blob checks when a `.blobs` sibling is present. Runbook §4 documents the one-command backup, the verified restore drill, blob restore, and the manual `pg_dump`/`pg_restore` fallback.
 
 The dev stack (`docker-compose.yml`) is simpler: postgres with `init-roles.sql` auto-applied at entrypoint, plus `api` and `worker` services building from the local Dockerfile.
 

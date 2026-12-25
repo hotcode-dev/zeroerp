@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:3c2947eda4aa55cf7f518d895871f5f1d4c0464143acc65514b07a1c7af44aa6",
+  "pageVersion": "sha256:d152a58fbed54a65d306e3b38e0ea8f74dde20d8e5a370211edb77d98fb20cea",
   "claims": [
     {
       "id": "claim_306180111fd444daa68a4533abec7c98",
-      "statement": "The documented 2-minute local setup is: cp .env.example .env, bun install, docker compose up -d postgres, then `bun apps/cli/src/index.ts dev` — the recommended one-command path. `zeroerp dev` runs the forward-only migrations, idempotently seeds the demo workspace, and launches the API, background worker, and SPA together in one process tree; PostgreSQL must be running first (`docker compose up -d postgres` starts it — the CLI only auto-starts it when DATABASE_URL is unset, and .env sets it), so the docs start it explicitly. The repo's CLI is invoked as `bun apps/cli/src/index.ts <command>` because `bunx zeroerp` resolves to the npm-published `zeroerp` package, not this checkout; the `zeroerp doctor` post-setup health check runs as `bun apps/cli/src/index.ts doctor`. The manual two-terminal flow (docker compose up -d postgres, bun run db:migrate, bun run db:seed, bun run dev, bun run dev:worker) remains the documented fallback, and the development-only demo credentials founder@zeroerp.local / zeroerp-demo-password are unchanged for both paths.",
+      "statement": "The documented 2-minute local setup is: cp .env.example .env, bun install, then `bun apps/cli/src/index.ts dev` — the recommended one-command path. `zeroerp dev` probes PostgreSQL reachability first: when the database is not reachable it starts it with `docker compose up -d postgres` (when Docker is available) and waits for readiness, then runs the forward-only migrations, idempotently seeds the demo workspace, and launches the API, background worker, and SPA together in one process tree; after spawning it prints a ready summary (SPA http://localhost:5173 — Vite shifts the port if 5173 is busy — API http://localhost:${ZEROERP_PORT:-3000}, and the dev-only demo login single-sourced from the @zeroerp/db seed constants); if PostgreSQL still cannot be reached it exits non-zero with a single line telling you how to start it. The repo's CLI is invoked as `bun apps/cli/src/index.ts <command>` because `bunx zeroerp` resolves to the npm-published `zeroerp` package, not this checkout; the `zeroerp doctor` post-setup health check runs as `bun apps/cli/src/index.ts doctor`. The manual two-terminal flow (docker compose up -d postgres, bun run db:migrate, bun run db:seed, bun run dev, bun run dev:worker) remains the documented fallback, and the development-only demo credentials founder@zeroerp.local / zeroerp-demo-password are unchanged for both paths.",
       "evidence": [
         {
-          "resource": "repo://README.md#L41-L72",
-          "version": "repo-lines-v1:sha256:b9fb42bf182883a5452b4cfc513278ace8a2fa38d5b87a8118877d9e97609df6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmNzRhOWVmMzMyNzY4M2YwZDRjNjU2MTk3NmFiNDRjZGZhZTE0NjBiMTkwNmQ0ZDkwOTExNjhkZWMwYmU2ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjOWZhZGE5ZGM2OGQ2NGQ5NDJiZTBmMDIxMmQ2YWY0YTdhNTdjNmNkNzM3YTNlYWI2MWM5OTMxNmJkNGYyZDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5MTk4YzM3MzIzMjZmZGUyYTM2YTJlMjhkZjRhYTE4N2JlOGU2MTgyZDc0ZDkwZTFjNmYzNGI4MzMzNmYxNmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0ZGU5YzdjZDRlMWRmMmEyZjIyZTY0ZmRhZDEzMGIzYTQ4YTVmZjIwOWU3ZTYxNmFhM2Q2MzJmYTdiODczNGYifQ"
+          "resource": "repo://README.md#L41-L74",
+          "version": "repo-lines-v1:sha256:3c67476f978066adb56eeb75985fcbfc74c6eda14f455f86066cc90aaaec97dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmNzRhOWVmMzMyNzY4M2YwZDRjNjU2MTk3NmFiNDRjZGZhZTE0NjBiMTkwNmQ0ZDkwOTExNjhkZWMwYmU2ZjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjOWZhZGE5ZGM2OGQ2NGQ5NDJiZTBmMDIxMmQ2YWY0YTdhNTdjNmNkNzM3YTNlYWI2MWM5OTMxNmJkNGYyZDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5MTk4YzM3MzIzMjZmZGUyYTM2YTJlMjhkZjRhYTE4N2JlOGU2MTgyZDc0ZDkwZTFjNmYzNGI4MzMzNmYxNmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0ZGU5YzdjZDRlMWRmMmEyZjIyZTY0ZmRhZDEzMGIzYTQ4YTVmZjIwOWU3ZTYxNmFhM2Q2MzJmYTdiODczNGYifQ"
         }
       ]
     },
     {
       "id": "claim_1edd776ed4d943a393fac486ab9b63a0",
-      "statement": "Prerequisites are Bun 1.4.5+, Docker & Docker Compose for PostgreSQL 19, and Typst 0.15.1+ specifically for statutory PDF generation tests.",
+      "statement": "Prerequisites are Bun 1.4.5+, Docker & Docker Compose for PostgreSQL 19, and Typst 0.15.1+ as a runtime dependency for statutory PDF generation (PP30 / PND3 / PND53 / 50 Tawi) — the API and worker shell out to the typst binary, not just tests; if it is not on PATH, set TYPST_BIN in .env.",
       "evidence": [
         {
           "resource": "repo://CONTRIBUTING.md#L5-L9",
-          "version": "repo-lines-v1:sha256:9229fd1c35ee7155ea91ea4219d69d84f491b10cf61ad73ac0cc77b3880243aa:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQ4ZmVmZGY0MjlkMDg5NzkzNGYzMDZlMmJhYjM5ZDFiNmJlMjdjYWEzNmY4MzRhYjNhYWQ2YzNlY2U5OTc2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTA1MmJkZWQwMjdiOTY1ZGM2ZDcxMWM5YzQzYWM4YTEzYWRmYjdlMGUyZGM1ZDRhNzExNGU0ZjQ0MGY5NjUzMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmU3ZDI3NjEyZDUxZjAwN2RmYmFkNDFjNzQwMzZjMzM5NjdhMDBhZDgxNzc0NDVhNzdkOWVlOWQ5ZDNlNDFmZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjAzNGY1NTZiMWE1YzhlNzlkMWYzOGJhNmJjYTdkNWQwNjUxYjNiNzNjZjlmMjdmNDhjOTVmOGNiNWY4YWNhNiJ9"
+          "version": "repo-lines-v1:sha256:9294bcfef9c0fe67bcbbf1e77e3ab3a04fbbd3bbfea8b6a10c2e69d8c44eb983:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQ4ZmVmZGY0MjlkMDg5NzkzNGYzMDZlMmJhYjM5ZDFiNmJlMjdjYWEzNmY4MzRhYjNhYWQ2YzNlY2U5OTc2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTE3ZTNhNTZhMGU3NDFiYzFiMzZjMmIzNTQ0ZWMwZWRlZGFiOWI5NjNjMTIxYjhjN2Q1Y2FmODNmYTNlNGMyOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmU3ZDI3NjEyZDUxZjAwN2RmYmFkNDFjNzQwMzZjMzM5NjdhMDBhZDgxNzc0NDVhNzdkOWVlOWQ5ZDNlNDFmZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjAzNGY1NTZiMWE1YzhlNzlkMWYzOGJhNmJjYTdkNWQwNjUxYjNiNzNjZjlmMjdmNDhjOTVmOGNiNWY4YWNhNiJ9"
         }
       ]
     },
@@ -37,7 +37,7 @@
       "statement": "Zero-API-key defaults: ZEROERP_AI_MODE=mock and ZEROERP_BOT_FX_MODE=mock run the AI extractor and BOT FX rates without any external keys.",
       "evidence": [
         {
-          "resource": "repo://.env.example#L43-L50",
+          "resource": "repo://.env.example#L48-L55",
           "version": "repo-lines-v1:sha256:4705738c7db0b464ea3a6222631f7aeff474a3a7934902446a142962b3894129:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGExNDgyYTFmNzA3MDYwYTJlZDM4MGY4M2IyZTI1MGQ5M2E0N2I0YWFkMTU0ZTg2NmEzMmRlMThlNjM2NzYyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTlhZGM0M2M0MjQ2OGI5MThhZmIyNDM2NTBiZjUxOWUwODE1NjQxYzJhY2JhZjVmZWYyNGMxZDE5MGU3NzAyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGE2MjcyNDgwZWI4OWJlODlmOTEwZjhmYTFkNWRhZTdjMGZkMzFiMDcxMjkwODJkNzE5NjVmMjA4ZDk2ZGEyMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjQ1ZDMwY2IyN2IwNzdlZjE2ZTBhNjhhNjY4ZmFkNTIwZmY5OWQyODk4YzUxYjU3N2M4YWE2MGM1OThmZGJlMSJ9"
         }
       ]
@@ -54,21 +54,21 @@
     },
     {
       "id": "claim_41824a48b04f4c99a498be5f70511b3c",
-      "statement": "`zeroerp doctor` is the post-setup health check: it verifies the five least-privilege PostgreSQL roles with non-migrator BYPASSRLS=0, FORCE ROW LEVEL SECURITY on the sys/ledger/ops tables, and non-internal ledger triggers (plus optional typst/AI/channels diagnostics), and exits non-zero if any check fails.",
+      "statement": "`zeroerp doctor` is the post-setup health check: it verifies the five least-privilege PostgreSQL roles with non-migrator BYPASSRLS=0, FORCE ROW LEVEL SECURITY on the sys/ledger/ops tables, and non-internal ledger triggers, plus a non-fatal Typst diagnostic resolved exactly as the PDF renderer does (`TYPST_BIN` → `~/.local/bin/typst` → PATH — a missing binary is the documented 503 degraded mode, never a doctor failure) and AI/channels diagnostics; it exits non-zero if any check fails.",
       "evidence": [
         {
-          "resource": "repo://apps/cli/src/index.ts#L46-L130",
-          "version": "repo-lines-v1:sha256:e15142bb5ec12c9bfc68810299515aabade4e827f32ac799fbb49c3e840ac35f:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyNTMxY2JhMjM1NzlhYTlmYTNmZmQ4YTRiOWFlMTIwMWFhMzUxZTg5Nzk4NDIxNWRkM2FkNjNiOWE3ZmI1YWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwYzBmNTQ5ZjJhZjMwYTcyZTJlZmJjYTNlOTI0MDY2NjdkNDMwODI4ODk3NTkxZDZhNzZlOGQzMmVlZTIzZWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjZjQ1ZTVjY2JkOTM4OTQ4ZGNmNDAzNDYwYWJmNzlmNDkwM2JlODhkMTVhNzk3ZWEzMjcwOGZlMzRhYWEwNTcifQ"
+          "resource": "repo://apps/cli/src/index.ts#L162-L261",
+          "version": "repo-lines-v1:sha256:e772607c4438dfda2e1e03c079cf5add979cb5e8631c329a9dad2718260fa41d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYWYyMmNmMDczMjU5MmMyNDcxNDFjYmU2MWVmYTExMDEyNjEyZjVhMzEyMmI5YWY5YmJhZjUyZjU3MjRkMTk0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmYjU4MGU5NjRmODNhNDczZjQzZDQ0Mzg0NjI5NDlkNjhiNTYwMGZkYTc4N2YxNjM3NDVkMDBkZTg5Y2JmMzZhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwYzQ5ZjE0NmU3NjViZmJhZDg4OGRiMzgwOTAwZjk0MWI1ODRhY2I3NzI0ZDE4YjY0Zjg1NjE0MjhiMjVhYWZjIn0"
         },
         {
-          "resource": "repo://apps/cli/src/index.ts#L728-L735",
-          "version": "repo-lines-v1:sha256:4e0e20a355f9f0ef3261de16c3fcef150234bf4ff18ffcb098abafccc2eb2115:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTA3NTQ0YjEwMmVhOWFlMTMzZGM4NzVlOTU5MzlhYTlhNDcxMDIwZDkzNTg4YWUwNjU0YmQwZmI5OGRkMGQ3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjk3OGUyNTAzYjhjZjM3YTA2ZjdkNmYwYTNhNmI2ZmUzNTY5MWZiY2FiNTBiODc3NWNhYjZmYWJjNzFjNTkyYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzQ3YWY2NThmOGY4YTM1MTI3ZTk1Yzg2MzU3NzQyN2E4OGRjYzhmZTBlNWYxY2MyYzMzYWQwMDM3YjNjNmYzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzdiNjQ1Yjk0ZGMwMjI2ZGFiNGE4NGI0Mjk0ZjhhOTY1ODFmY2Y1NDhlOGY2NWYxMGFjZjllNDdmNWNlYWY0MyJ9"
+          "resource": "repo://apps/cli/src/index.ts#L854-L862",
+          "version": "repo-lines-v1:sha256:ae8d6bc28bdbf70a0bffeecfc304014cb5c8e9d4d1fd18d785e0e5c523f3b5fd:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTA3NTQ0YjEwMmVhOWFlMTMzZGM4NzVlOTU5MzlhYTlhNDcxMDIwZDkzNTg4YWUwNjU0YmQwZmI5OGRkMGQ3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDk5MGViNmNjZGIwZmVmY2MzYzlhODgzYzg3OWM5ODY2YmUzMzkzMWNhYWFiZjM2NjJkN2FjNGM0MTNlYzhiMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzQ3YWY2NThmOGY4YTM1MTI3ZTk1Yzg2MzU3NzQyN2E4OGRjYzhmZTBlNWYxY2MyYzMzYWQwMDM3YjNjNmYzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjRjNzMzMDQzZGY0MmM2ODAyOThhYjMzNTJkN2E4ZThhMmJhZTVmN2JlMDRlY2YyNjM4ZTg0YjYzNzBmOGMwMyJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-19T23:47:39.630Z"
+    "at": "2026-12-25T22:26:41.661Z"
   }
 }

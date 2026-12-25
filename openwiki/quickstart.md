@@ -5,7 +5,7 @@ description: "ZeroERP local setup in two minutes via the one-command `zeroerp de
 tags: [quickstart, setup, environment, testing, cli]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-19T23:47:39.630Z
+    at: 2026-12-25T22:26:41.661Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -17,7 +17,7 @@ sources:
     resource: repo://docker/postgres/init-roles.sql
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-generated: { by: "hermes", at: "2026-12-19T23:47:39.630Z" }
+generated: { by: "hermes", at: "2026-12-25T22:26:41.661Z" }
 ---
 
 # Quickstart
@@ -35,11 +35,12 @@ Bun `1.4.5+`; Docker & Docker Compose (PostgreSQL 19); Typst `0.15.1+` — a run
 ```bash
 cp .env.example .env          # kysely-codegen requires .env to exist
 bun install
-docker compose up -d postgres
 bun apps/cli/src/index.ts dev
 ```
 
 `zeroerp dev` probes PostgreSQL reachability first: when the database is not reachable and the host is local, it starts it with `docker compose up -d postgres` (when Docker is available) and waits for readiness, then runs the forward-only migrations, idempotently seeds the demo workspace, and launches the API, the background worker, and the SPA together in one process tree (Ctrl-C stops all three). If PostgreSQL still cannot be reached, it exits non-zero with a single line telling you how to start it.
+
+Once the processes spawn, `zeroerp dev` prints a ready summary: the SPA URL (`http://localhost:5173`, noting that Vite shifts the port if 5173 is busy), the API URL (`http://localhost:${ZEROERP_PORT:-3000}`), and the dev-only demo login — credentials single-sourced from the `@zeroerp/db` seed constants (`DEMO_OWNER_EMAIL`/`DEMO_OWNER_PASSWORD`), never hardcoded.
 
 Invoke the repo's CLI as `bun apps/cli/src/index.ts <command>`: `bunx zeroerp` resolves to the npm-published `zeroerp` package, not this checkout.
 

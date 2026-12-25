@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:62c1b4e9c5f741b62d691aad76790bf806e0bdbcba614c9b819aa2916854ae91",
+  "pageVersion": "sha256:20c74df16981fb1235996dbef6101186490f68b9eb45595b8984d85b66ff0b85",
   "claims": [
     {
       "id": "claim_2a0a743be756439a9d8e6aedfaf3b314",
@@ -79,7 +79,7 @@
       "statement": "The MCP tool surface is read + draft only: buildZeroErpMcpTools never registers approve, post, period-lock, or hard-delete tools, and module HTTP routes are mounted behind requireHuman() so agent actors cannot reach approval paths.",
       "evidence": [
         {
-          "resource": "repo://apps/api/src/app.ts#L509-L509",
+          "resource": "repo://apps/api/src/app.ts#L518-L518",
           "version": "repo-lines-v1:sha256:710f200b857b5a09f8fa23e5111f430ee74327f2b60c85b49f0251bf801e75dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTUyYTI5YjU5YjU4NDY5NGE5MGEyZWFhZmJiMTk3Nzg5YTdiMTc4Mzc0OWQ0NTc3MDYxYTMzYTYxYjMwMjM5MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDE1Mjc0Mzc0ODNkMTVmYmY3MzAzNjU0YjI5ZDlmN2E1NmRhM2YzYzE4MzFmZDRkMTNiZjNiYzA0N2VkMWU1ZCJ9"
         },
         {
@@ -101,6 +101,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-17T20:58:32.616Z"
+    "at": "2026-12-25T22:26:41.661Z"
   }
 }
