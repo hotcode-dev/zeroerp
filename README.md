@@ -49,6 +49,7 @@ cp .env.example .env
 bun install
 bun apps/cli/src/index.ts dev
 ```
+Once up, open `http://localhost:5173` and sign in with the demo credentials (`founder@zeroerp.local` / `zeroerp-demo-password`).
 
 Invoke the repo's CLI as `bun apps/cli/src/index.ts <command>`: `bunx zeroerp` resolves to the npm-published `zeroerp` package, not this checkout.
 
