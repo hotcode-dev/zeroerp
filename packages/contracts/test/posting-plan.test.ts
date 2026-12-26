@@ -1,0 +1,562 @@
+import { describe, expect, test } from "bun:test";
+import Decimal from "decimal.js";
+import {
+  type JournalEntryPlan,
+  newUuidV7,
+  type OpsDomainEvent,
+  type OpsEventPayloadMap,
+  type OpsEventType,
+  type SystemAccountRole,
+  SystemAccountRoleSchema,
+} from "../src/index.ts";
+import { buildPostingPlanEngine, type PostingPlanPolicy } from "../src/posting-plan.ts";
+import type { LockedFxMap, SystemAccountMap } from "../src/server.ts";
+
+const FX: LockedFxMap = { functionalCurrency: "USD", functionalScale: 2, rates: {} };
+
+/** Mirrors the policy object `buildGlobalPostingPlan` passes to the engine. */
+const GLOBAL_POLICY: PostingPlanPolicy = {
+  sourceModule: "pack.global",
+  gateDeferredOutputByTaxRegime: true,
+  treatSalesTaxRegimeAsNonDeductible: true,
+  entryReversedErrorMessage:
+    "EntryReversed is executed directly via LedgerPostingService.reverseEntry()",
+};
+
+/** Mirrors the policy object `buildThaiPostingPlan` passes to the engine. */
+const THAI_POLICY: PostingPlanPolicy = {
+  sourceModule: "pack.th",
+};
+
+function makeAccounts(): SystemAccountMap {
+  const map = {} as Record<SystemAccountRole, string>;
+  for (const role of SystemAccountRoleSchema.options) {
+    map[role] = newUuidV7();
+  }
+  return map as SystemAccountMap;
+}
+
+function makeEvent<K extends OpsEventType>(
+  eventType: K,
+  payload: OpsEventPayloadMap[K],
+): OpsDomainEvent {
+  return {
+    eventId: newUuidV7(),
+    eventType,
+    schemaVersion: 1,
+    orgId: newUuidV7(),
+    entityId: newUuidV7(),
+    occurredAt: "2026-12-01T00:00:00Z",
+    accountingDate: "2026-12-01",
+    actor: { type: "human", userId: newUuidV7(), authSurface: "web_cookie" },
+    correlationId: "corr-posting-plan",
+    idempotencyKey: `idem-${eventType}`,
+    payload,
+  } as OpsDomainEvent;
+}
+
+type CommercialPayload = OpsEventPayloadMap["SalesInvoicePosted"];
+type CommercialLine = CommercialPayload["lines"][number];
+
+function commercialPayload(
+  taxRegime: CommercialPayload["taxRegime"],
+  taxPoint: CommercialLine["taxPoint"],
+  taxDeductibility: CommercialLine["taxDeductibility"] = "deductible",
+  taxTotalTx = "82.50",
+  lineAmountTx = "1000.00",
+): CommercialPayload {
+  return {
+    documentId: newUuidV7(),
+    docNumber: "DOC-2026-0001",
+    contactId: newUuidV7(),
+    issueDate: "2026-12-01",
+    taxDate: "2026-12-01",
+    currency: "USD",
+    fxRate: "1",
+    fxRateType: "identity",
+    fxRateDate: "2026-12-01",
+    fxRateSource: "system",
+    subtotalTx: lineAmountTx,
+    taxTotalTx,
+    grandTotalTx: "1082.50",
+    taxRegime,
+    taxReportingAction: "normal",
+    lines: [
+      {
+        lineNo: 1,
+        description: "Line 1",
+        accountId: newUuidV7(),
+        quantity: "1",
+        unitPriceTx: lineAmountTx,
+        lineAmountTx,
+        taxPoint,
+        taxDeductibility,
+        isReverseCharge: false,
+        taxBorneBy: "payee",
+        isContinuousContract: false,
+      },
+    ],
+  };
+}
+
+function notePayload(
+  taxRegime: CommercialPayload["taxRegime"],
+  taxPoint: CommercialLine["taxPoint"],
+): OpsEventPayloadMap["CreditNotePosted"] {
+  return {
+    ...commercialPayload(taxRegime, taxPoint),
+    originalDocumentId: newUuidV7(),
+    reasonCode: "pricing_correction",
+  };
+}
+
+function assertBalanced(plan: JournalEntryPlan) {
+  let dr = new Decimal(0);
+  let cr = new Decimal(0);
+  for (const l of plan.lines) {
+    dr = dr.plus(l.baseDebit);
+    cr = cr.plus(l.baseCredit);
+  }
+  expect(dr.toFixed(2)).toBe(cr.toFixed(2));
+  expect(dr.gt(0)).toBe(true);
+}
+
+function withoutEntryId(plan: JournalEntryPlan) {
+  const { entryId: _entryId, ...rest } = plan;
+  return rest;
+}
+
+function taxLineFor(plan: JournalEntryPlan, accountId: string) {
+  return plan.lines.find((l) => l.accountId === accountId);
+}
+
+describe("shared posting-plan engine (policy parameterization)", () => {
+  test("stamps sourceModule from the policy and keeps every other header field identical", () => {
+    const accounts = makeAccounts();
+    const event = makeEvent("DebitNotePosted", {
+      ...commercialPayload("vat_registered", "accrual"),
+      originalDocumentId: newUuidV7(),
+      reasonCode: "pricing_correction",
+    });
+
+    const globalPlan = buildPostingPlanEngine(event, accounts, FX, GLOBAL_POLICY);
+    const thaiPlan = buildPostingPlanEngine(event, accounts, FX, THAI_POLICY);
+
+    expect(globalPlan.sourceModule).toBe("pack.global");
+    expect(thaiPlan.sourceModule).toBe("pack.th");
+    expect(globalPlan.lines).toEqual(thaiPlan.lines);
+    const { entryId: _ge, sourceModule: _gs, ...globalRest } = globalPlan;
+    const { entryId: _te, sourceModule: _ts, ...thaiRest } = thaiPlan;
+    expect(globalRest).toEqual(thaiRest);
+    assertBalanced(globalPlan);
+  });
+
+  test("difference 1a: global policy gates deferred output VAT on the vat_registered regime", () => {
+    const accounts = makeAccounts();
+
+    // vat_registered + cash line -> deferred output VAT.
+    const deferred = buildPostingPlanEngine(
+      makeEvent("SalesInvoicePosted", commercialPayload("vat_registered", "cash")),
+      accounts,
+      FX,
+      GLOBAL_POLICY,
+    );
+    expect(taxLineFor(deferred, accounts.VAT_OUTPUT_DEFERRED)?.baseCredit).toBe("82.50");
+    expect(taxLineFor(deferred, accounts.VAT_OUTPUT)).toBeUndefined();
+
+    // sales_tax + cash line -> regime gate blocks deferral; posts directly.
+    const salesTax = buildPostingPlanEngine(
+      makeEvent("SalesInvoicePosted", commercialPayload("sales_tax", "cash")),
+      accounts,
+      FX,
+      GLOBAL_POLICY,
+    );
+    expect(taxLineFor(salesTax, accounts.VAT_OUTPUT)?.baseCredit).toBe("82.50");
+    expect(taxLineFor(salesTax, accounts.VAT_OUTPUT_DEFERRED)).toBeUndefined();
+
+    // non_vat + cash line -> direct.
+    const nonVat = buildPostingPlanEngine(
+      makeEvent("SalesInvoicePosted", commercialPayload("non_vat", "cash")),
+      accounts,
+      FX,
+      GLOBAL_POLICY,
+    );
+    expect(taxLineFor(nonVat, accounts.VAT_OUTPUT)?.baseCredit).toBe("82.50");
+
+    // vat_registered + accrual line -> no cash line, direct.
+    const accrual = buildPostingPlanEngine(
+      makeEvent("SalesInvoicePosted", commercialPayload("vat_registered", "accrual")),
+      accounts,
+      FX,
+      GLOBAL_POLICY,
+    );
+    expect(taxLineFor(accrual, accounts.VAT_OUTPUT)?.baseCredit).toBe("82.50");
+    expect(taxLineFor(accrual, accounts.VAT_OUTPUT_DEFERRED)).toBeUndefined();
+  });
+
+  test("difference 1b: Thai policy defers output VAT for any cash-timing line, no regime gate", () => {
+    const accounts = makeAccounts();
+
+    const salesTax = buildPostingPlanEngine(
+      makeEvent("SalesInvoicePosted", commercialPayload("sales_tax", "cash")),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expect(taxLineFor(salesTax, accounts.VAT_OUTPUT_DEFERRED)?.baseCredit).toBe("82.50");
+    expect(taxLineFor(salesTax, accounts.VAT_OUTPUT)).toBeUndefined();
+
+    const nonVat = buildPostingPlanEngine(
+      makeEvent("SalesInvoicePosted", commercialPayload("non_vat", "cash")),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expect(taxLineFor(nonVat, accounts.VAT_OUTPUT_DEFERRED)?.baseCredit).toBe("82.50");
+
+    // No cash line -> direct output VAT even for vat_registered.
+    const accrual = buildPostingPlanEngine(
+      makeEvent("SalesInvoicePosted", commercialPayload("vat_registered", "accrual")),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expect(taxLineFor(accrual, accounts.VAT_OUTPUT)?.baseCredit).toBe("82.50");
+  });
+
+  test("difference 1c: CreditNotePosted fallback tax line honors the same regime gate", () => {
+    const accounts = makeAccounts();
+
+    const globalPlan = buildPostingPlanEngine(
+      makeEvent("CreditNotePosted", notePayload("sales_tax", "cash")),
+      accounts,
+      FX,
+      GLOBAL_POLICY,
+    );
+    // sales_tax != vat_registered -> gate blocks deferral -> direct VAT_OUTPUT debit.
+    expect(taxLineFor(globalPlan, accounts.VAT_OUTPUT)?.baseDebit).toBe("82.50");
+    expect(taxLineFor(globalPlan, accounts.VAT_OUTPUT_DEFERRED)).toBeUndefined();
+
+    const thaiPlan = buildPostingPlanEngine(
+      makeEvent("CreditNotePosted", notePayload("sales_tax", "cash")),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    // Thai policy: cash line alone defers.
+    expect(taxLineFor(thaiPlan, accounts.VAT_OUTPUT_DEFERRED)?.baseDebit).toBe("82.50");
+
+    // Both policies agree when the regime gate is satisfied.
+    const globalVat = buildPostingPlanEngine(
+      makeEvent("CreditNotePosted", notePayload("vat_registered", "cash")),
+      accounts,
+      FX,
+      GLOBAL_POLICY,
+    );
+    const thaiVat = buildPostingPlanEngine(
+      makeEvent("CreditNotePosted", notePayload("vat_registered", "cash")),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expect(taxLineFor(globalVat, accounts.VAT_OUTPUT_DEFERRED)?.baseDebit).toBe("82.50");
+    expect(taxLineFor(thaiVat, accounts.VAT_OUTPUT_DEFERRED)?.baseDebit).toBe("82.50");
+  });
+
+  test("difference 2a: global policy ORs sales_tax into nonDeductibleAll (tax absorbed, no input-VAT line)", () => {
+    const accounts = makeAccounts();
+    const plan = buildPostingPlanEngine(
+      makeEvent("PurchaseBillPosted", commercialPayload("sales_tax", "accrual", "deductible")),
+      accounts,
+      FX,
+      GLOBAL_POLICY,
+    );
+
+    // Single deductible line absorbs the 82.50 tax: expense DR = 1000.00 + 82.50.
+    expect(plan.lines[0]!.txDebit).toBe("1082.50");
+    expect(taxLineFor(plan, accounts.VAT_INPUT)).toBeUndefined();
+    expect(taxLineFor(plan, accounts.VAT_INPUT_DEFERRED)).toBeUndefined();
+    expect(taxLineFor(plan, accounts.AP_CONTROL)?.txCredit).toBe("1082.50");
+    assertBalanced(plan);
+  });
+
+  test("difference 2b: Thai policy posts a VAT input line for a sales_tax deductible bill", () => {
+    const accounts = makeAccounts();
+    const plan = buildPostingPlanEngine(
+      makeEvent("PurchaseBillPosted", commercialPayload("sales_tax", "accrual", "deductible")),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+
+    // nonDeductibleAll is false -> expense stays 1000.00 and VAT_INPUT DR 82.50.
+    expect(plan.lines[0]!.txDebit).toBe("1000.00");
+    expect(taxLineFor(plan, accounts.VAT_INPUT)?.txDebit).toBe("82.50");
+    expect(taxLineFor(plan, accounts.AP_CONTROL)?.txCredit).toBe("1082.50");
+    assertBalanced(plan);
+  });
+
+  test("difference 2c: both policies absorb tax when every line is non_deductible; cash line defers input VAT", () => {
+    const accounts = makeAccounts();
+
+    // All-lines non_deductible -> absorption under both policies.
+    const nonDedPayload = commercialPayload("vat_registered", "accrual", "non_deductible");
+    const globalPlan = buildPostingPlanEngine(
+      makeEvent("PurchaseBillPosted", nonDedPayload),
+      accounts,
+      FX,
+      GLOBAL_POLICY,
+    );
+    const thaiPlan = buildPostingPlanEngine(
+      makeEvent("PurchaseBillPosted", nonDedPayload),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    for (const plan of [globalPlan, thaiPlan]) {
+      expect(plan.lines[0]!.txDebit).toBe("1082.50");
+      expect(taxLineFor(plan, accounts.VAT_INPUT)).toBeUndefined();
+      expect(taxLineFor(plan, accounts.VAT_INPUT_DEFERRED)).toBeUndefined();
+      assertBalanced(plan);
+    }
+
+    // Deductible + cash line -> VAT_INPUT_DEFERRED under both policies (policy-neutral).
+    const cashPayload = commercialPayload("vat_registered", "cash", "deductible");
+    const globalCash = buildPostingPlanEngine(
+      makeEvent("PurchaseBillPosted", cashPayload),
+      accounts,
+      FX,
+      GLOBAL_POLICY,
+    );
+    const thaiCash = buildPostingPlanEngine(
+      makeEvent("PurchaseBillPosted", cashPayload),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    for (const plan of [globalCash, thaiCash]) {
+      expect(taxLineFor(plan, accounts.VAT_INPUT_DEFERRED)?.txDebit).toBe("82.50");
+      expect(taxLineFor(plan, accounts.VAT_INPUT)).toBeUndefined();
+      assertBalanced(plan);
+    }
+  });
+
+  test("difference 3: EntryReversed throws the pack-specific error vs the generic unsupported-event error", () => {
+    const accounts = makeAccounts();
+    const event = makeEvent("EntryReversed", {
+      reversesEntryId: newUuidV7(),
+      reason: "posted in error",
+      orchestratorAuthorized: false,
+    });
+
+    expect(() => buildPostingPlanEngine(event, accounts, FX, GLOBAL_POLICY)).toThrow(
+      "EntryReversed is executed directly via LedgerPostingService.reverseEntry()",
+    );
+    expect(() => buildPostingPlanEngine(event, accounts, FX, THAI_POLICY)).toThrow(
+      "Unsupported OpsDomainEvent type in Milestone 1A.2: EntryReversed",
+    );
+  });
+
+  test("parity: policy-neutral events produce identical lines under both policies", () => {
+    const accounts = makeAccounts();
+
+    const bankEvent = makeEvent("BankTransactionPosted", {
+      bankAccountId: newUuidV7(),
+      glAccountId: newUuidV7(),
+      txnDate: "2026-12-01",
+      direction: "inbound",
+      amountTx: "500.00",
+      bankFeeTx: "20.00",
+      currency: "USD",
+      counterAccountId: newUuidV7(),
+      fxRate: "1",
+      fxRateType: "identity",
+      fxRateDate: "2026-12-01",
+      fxRateSource: "system",
+      memo: "bank inbound",
+    });
+
+    const settlementEvent = makeEvent("SettlementPosted", {
+      paymentId: newUuidV7(),
+      direction: "inbound",
+      contactId: newUuidV7(),
+      paymentDate: "2026-12-01",
+      currency: "USD",
+      grossAmountTx: "535.00",
+      bankFeeTx: "20.00",
+      whtDeductedTx: "15.00",
+      netCashTx: "500.00",
+      settlementFxRate: "34.00",
+      settlementFxType: "central_bank_buy",
+      settlementFxDate: "2026-12-01",
+      settlementFxSource: "bot_v2_api",
+      cashAccountId: accounts.CASH_DEFAULT,
+      allocations: [
+        {
+          documentId: newUuidV7(),
+          allocatedDocCcy: "535.00",
+          bookingFxRate: "35.00",
+          settlementFxRate: "34.00",
+          settledFunctionalCcy: "18190.00",
+          realizedFxGainLoss: "-535.00",
+          deferredVatClearedBase: "1225.00",
+          outputVatDueBase: "1190.00",
+        },
+      ],
+    });
+
+    const advanceReceivedEvent = makeEvent("AdvanceReceived", {
+      documentId: newUuidV7(),
+      docNumber: "ADV-001",
+      contactId: newUuidV7(),
+      receiptDate: "2026-12-01",
+      currency: "USD",
+      fxRate: "1",
+      netAdvanceTx: "900.00",
+      vatAmountTx: "100.00",
+      whtDeductedTx: "0.00",
+      cashAccountId: accounts.CASH_DEFAULT,
+    });
+
+    const advanceAppliedEvent = makeEvent("AdvanceApplied", {
+      advanceDocumentId: newUuidV7(),
+      targetInvoiceId: newUuidV7(),
+      appliedDate: "2026-12-01",
+      currency: "USD",
+      bookingFxRate: "1",
+      appliedAmountTx: "900.00",
+    });
+
+    const bankOutboundEvent = makeEvent("BankTransactionPosted", {
+      bankAccountId: newUuidV7(),
+      glAccountId: newUuidV7(),
+      txnDate: "2026-12-01",
+      direction: "outbound",
+      amountTx: "1000.00",
+      bankFeeTx: "20.00",
+      currency: "USD",
+      counterAccountId: newUuidV7(),
+      fxRate: "1",
+      fxRateType: "identity",
+      fxRateDate: "2026-12-01",
+      fxRateSource: "system",
+      memo: "bank outbound",
+    });
+
+    const taxInvoiceEvent = makeEvent("TaxInvoiceAttached", {
+      documentId: newUuidV7(),
+      taxDocumentId: newUuidV7(),
+      vendorTaxInvoiceNo: "TH-VAT-001",
+      claimDate: "2026-12-01",
+      inputVatBase: "220.00",
+    });
+
+    const manualEvent = makeEvent("ManualJournalPosted", {
+      entryType: "standard",
+      memo: "parity check",
+      lines: [
+        {
+          accountId: accounts.AR_CONTROL,
+          txCurrency: "USD",
+          txDebit: "100.00",
+          txCredit: "0",
+          fxRate: "1",
+          fxRateType: "identity",
+          fxRateSource: "system",
+          fxRateDate: "2026-12-01",
+          baseDebit: "100.00",
+          baseCredit: "0",
+          isFunctionalAdjustment: false,
+        },
+        {
+          accountId: accounts.RETAINED_EARNINGS,
+          txCurrency: "USD",
+          txDebit: "0",
+          txCredit: "100.00",
+          fxRate: "1",
+          fxRateType: "identity",
+          fxRateSource: "system",
+          fxRateDate: "2026-12-01",
+          baseDebit: "0",
+          baseCredit: "100.00",
+          isFunctionalAdjustment: false,
+        },
+      ],
+    });
+
+    const events: OpsDomainEvent[] = [
+      bankEvent,
+      bankOutboundEvent,
+      settlementEvent,
+      advanceReceivedEvent,
+      advanceAppliedEvent,
+      taxInvoiceEvent,
+      manualEvent,
+      makeEvent("DebitNotePosted", {
+        ...commercialPayload("vat_registered", "accrual"),
+        originalDocumentId: newUuidV7(),
+        reasonCode: "pricing_correction",
+      }),
+    ];
+
+    for (const event of events) {
+      const globalPlan = buildPostingPlanEngine(event, accounts, FX, GLOBAL_POLICY);
+      const thaiPlan = buildPostingPlanEngine(event, accounts, FX, THAI_POLICY);
+      expect(globalPlan.lines).toEqual(thaiPlan.lines);
+      expect(withoutEntryId(globalPlan)).toEqual({
+        ...withoutEntryId(thaiPlan),
+        sourceModule: "pack.global",
+      });
+      assertBalanced(globalPlan);
+    }
+  });
+
+  test("BankTransactionPosted validation errors are preserved by the engine", () => {
+    const accounts = makeAccounts();
+    const base = {
+      bankAccountId: newUuidV7(),
+      glAccountId: newUuidV7(),
+      txnDate: "2026-12-01",
+      direction: "inbound" as const,
+      currency: "USD",
+      counterAccountId: newUuidV7(),
+      fxRate: "1",
+      fxRateType: "identity" as const,
+      fxRateDate: "2026-12-01",
+      fxRateSource: "system",
+      memo: "validation",
+    };
+
+    expect(() =>
+      buildPostingPlanEngine(
+        makeEvent("BankTransactionPosted", { ...base, amountTx: "0", bankFeeTx: "0" }),
+        accounts,
+        FX,
+        THAI_POLICY,
+      ),
+    ).toThrow("BankTransactionPosted amountTx must be positive");
+
+    expect(() =>
+      buildPostingPlanEngine(
+        makeEvent("BankTransactionPosted", { ...base, amountTx: "100.00", bankFeeTx: "-1.00" }),
+        accounts,
+        FX,
+        THAI_POLICY,
+      ),
+    ).toThrow("BankTransactionPosted bankFeeTx cannot be negative");
+
+    expect(() =>
+      buildPostingPlanEngine(
+        makeEvent("BankTransactionPosted", {
+          ...base,
+          direction: "outbound",
+          amountTx: "100.00",
+          bankFeeTx: "100.00",
+        }),
+        accounts,
+        FX,
+        THAI_POLICY,
+      ),
+    ).toThrow("BankTransactionPosted bankFeeTx must be less than amountTx for outbound");
+  });
+});

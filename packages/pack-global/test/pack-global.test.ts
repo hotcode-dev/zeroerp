@@ -292,6 +292,116 @@ describe("@zeroerp/pack-global", () => {
     expect(billPlan.lines.find((l) => l.accountId === accounts.VAT_INPUT)).toBeUndefined();
   });
 
+  test("buildGlobalPostingPlan preserves global policy: regime-gated deferral, sales_tax absorption, EntryReversed guard", () => {
+    const accounts = makeSystemAccountMap();
+    const fx = { functionalCurrency: "USD" as const, functionalScale: 2, rates: {} };
+    const base = {
+      schemaVersion: 1,
+      orgId: newUuidV7(),
+      entityId: newUuidV7(),
+      occurredAt: "2026-12-01T00:00:00Z",
+      accountingDate: "2026-12-01",
+      actor: {
+        type: "human" as const,
+        userId: newUuidV7(),
+        authSurface: "web_cookie" as const,
+      },
+      correlationId: "corr-global-policy",
+      idempotencyKey: "idem-global-policy",
+    };
+    const cashLine = {
+      lineNo: 1,
+      description: "Line 1",
+      accountId: newUuidV7(),
+      quantity: "1",
+      unitPriceTx: "1000.00",
+      lineAmountTx: "1000.00",
+      taxPoint: "cash" as const,
+      taxDeductibility: "deductible" as const,
+      isReverseCharge: false,
+      taxBorneBy: "payee" as const,
+      isContinuousContract: false,
+    };
+
+    // CreditNotePosted fallback: sales_tax regime blocks deferral despite the cash line.
+    const creditEvent: OpsDomainEvent = {
+      ...base,
+      eventId: newUuidV7(),
+      eventType: "CreditNotePosted",
+      payload: {
+        documentId: newUuidV7(),
+        docNumber: "CN-2026-0001",
+        contactId: newUuidV7(),
+        issueDate: "2026-12-01",
+        taxDate: "2026-12-01",
+        currency: "USD",
+        fxRate: "1",
+        fxRateType: "identity",
+        fxRateDate: "2026-12-01",
+        fxRateSource: "system",
+        subtotalTx: "1000.00",
+        taxTotalTx: "82.50",
+        grandTotalTx: "1082.50",
+        taxRegime: "sales_tax",
+        taxReportingAction: "normal",
+        originalDocumentId: newUuidV7(),
+        reasonCode: "pricing_correction",
+        lines: [cashLine],
+      },
+    };
+    const creditPlan = buildGlobalPostingPlan(creditEvent, accounts, fx);
+    expect(creditPlan.lines.find((l) => l.accountId === accounts.VAT_OUTPUT)?.baseDebit).toBe(
+      "82.50",
+    );
+    expect(
+      creditPlan.lines.find((l) => l.accountId === accounts.VAT_OUTPUT_DEFERRED),
+    ).toBeUndefined();
+
+    // PurchaseBillPosted: sales_tax regime absorbs tax into the single deductible line.
+    const billEvent: OpsDomainEvent = {
+      ...base,
+      eventId: newUuidV7(),
+      eventType: "PurchaseBillPosted",
+      payload: {
+        documentId: newUuidV7(),
+        docNumber: "BILL-2026-0002",
+        contactId: newUuidV7(),
+        issueDate: "2026-12-01",
+        taxDate: "2026-12-01",
+        currency: "USD",
+        fxRate: "1",
+        fxRateType: "identity",
+        fxRateDate: "2026-12-01",
+        fxRateSource: "system",
+        subtotalTx: "1000.00",
+        taxTotalTx: "82.50",
+        grandTotalTx: "1082.50",
+        taxRegime: "sales_tax",
+        taxReportingAction: "normal",
+        lines: [{ ...cashLine, taxPoint: "accrual" as const }],
+      },
+    };
+    const billPlan = buildGlobalPostingPlan(billEvent, accounts, fx);
+    expect(billPlan.lines[0]?.txDebit).toBe("1082.50");
+    expect(billPlan.lines.find((l) => l.accountId === accounts.VAT_INPUT)).toBeUndefined();
+    expect(billPlan.lines.find((l) => l.accountId === accounts.VAT_INPUT_DEFERRED)).toBeUndefined();
+
+    // EntryReversed guard message.
+    const reverseEvent: OpsDomainEvent = {
+      ...base,
+      eventId: newUuidV7(),
+      eventType: "EntryReversed",
+      payload: {
+        reversesEntryId: newUuidV7(),
+        reason: "posted in error",
+        orchestratorAuthorized: false,
+      },
+    };
+    expect(() => buildGlobalPostingPlan(reverseEvent, accounts, fx)).toThrow(
+      "EntryReversed is executed directly via LedgerPostingService.reverseEntry()",
+    );
+  });
+
   test("statutory reports export formula-safe CSV and XLSX, and reminders summarize sales_tax", async () => {
     const rows: PersistedTaxLineSnapshot[] = [
       {
