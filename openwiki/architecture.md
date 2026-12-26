@@ -5,7 +5,7 @@ description: "ZeroERP Bun monorepo topology, the machine-enforced dependency DAG
 tags: [architecture, monorepo, runtime, dependency-graph, module-system, agent-safety]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-25T22:26:41.661Z
+    at: 2026-12-26T22:45:08.240Z
 sources:
   - id: openwiki-source-739d3ff1d3f2cc6c1de83f4b
     resource: repo://.dependency-cruiser.cjs
@@ -17,8 +17,12 @@ sources:
     resource: repo://apps/api/src/worker.ts
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
     resource: repo://package.json
+  - id: openwiki-source-451b3fadbf59c99d5bbc625c
+    resource: repo://packages/mcp/src/server.ts
   - id: openwiki-source-0a2eb5f434397bcd383ac872
     resource: repo://packages/mcp/src/tools.ts
+  - id: openwiki-source-19129a447a299955a388ccbf
+    resource: repo://packages/mcp/test/mcp-security.test.ts
   - id: openwiki-source-e2b74bfbc63b283e3c9e512c
     resource: repo://packages/module-sdk/src/builders.ts
   - id: openwiki-source-cb48c7ca6ed62a53617dd305
@@ -31,7 +35,7 @@ sources:
     resource: repo://scripts/check-financial-math.ts
   - id: openwiki-source-0c22a3a0b774bcb390c764b2
     resource: repo://scripts/check-spa-purity.ts
-generated: { by: "hermes", at: "2026-12-17T20:58:32.616Z" }
+generated: { by: "hermes", at: "2026-12-26T22:45:08.240Z" }
 ---
 
 # Monorepo architecture
@@ -94,4 +98,4 @@ Default PDF rendering is `TypstPdfRenderer`; every port is swappable by the host
 
 - **Modules**: implement `ZeroErpModule` (`moduleApiVersion: 1`) via `@zeroerp/module-sdk`; `defineModule` validates slug, semver, permissions, and Tier-1 UI schemas at load time. Capabilities: scoped storage (`ops.module_records` under FORCE RLS), API routes mounted at `/api/v1/m/<moduleId>/*` only when enabled in `sys.org_modules` and behind `requireHuman()`, Tier-1 declarative UI, MCP tools, CLI commands, agent skills. Built-in graph: `CORE_BUILTIN_MODULES` (core.parties/invoicing/expenses/settlements) plus optional budgets/people/reimbursements/payroll registered by `apps/api`.
 - **Packs**: implement `LocalizationPack` and inject via `packs`; the runtime never imports packs (dependency-cruiser `runtime-no-packs-or-adapters`).
-- **Agents never post**: `buildZeroErpMcpTools` registers entity-scoped read queries, draft staging/reject/restore, and reversible master-data CRUD — it *never registers approve, post, period-lock, or hard-delete tools*. MCP sessions run on the `zeroerp_mcp_ro_draft` role (zero ledger writes, draft writes guarded to `status='pending'`, restrictive per-entity RLS), and approval paths sit behind `requireHuman()`, which rejects `agent_mcp`/`service` actors. The MCP server creates a fresh stateless `Server` per HTTP request, bound to one `(orgId, entityId)` gateway.
+- **Agents never post**: `buildZeroErpMcpTools` registers entity-scoped read queries, draft staging/reject/restore, and reversible master-data CRUD — it *never registers approve, post, period-lock, or hard-delete tools*. MCP sessions run on the `zeroerp_mcp_ro_draft` role (zero ledger writes, draft writes guarded to `status='pending'`, restrictive per-entity RLS), and approval paths sit behind `requireHuman()`, which rejects `agent_mcp`/`service` actors. The MCP server creates a fresh stateless `Server` per HTTP request, bound to one `(orgId, entityId)` gateway; the per-request `WebStandardStreamableHTTPServerTransport` is constructed with `enableJsonResponse: true`, so `POST /mcp` answers with a complete JSON-RPC response in a single JSON body instead of an SSE stream.
