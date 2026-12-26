@@ -41,10 +41,6 @@ export function __resetOtaStateForTest(): void {
   lastOtaCheckAt = 0;
 }
 
-export function __markFatalBootErrorForTest(): void {
-  fatalBootError = true;
-}
-
 /**
  * Installs a lightweight boot-error sentinel on native mobile so broken OTA bundles
  * withhold `notifyAppReady()` and trigger `@capgo/capacitor-updater`'s 10s rollback.
