@@ -5,7 +5,7 @@ description: "ZeroERP verification gates, CI workflows, layered test strategy, p
 tags: [operations, testing, ci, docker, ota, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-25T22:26:41.661Z
+    at: 2026-12-26T22:45:08.240Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -23,11 +23,19 @@ sources:
     resource: repo://docker-compose.prod.yml
   - id: openwiki-source-12b71eb1602cd5a2dd34b2b8
     resource: repo://docs/runbooks/self-hosting.md
+  - id: openwiki-source-c2b10ae963ebff12c446eba2
+    resource: repo://packages/db/src/bootstrap.ts
+  - id: openwiki-source-23fc9e09c7b018900c923c9d
+    resource: repo://packages/db/src/coa-seed.ts
   - id: openwiki-source-383bdcb41a38b6ba082bd23b
     resource: repo://packages/ota/src/signing.ts
   - id: openwiki-source-5e753d9d77984cb67aae1517
     resource: repo://playwright.config.ts
-generated: { by: "hermes", at: "2026-12-25T22:26:41.661Z" }
+  - id: openwiki-source-8c0cd3157b3e60c409997b7f
+    resource: repo://tests/conformance/dependency-declarations.test.ts
+  - id: openwiki-source-a8cade2e5d6abbb0cc2e25c9
+    resource: repo://tests/conformance/ota-dead-test-seam.test.ts
+generated: { by: "hermes", at: "2026-12-26T22:45:08.240Z" }
 ---
 
 # Operations and testing
@@ -61,7 +69,7 @@ A second deterministic gate — `.zerofactory/precommit.sh` (the Zero Factory pr
 
 | Layer | Command | Scope |
 | --- | --- | --- |
-| Unit + conformance | `bun run test` | All `packages/*` test dirs plus `tests/conformance` (dual-pack contract, Thai CPA golden fixtures, close benchmark, dev-stack workers, and the pre-commit gate self-test) |
+| Unit + conformance | `bun run test` | All `packages/*` test dirs plus `tests/conformance` (dual-pack contract, Thai CPA golden fixtures, close benchmark, dev-stack workers, dependency-declaration and OTA dead-seam guards, and the pre-commit gate self-test) |
 | App components | `bun run test:app` | SvelteKit component tests (vitest) |
 | DB security | `bun run test:db` | PostgreSQL role/RLS/immutability behavior against a live database |
 | E2E flows | `bun run test:e2e` (+ `:flows`, `:modules`, `:mobile`, `:a11y`) | Playwright, `apps/app/e2e` |
@@ -76,7 +84,7 @@ The hardened stack is `docker-compose.prod.yml` (images from `ghcr.io/hotcode-de
 - **Startup order**: `postgres:19-alpine` (never exposed to the host) → one-shot **`migrate`** init container (`bun packages/db/src/migrator.ts`, `restart: "no"`) → `api` and `worker` start only on `service_completed_successfully`. Upgrades are pull + recreate; migrations re-apply automatically.
 - **Fail-fast secret validation**: `assertProductionSecurityConfig` (`apps/api/src/middleware/security.ts`) refuses to boot in production when `ZEROERP_JWT_SECRET`/`ZEROERP_PAIRING_SECRET` are missing, `dev-only-*` prefixed, or shorter than 32 characters; when `ZEROERP_PUBLIC_ORIGIN` is https but `ZEROERP_COOKIE_SECURE` is not `true`; or when any DB URL uses a known development password. Compose additionally enforces required vars with `${VAR:?}` interpolation.
 - **Container hardening**: non-root `zeroerp` user (uid 10001), `no-new-privileges`, `/api/v1/health` healthchecks, API port bound to `127.0.0.1` by default (`ZEROERP_BIND_ADDR`), worker capped at 512 MB. Optional Caddy profile (`--profile caddy`) for automatic HTTPS.
-- **Bootstrap, not seed**: production never runs `db:seed` (it creates hardcoded demo credentials). Run the idempotent `bun run db:bootstrap` / `zeroerp bootstrap` once; it exits cleanly if an organization already exists.
+- **Bootstrap, not seed**: production never runs `db:seed` (it creates hardcoded demo credentials). Run the idempotent `bun run db:bootstrap` / `zeroerp bootstrap` once; it exits cleanly if an organization already exists. It also seeds the default chart of accounts for the selected pack, so a fresh production org starts with a usable CoA (see [Ledger core](ledger-and-database.md#default-chart-of-accounts-seeding)).
 - **Backups & restore**: the shipped `zeroerp backup` captures PostgreSQL (`pg_dump -Fc`) **and** the attachment blobs in one command (a sibling `<dump>.blobs` directory when `ZEROERP_BLOB_LOCAL_DIR` is set); `zeroerp backup verify` mechanically proves a restore in an isolated scratch database — BYPASSRLS check, row-count parity, per-entity Trial-Balance SHA-256 digests, IntegrityWatchdog, and blob checks when a `.blobs` sibling is present. Runbook §4 documents the one-command backup, the verified restore drill, blob restore, and the manual `pg_dump`/`pg_restore` fallback.
 
 The dev stack (`docker-compose.yml`) is simpler: postgres with `init-roles.sql` auto-applied at entrypoint, plus `api` and `worker` services building from the local Dockerfile.

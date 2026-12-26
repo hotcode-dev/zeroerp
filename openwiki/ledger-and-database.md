@@ -5,25 +5,33 @@ description: "ZeroERP's trust core: integer-minor-unit money, five least-privile
 tags: [ledger, postgresql, rls, migrations, double-entry, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-25T22:26:41.661Z
+    at: 2026-12-26T22:45:08.240Z
 sources:
   - id: openwiki-source-7e9091de2d6558ec69b77d2a
     resource: repo://docker/postgres/init-roles.sql
   - id: openwiki-source-939914b73cf21e7519efe6e1
     resource: repo://packages/db/migrations/0003_ledger_schema.sql
+  - id: openwiki-source-c2b10ae963ebff12c446eba2
+    resource: repo://packages/db/src/bootstrap.ts
   - id: openwiki-source-dc7383b8680e1a24d58c9cee
     resource: repo://packages/db/src/client.ts
+  - id: openwiki-source-23fc9e09c7b018900c923c9d
+    resource: repo://packages/db/src/coa-seed.ts
   - id: openwiki-source-fa90ecff53a168d8d9d90427
     resource: repo://packages/db/src/migrator.ts
+  - id: openwiki-source-851a24a3325287ce3fe44e86
+    resource: repo://packages/db/src/seed.ts
   - id: openwiki-source-d3f58416d66e2c5e6c157df6
     resource: repo://packages/db/src/tx.ts
+  - id: openwiki-source-fe797253213af847136ddcbd
+    resource: repo://packages/db/test/bootstrap.test.ts
   - id: openwiki-source-4a7fe256990a83230171db25
     resource: repo://packages/ledger/src/auditor.service.ts
   - id: openwiki-source-d9162b5d4f3934eac0b34f48
     resource: repo://packages/ledger/src/periods.service.ts
   - id: openwiki-source-384aacd2ab068ee82aad2e4c
     resource: repo://packages/ledger/src/posting.service.ts
-generated: { by: "hermes", at: "2026-12-17T20:58:32.616Z" }
+generated: { by: "hermes", at: "2026-12-26T22:45:08.240Z" }
 ---
 
 # Ledger core and database security
@@ -64,6 +72,10 @@ Every `org_id`-scoped table across `sys.*`, `ops.*`, `ledger.*` gets `ENABLE` + 
 - `packages/db/migrations/0001…0010*.sql` apply in name order, each in its own transaction.
 - Applied files are tracked in `public._migrations` with **SHA-256 checksums**; an applied file whose content changed is a hard error ("Migrations are forward-only") — never edit a shipped migration; corrections are new forward files.
 - The pg-boss `jobs` schema is bootstrapped once after `0001`.
+
+## Default chart of accounts seeding
+
+`packages/db/src/coa-seed.ts` mirrors the default CoA templates of `@zeroerp/pack-th` and `@zeroerp/pack-global` as `CoaSeedPlan`s (`getDefaultCoaPlan(packId)`), so `@zeroerp/db` can seed accounts without importing the packs (dependency-DAG safe). `seedDefaultCoa` idempotently inserts `ledger.accounts` and `ledger.entity_system_accounts` (reusing existing account codes, upgrading the control-account flag, `ON CONFLICT (entity_id, role) DO NOTHING` on system-role mappings), respecting the tax regime — `inactiveInNonVat` accounts seed active only under `vat_registered`, plus a `sales_tax` exception for the `VAT_OUTPUT` system account. Both `bootstrapWorkspace` (pack from `ZEROERP_BOOTSTRAP_PACK`, default `pack.global`) and `seedDemoWorkspace` (`pack.th`) call it inside the same transaction with `taxRegime: "non_vat"`; a conformance test (`packages/db/test/bootstrap.test.ts`) asserts both templates cover every `SystemAccountRole`.
 
 ## Double-entry posting engine
 
