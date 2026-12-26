@@ -1,17 +1,9 @@
-import type {
-  EInvoiceDocumentInput,
-  EInvoiceSerializedOutput,
-  EInvoiceSerializerPort,
+import {
+  type EInvoiceDocumentInput,
+  type EInvoiceSerializedOutput,
+  type EInvoiceSerializerPort,
+  escapeXml,
 } from "@zeroerp/contracts/server";
-
-function escapeXml(raw: string): string {
-  return raw
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
 
 function resolveEtdaDocType(docType: EInvoiceDocumentInput["docType"]): {
   rootTag: string;
