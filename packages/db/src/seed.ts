@@ -1,5 +1,6 @@
 import { newUuidV7 } from "@zeroerp/contracts";
 import pg from "pg";
+import { seedDefaultCoa } from "./coa-seed.ts";
 import { seedDefaultOrgRoles } from "./rbac.ts";
 
 export const DEMO_ORG_SLUG = "hotcode-demo";
@@ -117,6 +118,13 @@ export async function seedDemoWorkspace(migratorUrl: string): Promise<{
         [newUuidV7(), orgId, entityId],
       );
     }
+
+    await seedDefaultCoa(client, {
+      orgId,
+      entityId,
+      packId: "pack.th",
+      taxRegime: "non_vat",
+    });
 
     await client.query("COMMIT");
     return { orgId, entityId, userId };

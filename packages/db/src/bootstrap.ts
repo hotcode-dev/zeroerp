@@ -1,5 +1,6 @@
 import { newUuidV7 } from "@zeroerp/contracts";
 import pg from "pg";
+import { seedDefaultCoa } from "./coa-seed.ts";
 import { seedDefaultOrgRoles } from "./rbac.ts";
 import { DEMO_OWNER_PASSWORD } from "./seed.ts";
 
@@ -258,6 +259,13 @@ export async function bootstrapWorkspace(
        VALUES ($1, $2, $3, $4, $5, $6, 'open')`,
       [newUuidV7(), orgId, entityId, period.name, period.startDate, period.endDate],
     );
+
+    await seedDefaultCoa(client, {
+      orgId,
+      entityId,
+      packId: input.packId,
+      taxRegime: "non_vat",
+    });
 
     await client.query("COMMIT");
     return {

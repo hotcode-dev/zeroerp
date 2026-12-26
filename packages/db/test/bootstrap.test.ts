@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { SystemAccountRoleSchema } from "@zeroerp/contracts";
 import { normalizePackId, validateBootstrapInput } from "../src/bootstrap.ts";
+import { getDefaultCoaPlan } from "../src/coa-seed.ts";
 import { DEMO_OWNER_PASSWORD } from "../src/seed.ts";
 
 describe("production workspace bootstrap validation", () => {
@@ -73,5 +75,16 @@ describe("production workspace bootstrap validation", () => {
         ownerPassword: DEMO_OWNER_PASSWORD,
       }),
     ).toThrow(/demo password/);
+  });
+
+  it("provides default CoA templates covering every SystemAccountRole for both packs", () => {
+    const requiredRoles = new Set(SystemAccountRoleSchema.options);
+    for (const packId of ["pack.th", "pack.global"] as const) {
+      const plan = getDefaultCoaPlan(packId);
+      const presentRoles = new Set(
+        plan.accounts.flatMap((acct) => (acct.systemRole ? [acct.systemRole] : [])),
+      );
+      expect(presentRoles).toEqual(requiredRoles);
+    }
   });
 });
