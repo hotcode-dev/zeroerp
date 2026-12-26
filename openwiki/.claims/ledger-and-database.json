@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:442e10639c7e3d6817bcf8e1410246837e00d87dbd5410f8fab9d7cf18b5f61f",
+  "pageVersion": "sha256:28d95dc9f7f509fd731a26b556bd1c71ffddd0e52918d5239c34b3cf4ddbbf7d",
   "claims": [
     {
       "id": "claim_b0b99c4d64ac4a5792f66da6e56f38cf",
@@ -97,10 +97,32 @@
           "version": "repo-lines-v1:sha256:426f346799aa439658859372e7e9c91c76d69af3656af4de1356076e7d8ffea7:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjVhYWRiMWM1MjQyNTQ1ZTQ0OGVjNDMyMzMzMDQ4YjE3MjFhMGQ1YzU3Nzg1NGI1YTc1ZGM3OGI5OGU5NTljYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDA5MmJhNDliMjQ3OWZjMDYxNjM4NTZiYTBiOWZhNDc2YTRlZjBiYmJjODc1YThiODM5NDRjYjQ2NGYxMTE5ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzc5MjllOTFlMGY5OWMzZTgyNWRlNjliNDM1ZmI2NDg0ZDFiMGExZGYyZjQ2NTYxYWJmMWEyOWYwNDE4OGI4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjBiNGFiZmM3MjEwOGZjYmY2MzEzYjU0ZGFlNDQ1MTRkNDg0ZThmYzQwYWY5ZjQ3ZTdkNjk3NjFjOTk5MmNhOCJ9"
         }
       ]
+    },
+    {
+      "id": "claim_9608573155f545939bd96e1b77b3e2a4",
+      "statement": "Database bootstrap and demo seed now also seed a default chart of accounts: seedDefaultCoa (packages/db/src/coa-seed.ts) idempotently inserts ledger.accounts and ledger.entity_system_accounts from getDefaultCoaPlan templates mirrored from the pack-th/pack-global localization packs (dependency-DAG safe, no pack imports in @zeroerp/db), called inside the bootstrap/seed transaction with taxRegime non_vat; a conformance test asserts both templates cover every SystemAccountRole.",
+      "evidence": [
+        {
+          "resource": "repo://packages/db/src/bootstrap.ts#L263-L268",
+          "version": "repo-lines-v1:sha256:1c8618f475e3d1c6ea4f27e2579a3b35ef74adba85dac56873903c20f34871d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIzNDcxNTc0M2RhMjJkYzhiYWZiZWVjZDI2YjA2ZDI1ZjkwYTJlNjI4ZTFkZDE4NTNhOTQxYTkwMWYxNzc5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJkMTFjYWY0M2U5N2VmMzY5ZTZiZWVkMWEyNjhiZDA1ODM4ZjI5YjlkZDI1NGJmNjliYTY0ODg0MTQ3MjM0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzgxMGY4NjRiYmZkOWQ5ZTVkOTI2NjhiYmE2NzMyOGY2MWUwZjVjNWE0NWYwZjY1MzBmNjZhOTdlMmI0YmQwYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWRjY2MwZjY3ZDM0NWE3NzYwYmZhN2YxZTNiZTQwODY4ZWMyM2ZhOGFkMWM5OTRmYzk1MDllNTMyNzJlY2FkNyJ9"
+        },
+        {
+          "resource": "repo://packages/db/src/coa-seed.ts#L465-L530",
+          "version": "repo-lines-v1:sha256:7437aa21bd3b062bdaafc0883b51987c0aaf3c0d05e81e0a5b3125984187a6ab:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1YmVhMjlkMmM1YzA4MzQ3YjIwMDRkZGVlZTQ5OGE3NzRiMjg0YmViYzE0Mzg3NGYxOTQ5NWQxZGNiMDdlMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3OTI5ZTkxZTBmOTljM2U4MjVkZTY5YjQzNWZiNjQ4NGQxYjBhMWRmMmY0NjU2MWFiZjFhMjlmMDQxODhiODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://packages/db/src/seed.ts#L122-L127",
+          "version": "repo-lines-v1:sha256:59c636a8049fce03af9f4edbda3834a15a520ae0b6db4ec7ba149fab49c5ea29:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIzNDcxNTc0M2RhMjJkYzhiYWZiZWVjZDI2YjA2ZDI1ZjkwYTJlNjI4ZTFkZDE4NTNhOTQxYTkwMWYxNzc5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJkMTFjYWY0M2U5N2VmMzY5ZTZiZWVkMWEyNjhiZDA1ODM4ZjI5YjlkZDI1NGJmNjliYTY0ODg0MTQ3MjM0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2ZhN2Y0MDgxZGUzNTVjMzkyYjBjMWQ5NmMxN2JjNDQxODdkOWU5OWZlMzMxYWI3YWVhYjc2Y2FlNzU2ODlmYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDg1ZmM3OTUyNzBkZTc5Y2I0ZTcyMTdjNDFmYWI3ZTM2NTdiYzUxYjA5ZDZjMmQyMmNhNDdmZTFiMTJhMWUxMCJ9"
+        },
+        {
+          "resource": "repo://packages/db/test/bootstrap.test.ts#L80-L90",
+          "version": "repo-lines-v1:sha256:f85ee417485f1adbfc50407a23957a7757d82f38ad399a464d79c2d5ece7f3b4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwZjU1MzIxYTBkNjliYTFmNDgwMzFlZGNjOGQ0NTkwZjhkNGJkYzFhYjQzOWMzNThiODYxNDk4Njc3MGFjZDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4NmFhMTY5YzQ1OTc2NzIyMzk3ZWE4ZjQ5MWE1NTY3NjQ1YmJlMDc4ODMwM2FjYmNhNTIyYWFlYmI2NDc0ZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-25T22:26:41.661Z"
+    "at": "2026-12-26T22:45:08.240Z"
   }
 }

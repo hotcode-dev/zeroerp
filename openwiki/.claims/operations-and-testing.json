@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c3303647b8c8fcd32d0a4d728beb08851979bdde6ec92438aa7cda9a07056810",
+  "pageVersion": "sha256:11d637df0d2ef135948e8569e41b8aeb02c9e8d9f2fd8829886196b523a56113",
   "claims": [
     {
       "id": "claim_94280ea9e9e8460095cd35014e7bfdcc",
@@ -99,10 +99,38 @@
           "version": "repo-lines-v1:sha256:022df2f381f91ba03ec69f01560e37f3e4f7ef19e71a0c8ef088ed75c0dd0b4f:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4NzliNmI3NjI3NmI3OTdiY2FjOWYyY2NkZmQxMTczNDAxNTQyNjNmOTA2YTdlNjdkMWQxOWU1YzQ3NzdiZGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY2NGEyZjY4MTI0ZmRmYjU5NWUyMzQxZWE2ZWE3Nzk1ZDU3OWEyOGI2YWIwYzE1YTBjNTk0OGQyNjEyNjg1ZTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiMzBkYmI5ZmM0MThmMTkxNzk4Y2RlZGNjMmMyNTgyYzI0OWQzOGNkYjU5OTVlOTg0YjVhNmI2MzlmODkzZGQifQ"
         }
       ]
+    },
+    {
+      "id": "claim_d46e2e2784654260b46a88a3fe7157ee",
+      "statement": "The idempotent production bootstrap (bun run db:bootstrap / zeroerp bootstrap) also seeds the default chart of accounts for the selected pack via seedDefaultCoa inside the bootstrap transaction, so a fresh production org starts with a usable CoA without running db:seed.",
+      "evidence": [
+        {
+          "resource": "repo://packages/db/src/bootstrap.ts#L263-L268",
+          "version": "repo-lines-v1:sha256:1c8618f475e3d1c6ea4f27e2579a3b35ef74adba85dac56873903c20f34871d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIzNDcxNTc0M2RhMjJkYzhiYWZiZWVjZDI2YjA2ZDI1ZjkwYTJlNjI4ZTFkZDE4NTNhOTQxYTkwMWYxNzc5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJkMTFjYWY0M2U5N2VmMzY5ZTZiZWVkMWEyNjhiZDA1ODM4ZjI5YjlkZDI1NGJmNjliYTY0ODg0MTQ3MjM0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzgxMGY4NjRiYmZkOWQ5ZTVkOTI2NjhiYmE2NzMyOGY2MWUwZjVjNWE0NWYwZjY1MzBmNjZhOTdlMmI0YmQwYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWRjY2MwZjY3ZDM0NWE3NzYwYmZhN2YxZTNiZTQwODY4ZWMyM2ZhOGFkMWM5OTRmYzk1MDllNTMyNzJlY2FkNyJ9"
+        },
+        {
+          "resource": "repo://packages/db/src/coa-seed.ts#L465-L478",
+          "version": "repo-lines-v1:sha256:e989b127ca49ccab0d9c4bdfac3855c2ff80960139503a2d68537facafab8454:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1YmVhMjlkMmM1YzA4MzQ3YjIwMDRkZGVlZTQ5OGE3NzRiMjg0YmViYzE0Mzg3NGYxOTQ5NWQxZGNiMDdlMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3NTgwNTYzZjQ2NzgwNTM0MWM5ODJiNmZkYTAwODg5NjdjNzlhN2ZmNGU4ZmNjNzg4MmU0ZWE1YjNlYjA1ZGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3OTI5ZTkxZTBmOTljM2U4MjVkZTY5YjQzNWZiNjQ4NGQxYjBhMWRmMmY0NjU2MWFiZjFhMjlmMDQxODhiODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNmOThlYjAzYjA1NWJjY2JmZGE1OTU5ZmRlOThhZTAxODlkY2UyNGEwMzEwOGY4YTU5M2Y5ZWRlZWU2ZTQ0ODUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_dd4bd4b11f9b426ca51b8e6f93339695",
+      "statement": "tests/conformance additionally carries two regression guards: dependency-declarations.test.ts asserts package.json dependency declarations match actual source usage (no runtime zod in packages/runtime, module-sdk zod dev-only, no @tanstack/svelte-table in apps/app), and ota-dead-test-seam.test.ts asserts the removed __markFatalBootErrorForTest test seam stays removed from apps/app/src/lib/platform/ota.ts while the live __resetOtaStateForTest seam and the production boot-error flow survive.",
+      "evidence": [
+        {
+          "resource": "repo://tests/conformance/dependency-declarations.test.ts#L1-L70",
+          "version": "repo-lines-v1:sha256:23cda8ffcedc5843320632aa3c1530c9bf806c42daa5ef2bf7fe040274b54364:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1NzFlYTkzMTc4YmU0NTUzYTljYzY5MzZiOWJmZTk5NmQwMzIwODJmZTZhZWJhNDk1MDIyZTkwNjg5YmMyMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://tests/conformance/ota-dead-test-seam.test.ts#L1-L56",
+          "version": "repo-lines-v1:sha256:f0dd6abd6d4f779378a4bd735450fac4311865a8cfedccd2f6cd0d154e08c7aa:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1NzFlYTkzMTc4YmU0NTUzYTljYzY5MzZiOWJmZTk5NmQwMzIwODJmZTZhZWJhNDk1MDIyZTkwNjg5YmMyMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-25T22:26:41.661Z"
+    "at": "2026-12-26T22:45:08.240Z"
   }
 }
