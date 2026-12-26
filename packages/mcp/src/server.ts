@@ -126,7 +126,9 @@ export async function handleStatelessMcpHttpRequest(
   }
 
   const server = createZeroErpMcpServer(input);
-  const transport = new WebStandardStreamableHTTPServerTransport({});
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    enableJsonResponse: true,
+  });
   await server.connect(transport);
   try {
     return await transport.handleRequest(req);

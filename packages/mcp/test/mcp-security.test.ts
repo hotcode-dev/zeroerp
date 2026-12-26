@@ -331,4 +331,47 @@ describe("@zeroerp/mcp read+draft-only server, module tools & Host/Origin guards
     );
     expect(res2.status).toBe(403);
   });
+
+  test("returns a complete JSON-RPC initialize response on stateless HTTP /mcp", async () => {
+    const gw = makeMockGateway();
+    const security = {
+      allowedHosts: ["localhost:3000"],
+      allowedOrigins: ["http://localhost:3000"],
+    };
+
+    const req = new Request("http://localhost:3000/mcp", {
+      method: "POST",
+      headers: {
+        host: "localhost:3000",
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-03-26",
+          capabilities: {},
+          clientInfo: { name: "test-client", version: "1.0.0" },
+        },
+      }),
+    });
+
+    const res = await handleStatelessMcpHttpRequest(
+      req,
+      { gateway: gw, publicOrigin: "http://localhost:3000" },
+      security,
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    const body = (await res.json()) as {
+      jsonrpc: string;
+      id: number;
+      result?: { serverInfo?: { name: string } };
+    };
+    expect(body.jsonrpc).toBe("2.0");
+    expect(body.id).toBe(1);
+    expect(body.result?.serverInfo?.name).toBe("zeroerp-mcp");
+  });
 });
