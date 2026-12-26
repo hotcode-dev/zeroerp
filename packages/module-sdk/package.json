@@ -37,7 +37,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@zeroerp/contracts": "workspace:*",
+    "@zeroerp/contracts": "workspace:*"
+  },
+  "devDependencies": {
     "zod": "^4.6.7"
   }
 }
