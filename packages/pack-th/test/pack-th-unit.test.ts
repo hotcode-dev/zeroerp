@@ -184,6 +184,133 @@ describe("@zeroerp/pack-th unit suite", () => {
     expect(sumCr.toFixed(2)).toBe("19915.00");
   });
 
+  test("buildThaiPostingPlan preserves Thai policy: cash-line deferral without regime gate, sales_tax VAT input line, generic EntryReversed error", () => {
+    const coa = buildThaiCoaTemplate();
+    const accounts = {} as Record<string, string>;
+    for (const a of coa.accounts) {
+      if (a.systemRole) accounts[a.systemRole] = newUuidV7();
+    }
+    const acctMap = accounts as unknown as SystemAccountMap;
+    const fx = { functionalCurrency: "THB" as const, functionalScale: 2, rates: {} };
+    const base = {
+      schemaVersion: 1,
+      orgId: newUuidV7(),
+      entityId: newUuidV7(),
+      occurredAt: "2026-12-01T00:00:00Z",
+      accountingDate: "2026-12-01",
+      actor: {
+        type: "human" as const,
+        userId: newUuidV7(),
+        authSurface: "web_cookie" as const,
+      },
+      correlationId: "corr-thai-policy",
+      idempotencyKey: "idem-thai-policy",
+    };
+
+    // SalesInvoicePosted under non_vat with a cash line: Thai policy defers
+    // output VAT on the cash line alone — no vat_registered regime gate.
+    const invoiceEvent: OpsDomainEvent = {
+      ...base,
+      eventId: newUuidV7(),
+      eventType: "SalesInvoicePosted",
+      payload: {
+        documentId: newUuidV7(),
+        docNumber: "INV-TH-0001",
+        contactId: newUuidV7(),
+        issueDate: "2026-12-01",
+        taxDate: "2026-12-01",
+        currency: "THB",
+        fxRate: "1",
+        fxRateType: "identity",
+        fxRateDate: "2026-12-01",
+        fxRateSource: "system",
+        subtotalTx: "1000.00",
+        taxTotalTx: "82.50",
+        grandTotalTx: "1082.50",
+        taxRegime: "non_vat",
+        taxReportingAction: "normal",
+        lines: [
+          {
+            lineNo: 1,
+            description: "Line 1",
+            accountId: newUuidV7(),
+            quantity: "1",
+            unitPriceTx: "1000.00",
+            lineAmountTx: "1000.00",
+            taxPoint: "cash" as const,
+            taxDeductibility: "deductible" as const,
+            isReverseCharge: false,
+            taxBorneBy: "payee" as const,
+            isContinuousContract: false,
+          },
+        ],
+      },
+    };
+    const invoicePlan = buildThaiPostingPlan(invoiceEvent, acctMap, fx);
+    expect(
+      invoicePlan.lines.find((l) => l.accountId === acctMap.VAT_OUTPUT_DEFERRED)?.baseCredit,
+    ).toBe("82.50");
+    expect(invoicePlan.lines.find((l) => l.accountId === acctMap.VAT_OUTPUT)).toBeUndefined();
+
+    // PurchaseBillPosted sales_tax deductible single line: posts a VAT input
+    // line (no regime-based absorption).
+    const billEvent: OpsDomainEvent = {
+      ...base,
+      eventId: newUuidV7(),
+      eventType: "PurchaseBillPosted",
+      payload: {
+        documentId: newUuidV7(),
+        docNumber: "BILL-TH-0001",
+        contactId: newUuidV7(),
+        issueDate: "2026-12-01",
+        taxDate: "2026-12-01",
+        currency: "THB",
+        fxRate: "1",
+        fxRateType: "identity",
+        fxRateDate: "2026-12-01",
+        fxRateSource: "system",
+        subtotalTx: "1000.00",
+        taxTotalTx: "82.50",
+        grandTotalTx: "1082.50",
+        taxRegime: "sales_tax",
+        taxReportingAction: "normal",
+        lines: [
+          {
+            lineNo: 1,
+            description: "Line 1",
+            accountId: newUuidV7(),
+            quantity: "1",
+            unitPriceTx: "1000.00",
+            lineAmountTx: "1000.00",
+            taxPoint: "accrual" as const,
+            taxDeductibility: "deductible" as const,
+            isReverseCharge: false,
+            taxBorneBy: "payee" as const,
+            isContinuousContract: false,
+          },
+        ],
+      },
+    };
+    const billPlan = buildThaiPostingPlan(billEvent, acctMap, fx);
+    expect(billPlan.lines[0]?.txDebit).toBe("1000.00");
+    expect(billPlan.lines.find((l) => l.accountId === acctMap.VAT_INPUT)?.txDebit).toBe("82.50");
+
+    // EntryReversed falls through to the generic unsupported-event error.
+    const reverseEvent: OpsDomainEvent = {
+      ...base,
+      eventId: newUuidV7(),
+      eventType: "EntryReversed",
+      payload: {
+        reversesEntryId: newUuidV7(),
+        reason: "posted in error",
+        orchestratorAuthorized: false,
+      },
+    };
+    expect(() => buildThaiPostingPlan(reverseEvent, acctMap, fx)).toThrow(
+      "Unsupported OpsDomainEvent type in Milestone 1A.2: EntryReversed",
+    );
+  });
+
   test("parses BOT daily CSV rates and computes Non-VAT 0% taxes", () => {
     const rates = botFxRateProvider.parseRatesCsv(
       "date,currency,buying_transfer,selling\n2026-12-08,USD,34.1250,34.4850\n",

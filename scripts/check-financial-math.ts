@@ -11,6 +11,7 @@ const TARGET_GLOBS = [
   "packages/pack-th/src/bot-fx.ts",
   "packages/pack-global/src/tax-calculator.ts",
   "packages/pack-global/src/posting-rules.ts",
+  "packages/contracts/src/posting-plan.ts",
   "packages/connectors/src/stripe.connector.ts",
   "packages/connectors/src/wise.connector.ts",
   "packages/core/src/statement-parser-xml.ts",
