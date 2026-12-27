@@ -374,4 +374,89 @@ describe("@zeroerp/mcp read+draft-only server, module tools & Host/Origin guards
     expect(body.id).toBe(1);
     expect(body.result?.serverInfo?.name).toBe("zeroerp-mcp");
   });
+
+  test("exposes skills via initialize instructions, MCP prompts, MCP resources, and handles ping", async () => {
+    const gw = makeMockGateway();
+    const security = {
+      allowedHosts: ["localhost:3000"],
+      allowedOrigins: ["http://localhost:3000"],
+    };
+    const skills = [
+      {
+        moduleId: "core.invoicing",
+        id: "sales-quotations-invoicing",
+        name: "Sales Quotations & AR Invoicing",
+        description: "Draft customer Sales Quotations and stage AR invoice drafts.",
+        instructionsMarkdown: "Use `draft_quotation` for multi-line quotes.",
+      },
+    ];
+
+    const rpc = async (id: number, method: string, params?: Record<string, unknown>) => {
+      const req = new Request("http://localhost:3000/mcp", {
+        method: "POST",
+        headers: {
+          host: "localhost:3000",
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) }),
+      });
+      const res = await handleStatelessMcpHttpRequest(
+        req,
+        { gateway: gw, publicOrigin: "http://localhost:3000", skills },
+        security,
+      );
+      expect(res.status).toBe(200);
+      return (await res.json()) as { result?: Record<string, unknown>; error?: unknown };
+    };
+
+    const init = await rpc(1, "initialize", {
+      protocolVersion: "2025-03-26",
+      capabilities: {},
+      clientInfo: { name: "hermes-test", version: "1.0.0" },
+    });
+    expect(init.error).toBeUndefined();
+    expect(String(init.result?.instructions ?? "")).toContain(
+      "core.invoicing/sales-quotations-invoicing",
+    );
+    expect(String(init.result?.instructions ?? "")).toContain("draft_quotation");
+    expect(init.result?.capabilities).toMatchObject({ tools: {}, prompts: {}, resources: {} });
+
+    const ping = await rpc(2, "ping");
+    expect(ping.error).toBeUndefined();
+    expect(ping.result).toEqual({});
+
+    const promptsList = await rpc(3, "prompts/list");
+    expect(promptsList.result?.prompts).toEqual([
+      {
+        name: "core.invoicing/sales-quotations-invoicing",
+        title: "Sales Quotations & AR Invoicing",
+        description: "Draft customer Sales Quotations and stage AR invoice drafts.",
+      },
+    ]);
+
+    const promptGet = await rpc(4, "prompts/get", {
+      name: "core.invoicing/sales-quotations-invoicing",
+    });
+    const promptMsgs = promptGet.result?.messages as Array<{ content: { text: string } }>;
+    expect(promptMsgs[0]?.content.text).toContain("Use `draft_quotation` for multi-line quotes.");
+
+    const resourcesList = await rpc(5, "resources/list");
+    expect(resourcesList.result?.resources).toEqual([
+      {
+        uri: "zeroerp://skills/core.invoicing/sales-quotations-invoicing",
+        name: "core.invoicing/sales-quotations-invoicing",
+        title: "Sales Quotations & AR Invoicing",
+        description: "Draft customer Sales Quotations and stage AR invoice drafts.",
+        mimeType: "text/markdown",
+      },
+    ]);
+
+    const resourceRead = await rpc(6, "resources/read", {
+      uri: "zeroerp://skills/core.invoicing/sales-quotations-invoicing",
+    });
+    const contents = resourceRead.result?.contents as Array<{ uri: string; text: string }>;
+    expect(contents[0]?.uri).toBe("zeroerp://skills/core.invoicing/sales-quotations-invoicing");
+    expect(contents[0]?.text).toContain("Use `draft_quotation` for multi-line quotes.");
+  });
 });
