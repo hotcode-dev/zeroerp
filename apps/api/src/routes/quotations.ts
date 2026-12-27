@@ -126,7 +126,7 @@ export function createQuotationRoutes(
     return c.json(updated);
   });
 
-  // Four status-transition routes share one handler body (Ponytail Rung 2);
+  // Four status-transition routes share one handler body;
   // each route stays explicitly registered so it remains visible here.
   const transitionHandler =
     (toStatus: "sent" | "accepted" | "expired" | "cancelled") =>
