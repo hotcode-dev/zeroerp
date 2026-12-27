@@ -13,6 +13,26 @@ import type {
 } from "@zeroerp/contracts/server";
 import { z } from "zod";
 
+/**
+ * Single source of truth for the `request_human_confirmation` input contract.
+ * server.ts forwards raw MCP tool arguments to execute (no pre-validation),
+ * so this schema is both advertised via inputSchema AND re-parsed in execute;
+ * both usages must reference this one const so they can never diverge.
+ */
+const RequestHumanConfirmationSchema = z.object({
+  targetKind: z.enum(["draft", "quotation", "purchase_order"]),
+  targetId: UuidSchema,
+  action: z.enum([
+    "approve_draft",
+    "send_quotation",
+    "accept_quotation",
+    "convert_quotation",
+    "approve_po",
+  ]),
+  note: z.string().max(500).optional(),
+  ttlMinutes: z.number().int().min(5).max(60).optional(),
+});
+
 function toMarkdownTable(headers: string[], rows: string[][]): string {
   const head = `| ${headers.join(" | ")} |`;
   const sep = `| ${headers.map(() => "---").join(" | ")} |`;
@@ -1896,38 +1916,12 @@ export function buildZeroErpMcpTools(
       description:
         "Creates a short-lived (15 min) 2-step confirmation link for a human to review and approve/confirm a staged Draft, Sales Quotation, or Purchase Order in ZeroERP (with SHA-256 integrity check, human acceptance audit log, and instant PDF download after confirmation). Never executes the approval itself.",
       readOnly: false,
-      inputSchema: z.object({
-        targetKind: z.enum(["draft", "quotation", "purchase_order"]),
-        targetId: UuidSchema,
-        action: z.enum([
-          "approve_draft",
-          "send_quotation",
-          "accept_quotation",
-          "convert_quotation",
-          "approve_po",
-        ]),
-        note: z.string().max(500).optional(),
-        ttlMinutes: z.number().int().min(5).max(60).optional(),
-      }),
+      inputSchema: RequestHumanConfirmationSchema,
       async execute(rawArgs) {
         if (!gateway.confirmations) {
           return { markdown: "Human confirmation handoff gateway unavailable." };
         }
-        const args = z
-          .object({
-            targetKind: z.enum(["draft", "quotation", "purchase_order"]),
-            targetId: UuidSchema,
-            action: z.enum([
-              "approve_draft",
-              "send_quotation",
-              "accept_quotation",
-              "convert_quotation",
-              "approve_po",
-            ]),
-            note: z.string().max(500).optional(),
-            ttlMinutes: z.number().int().min(5).max(60).optional(),
-          })
-          .parse(rawArgs);
+        const args = RequestHumanConfirmationSchema.parse(rawArgs);
         const challenge = await gateway.confirmations.requestConfirmation({
           targetKind: args.targetKind,
           targetId: args.targetId,
