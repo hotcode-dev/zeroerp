@@ -87,6 +87,8 @@ export const en = {
     documents: "Documents",
     settlements: "Settlements",
     reconciliation: "Bank Reconciliation",
+    requisitions: "Requisitions",
+    rfqs: "RFQs & Quotes",
     purchaseOrders: "Purchase Orders",
     receipts: "Goods Receipts",
     vendorCatalog: "Vendor Catalog",

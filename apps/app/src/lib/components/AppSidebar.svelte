@@ -16,6 +16,8 @@
   import BookOpenCheckIcon from "@lucide/svelte/icons/book-open-check";
   import Building2Icon from "@lucide/svelte/icons/building-2";
   import ChevronsUpDownIcon from "@lucide/svelte/icons/chevrons-up-down";
+  import ClipboardListIcon from "@lucide/svelte/icons/clipboard-list";
+  import FileSpreadsheetIcon from "@lucide/svelte/icons/file-spreadsheet";
   import FileTextIcon from "@lucide/svelte/icons/file-text";
   import InboxIcon from "@lucide/svelte/icons/inbox";
   import KeyRoundIcon from "@lucide/svelte/icons/key-round";
@@ -84,6 +86,20 @@
 
   const procurementNav = $derived(
     [
+      {
+        href: "/procurement/requisitions",
+        label: workspace.t.nav.requisitions,
+        icon: ClipboardListIcon,
+        active: pathname.startsWith("/procurement/requisitions"),
+        permission: "documents:read",
+      },
+      {
+        href: "/procurement/rfqs",
+        label: workspace.t.nav.rfqs,
+        icon: FileSpreadsheetIcon,
+        active: pathname.startsWith("/procurement/rfqs"),
+        permission: "documents:read",
+      },
       {
         href: "/procurement/purchase-orders",
         label: workspace.t.nav.purchaseOrders,

@@ -16,6 +16,7 @@ const TARGET_GLOBS = [
   "packages/connectors/src/wise.connector.ts",
   "packages/core/src/statement-parser-xml.ts",
   "packages/core/src/procurement.service.ts",
+  "packages/core/src/procurement-sourcing.service.ts",
   "packages/runtime/src/procurement.orchestrator.ts",
 ];
 

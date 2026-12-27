@@ -1,7 +1,13 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import {
+  AwardRfqInputSchema,
   BillPoLinkInputSchema,
+  ConvertPrLinesToPoInputSchema,
+  ConvertPrLinesToRfqInputSchema,
   CreatePurchaseOrderInputSchema,
+  CreatePurchaseRequisitionInputSchema,
+  CreateRfqInputSchema,
+  CreateRfqQuoteInputSchema,
   CurrencyCodeSchema,
   DecimalStringSchema,
   FiscalDateSchema,
@@ -9,6 +15,9 @@ import {
   ProcurementSettingsInputSchema,
   PurchaseOrderLineInputSchema,
   PurchaseOrderStatusSchema,
+  PurchaseRequisitionLineInputSchema,
+  PurchaseRequisitionStatusSchema,
+  RfqStatusSchema,
   VendorPriceTierSchema,
 } from "@zeroerp/contracts";
 import { ProcurementDomainError } from "@zeroerp/core";
@@ -23,7 +32,7 @@ import {
   requirePermission,
   resolvePrincipalRbacRole,
 } from "../middleware/auth.ts";
-import { renderPurchaseOrderPdf } from "../services/procurement-pdf.service.ts";
+import { renderPurchaseOrderPdf, renderRfqPdf } from "../services/procurement-pdf.service.ts";
 
 export function createProcurementRoutes(runtime: ZeroErpRuntime | null) {
   const app = new OpenAPIHono<ApiEnv>();
@@ -527,6 +536,334 @@ export function createProcurementRoutes(runtime: ZeroErpRuntime | null) {
       runtime.procurement.clearBillLinksForDraft(tx, entityId, c.req.param("draftId")),
     );
     return c.json({ ok: true });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Milestone 2: Purchase Requisitions (PR)
+  // ---------------------------------------------------------------------------
+
+  app.get("/requisitions", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const statusRaw = c.req.query("status");
+    const status = statusRaw ? PurchaseRequisitionStatusSchema.parse(statusRaw) : undefined;
+    const limit = Math.min(200, Math.max(1, Number(c.req.query("limit") ?? "100") || 100));
+
+    const items = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.listRequisitions(tx, entityId, {
+        ...(status ? { status } : {}),
+        limit,
+      }),
+    );
+    return c.json({ items });
+  });
+
+  app.get("/requisitions/:id", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const pr = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.getRequisition(tx, entityId, c.req.param("id")),
+    );
+    if (!pr) {
+      return c.json({ code: "PR_NOT_FOUND", message: "Purchase requisition not found." }, 404);
+    }
+    return c.json(pr);
+  });
+
+  app.post("/requisitions", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = CreatePurchaseRequisitionInputSchema.parse(await c.req.json());
+
+    const created = await runtime.procurementOrchestrator.createRequisition({
+      orgId: p.orgId,
+      entityId,
+      requestDate: body.requestDate,
+      ...(body.neededByDate ? { neededByDate: body.neededByDate } : {}),
+      currency: body.currency,
+      ...(body.fxRate ? { fxRate: body.fxRate } : {}),
+      ...(body.department ? { department: body.department } : {}),
+      ...(body.notes ? { notes: body.notes } : {}),
+      requesterUserId: p.userId,
+      createdByActor: `user:${p.userId}`,
+      lines: body.lines,
+    });
+    return c.json(created, 201);
+  });
+
+  app.patch("/requisitions/:id", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const prId = c.req.param("id");
+    const body = z
+      .object({
+        neededByDate: FiscalDateSchema.nullable().optional(),
+        department: z.string().max(120).nullable().optional(),
+        notes: z.string().max(2000).nullable().optional(),
+        lines: z.array(PurchaseRequisitionLineInputSchema).min(1),
+      })
+      .parse(await c.req.json());
+
+    const res = await runInOrgTx(db, p.orgId, async (tx) => {
+      const entity = await tx
+        .selectFrom("sys.entities")
+        .select(["functional_currency_scale"])
+        .where("id", "=", entityId)
+        .executeTakeFirstOrThrow();
+      return runtime.procurementSourcing.updateRequisition(tx, {
+        orgId: p.orgId,
+        entityId,
+        prId,
+        neededByDate: body.neededByDate,
+        department: body.department,
+        notes: body.notes,
+        functionalScale: entity.functional_currency_scale,
+        lines: body.lines,
+      });
+    });
+    return c.json(res);
+  });
+
+  app.post("/requisitions/:id/submit", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.submitRequisition(tx, { entityId, prId: c.req.param("id") }),
+    );
+    return c.json(res);
+  });
+
+  app.post("/requisitions/:id/approve", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.approveRequisition(tx, {
+        orgId: p.orgId,
+        entityId,
+        prId: c.req.param("id"),
+        approverUserId: p.userId,
+        approverRole: resolvePrincipalRbacRole(p, entityId),
+      }),
+    );
+    return c.json(res);
+  });
+
+  app.post("/requisitions/:id/reject", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = z.object({ reason: z.string().min(1).max(500) }).parse(await c.req.json());
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.rejectRequisition(tx, {
+        entityId,
+        prId: c.req.param("id"),
+        reason: body.reason,
+      }),
+    );
+    return c.json(res);
+  });
+
+  app.post("/requisitions/:id/cancel", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const raw = await c.req.json().catch(() => ({}));
+    const body = z.object({ reason: z.string().max(500).optional() }).parse(raw);
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.cancelRequisition(tx, {
+        entityId,
+        prId: c.req.param("id"),
+        ...(body.reason ? { reason: body.reason } : {}),
+      }),
+    );
+    return c.json(res);
+  });
+
+  app.post("/requisitions/convert-to-po", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = ConvertPrLinesToPoInputSchema.parse(await c.req.json());
+    const created = await runtime.procurementOrchestrator.convertRequisitionsToPo({
+      orgId: p.orgId,
+      entityId,
+      createdByUserId: p.userId,
+      createdByActor: `user:${p.userId}`,
+      payload: body,
+    });
+    return c.json(created, 201);
+  });
+
+  app.post("/requisitions/convert-to-rfq", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = ConvertPrLinesToRfqInputSchema.parse(await c.req.json());
+    const created = await runtime.procurementOrchestrator.convertRequisitionsToRfq({
+      orgId: p.orgId,
+      entityId,
+      createdByUserId: p.userId,
+      createdByActor: `user:${p.userId}`,
+      payload: body,
+    });
+    return c.json(created, 201);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Milestone 2: RFQs & Vendor Quotes
+  // ---------------------------------------------------------------------------
+
+  app.get("/rfqs", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const statusRaw = c.req.query("status");
+    const status = statusRaw ? RfqStatusSchema.parse(statusRaw) : undefined;
+    const limit = Math.min(200, Math.max(1, Number(c.req.query("limit") ?? "100") || 100));
+
+    const items = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.listRfqs(tx, entityId, {
+        ...(status ? { status } : {}),
+        limit,
+      }),
+    );
+    return c.json({ items });
+  });
+
+  app.get("/rfqs/:id", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const rfq = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.getRfq(tx, entityId, c.req.param("id")),
+    );
+    if (!rfq) {
+      return c.json({ code: "RFQ_NOT_FOUND", message: "RFQ not found." }, 404);
+    }
+    return c.json(rfq);
+  });
+
+  app.post("/rfqs", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = CreateRfqInputSchema.parse(await c.req.json());
+    const created = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.createRfq(tx, {
+        orgId: p.orgId,
+        entityId,
+        title: body.title,
+        issueDate: body.issueDate,
+        dueDate: body.dueDate,
+        currency: body.currency,
+        notes: body.notes,
+        createdByUserId: p.userId,
+        createdByActor: `user:${p.userId}`,
+        vendorIds: body.vendorIds,
+        lines: body.lines,
+      }),
+    );
+    return c.json(created, 201);
+  });
+
+  app.post("/rfqs/:id/send", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.markRfqSent(tx, { entityId, rfqId: c.req.param("id") }),
+    );
+    return c.json(res);
+  });
+
+  app.post("/rfqs/:id/close", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.closeOrCancelRfq(tx, {
+        entityId,
+        rfqId: c.req.param("id"),
+        status: "closed",
+      }),
+    );
+    return c.json(res);
+  });
+
+  app.post("/rfqs/:id/cancel", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.closeOrCancelRfq(tx, {
+        entityId,
+        rfqId: c.req.param("id"),
+        status: "cancelled",
+      }),
+    );
+    return c.json(res);
+  });
+
+  app.get("/rfqs/:id/pdf", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const vendorId = c.req.query("vendorId") || undefined;
+    const { rfqNumber, pdfBytes } = await renderRfqPdf(runtime, {
+      orgId: p.orgId,
+      entityId,
+      rfqId: c.req.param("id"),
+      ...(vendorId ? { vendorId } : {}),
+    });
+    const safeName = `${rfqNumber}.pdf`.replace(/[^a-zA-Z0-9._-]/g, "_");
+    return new Response(pdfBytes.buffer as ArrayBuffer, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename="${safeName}"`,
+      },
+    });
+  });
+
+  app.post("/rfqs/:id/quotes", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = CreateRfqQuoteInputSchema.parse(await c.req.json());
+    const created = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.recordVendorQuote(tx, {
+        orgId: p.orgId,
+        entityId,
+        rfqId: c.req.param("id"),
+        vendorId: body.vendorId,
+        quoteReference: body.quoteReference,
+        quoteDate: body.quoteDate,
+        validUntil: body.validUntil,
+        currency: body.currency,
+        paymentTermsDays: body.paymentTermsDays,
+        attachmentSha256: body.attachmentSha256,
+        notes: body.notes,
+        createdByActor: `user:${p.userId}`,
+        initialStatus: "submitted",
+        lines: body.lines,
+      }),
+    );
+    return c.json(created, 201);
+  });
+
+  app.get("/rfqs/:id/comparison", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const matrix = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.getRfqComparison(tx, entityId, c.req.param("id")),
+    );
+    if (!matrix) {
+      return c.json({ code: "RFQ_NOT_FOUND", message: "RFQ not found." }, 404);
+    }
+    return c.json(matrix);
+  });
+
+  app.post("/rfqs/:id/award", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = AwardRfqInputSchema.parse(await c.req.json());
+    const result = await runtime.procurementOrchestrator.awardRfqToPurchaseOrders({
+      orgId: p.orgId,
+      entityId,
+      rfqId: c.req.param("id"),
+      createdByUserId: p.userId,
+      createdByActor: `user:${p.userId}`,
+      payload: body,
+    });
+    return c.json(result, 201);
   });
 
   return app;

@@ -88,6 +88,8 @@ export const th: I18nDict = {
     documents: "เอกสารการค้า",
     settlements: "การรับ-จ่ายเงิน",
     reconciliation: "กระทบยอดธนาคาร",
+    requisitions: "ใบขอซื้อ (PR)",
+    rfqs: "ขอเสนอราคา (RFQ)",
     purchaseOrders: "ใบสั่งซื้อ (PO)",
     receipts: "รับสินค้า / ส่งคืน",
     vendorCatalog: "แคตตาล็อกผู้ขาย",

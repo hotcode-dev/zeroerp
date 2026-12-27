@@ -24,6 +24,7 @@ import {
   ExternalEventService,
   ItemService,
   ProcurementService,
+  ProcurementSourcingService,
   SequenceService,
   SettlementService,
   TaxRegistrationService,
@@ -115,6 +116,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
   const documents = new DocumentService(taxRegistrations);
   const sequences = new SequenceService();
   const procurement = new ProcurementService(sequences);
+  const procurementSourcing = new ProcurementSourcingService(sequences, procurement);
   const contacts = new ContactService();
   const items = new ItemService();
   const attachments = new AttachmentService(input.blobStore);
@@ -153,6 +155,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
   const procurementOrchestrator = new ProcurementOrchestrator(
     input.db.db,
     procurement,
+    procurementSourcing,
     documents,
     drafts,
     packRegistry,
@@ -362,6 +365,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     attachmentDedupe,
     documents,
     procurement,
+    procurementSourcing,
     procurementOrchestrator,
     settlements,
     bankAccounts,

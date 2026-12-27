@@ -141,3 +141,143 @@ export const BillPoLinkInputSchema = z
   })
   .meta({ id: "BillPoLinkInput" });
 export type BillPoLinkInput = z.infer<typeof BillPoLinkInputSchema>;
+
+// Milestone 2: Purchase Requisitions (PR) & RFQs / Quotes
+
+export const PurchaseRequisitionLineInputSchema = z
+  .object({
+    itemId: UuidSchema.optional(),
+    preferredVendorId: UuidSchema.optional(),
+    accountId: UuidSchema.optional(),
+    description: z.string().min(1).max(500),
+    qtyRequested: DecimalStringSchema,
+    estimatedUnitPriceTx: DecimalStringSchema.default("0"),
+    budgetCategory: z.string().max(120).optional(),
+    neededByDate: FiscalDateSchema.optional(),
+  })
+  .meta({ id: "PurchaseRequisitionLineInput" });
+export type PurchaseRequisitionLineInput = z.infer<typeof PurchaseRequisitionLineInputSchema>;
+
+export const CreatePurchaseRequisitionInputSchema = z
+  .object({
+    requestDate: FiscalDateSchema,
+    neededByDate: FiscalDateSchema.optional(),
+    currency: CurrencyCodeSchema,
+    fxRate: DecimalStringSchema.optional(),
+    department: z.string().max(120).optional(),
+    notes: z.string().max(2000).optional(),
+    lines: z.array(PurchaseRequisitionLineInputSchema).min(1),
+  })
+  .meta({ id: "CreatePurchaseRequisitionInput" });
+export type CreatePurchaseRequisitionInput = z.infer<typeof CreatePurchaseRequisitionInputSchema>;
+
+export const RfqLineInputSchema = z
+  .object({
+    requisitionLineId: UuidSchema.optional(),
+    itemId: UuidSchema.optional(),
+    description: z.string().min(1).max(500),
+    qtyRequested: DecimalStringSchema,
+    targetUnitPriceTx: DecimalStringSchema.optional(),
+    budgetCategory: z.string().max(120).optional(),
+  })
+  .meta({ id: "RfqLineInput" });
+export type RfqLineInput = z.infer<typeof RfqLineInputSchema>;
+
+export const CreateRfqInputSchema = z
+  .object({
+    title: z.string().min(1).max(200),
+    issueDate: FiscalDateSchema,
+    dueDate: FiscalDateSchema.optional(),
+    currency: CurrencyCodeSchema,
+    notes: z.string().max(2000).optional(),
+    vendorIds: z.array(UuidSchema).min(1),
+    lines: z.array(RfqLineInputSchema).min(1),
+  })
+  .meta({ id: "CreateRfqInput" });
+export type CreateRfqInput = z.infer<typeof CreateRfqInputSchema>;
+
+export const RfqQuoteLineInputSchema = z
+  .object({
+    rfqLineId: UuidSchema,
+    unitPriceTx: DecimalStringSchema,
+    qtyOffered: DecimalStringSchema,
+    leadTimeDays: z.number().int().min(0).max(365).optional(),
+    notes: z.string().max(500).optional(),
+  })
+  .meta({ id: "RfqQuoteLineInput" });
+export type RfqQuoteLineInput = z.infer<typeof RfqQuoteLineInputSchema>;
+
+export const CreateRfqQuoteInputSchema = z
+  .object({
+    vendorId: UuidSchema,
+    quoteReference: z.string().max(120).optional(),
+    quoteDate: FiscalDateSchema,
+    validUntil: FiscalDateSchema.optional(),
+    currency: CurrencyCodeSchema,
+    paymentTermsDays: z.number().int().min(0).max(365).optional(),
+    attachmentSha256: z.string().length(64).optional(),
+    notes: z.string().max(1000).optional(),
+    lines: z.array(RfqQuoteLineInputSchema).min(1),
+  })
+  .meta({ id: "CreateRfqQuoteInput" });
+export type CreateRfqQuoteInput = z.infer<typeof CreateRfqQuoteInputSchema>;
+
+export const ConvertPrLinesToPoInputSchema = z
+  .object({
+    vendorId: UuidSchema,
+    orderDate: FiscalDateSchema,
+    expectedDeliveryDate: FiscalDateSchema.optional(),
+    currency: CurrencyCodeSchema,
+    fxRate: DecimalStringSchema.optional(),
+    notes: z.string().max(2000).optional(),
+    lines: z
+      .array(
+        z.object({
+          requisitionLineId: UuidSchema,
+          qtyOrdered: DecimalStringSchema,
+          unitPriceTx: DecimalStringSchema.optional(),
+          accountId: UuidSchema.optional(),
+        }),
+      )
+      .min(1),
+  })
+  .meta({ id: "ConvertPrLinesToPoInput" });
+export type ConvertPrLinesToPoInput = z.infer<typeof ConvertPrLinesToPoInputSchema>;
+
+export const ConvertPrLinesToRfqInputSchema = z
+  .object({
+    title: z.string().min(1).max(200),
+    issueDate: FiscalDateSchema,
+    dueDate: FiscalDateSchema.optional(),
+    currency: CurrencyCodeSchema,
+    notes: z.string().max(2000).optional(),
+    vendorIds: z.array(UuidSchema).min(1),
+    lines: z
+      .array(
+        z.object({
+          requisitionLineId: UuidSchema,
+          qtyRequested: DecimalStringSchema.optional(),
+          targetUnitPriceTx: DecimalStringSchema.optional(),
+        }),
+      )
+      .min(1),
+  })
+  .meta({ id: "ConvertPrLinesToRfqInput" });
+export type ConvertPrLinesToRfqInput = z.infer<typeof ConvertPrLinesToRfqInputSchema>;
+
+export const AwardRfqInputSchema = z
+  .object({
+    orderDate: FiscalDateSchema,
+    expectedDeliveryDate: FiscalDateSchema.optional(),
+    notes: z.string().max(2000).optional(),
+    awards: z
+      .array(
+        z.object({
+          quoteLineId: UuidSchema,
+          qtyAwarded: DecimalStringSchema.optional(),
+        }),
+      )
+      .min(1),
+  })
+  .meta({ id: "AwardRfqInput" });
+export type AwardRfqInput = z.infer<typeof AwardRfqInputSchema>;

@@ -67,6 +67,18 @@
     if (p.startsWith("/reconciliation")) {
       return { parent: null, current: workspace.t.nav.reconciliation };
     }
+    if (p.startsWith("/procurement/requisitions")) {
+      return {
+        parent: { href: "/procurement/requisitions", label: workspace.t.nav.procurement },
+        current: workspace.t.nav.requisitions,
+      };
+    }
+    if (p.startsWith("/procurement/rfqs")) {
+      return {
+        parent: { href: "/procurement/requisitions", label: workspace.t.nav.procurement },
+        current: workspace.t.nav.rfqs,
+      };
+    }
     if (p.startsWith("/procurement/purchase-orders")) {
       return {
         parent: { href: "/procurement/purchase-orders", label: workspace.t.nav.procurement },

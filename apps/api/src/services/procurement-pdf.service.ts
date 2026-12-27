@@ -90,3 +90,63 @@ export async function renderPurchaseOrderPdf(
     pdfBytes,
   };
 }
+
+export async function renderRfqPdf(
+  runtime: ZeroErpRuntime,
+  input: { orgId: string; entityId: string; rfqId: string; vendorId?: string },
+): Promise<{ rfqNumber: string; pdfBytes: Uint8Array }> {
+  const payload = await runInOrgTx(runtime.db.db, input.orgId, async (tx) => {
+    const entity = await tx
+      .selectFrom("sys.entities")
+      .selectAll()
+      .where("id", "=", input.entityId)
+      .executeTakeFirstOrThrow();
+
+    const rfq = await runtime.procurementSourcing.getRfq(tx, input.entityId, input.rfqId);
+    if (!rfq) {
+      throw new ProcurementDomainError("RFQ_NOT_FOUND", "RFQ not found.", 404);
+    }
+
+    const isThai = entity.active_pack_id === "pack.th";
+    const vendor = input.vendorId
+      ? rfq.vendors.find((v) => v.vendor_id === input.vendorId)
+      : undefined;
+
+    return {
+      rfqNumber: rfq.header.rfq_number,
+      data: {
+        title: isThai ? "REQUEST FOR QUOTATION / ใบขอเสนอราคา" : "REQUEST FOR QUOTATION",
+        issuerName: entity.legal_name,
+        issuerNameLocal: entity.legal_name_local,
+        issuerTaxId: entity.tax_id ?? "-",
+        issuerBranch: entity.branch_code ?? "00000",
+        rfqNumber: rfq.header.rfq_number,
+        subject: rfq.header.title,
+        issueDate: rfq.header.issue_date,
+        dueDate: rfq.header.due_date,
+        currency: rfq.header.currency,
+        vendorName: vendor?.vendor_name ?? null,
+        notes: rfq.header.notes,
+        lines: rfq.lines.map((l) => ({
+          lineNo: l.line_no,
+          description: l.description,
+          qtyRequested: new Decimal(l.qty_requested)
+            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+            .toFixed(2),
+        })),
+      },
+    };
+  });
+
+  const pdfBytes = await renderer.render({
+    templatePath: join(TEMPLATES_DIR, "rfq.typ"),
+    rootDir: TEMPLATES_DIR,
+    fontDirs: [SARABUN_FONT_DIR],
+    data: payload.data,
+  });
+
+  return {
+    rfqNumber: payload.rfqNumber,
+    pdfBytes,
+  };
+}

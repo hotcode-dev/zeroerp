@@ -1,5 +1,8 @@
 import {
+  type AwardRfqInput,
   type BillPoLinkInput,
+  type ConvertPrLinesToPoInput,
+  type ConvertPrLinesToRfqInput,
   type CounterpartyLegalType,
   type CurrencyCode,
   type DecimalString,
@@ -9,12 +12,14 @@ import {
   newUuidV7,
   type PurchaseOrderLineInput,
   type PurchaseOrderStatus,
+  type PurchaseRequisitionLineInput,
   type UUIDv7,
 } from "@zeroerp/contracts";
 import {
   type DocumentService,
   ProcurementDomainError,
   type ProcurementService,
+  type ProcurementSourcingService,
 } from "@zeroerp/core";
 import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import Decimal from "decimal.js";
@@ -32,6 +37,7 @@ export class ProcurementOrchestrator {
   constructor(
     private readonly db: ZeroErpKysely,
     private readonly procurement: ProcurementService,
+    private readonly sourcing: ProcurementSourcingService,
     private readonly documents: DocumentService,
     private readonly drafts: DraftService,
     private readonly packs: LocalizationPackRegistry,
@@ -629,5 +635,561 @@ export class ProcurementOrchestrator {
       ...res.created,
       ...(creditNoteDraftId ? { creditNoteDraftId } : {}),
     };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Milestone 2: Upstream Sourcing (PR -> RFQ / Quote Award -> PO)
+  // ---------------------------------------------------------------------------
+
+  async createRequisition(input: {
+    orgId: UUIDv7;
+    entityId: UUIDv7;
+    requestDate: FiscalDate;
+    neededByDate?: FiscalDate | undefined;
+    currency: CurrencyCode;
+    fxRate?: DecimalString | undefined;
+    department?: string | undefined;
+    notes?: string | undefined;
+    requesterUserId?: UUIDv7 | undefined;
+    createdByActor: string;
+    lines: readonly PurchaseRequisitionLineInput[];
+  }) {
+    const entity = await runInOrgTx(this.db, input.orgId, (tx) =>
+      tx
+        .selectFrom("sys.entities")
+        .selectAll()
+        .where("id", "=", input.entityId)
+        .executeTakeFirstOrThrow(),
+    );
+
+    const fx = await this.resolveFxForPo({
+      orgId: input.orgId,
+      entityId: input.entityId,
+      currency: input.currency,
+      functionalCurrency: entity.functional_currency as CurrencyCode,
+      orderDate: input.requestDate,
+      packId: entity.active_pack_id,
+      ...(input.fxRate ? { explicitFxRate: input.fxRate } : {}),
+    });
+
+    return runInOrgTx(this.db, input.orgId, (tx) =>
+      this.sourcing.createRequisition(tx, {
+        orgId: input.orgId,
+        entityId: input.entityId,
+        requestDate: input.requestDate,
+        ...(input.neededByDate ? { neededByDate: input.neededByDate } : {}),
+        currency: input.currency,
+        fxRate: fx.fxRate,
+        functionalScale: entity.functional_currency_scale,
+        ...(input.department ? { department: input.department } : {}),
+        ...(input.notes ? { notes: input.notes } : {}),
+        ...(input.requesterUserId ? { requesterUserId: input.requesterUserId } : {}),
+        createdByActor: input.createdByActor,
+        lines: input.lines,
+      }),
+    );
+  }
+
+  async convertRequisitionsToRfq(input: {
+    orgId: UUIDv7;
+    entityId: UUIDv7;
+    createdByUserId: UUIDv7;
+    createdByActor: string;
+    payload: ConvertPrLinesToRfqInput;
+  }) {
+    return runInOrgTx(this.db, input.orgId, async (tx) => {
+      const prLineIds = [...new Set(input.payload.lines.map((l) => l.requisitionLineId))];
+      const prLines = await tx
+        .selectFrom("ops.purchase_requisition_lines as prl")
+        .innerJoin("ops.purchase_requisitions as pr", (join) =>
+          join
+            .onRef("pr.id", "=", "prl.requisition_id")
+            .onRef("pr.entity_id", "=", "prl.entity_id"),
+        )
+        .select([
+          "prl.id",
+          "prl.item_id",
+          "prl.description",
+          "prl.qty_requested",
+          "prl.qty_ordered",
+          "prl.estimated_unit_price_tx",
+          "prl.budget_category",
+          "pr.pr_number",
+          "pr.status as pr_status",
+        ])
+        .where("prl.entity_id", "=", input.entityId)
+        .where("prl.id", "in", prLineIds)
+        .execute();
+
+      const prLineMap = new Map(prLines.map((l) => [l.id, l]));
+      const rfqLines = input.payload.lines.map((req) => {
+        const prl = prLineMap.get(req.requisitionLineId);
+        if (!prl) {
+          throw new ProcurementDomainError(
+            "PR_LINE_NOT_FOUND",
+            `Requisition line ${req.requisitionLineId} not found.`,
+            422,
+          );
+        }
+        if (prl.pr_status !== "approved" && prl.pr_status !== "partially_ordered") {
+          throw new ProcurementDomainError(
+            "PR_NOT_APPROVED",
+            `Requisition ${prl.pr_number} must be approved before creating an RFQ (status: ${prl.pr_status}).`,
+            422,
+          );
+        }
+        const remaining = new Decimal(prl.qty_requested).minus(prl.qty_ordered);
+        const qty = req.qtyRequested ? new Decimal(req.qtyRequested) : remaining;
+        if (qty.lte(0) || qty.gt(remaining)) {
+          throw new ProcurementDomainError(
+            "PR_QTY_UNAVAILABLE",
+            `Requested RFQ qty (${qty.toFixed(2)}) exceeds remaining un-ordered qty (${remaining.toFixed(2)}) on ${prl.pr_number}.`,
+            422,
+          );
+        }
+        return {
+          requisitionLineId: prl.id,
+          ...(prl.item_id ? { itemId: prl.item_id } : {}),
+          description: prl.description,
+          qtyRequested: qty.toFixed(6),
+          ...(req.targetUnitPriceTx
+            ? { targetUnitPriceTx: req.targetUnitPriceTx }
+            : new Decimal(prl.estimated_unit_price_tx).gt(0)
+              ? { targetUnitPriceTx: prl.estimated_unit_price_tx }
+              : {}),
+          ...(prl.budget_category ? { budgetCategory: prl.budget_category } : {}),
+        };
+      });
+
+      return this.sourcing.createRfq(tx, {
+        orgId: input.orgId,
+        entityId: input.entityId,
+        title: input.payload.title,
+        issueDate: input.payload.issueDate,
+        ...(input.payload.dueDate ? { dueDate: input.payload.dueDate } : {}),
+        currency: input.payload.currency,
+        ...(input.payload.notes ? { notes: input.payload.notes } : {}),
+        createdByUserId: input.createdByUserId,
+        createdByActor: input.createdByActor,
+        vendorIds: input.payload.vendorIds,
+        lines: rfqLines,
+      });
+    });
+  }
+
+  /**
+   * M:N conversion: converts 1..N approved PR lines (from one or many PRs) into a draft Purchase Order
+   * for a vendor, incrementing `qty_ordered` on each PR line and rolling up PR status atomically.
+   */
+  async convertRequisitionsToPo(input: {
+    orgId: UUIDv7;
+    entityId: UUIDv7;
+    createdByUserId: UUIDv7;
+    createdByActor: string;
+    payload: ConvertPrLinesToPoInput;
+  }) {
+    const pre = await runInOrgTx(this.db, input.orgId, async (tx) => {
+      const entity = await tx
+        .selectFrom("sys.entities")
+        .selectAll()
+        .where("id", "=", input.entityId)
+        .executeTakeFirstOrThrow();
+      const vendor = await tx
+        .selectFrom("ops.contacts")
+        .select(["id", "legal_type"])
+        .where("entity_id", "=", input.entityId)
+        .where("id", "=", input.payload.vendorId)
+        .executeTakeFirst();
+      if (!vendor) {
+        throw new ProcurementDomainError("VENDOR_NOT_FOUND", "Vendor contact not found.", 404);
+      }
+      const pack = this.packs.get(entity.active_pack_id);
+      const regime = await this.documents.resolveDocumentTaxRegime(tx, {
+        entityId: input.entityId,
+        taxDate: input.payload.orderDate,
+        fallbackPackId: pack.id,
+        fallbackPackVersion: pack.version,
+      });
+
+      const prLineIds = [...new Set(input.payload.lines.map((l) => l.requisitionLineId))];
+      const prLines = await tx
+        .selectFrom("ops.purchase_requisition_lines")
+        .selectAll()
+        .where("entity_id", "=", input.entityId)
+        .where("id", "in", prLineIds)
+        .execute();
+
+      return { entity, vendor, pack, regime, prLines };
+    });
+
+    const prLineMap = new Map(pre.prLines.map((l) => [l.id, l]));
+    const poLines: PurchaseOrderLineInput[] = input.payload.lines.map((req) => {
+      const prl = prLineMap.get(req.requisitionLineId);
+      if (!prl) {
+        throw new ProcurementDomainError(
+          "PR_LINE_NOT_FOUND",
+          `Requisition line ${req.requisitionLineId} not found.`,
+          422,
+        );
+      }
+      const accountId = req.accountId ?? prl.account_id ?? undefined;
+      return {
+        ...(prl.item_id ? { itemId: prl.item_id } : {}),
+        description: prl.description,
+        ...(accountId ? { accountId } : {}),
+        qtyOrdered: req.qtyOrdered,
+        unitPriceTx: req.unitPriceTx ?? prl.estimated_unit_price_tx,
+        ...(prl.budget_category ? { budgetCategory: prl.budget_category } : {}),
+        requisitionLineId: prl.id,
+      };
+    });
+
+    const fx = await this.resolveFxForPo({
+      orgId: input.orgId,
+      entityId: input.entityId,
+      currency: input.payload.currency,
+      functionalCurrency: pre.entity.functional_currency as CurrencyCode,
+      orderDate: input.payload.orderDate,
+      packId: pre.pack.id,
+      ...(input.payload.fxRate ? { explicitFxRate: input.payload.fxRate } : {}),
+    });
+
+    const estimatedTaxTx = this.estimatePoTax({
+      packId: pre.pack.id,
+      taxRegime: pre.regime.taxRegime,
+      currency: input.payload.currency,
+      functionalCurrency: pre.entity.functional_currency as CurrencyCode,
+      fxRate: fx.fxRate,
+      orderDate: input.payload.orderDate,
+      vendorLegalType: pre.vendor.legal_type as CounterpartyLegalType,
+      lines: poLines,
+    });
+
+    return runInOrgTx(this.db, input.orgId, async (tx) => {
+      await this.sourcing.recordRequisitionOrdering(tx, {
+        entityId: input.entityId,
+        allocations: input.payload.lines.map((l) => ({
+          requisitionLineId: l.requisitionLineId,
+          qtyOrdered: l.qtyOrdered,
+        })),
+      });
+
+      return this.procurement.createPurchaseOrder(tx, {
+        orgId: input.orgId,
+        entityId: input.entityId,
+        vendorId: input.payload.vendorId,
+        orderDate: input.payload.orderDate,
+        ...(input.payload.expectedDeliveryDate
+          ? { expectedDeliveryDate: input.payload.expectedDeliveryDate }
+          : {}),
+        currency: input.payload.currency,
+        fxRate: fx.fxRate,
+        fxRateDate: fx.fxRateDate,
+        fxRateSource: fx.fxRateSource,
+        ...(input.payload.notes ? { notes: input.payload.notes } : {}),
+        taxRegime: pre.regime.taxRegime,
+        packId: pre.pack.id,
+        packVersion: pre.pack.version,
+        estimatedTaxTx,
+        functionalScale: pre.entity.functional_currency_scale,
+        createdByUserId: input.createdByUserId,
+        createdByActor: input.createdByActor,
+        lines: poLines,
+      });
+    });
+  }
+
+  /**
+   * Awards 1..N vendor quote lines on an RFQ, grouping winners by vendor to generate
+   * 1..N draft Purchase Orders (partial multi-vendor split awards) and updating originating PR lines.
+   */
+  async awardRfqToPurchaseOrders(input: {
+    orgId: UUIDv7;
+    entityId: UUIDv7;
+    rfqId: UUIDv7;
+    createdByUserId: UUIDv7;
+    createdByActor: string;
+    payload: AwardRfqInput;
+  }): Promise<{
+    rfqStatus: "awarded";
+    purchaseOrders: Array<{ id: string; poNumber: string; vendorId: string; grandTotalTx: string }>;
+  }> {
+    const pre = await runInOrgTx(this.db, input.orgId, async (tx) => {
+      const entity = await tx
+        .selectFrom("sys.entities")
+        .selectAll()
+        .where("id", "=", input.entityId)
+        .executeTakeFirstOrThrow();
+      const rfq = await this.sourcing.getRfq(tx, input.entityId, input.rfqId);
+      if (!rfq) {
+        throw new ProcurementDomainError("RFQ_NOT_FOUND", "RFQ not found.", 404);
+      }
+      if (rfq.header.status === "closed" || rfq.header.status === "cancelled") {
+        throw new ProcurementDomainError(
+          "RFQ_NOT_AWARDABLE",
+          `Cannot award RFQ in status '${rfq.header.status}'.`,
+          422,
+        );
+      }
+      const pack = this.packs.get(entity.active_pack_id);
+      const regime = await this.documents.resolveDocumentTaxRegime(tx, {
+        entityId: input.entityId,
+        taxDate: input.payload.orderDate,
+        fallbackPackId: pack.id,
+        fallbackPackVersion: pack.version,
+      });
+
+      const quoteLineIds = [...new Set(input.payload.awards.map((a) => a.quoteLineId))];
+      const qlMap = new Map(rfq.quoteLines.map((ql) => [ql.id, ql]));
+      const quoteMap = new Map(rfq.quotes.map((q) => [q.id, q]));
+      const rfqLineMap = new Map(rfq.lines.map((l) => [l.id, l]));
+
+      const vendorIds = new Set<string>();
+      for (const qlId of quoteLineIds) {
+        const ql = qlMap.get(qlId);
+        if (!ql) {
+          throw new ProcurementDomainError(
+            "QUOTE_LINE_NOT_FOUND",
+            `Quote line ${qlId} does not belong to RFQ ${rfq.header.rfq_number}.`,
+            422,
+          );
+        }
+        const quote = quoteMap.get(ql.quote_id)!;
+        vendorIds.add(quote.vendor_id);
+      }
+
+      const vendorRows = await tx
+        .selectFrom("ops.contacts")
+        .select(["id", "legal_type"])
+        .where("entity_id", "=", input.entityId)
+        .where("id", "in", [...vendorIds])
+        .execute();
+      const vendorLegalMap = new Map(
+        vendorRows.map((v) => [v.id, v.legal_type as CounterpartyLegalType]),
+      );
+
+      // Look up any default accounts from items / PR lines
+      const itemIds = [
+        ...new Set(rfq.lines.map((l) => l.item_id).filter((x): x is string => Boolean(x))),
+      ];
+      const itemAccountMap = new Map<string, string>();
+      if (itemIds.length > 0) {
+        const itemRows = await tx
+          .selectFrom("ops.items")
+          .select(["id", "default_account_id"])
+          .where("entity_id", "=", input.entityId)
+          .where("id", "in", itemIds)
+          .execute();
+        for (const it of itemRows) {
+          if (it.default_account_id) itemAccountMap.set(it.id, it.default_account_id);
+        }
+      }
+
+      return {
+        entity,
+        rfq,
+        pack,
+        regime,
+        qlMap,
+        quoteMap,
+        rfqLineMap,
+        vendorLegalMap,
+        itemAccountMap,
+      };
+    });
+
+    // Group awarded quote lines by vendorId + currency
+    type VendorGroup = {
+      vendorId: string;
+      currency: CurrencyCode;
+      paymentTermsDays?: number;
+      quoteIds: Set<string>;
+      awardMarks: Array<{ quoteLineId: string; qtyAwarded: DecimalString }>;
+      poLines: PurchaseOrderLineInput[];
+      prAllocations: Array<{ requisitionLineId: string; qtyOrdered: DecimalString }>;
+    };
+
+    const groups = new Map<string, VendorGroup>();
+    for (const award of input.payload.awards) {
+      const ql = pre.qlMap.get(award.quoteLineId)!;
+      const quote = pre.quoteMap.get(ql.quote_id)!;
+      const rfqLine = pre.rfqLineMap.get(ql.rfq_line_id)!;
+      const qtyAwarded = new Decimal(award.qtyAwarded ?? ql.qty_offered);
+      if (qtyAwarded.lte(0) || qtyAwarded.gt(ql.qty_offered)) {
+        throw new ProcurementDomainError(
+          "INVALID_AWARD_QTY",
+          `Awarded quantity (${qtyAwarded.toFixed(2)}) must be > 0 and <= offered quantity (${ql.qty_offered}).`,
+          422,
+        );
+      }
+
+      const key = `${quote.vendor_id}:${quote.currency}`;
+      let grp = groups.get(key);
+      if (!grp) {
+        grp = {
+          vendorId: quote.vendor_id,
+          currency: quote.currency as CurrencyCode,
+          ...(quote.payment_terms_days !== null
+            ? { paymentTermsDays: quote.payment_terms_days }
+            : {}),
+          quoteIds: new Set(),
+          awardMarks: [],
+          poLines: [],
+          prAllocations: [],
+        };
+        groups.set(key, grp);
+      }
+      grp.quoteIds.add(quote.id);
+      grp.awardMarks.push({ quoteLineId: ql.id, qtyAwarded: qtyAwarded.toFixed(6) });
+
+      const acctId = rfqLine.item_id ? pre.itemAccountMap.get(rfqLine.item_id) : undefined;
+      grp.poLines.push({
+        ...(rfqLine.item_id ? { itemId: rfqLine.item_id } : {}),
+        description: rfqLine.description,
+        ...(acctId ? { accountId: acctId } : {}),
+        qtyOrdered: qtyAwarded.toFixed(6),
+        unitPriceTx: ql.unit_price_tx,
+        ...(rfqLine.budget_category ? { budgetCategory: rfqLine.budget_category } : {}),
+        ...(rfqLine.requisition_line_id ? { requisitionLineId: rfqLine.requisition_line_id } : {}),
+        rfqQuoteLineId: ql.id,
+      });
+
+      if (rfqLine.requisition_line_id) {
+        grp.prAllocations.push({
+          requisitionLineId: rfqLine.requisition_line_id,
+          qtyOrdered: qtyAwarded.toFixed(6),
+        });
+      }
+    }
+
+    // Resolve FX & tax estimates per vendor group outside DB TX
+    const preparedGroups = await Promise.all(
+      [...groups.values()].map(async (grp) => {
+        const fx = await this.resolveFxForPo({
+          orgId: input.orgId,
+          entityId: input.entityId,
+          currency: grp.currency,
+          functionalCurrency: pre.entity.functional_currency as CurrencyCode,
+          orderDate: input.payload.orderDate,
+          packId: pre.pack.id,
+        });
+        const estimatedTaxTx = this.estimatePoTax({
+          packId: pre.pack.id,
+          taxRegime: pre.regime.taxRegime,
+          currency: grp.currency,
+          functionalCurrency: pre.entity.functional_currency as CurrencyCode,
+          fxRate: fx.fxRate,
+          orderDate: input.payload.orderDate,
+          vendorLegalType: pre.vendorLegalMap.get(grp.vendorId) ?? "corporate",
+          lines: grp.poLines,
+        });
+        return { grp, fx, estimatedTaxTx };
+      }),
+    );
+
+    return runInOrgTx(this.db, input.orgId, async (tx) => {
+      const createdPos: Array<{
+        id: string;
+        poNumber: string;
+        vendorId: string;
+        grandTotalTx: string;
+      }> = [];
+      const allPrAllocations: Array<{ requisitionLineId: string; qtyOrdered: DecimalString }> = [];
+      const awardedVendorIds = new Set<string>();
+      const touchedQuoteIds = new Set<string>();
+
+      for (const { grp, fx, estimatedTaxTx } of preparedGroups) {
+        awardedVendorIds.add(grp.vendorId);
+        for (const qId of grp.quoteIds) touchedQuoteIds.add(qId);
+        for (const a of grp.prAllocations) allPrAllocations.push(a);
+
+        for (const mark of grp.awardMarks) {
+          await tx
+            .updateTable("ops.rfq_quote_lines")
+            .set({ is_awarded: true, awarded_qty: mark.qtyAwarded })
+            .where("entity_id", "=", input.entityId)
+            .where("id", "=", mark.quoteLineId)
+            .execute();
+        }
+
+        const po = await this.procurement.createPurchaseOrder(tx, {
+          orgId: input.orgId,
+          entityId: input.entityId,
+          vendorId: grp.vendorId,
+          orderDate: input.payload.orderDate,
+          ...(input.payload.expectedDeliveryDate
+            ? { expectedDeliveryDate: input.payload.expectedDeliveryDate }
+            : {}),
+          currency: grp.currency,
+          fxRate: fx.fxRate,
+          fxRateDate: fx.fxRateDate,
+          fxRateSource: fx.fxRateSource,
+          ...(grp.paymentTermsDays !== undefined ? { paymentTermsDays: grp.paymentTermsDays } : {}),
+          notes:
+            input.payload.notes ??
+            `Awarded from RFQ ${pre.rfq.header.rfq_number} (${pre.rfq.header.title})`,
+          taxRegime: pre.regime.taxRegime,
+          packId: pre.pack.id,
+          packVersion: pre.pack.version,
+          estimatedTaxTx,
+          functionalScale: pre.entity.functional_currency_scale,
+          createdByUserId: input.createdByUserId,
+          createdByActor: input.createdByActor,
+          lines: grp.poLines,
+        });
+        createdPos.push({
+          id: po.id,
+          poNumber: po.poNumber,
+          vendorId: grp.vendorId,
+          grandTotalTx: po.grandTotalTx,
+        });
+      }
+
+      if (allPrAllocations.length > 0) {
+        await this.sourcing.recordRequisitionOrdering(tx, {
+          entityId: input.entityId,
+          allocations: allPrAllocations,
+        });
+      }
+
+      // Update quote statuses & vendor statuses & RFQ status
+      for (const qId of touchedQuoteIds) {
+        const qLines = await tx
+          .selectFrom("ops.rfq_quote_lines")
+          .select(["is_awarded"])
+          .where("entity_id", "=", input.entityId)
+          .where("quote_id", "=", qId)
+          .execute();
+        const allAwarded = qLines.length > 0 && qLines.every((l) => l.is_awarded);
+        await tx
+          .updateTable("ops.rfq_quotes")
+          .set({
+            status: allAwarded ? "awarded" : "partially_awarded",
+            updated_at: new Date(),
+          })
+          .where("entity_id", "=", input.entityId)
+          .where("id", "=", qId)
+          .execute();
+      }
+
+      if (awardedVendorIds.size > 0) {
+        await tx
+          .updateTable("ops.rfq_vendors")
+          .set({ status: "awarded" })
+          .where("entity_id", "=", input.entityId)
+          .where("rfq_id", "=", input.rfqId)
+          .where("vendor_id", "in", [...awardedVendorIds])
+          .execute();
+      }
+
+      await tx
+        .updateTable("ops.rfqs")
+        .set({ status: "awarded", updated_at: new Date() })
+        .where("entity_id", "=", input.entityId)
+        .where("id", "=", input.rfqId)
+        .execute();
+
+      return { rfqStatus: "awarded" as const, purchaseOrders: createdPos };
+    });
   }
 }
