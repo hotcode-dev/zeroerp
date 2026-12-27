@@ -22,9 +22,10 @@ import {
   RfqStatusSchema,
   VendorPriceTierSchema,
 } from "@zeroerp/contracts";
+import type { EmailDeliveryPort } from "@zeroerp/contracts/server";
 import { ProcurementDomainError } from "@zeroerp/core";
 import { runInOrgTx } from "@zeroerp/db";
-import type { ZeroErpRuntime } from "@zeroerp/runtime";
+import { NoopEmailAdapter, type ZeroErpRuntime } from "@zeroerp/runtime";
 import {
   type ApiEnv,
   getEntityId,
@@ -36,7 +37,10 @@ import {
 } from "../middleware/auth.ts";
 import { renderPurchaseOrderPdf, renderRfqPdf } from "../services/procurement-pdf.service.ts";
 
-export function createProcurementRoutes(runtime: ZeroErpRuntime | null) {
+export function createProcurementRoutes(
+  runtime: ZeroErpRuntime | null,
+  emailDelivery: EmailDeliveryPort = new NoopEmailAdapter(),
+) {
   const app = new OpenAPIHono<ApiEnv>();
   if (!runtime) return app;
   const db = runtime.db.db;
@@ -439,6 +443,56 @@ export function createProcurementRoutes(runtime: ZeroErpRuntime | null) {
         "Content-Type": "application/pdf",
         "Content-Disposition": `inline; filename="${safeName}"`,
       },
+    });
+  });
+
+  app.post("/purchase-orders/:id/email", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const poId = c.req.param("id");
+    const body = z
+      .object({
+        to: z.string().email(),
+        message: z.string().max(2000).optional(),
+        markSent: z.boolean().default(true),
+      })
+      .parse(await c.req.json());
+
+    const po = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.getPurchaseOrder(tx, entityId, poId),
+    );
+    if (!po) {
+      return c.json({ code: "PO_NOT_FOUND", message: "Purchase order not found." }, 404);
+    }
+
+    const { poNumber, revisionNo, pdfBytes } = await renderPurchaseOrderPdf(runtime, {
+      orgId: p.orgId,
+      entityId,
+      poId,
+    });
+    const filename = `${poNumber}-rev${revisionNo}.pdf`.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const note = body.message?.trim()
+      ? `\n\n${body.message.trim()}`
+      : "\n\nPlease find the attached Purchase Order PDF.";
+
+    const delivery = await emailDelivery.send({
+      to: body.to,
+      subject: `Purchase Order ${poNumber} (Rev ${revisionNo})`,
+      text: `Purchase Order ${poNumber} (${po.header.currency} ${po.header.grand_total_tx})${note}`,
+      html: `<p><strong>Purchase Order ${poNumber} (Rev ${revisionNo})</strong></p><p>Total: ${po.header.currency} ${po.header.grand_total_tx}</p><p>${(body.message?.trim() || "Please find the attached Purchase Order PDF.").replaceAll("<", "&lt;")}</p>`,
+      attachments: [{ filename, content: pdfBytes, contentType: "application/pdf" }],
+    });
+
+    if (delivery.status === "sent" && body.markSent && po.header.status === "approved") {
+      await runInOrgTx(db, p.orgId, (tx) =>
+        runtime.procurement.markPurchaseOrderSent(tx, { entityId, poId }),
+      );
+    }
+
+    return c.json({
+      poNumber,
+      provider: emailDelivery.provider,
+      delivery,
     });
   });
 
@@ -874,6 +928,58 @@ export function createProcurementRoutes(runtime: ZeroErpRuntime | null) {
         "Content-Type": "application/pdf",
         "Content-Disposition": `inline; filename="${safeName}"`,
       },
+    });
+  });
+
+  app.post("/rfqs/:id/email", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const rfqId = c.req.param("id");
+    const body = z
+      .object({
+        to: z.string().email(),
+        vendorId: z.string().uuid().optional(),
+        message: z.string().max(2000).optional(),
+        markSent: z.boolean().default(true),
+      })
+      .parse(await c.req.json());
+
+    const rfq = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurementSourcing.getRfq(tx, entityId, rfqId),
+    );
+    if (!rfq) {
+      return c.json({ code: "RFQ_NOT_FOUND", message: "RFQ not found." }, 404);
+    }
+
+    const { rfqNumber, pdfBytes } = await renderRfqPdf(runtime, {
+      orgId: p.orgId,
+      entityId,
+      rfqId,
+      ...(body.vendorId ? { vendorId: body.vendorId } : {}),
+    });
+    const filename = `${rfqNumber}.pdf`.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const note = body.message?.trim()
+      ? `\n\n${body.message.trim()}`
+      : "\n\nPlease find the attached Request for Quotation PDF.";
+
+    const delivery = await emailDelivery.send({
+      to: body.to,
+      subject: `Request for Quotation ${rfqNumber}: ${rfq.header.title}`,
+      text: `Request for Quotation ${rfqNumber} — ${rfq.header.title}${note}`,
+      html: `<p><strong>Request for Quotation ${rfqNumber}</strong> — ${rfq.header.title.replaceAll("<", "&lt;")}</p><p>${(body.message?.trim() || "Please find the attached Request for Quotation PDF.").replaceAll("<", "&lt;")}</p>`,
+      attachments: [{ filename, content: pdfBytes, contentType: "application/pdf" }],
+    });
+
+    if (delivery.status === "sent" && body.markSent && rfq.header.status === "draft") {
+      await runInOrgTx(db, p.orgId, (tx) =>
+        runtime.procurementSourcing.markRfqSent(tx, { entityId, rfqId }),
+      );
+    }
+
+    return c.json({
+      rfqNumber,
+      provider: emailDelivery.provider,
+      delivery,
     });
   });
 

@@ -761,7 +761,7 @@ export function createApiApp(deps: {
   app.route("/api/v1/attachments", createAttachmentRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/drafts", createDraftRoutes(deps.runtime));
   app.route("/api/v1/documents", createDocumentRoutes(deps.runtime, deps.boss));
-  app.route("/api/v1/procurement", createProcurementRoutes(deps.runtime));
+  app.route("/api/v1/procurement", createProcurementRoutes(deps.runtime, emailDelivery));
   app.route("/api/v1/settlements", createSettlementRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/ledger", createLedgerRoutes(deps.runtime));
   app.route("/api/v1/bank-accounts", createBankAccountRoutes(deps.runtime));

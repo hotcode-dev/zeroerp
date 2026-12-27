@@ -44,6 +44,11 @@ const flowProjects: Project[] = [
     use: defaultViewportUse,
   },
   {
+    name: "flow:procurement",
+    testMatch: /flows\/procurement\.spec\.ts/,
+    use: defaultViewportUse,
+  },
+  {
     name: "flow:inbox-drafts",
     testMatch: /flows\/inbox-drafts\.spec\.ts/,
     use: defaultViewportUse,

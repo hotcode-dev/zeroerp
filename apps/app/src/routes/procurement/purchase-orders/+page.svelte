@@ -21,6 +21,7 @@
   import EyeIcon from "@lucide/svelte/icons/eye";
   import FileDownIcon from "@lucide/svelte/icons/file-down";
   import FilePlus2Icon from "@lucide/svelte/icons/file-plus-2";
+  import MailIcon from "@lucide/svelte/icons/mail";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import SearchIcon from "@lucide/svelte/icons/search";
@@ -166,6 +167,13 @@
   // Detail modal state
   let detailOpen = $state(false);
   let selectedDetail = $state<PoDetail | null>(null);
+
+  // Email PO modal state
+  let emailOpen = $state(false);
+  let emailTargetPo = $state<PoListRow | null>(null);
+  let emailTo = $state("");
+  let emailMsg = $state("");
+  let sendingEmail = $state(false);
 
   const expenseAccounts = $derived(
     accounts.filter((a) => a.is_active && (a.account_type === "expense" || a.account_type === "asset")),
@@ -391,6 +399,48 @@
     }
   }
 
+  function openEmailDialog(po: PoListRow) {
+    emailTargetPo = po;
+    emailTo = "";
+    emailMsg = "";
+    emailOpen = true;
+  }
+
+  async function handleSendEmail(e: SubmitEvent) {
+    e.preventDefault();
+    if (!emailTargetPo || !emailTo.trim() || sendingEmail) return;
+    sendingEmail = true;
+    try {
+      const res = await apiFetch<{
+        poNumber: string;
+        provider: string;
+        delivery: { status: "sent" | "skipped" | "failed"; error?: string };
+      }>(`/api/v1/procurement/purchase-orders/${emailTargetPo.id}/email`, {
+        method: "POST",
+        body: JSON.stringify({
+          to: emailTo.trim(),
+          ...(emailMsg.trim() ? { message: emailMsg.trim() } : {}),
+        }),
+      });
+      if (res.delivery.status === "sent") {
+        toast.success(`Emailed ${res.poNumber} PDF to ${emailTo.trim()}.`);
+        emailOpen = false;
+        await load();
+      } else if (res.delivery.status === "skipped") {
+        toast.info(
+          "Email provider is set to 'none'. Configure ZEROERP_EMAIL_PROVIDER (smtp/resend) to send outbound emails, or download the PDF directly.",
+        );
+        emailOpen = false;
+      } else {
+        toast.error(`Email failed: ${res.delivery.error ?? "provider error"}`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to send email.");
+    } finally {
+      sendingEmail = false;
+    }
+  }
+
   async function createBillDraft(poId: string) {
     busyId = poId;
     try {
@@ -570,6 +620,10 @@
                       >
                         <FileDownIcon data-icon="inline-start" />
                         PDF
+                      </Button>
+                      <Button size="xs" variant="ghost" onclick={() => openEmailDialog(po)}>
+                        <MailIcon data-icon="inline-start" />
+                        Email
                       </Button>
                     </div>
                   </Table.Cell>
@@ -914,6 +968,40 @@
           </Dialog.Footer>
         </div>
       {/if}
+    </Dialog.Content>
+  </Dialog.Root>
+
+  <!-- Email PO PDF Dialog -->
+  <Dialog.Root open={emailOpen} onOpenChange={(next) => { if (!next) emailOpen = false; }}>
+    <Dialog.Content class="sm:max-w-md">
+      <Dialog.Header>
+        <Dialog.Title>Email {emailTargetPo?.po_number ?? "Purchase Order"}</Dialog.Title>
+        <Dialog.Description>
+          Sends the bilingual Typst PO PDF attachment directly to the vendor email address.
+        </Dialog.Description>
+      </Dialog.Header>
+      <form class="flex flex-col gap-4" onsubmit={handleSendEmail}>
+        <Field.Field>
+          <Field.FieldLabel for="po-email-to">Recipient Email</Field.FieldLabel>
+          <Input id="po-email-to" type="email" bind:value={emailTo} required placeholder="vendor@example.com" />
+        </Field.Field>
+        <Field.Field>
+          <Field.FieldLabel for="po-email-msg">Message (Optional)</Field.FieldLabel>
+          <Input id="po-email-msg" bind:value={emailMsg} placeholder="Please confirm delivery date." />
+        </Field.Field>
+        <Dialog.Footer>
+          <Button type="button" variant="outline" onclick={() => (emailOpen = false)}>Cancel</Button>
+          <Button type="submit" disabled={sendingEmail || !emailTo.trim()}>
+            {#if sendingEmail}
+              <Spinner data-icon="inline-start" />
+              Sending…
+            {:else}
+              <MailIcon data-icon="inline-start" />
+              Send PO PDF
+            {/if}
+          </Button>
+        </Dialog.Footer>
+      </form>
     </Dialog.Content>
   </Dialog.Root>
 </div>

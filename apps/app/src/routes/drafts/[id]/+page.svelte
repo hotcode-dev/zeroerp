@@ -79,6 +79,34 @@
   let procurementLinks = $state<ProcurementLinkRow[]>([]);
   let hasProcurementVarianceHold = $state(false);
   let varianceOverrideReason = $state("");
+
+  // Interactive Inbox "Link to Open PO" picker state
+  interface OpenPoOption {
+    id: string;
+    po_number: string;
+    vendor_id: string;
+    vendor_name: string;
+    status: string;
+    currency: string;
+  }
+  interface PoLinePickOption {
+    id: string;
+    line_no: number;
+    description: string;
+    match_mode: "two_way" | "three_way";
+    qty_ordered: string;
+    qty_received_net: string;
+    qty_billed: string;
+    unit_price_tx: string;
+  }
+  let openPos = $state<OpenPoOption[]>([]);
+  let linkPickerOpen = $state(false);
+  let selectedLinkPoId = $state("");
+  let selectedPoLines = $state<PoLinePickOption[]>([]);
+  let selectedLinkPoLineId = $state("");
+  let linkMatchedQty = $state("1");
+  let linkBilledPrice = $state("");
+  let linkingPo = $state(false);
   let contacts = $state<ContactOption[]>([]);
   let accounts = $state<AccountOption[]>([]);
   let bankAccounts = $state<BankAccountOption[]>([]);
@@ -103,6 +131,7 @@
   let ledgerError = $state<StructuredLedgerError | null>(null);
 
   const isPaymentDraft = $derived(draft?.kind === "core.payment");
+  const isBillDraft = $derived(draft?.kind === "core.expense" || draft?.kind === "core.bill");
   const activeAccounts = $derived(accounts.filter((a) => a.is_active));
   const activeBanks = $derived(bankAccounts.filter((b) => b.isActive));
 
@@ -129,7 +158,7 @@
     loading = true;
     try {
       const id = page.params.id;
-      const [d, cRes, aRes, bRes, docsRes, matchRes] = await Promise.all([
+      const [d, cRes, aRes, bRes, docsRes, matchRes, poRes] = await Promise.all([
         apiFetch<DraftEnvelope>(`/api/v1/drafts/${id}`),
         apiFetch<{ items: ContactOption[] }>("/api/v1/contacts?includeArchived=true").catch(() => ({
           items: [],
@@ -142,6 +171,9 @@
         apiFetch<{ links: ProcurementLinkRow[]; hasVarianceHold: boolean }>(
           `/api/v1/procurement/matching/draft/${id}`,
         ).catch(() => ({ links: [], hasVarianceHold: false })),
+        apiFetch<{ items: OpenPoOption[] }>("/api/v1/procurement/purchase-orders").catch(() => ({
+          items: [],
+        })),
       ]);
       draft = d;
       contacts = cRes.items;
@@ -150,6 +182,9 @@
       openDocs = docsRes.items;
       procurementLinks = matchRes.links;
       hasProcurementVarianceHold = matchRes.hasVarianceHold;
+      openPos = poRes.items.filter((p) =>
+        ["approved", "sent", "partially_received", "received"].includes(p.status),
+      );
       hydrateFields(d);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
@@ -161,6 +196,67 @@
   onMount(() => {
     void load();
   });
+
+  async function onPickLinkPo(poId: string) {
+    selectedLinkPoId = poId;
+    selectedLinkPoLineId = "";
+    selectedPoLines = [];
+    if (!poId) return;
+    try {
+      const detail = await apiFetch<{ lines: PoLinePickOption[] }>(
+        `/api/v1/procurement/purchase-orders/${poId}`,
+      );
+      selectedPoLines = detail.lines;
+      const first = detail.lines[0];
+      if (first) {
+        selectedLinkPoLineId = first.id;
+        linkBilledPrice = first.unit_price_tx;
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to load PO lines.");
+    }
+  }
+
+  async function applyPoLink() {
+    if (!draft || !selectedLinkPoId || !selectedLinkPoLineId || linkingPo) return;
+    linkingPo = true;
+    try {
+      await apiFetch(`/api/v1/procurement/matching/draft/${draft.id}/link`, {
+        method: "POST",
+        body: JSON.stringify({
+          links: [
+            {
+              documentLineNo: 1,
+              purchaseOrderId: selectedLinkPoId,
+              poLineId: selectedLinkPoLineId,
+              matchedQty: linkMatchedQty.trim() || "1",
+              billedUnitPriceTx: linkBilledPrice.trim() || amount || "0",
+            },
+          ],
+        }),
+      });
+      toast.success("Linked bill draft to Purchase Order and evaluated 2-way/3-way match.");
+      linkPickerOpen = false;
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to link PO.");
+    } finally {
+      linkingPo = false;
+    }
+  }
+
+  async function clearPoLinks() {
+    if (!draft) return;
+    try {
+      await apiFetch(`/api/v1/procurement/matching/draft/${draft.id}/links`, {
+        method: "DELETE",
+      });
+      toast.info("Cleared PO links from bill draft.");
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to clear PO links.");
+    }
+  }
 
   function addAllocationRow() {
     const firstDoc = openDocs[0];
@@ -594,39 +690,128 @@
               {/if}
             </Field.FieldGroup>
 
-            {#if procurementLinks.length > 0}
+            {#if isBillDraft && (procurementLinks.length > 0 || draft.status === "pending")}
               <Separator />
               <div class="flex flex-col gap-2.5 rounded-lg border p-3">
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <span class="text-sm font-medium">Procurement PO / GRN Match</span>
-                  <Badge variant={hasProcurementVarianceHold ? "destructive" : "success"}>
-                    {hasProcurementVarianceHold ? "Variance Hold" : "Matched"}
-                  </Badge>
-                </div>
-                <div class="flex flex-col gap-1.5 text-xs">
-                  {#each procurementLinks as link (link.id)}
-                    <div class="bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded px-2.5 py-1.5">
-                      <div class="flex flex-col">
-                        <span class="font-medium">
-                          {link.po_number} #{link.po_line_no} · {link.po_line_description}
-                        </span>
-                        <span class="text-muted-foreground font-numeric">
-                          {link.match_mode === "three_way" ? "3-way" : "2-way"} · Qty {link.matched_qty}
-                          · Bill {link.billed_unit_price_tx} vs PO {link.po_unit_price_tx}
-                        </span>
-                      </div>
-                      <Badge
-                        variant={link.match_status === "variance_hold"
-                          ? "destructive"
-                          : link.match_status === "override_approved"
-                            ? "warning"
-                            : "success"}
-                      >
-                        {link.match_status}
+                  <div class="flex items-center gap-1.5">
+                    {#if procurementLinks.length > 0}
+                      <Badge variant={hasProcurementVarianceHold ? "destructive" : "success"}>
+                        {hasProcurementVarianceHold ? "Variance Hold" : "Matched"}
                       </Badge>
-                    </div>
-                  {/each}
+                    {/if}
+                    {#if draft.status === "pending"}
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        data-testid="draft-link-po-toggle"
+                        onclick={() => (linkPickerOpen = !linkPickerOpen)}
+                      >
+                        {procurementLinks.length > 0 ? "Relink PO" : "Link to Open PO"}
+                      </Button>
+                      {#if procurementLinks.length > 0}
+                        <Button type="button" size="xs" variant="ghost" onclick={clearPoLinks}>
+                          Unlink
+                        </Button>
+                      {/if}
+                    {/if}
+                  </div>
                 </div>
+
+                {#if linkPickerOpen && draft.status === "pending"}
+                  <div class="bg-muted/30 flex flex-col gap-2 rounded-md border p-2.5 text-xs">
+                    <div class="grid gap-2 sm:grid-cols-2">
+                      <Select.Root
+                        type="single"
+                        value={selectedLinkPoId}
+                        onValueChange={(v) => void onPickLinkPo(v)}
+                      >
+                        <Select.Trigger class="h-8 w-full text-xs">
+                          {openPos.find((p) => p.id === selectedLinkPoId)?.po_number ??
+                            "Select open PO"}
+                        </Select.Trigger>
+                        <Select.Content class="max-h-48">
+                          {#each openPos as po (po.id)}
+                            <Select.Item value={po.id} label={`${po.po_number} · ${po.vendor_name}`}>
+                              {po.po_number} · {po.vendor_name}
+                            </Select.Item>
+                          {/each}
+                        </Select.Content>
+                      </Select.Root>
+
+                      <Select.Root
+                        type="single"
+                        value={selectedLinkPoLineId}
+                        onValueChange={(v) => {
+                          selectedLinkPoLineId = v;
+                          const picked = selectedPoLines.find((l) => l.id === v);
+                          if (picked) linkBilledPrice = picked.unit_price_tx;
+                        }}
+                      >
+                        <Select.Trigger class="h-8 w-full text-xs">
+                          {selectedPoLines.find((l) => l.id === selectedLinkPoLineId)?.description ??
+                            "Select PO line"}
+                        </Select.Trigger>
+                        <Select.Content class="max-h-48">
+                          {#each selectedPoLines as pl (pl.id)}
+                            <Select.Item value={pl.id} label={`#${pl.line_no} ${pl.description}`}>
+                              #{pl.line_no} {pl.description} ({pl.match_mode === "three_way" ? "3-way" : "2-way"}, rec {pl.qty_received_net}/{pl.qty_ordered})
+                            </Select.Item>
+                          {/each}
+                        </Select.Content>
+                      </Select.Root>
+                    </div>
+                    <div class="grid items-center gap-2 sm:grid-cols-3">
+                      <Input
+                        class="font-numeric h-8 text-xs"
+                        placeholder="Matched Qty"
+                        bind:value={linkMatchedQty}
+                      />
+                      <Input
+                        class="font-numeric h-8 text-xs"
+                        placeholder="Billed Unit Price"
+                        bind:value={linkBilledPrice}
+                      />
+                      <Button
+                        type="button"
+                        size="xs"
+                        disabled={!selectedLinkPoLineId || linkingPo}
+                        onclick={applyPoLink}
+                      >
+                        {linkingPo ? "Matching…" : "Link & Check Match"}
+                      </Button>
+                    </div>
+                  </div>
+                {/if}
+
+                {#if procurementLinks.length > 0}
+                  <div class="flex flex-col gap-1.5 text-xs">
+                    {#each procurementLinks as link (link.id)}
+                      <div class="bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded px-2.5 py-1.5">
+                        <div class="flex flex-col">
+                          <span class="font-medium">
+                            {link.po_number} #{link.po_line_no} · {link.po_line_description}
+                          </span>
+                          <span class="text-muted-foreground font-numeric">
+                            {link.match_mode === "three_way" ? "3-way" : "2-way"} · Qty {link.matched_qty}
+                            · Bill {link.billed_unit_price_tx} vs PO {link.po_unit_price_tx}
+                          </span>
+                        </div>
+                        <Badge
+                          variant={link.match_status === "variance_hold"
+                            ? "destructive"
+                            : link.match_status === "override_approved"
+                              ? "warning"
+                              : "success"}
+                        >
+                          {link.match_status}
+                        </Badge>
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
                 {#if hasProcurementVarianceHold && draft.status === "pending"}
                   <Field.Field>
                     <Field.FieldLabel for="variance-override-reason">

@@ -85,4 +85,37 @@ describe("Procurement Typst PO PDF rendering", () => {
     // Verify PDF magic header %PDF-
     expect(new TextDecoder().decode(res.pdfBytes.slice(0, 5))).toBe("%PDF-");
   });
+
+  test("ResendEmailAdapter encodes PDF attachments as base64 in outgoing payload", async () => {
+    const { ResendEmailAdapter } = await import("@zeroerp/runtime");
+    const pdf = await renderPurchaseOrderPdf(runtime, { orgId, entityId, poId });
+    let capturedBody = "";
+    const adapter = new ResendEmailAdapter({
+      apiKey: "re_test_key",
+      from: "erp@zeroerp.local",
+      fetchImpl: (async (_url, init) => {
+        capturedBody = String(init?.body ?? "");
+        return new Response(JSON.stringify({ id: "msg_123" }), { status: 200 });
+      }) as typeof fetch,
+    });
+    const sent = await adapter.send({
+      to: "vendor@example.com",
+      subject: `Purchase Order ${pdf.poNumber}`,
+      text: "Attached",
+      html: "<p>Attached</p>",
+      attachments: [
+        {
+          filename: `${pdf.poNumber}.pdf`,
+          content: pdf.pdfBytes,
+          contentType: "application/pdf",
+        },
+      ],
+    });
+    expect(sent.status).toBe("sent");
+    const parsed = JSON.parse(capturedBody) as {
+      attachments?: Array<{ filename: string; content: string }>;
+    };
+    expect(parsed.attachments?.[0]?.filename).toBe(`${pdf.poNumber}.pdf`);
+    expect(parsed.attachments?.[0]?.content.length).toBeGreaterThan(1000);
+  });
 });

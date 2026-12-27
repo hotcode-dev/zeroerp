@@ -20,6 +20,7 @@
   import AwardIcon from "@lucide/svelte/icons/award";
   import FileDownIcon from "@lucide/svelte/icons/file-down";
   import FileSpreadsheetIcon from "@lucide/svelte/icons/file-spreadsheet";
+  import MailIcon from "@lucide/svelte/icons/mail";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import ScaleIcon from "@lucide/svelte/icons/scale";
   import SendIcon from "@lucide/svelte/icons/send";
@@ -116,6 +117,13 @@
   let savingQuote = $state(false);
   let quoteError = $state("");
 
+  // Email RFQ PDF dialog
+  let emailOpen = $state(false);
+  let emailTargetRfq = $state<RfqRow | null>(null);
+  let emailTo = $state("");
+  let emailMsg = $state("");
+  let sendingEmail = $state(false);
+
   function statusVariant(
     status: string,
   ): "default" | "secondary" | "outline" | "destructive" | "success" | "warning" {
@@ -199,6 +207,45 @@
       createError = err instanceof Error ? err.message : "Failed to create RFQ.";
     } finally {
       creating = false;
+    }
+  }
+
+  function openEmailDialog(rfq: RfqRow) {
+    emailTargetRfq = rfq;
+    emailTo = "";
+    emailMsg = "";
+    emailOpen = true;
+  }
+
+  async function handleSendEmail(e: SubmitEvent) {
+    e.preventDefault();
+    if (!emailTargetRfq || !emailTo.trim() || sendingEmail) return;
+    sendingEmail = true;
+    try {
+      const res = await apiFetch<{
+        rfqNumber: string;
+        delivery: { status: "sent" | "skipped" | "failed"; error?: string };
+      }>(`/api/v1/procurement/rfqs/${emailTargetRfq.id}/email`, {
+        method: "POST",
+        body: JSON.stringify({
+          to: emailTo.trim(),
+          ...(emailMsg.trim() ? { message: emailMsg.trim() } : {}),
+        }),
+      });
+      if (res.delivery.status === "sent") {
+        toast.success(`Emailed ${res.rfqNumber} PDF to ${emailTo.trim()}.`);
+        emailOpen = false;
+        await load();
+      } else if (res.delivery.status === "skipped") {
+        toast.info("Email provider is 'none'. Configure SMTP/Resend or download the RFQ PDF directly.");
+        emailOpen = false;
+      } else {
+        toast.error(`Email failed: ${res.delivery.error ?? "provider error"}`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to send RFQ email.");
+    } finally {
+      sendingEmail = false;
     }
   }
 
@@ -396,6 +443,10 @@
                       >
                         <FileDownIcon data-icon="inline-start" />
                         PDF
+                      </Button>
+                      <Button size="xs" variant="ghost" onclick={() => openEmailDialog(rfq)}>
+                        <MailIcon data-icon="inline-start" />
+                        Email
                       </Button>
                     </div>
                   </Table.Cell>
@@ -682,6 +733,40 @@
               Saving…
             {:else}
               Save Quote
+            {/if}
+          </Button>
+        </Dialog.Footer>
+      </form>
+    </Dialog.Content>
+  </Dialog.Root>
+
+  <!-- Email RFQ PDF Dialog -->
+  <Dialog.Root open={emailOpen} onOpenChange={(next) => { if (!next) emailOpen = false; }}>
+    <Dialog.Content class="sm:max-w-md">
+      <Dialog.Header>
+        <Dialog.Title>Email {emailTargetRfq?.rfq_number ?? "RFQ"}</Dialog.Title>
+        <Dialog.Description>
+          Sends the bilingual Typst RFQ PDF attachment to a vendor email address.
+        </Dialog.Description>
+      </Dialog.Header>
+      <form class="flex flex-col gap-4" onsubmit={handleSendEmail}>
+        <Field.Field>
+          <Field.FieldLabel for="rfq-email-to">Vendor Email</Field.FieldLabel>
+          <Input id="rfq-email-to" type="email" bind:value={emailTo} required placeholder="sales@vendor.com" />
+        </Field.Field>
+        <Field.Field>
+          <Field.FieldLabel for="rfq-email-msg">Message (Optional)</Field.FieldLabel>
+          <Input id="rfq-email-msg" bind:value={emailMsg} placeholder="Please reply with unit prices and lead times." />
+        </Field.Field>
+        <Dialog.Footer>
+          <Button type="button" variant="outline" onclick={() => (emailOpen = false)}>Cancel</Button>
+          <Button type="submit" disabled={sendingEmail || !emailTo.trim()}>
+            {#if sendingEmail}
+              <Spinner data-icon="inline-start" />
+              Sending…
+            {:else}
+              <MailIcon data-icon="inline-start" />
+              Send RFQ PDF
             {/if}
           </Button>
         </Dialog.Footer>

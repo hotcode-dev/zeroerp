@@ -99,6 +99,14 @@ export class ResendEmailAdapter implements EmailDeliveryPort {
           subject: clean.subject,
           text: clean.text,
           html: clean.html,
+          ...(message.attachments && message.attachments.length > 0
+            ? {
+                attachments: message.attachments.map((att) => ({
+                  filename: sanitizeEmailHeader(att.filename),
+                  content: Buffer.from(att.content).toString("base64"),
+                })),
+              }
+            : {}),
         }),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
@@ -170,6 +178,15 @@ export class SmtpEmailAdapter implements EmailDeliveryPort {
         subject: clean.subject,
         text: clean.text,
         html: clean.html,
+        ...(message.attachments && message.attachments.length > 0
+          ? {
+              attachments: message.attachments.map((att) => ({
+                filename: sanitizeEmailHeader(att.filename),
+                content: Buffer.from(att.content),
+                contentType: att.contentType,
+              })),
+            }
+          : {}),
       });
       return {
         status: "sent",
