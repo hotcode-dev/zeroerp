@@ -11,6 +11,7 @@ import type { EmailDeliveryPort } from "@zeroerp/contracts/server";
 import { QuotationDomainError } from "@zeroerp/core";
 import { runInOrgTx } from "@zeroerp/db";
 import { NoopEmailAdapter, type ZeroErpRuntime } from "@zeroerp/runtime";
+import type { Context } from "hono";
 import {
   type ApiEnv,
   getEntityId,
@@ -125,31 +126,25 @@ export function createQuotationRoutes(
     return c.json(updated);
   });
 
-  app.post("/:id/send", requirePermission("documents:write"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
-      runtime.quotations.transitionStatus(tx, {
-        entityId,
-        quotationId: c.req.param("id"),
-        toStatus: "sent",
-      }),
-    );
-    return c.json(res);
-  });
+  // Four status-transition routes share one handler body;
+  // each route stays explicitly registered so it remains visible here.
+  const transitionHandler =
+    (toStatus: "sent" | "accepted" | "expired" | "cancelled") =>
+    async (c: Context<ApiEnv, "/:id">) => {
+      const p = getPrincipal(c);
+      const entityId = getEntityId(c);
+      const res = await runInOrgTx(db, p.orgId, (tx) =>
+        runtime.quotations.transitionStatus(tx, {
+          entityId,
+          quotationId: c.req.param("id"),
+          toStatus,
+        }),
+      );
+      return c.json(res);
+    };
 
-  app.post("/:id/accept", requirePermission("documents:write"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
-      runtime.quotations.transitionStatus(tx, {
-        entityId,
-        quotationId: c.req.param("id"),
-        toStatus: "accepted",
-      }),
-    );
-    return c.json(res);
-  });
+  app.post("/:id/send", requirePermission("documents:write"), transitionHandler("sent"));
+  app.post("/:id/accept", requirePermission("documents:write"), transitionHandler("accepted"));
 
   app.post("/:id/decline", requirePermission("documents:write"), async (c) => {
     const p = getPrincipal(c);
@@ -167,31 +162,8 @@ export function createQuotationRoutes(
     return c.json(res);
   });
 
-  app.post("/:id/expire", requirePermission("documents:write"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
-      runtime.quotations.transitionStatus(tx, {
-        entityId,
-        quotationId: c.req.param("id"),
-        toStatus: "expired",
-      }),
-    );
-    return c.json(res);
-  });
-
-  app.post("/:id/cancel", requirePermission("documents:write"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
-      runtime.quotations.transitionStatus(tx, {
-        entityId,
-        quotationId: c.req.param("id"),
-        toStatus: "cancelled",
-      }),
-    );
-    return c.json(res);
-  });
+  app.post("/:id/expire", requirePermission("documents:write"), transitionHandler("expired"));
+  app.post("/:id/cancel", requirePermission("documents:write"), transitionHandler("cancelled"));
 
   app.post(
     "/:id/convert-to-invoice",
