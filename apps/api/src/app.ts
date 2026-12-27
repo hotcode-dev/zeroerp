@@ -924,6 +924,7 @@ export function createApiApp(deps: {
         taxSnapshots,
         publicOrigin: config.publicOrigin,
         extraTools,
+        skills: enabledSkills,
       },
       {
         allowedHosts: config.mcpAllowedHosts,
