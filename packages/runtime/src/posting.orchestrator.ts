@@ -17,6 +17,7 @@ import {
   computeAllocationFx,
   type DocumentService,
   type ProcurementService,
+  type SalesQuotationService,
   type SequenceService,
   type SettlementService,
 } from "@zeroerp/core";
@@ -208,6 +209,7 @@ export class PostingOrchestrator {
     private readonly bankAccounts?: BankAccountsService,
     private readonly fxResolver?: FxResolverService,
     private readonly procurement?: ProcurementService,
+    private readonly quotations?: SalesQuotationService,
   ) {}
 
   async approveAndPostDraft(input: ApproveDraftInput): Promise<ApproveDraftResult> {
@@ -1000,6 +1002,14 @@ export class PostingOrchestrator {
         })
         .where("id", "=", draft.id)
         .execute();
+
+      if (docType === "invoice" && this.quotations && typeof payload.quotationId === "string") {
+        await this.quotations.recordConvertedDocument(tx, {
+          entityId: input.entityId,
+          quotationId: payload.quotationId,
+          documentId,
+        });
+      }
 
       const result: ApproveDraftResult = {
         documentId,

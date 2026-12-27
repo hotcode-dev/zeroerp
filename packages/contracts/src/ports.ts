@@ -297,6 +297,9 @@ export interface McpGatewayPort {
 
   // Procurement read + trigger-guarded draft-only operations (Milestone 3)
   procurement?: McpProcurementPort;
+
+  // Sales Quotations read + trigger-guarded draft-only operations
+  quotations?: McpQuotationPort;
 }
 
 export interface McpProcurementPort {
@@ -351,6 +354,22 @@ export interface McpProcurementPort {
       budgetCategory?: string;
     }[];
   }): Promise<{ id: UUIDv7; prNumber: string; estimatedTotalTx: DecimalString }>;
+  draftRfq(input: {
+    title: string;
+    issueDate: FiscalDate;
+    dueDate?: FiscalDate;
+    currency: CurrencyCode;
+    notes?: string;
+    vendorIds?: readonly UUIDv7[];
+    lines: readonly {
+      requisitionLineId?: UUIDv7;
+      itemId?: UUIDv7;
+      description: string;
+      qtyRequested: DecimalString;
+      targetUnitPriceTx?: DecimalString;
+      budgetCategory?: string;
+    }[];
+  }): Promise<{ id: UUIDv7; rfqNumber: string; lineCount: number; vendorCount: number }>;
   draftRfqQuote(input: {
     rfqId: UUIDv7;
     vendorId: UUIDv7;
@@ -375,6 +394,35 @@ export interface McpProcurementPort {
       accountId: UUIDv7;
     }[];
   }): Promise<{ draftId: UUIDv7; hasVarianceHold: boolean; warningCount: number }>;
+}
+
+export interface McpQuotationPort {
+  listQuotations(opts?: {
+    status?: string;
+    customerId?: UUIDv7;
+    limit?: number;
+  }): Promise<Record<string, unknown>[]>;
+  getQuotation(quotationId: UUIDv7): Promise<Record<string, unknown> | null>;
+  draftQuotation(input: {
+    customerId: UUIDv7;
+    issueDate: FiscalDate;
+    validUntil?: FiscalDate;
+    currency: CurrencyCode;
+    taxRate?: DecimalString;
+    reference?: string;
+    paymentTerms?: string;
+    notes?: string;
+    termsAndConditions?: string;
+    lines: readonly {
+      itemId?: UUIDv7;
+      accountId?: UUIDv7;
+      description: string;
+      quantity: DecimalString;
+      unitPriceTx: DecimalString;
+      discountTx?: DecimalString;
+      taxPoint?: "cash" | "accrual";
+    }[];
+  }): Promise<{ id: UUIDv7; quotationNumber: string; grandTotalTx: DecimalString }>;
 }
 
 // 10. Per-org monthly BYOK Vision usage quota port.

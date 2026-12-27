@@ -59,6 +59,7 @@ import { createItemRoutes } from "./routes/items.ts";
 import { createLedgerRoutes } from "./routes/ledger.ts";
 import { createModuleRoutes } from "./routes/modules.ts";
 import { createProcurementRoutes } from "./routes/procurement.ts";
+import { createQuotationRoutes } from "./routes/quotations.ts";
 import { createReportRoutes, createTaxDocumentPdfRoutes } from "./routes/reports.ts";
 import { createPermissionCatalogRoutes, createRoleRoutes } from "./routes/roles.ts";
 import { createSettlementRoutes } from "./routes/settlements.ts";
@@ -761,6 +762,7 @@ export function createApiApp(deps: {
   app.route("/api/v1/attachments", createAttachmentRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/drafts", createDraftRoutes(deps.runtime));
   app.route("/api/v1/documents", createDocumentRoutes(deps.runtime, deps.boss));
+  app.route("/api/v1/quotations", createQuotationRoutes(deps.runtime, emailDelivery));
   app.route("/api/v1/procurement", createProcurementRoutes(deps.runtime, emailDelivery));
   app.route("/api/v1/settlements", createSettlementRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/ledger", createLedgerRoutes(deps.runtime));
@@ -803,7 +805,7 @@ export function createApiApp(deps: {
         source: "core",
         category: tool.readOnly
           ? ("read" as const)
-          : tool.name.includes("_draft")
+          : tool.name.includes("_draft") || tool.name.startsWith("draft_")
             ? ("draft" as const)
             : ("master_data" as const),
       }));

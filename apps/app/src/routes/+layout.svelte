@@ -62,6 +62,7 @@
         current: workspace.t.common.draftReview,
       };
     }
+    if (p.startsWith("/quotations")) return { parent: null, current: workspace.t.nav.quotations };
     if (p.startsWith("/documents")) return { parent: null, current: workspace.t.nav.documents };
     if (p.startsWith("/settlements")) return { parent: null, current: workspace.t.nav.settlements };
     if (p.startsWith("/reconciliation")) {

@@ -84,6 +84,7 @@ export const en = {
     system: "System",
     closeCockpit: "Close Cockpit",
     inbox: "Approval Inbox",
+    quotations: "Quotations",
     documents: "Documents",
     settlements: "Settlements",
     reconciliation: "Bank Reconciliation",

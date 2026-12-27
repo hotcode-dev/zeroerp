@@ -756,6 +756,55 @@ export interface OpsRfqVendors {
   vendor_id: string;
 }
 
+export interface OpsSalesQuotationLines {
+  account_id: string | null;
+  description: string;
+  discount_tx: Generated<Numeric>;
+  entity_id: string;
+  id: string;
+  item_id: string | null;
+  line_amount_tx: Generated<Numeric>;
+  line_no: number;
+  org_id: string;
+  quantity: Numeric;
+  quotation_id: string;
+  tax_point: Generated<string>;
+  unit_price_tx: Numeric;
+}
+
+export interface OpsSalesQuotations {
+  accepted_at: Timestamp | null;
+  converted_document_id: string | null;
+  converted_draft_id: string | null;
+  created_at: Generated<Timestamp>;
+  created_by_actor: string;
+  created_by_user_id: string | null;
+  currency: string;
+  customer_id: string;
+  declined_at: Timestamp | null;
+  declined_reason: string | null;
+  discount_total_tx: Generated<Numeric>;
+  entity_id: string;
+  estimated_tax_tx: Generated<Numeric>;
+  fx_rate: Generated<Numeric>;
+  grand_total_base: Generated<Numeric>;
+  grand_total_tx: Generated<Numeric>;
+  id: string;
+  issue_date: string;
+  notes: string | null;
+  org_id: string;
+  payment_terms: string | null;
+  quotation_number: string;
+  reference: string | null;
+  sent_at: Timestamp | null;
+  status: Generated<string>;
+  subtotal_tx: Generated<Numeric>;
+  tax_rate: Generated<Numeric>;
+  terms_and_conditions: string | null;
+  updated_at: Generated<Timestamp>;
+  valid_until: string | null;
+}
+
 export interface OpsTaxDocuments {
   cancelled_at: Timestamp | null;
   cancelled_reason: string | null;
@@ -1107,6 +1156,8 @@ export interface DB {
   "ops.rfq_quotes": OpsRfqQuotes;
   "ops.rfq_vendors": OpsRfqVendors;
   "ops.rfqs": OpsRfqs;
+  "ops.sales_quotation_lines": OpsSalesQuotationLines;
+  "ops.sales_quotations": OpsSalesQuotations;
   "ops.tax_documents": OpsTaxDocuments;
   "ops.vendor_catalog_items": OpsVendorCatalogItems;
   "sys.api_keys": SysApiKeys;

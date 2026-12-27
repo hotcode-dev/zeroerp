@@ -85,6 +85,7 @@ export const th: I18nDict = {
     system: "ระบบ",
     closeCockpit: "ศูนย์ปิดงวดบัญชี",
     inbox: "กล่องอนุมัติ",
+    quotations: "ใบเสนอราคา",
     documents: "เอกสารการค้า",
     settlements: "การรับ-จ่ายเงิน",
     reconciliation: "กระทบยอดธนาคาร",

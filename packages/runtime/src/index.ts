@@ -25,6 +25,7 @@ import {
   ItemService,
   ProcurementService,
   ProcurementSourcingService,
+  SalesQuotationService,
   SequenceService,
   SettlementService,
   TaxRegistrationService,
@@ -117,6 +118,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
   const sequences = new SequenceService();
   const procurement = new ProcurementService(sequences);
   const procurementSourcing = new ProcurementSourcingService(sequences, procurement);
+  const quotations = new SalesQuotationService(sequences);
   const contacts = new ContactService();
   const items = new ItemService();
   const attachments = new AttachmentService(input.blobStore);
@@ -150,6 +152,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     bankAccounts,
     fxResolver,
     procurement,
+    quotations,
   );
 
   const procurementOrchestrator = new ProcurementOrchestrator(
@@ -367,6 +370,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     procurement,
     procurementSourcing,
     procurementOrchestrator,
+    quotations,
     settlements,
     bankAccounts,
     bankReconciliation,

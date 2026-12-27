@@ -11,13 +11,16 @@ import {
 import type {
   McpGatewayPort,
   McpProcurementPort,
+  McpQuotationPort,
   TrialBalanceRow,
 } from "@zeroerp/contracts/server";
 import {
   ContactService,
+  computeQuotationTotals,
   ItemService,
   ProcurementService,
   ProcurementSourcingService,
+  SalesQuotationService,
   SequenceService,
 } from "@zeroerp/core";
 import { runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
@@ -54,6 +57,7 @@ export class DbMcpGateway implements McpGatewayPort {
     this.sequences,
     this.procurementSvc,
   );
+  private readonly quotationsSvc = new SalesQuotationService(this.sequences);
 
   readonly procurement: McpProcurementPort = {
     listPurchaseOrders: async (opts) =>
@@ -321,6 +325,82 @@ export class DbMcpGateway implements McpGatewayPort {
         { entityId: this.entityId },
       ),
 
+    draftRfq: async (input) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const rfqId = newUuidV7();
+          const rfqNumber = `RFQ-AI-${rfqId.slice(-8).toUpperCase()}`;
+
+          await tx
+            .insertInto("ops.rfqs")
+            .values({
+              id: rfqId,
+              org_id: this.orgId,
+              entity_id: this.entityId,
+              rfq_number: rfqNumber,
+              status: "draft",
+              title: input.title.trim(),
+              issue_date: input.issueDate,
+              due_date: input.dueDate ?? null,
+              currency: input.currency,
+              notes: input.notes ?? null,
+              created_by_user_id: null,
+              created_by_actor: `agent_mcp:${this.apiKeyId}`,
+            })
+            .execute();
+
+          for (const [idx, l] of input.lines.entries()) {
+            const qty = new Decimal(l.qtyRequested);
+            if (qty.lte(0)) throw new Error(`RFQ line ${idx + 1} qtyRequested must be > 0`);
+            const targetPrice =
+              l.targetUnitPriceTx !== undefined
+                ? new Decimal(l.targetUnitPriceTx).toFixed(6)
+                : null;
+            await tx
+              .insertInto("ops.rfq_lines")
+              .values({
+                id: newUuidV7(),
+                org_id: this.orgId,
+                entity_id: this.entityId,
+                rfq_id: rfqId,
+                line_no: idx + 1, // financial-math-ok
+                requisition_line_id: l.requisitionLineId ?? null,
+                item_id: l.itemId ?? null,
+                description: l.description.trim(),
+                qty_requested: qty.toFixed(6),
+                target_unit_price_tx: targetPrice,
+                budget_category: l.budgetCategory ?? null,
+              })
+              .execute();
+          }
+
+          const uniqueVendorIds = [...new Set(input.vendorIds ?? [])];
+          for (const vendorId of uniqueVendorIds) {
+            await tx
+              .insertInto("ops.rfq_vendors")
+              .values({
+                id: newUuidV7(),
+                org_id: this.orgId,
+                entity_id: this.entityId,
+                rfq_id: rfqId,
+                vendor_id: vendorId,
+                status: "invited",
+              })
+              .execute();
+          }
+
+          return {
+            id: rfqId,
+            rfqNumber,
+            lineCount: input.lines.length,
+            vendorCount: uniqueVendorIds.length,
+          };
+        },
+        { entityId: this.entityId },
+      ),
+
     draftRfqQuote: async (input) =>
       runInOrgTx(
         this.mcpDb,
@@ -502,6 +582,133 @@ export class DbMcpGateway implements McpGatewayPort {
             hasVarianceHold: matchRes.hasVarianceHold,
             warningCount: allWarnings.length,
           };
+        },
+        { entityId: this.entityId },
+      ),
+  };
+
+  readonly quotations: McpQuotationPort = {
+    listQuotations: async (opts) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) =>
+          (await this.quotationsSvc.listQuotations(tx, this.entityId, opts)) as Record<
+            string,
+            unknown
+          >[],
+        { entityId: this.entityId },
+      ),
+
+    getQuotation: async (quotationId) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) =>
+          (await this.quotationsSvc.getQuotation(tx, this.entityId, quotationId)) as Record<
+            string,
+            unknown
+          > | null,
+        { entityId: this.entityId },
+      ),
+
+    draftQuotation: async (input) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const entity = await tx
+            .selectFrom("sys.entities")
+            .select(["functional_currency_scale"])
+            .where("id", "=", this.entityId)
+            .executeTakeFirstOrThrow();
+
+          const customer = await tx
+            .selectFrom("ops.contacts")
+            .select(["id", "payment_terms_label", "payment_terms_days"])
+            .where("entity_id", "=", this.entityId)
+            .where("id", "=", input.customerId)
+            .where("is_active", "=", true)
+            .executeTakeFirst();
+
+          if (!customer) throw new Error("CUSTOMER_NOT_FOUND");
+
+          const computed = computeQuotationTotals({
+            lines: input.lines.map((l) => ({
+              ...(l.itemId ? { itemId: l.itemId } : {}),
+              ...(l.accountId ? { accountId: l.accountId } : {}),
+              description: l.description,
+              quantity: l.quantity,
+              unitPriceTx: l.unitPriceTx,
+              ...(l.discountTx !== undefined ? { discountTx: l.discountTx } : {}),
+              ...(l.taxPoint ? { taxPoint: l.taxPoint } : {}),
+            })),
+            taxRate: input.taxRate,
+            fxRate: "1",
+            functionalScale: entity.functional_currency_scale,
+          });
+
+          const quotationId = newUuidV7();
+          const quotationNumber = `QT-AI-${quotationId.slice(-8).toUpperCase()}`;
+          const defaultPaymentTerms =
+            input.paymentTerms ??
+            customer.payment_terms_label ??
+            (customer.payment_terms_days !== null
+              ? customer.payment_terms_days === 0
+                ? "Due on Receipt"
+                : `Net ${customer.payment_terms_days} days`
+              : null);
+
+          await tx
+            .insertInto("ops.sales_quotations")
+            .values({
+              id: quotationId,
+              org_id: this.orgId,
+              entity_id: this.entityId,
+              quotation_number: quotationNumber,
+              status: "draft",
+              customer_id: input.customerId,
+              issue_date: input.issueDate,
+              valid_until: input.validUntil ?? null,
+              currency: input.currency,
+              fx_rate: "1",
+              subtotal_tx: computed.subtotalTx,
+              discount_total_tx: computed.discountTotalTx,
+              tax_rate: computed.taxRate,
+              estimated_tax_tx: computed.estimatedTaxTx,
+              grand_total_tx: computed.grandTotalTx,
+              grand_total_base: computed.grandTotalBase,
+              reference: input.reference ?? null,
+              payment_terms: defaultPaymentTerms,
+              notes: input.notes ?? null,
+              terms_and_conditions: input.termsAndConditions ?? null,
+              created_by_user_id: null,
+              created_by_actor: `agent_mcp:${this.apiKeyId}`,
+            })
+            .execute();
+
+          for (const line of computed.lines) {
+            await tx
+              .insertInto("ops.sales_quotation_lines")
+              .values({
+                id: line.id,
+                org_id: this.orgId,
+                entity_id: this.entityId,
+                quotation_id: quotationId,
+                line_no: line.lineNo,
+                item_id: line.itemId,
+                account_id: line.accountId,
+                description: line.description,
+                quantity: line.quantity,
+                unit_price_tx: line.unitPriceTx,
+                discount_tx: line.discountTx,
+                line_amount_tx: line.lineAmountTx,
+                tax_point: line.taxPoint,
+              })
+              .execute();
+          }
+
+          return { id: quotationId, quotationNumber, grandTotalTx: computed.grandTotalTx };
         },
         { entityId: this.entityId },
       ),

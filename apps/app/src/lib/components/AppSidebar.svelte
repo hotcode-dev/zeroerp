@@ -17,6 +17,7 @@
   import Building2Icon from "@lucide/svelte/icons/building-2";
   import ChevronsUpDownIcon from "@lucide/svelte/icons/chevrons-up-down";
   import ClipboardListIcon from "@lucide/svelte/icons/clipboard-list";
+  import FileBadge2Icon from "@lucide/svelte/icons/file-badge-2";
   import FileSpreadsheetIcon from "@lucide/svelte/icons/file-spreadsheet";
   import FileTextIcon from "@lucide/svelte/icons/file-text";
   import InboxIcon from "@lucide/svelte/icons/inbox";
@@ -56,6 +57,14 @@
         active: pathname === "/inbox" || pathname.startsWith("/drafts/"),
         badge: workspace.pendingDraftCount,
         permission: "drafts:read",
+      },
+      {
+        href: "/quotations",
+        label: workspace.t.nav.quotations,
+        icon: FileBadge2Icon,
+        active: pathname.startsWith("/quotations"),
+        badge: null,
+        permission: "documents:read",
       },
       {
         href: "/documents",

@@ -17,6 +17,7 @@ const TARGET_GLOBS = [
   "packages/core/src/statement-parser-xml.ts",
   "packages/core/src/procurement.service.ts",
   "packages/core/src/procurement-sourcing.service.ts",
+  "packages/core/src/quotations.service.ts",
   "packages/runtime/src/procurement.orchestrator.ts",
 ];
 

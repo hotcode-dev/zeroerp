@@ -1544,6 +1544,77 @@ export function buildZeroErpMcpTools(
       },
     },
     {
+      name: "draft_rfq",
+      description:
+        "Creates a DRAFT Request for Quotation (RFQ) with requested line items and optionally invited vendors for human review and dispatch.",
+      readOnly: false,
+      inputSchema: z.object({
+        title: z.string().min(1).max(200),
+        issueDate: FiscalDateSchema,
+        dueDate: FiscalDateSchema.optional(),
+        currency: CurrencyCodeSchema,
+        notes: z.string().max(2000).optional(),
+        vendorIds: z.array(UuidSchema).optional(),
+        lines: z
+          .array(
+            z.object({
+              requisitionLineId: UuidSchema.optional(),
+              itemId: UuidSchema.optional(),
+              description: z.string().min(1).max(500),
+              qtyRequested: DecimalStringSchema,
+              targetUnitPriceTx: DecimalStringSchema.optional(),
+              budgetCategory: z.string().max(120).optional(),
+            }),
+          )
+          .min(1),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const args = z
+          .object({
+            title: z.string().min(1).max(200),
+            issueDate: FiscalDateSchema,
+            dueDate: FiscalDateSchema.optional(),
+            currency: CurrencyCodeSchema,
+            notes: z.string().max(2000).optional(),
+            vendorIds: z.array(UuidSchema).optional(),
+            lines: z
+              .array(
+                z.object({
+                  requisitionLineId: UuidSchema.optional(),
+                  itemId: UuidSchema.optional(),
+                  description: z.string().min(1).max(500),
+                  qtyRequested: DecimalStringSchema,
+                  targetUnitPriceTx: DecimalStringSchema.optional(),
+                  budgetCategory: z.string().max(120).optional(),
+                }),
+              )
+              .min(1),
+          })
+          .parse(rawArgs);
+        const created = await gateway.procurement.draftRfq({
+          title: args.title,
+          issueDate: args.issueDate,
+          ...(args.dueDate ? { dueDate: args.dueDate } : {}),
+          currency: args.currency,
+          ...(args.notes ? { notes: args.notes } : {}),
+          ...(args.vendorIds ? { vendorIds: args.vendorIds } : {}),
+          lines: args.lines.map((l) => ({
+            ...(l.requisitionLineId ? { requisitionLineId: l.requisitionLineId } : {}),
+            ...(l.itemId ? { itemId: l.itemId } : {}),
+            description: l.description,
+            qtyRequested: l.qtyRequested,
+            ...(l.targetUnitPriceTx ? { targetUnitPriceTx: l.targetUnitPriceTx } : {}),
+            ...(l.budgetCategory ? { budgetCategory: l.budgetCategory } : {}),
+          })),
+        });
+        return {
+          markdown: `Created draft RFQ **${created.rfqNumber}** (\`${created.id}\`, ${created.lineCount} line(s), ${created.vendorCount} invited vendor(s)). Ready for human review & dispatch.`,
+          approvalUrl: `${baseUrl}/procurement/rfqs`,
+        };
+      },
+    },
+    {
       name: "draft_rfq_quote",
       description:
         "Records a DRAFT vendor quotation against an open RFQ for human review and award decision.",
@@ -1652,6 +1723,169 @@ export function buildZeroErpMcpTools(
         return {
           markdown: `Staged PO-matched Vendor Bill draft \`${res.draftId}\` — ${statusNote} (${res.warningCount} warning(s)).`,
           approvalUrl: `${baseUrl}/drafts/${res.draftId}`,
+        };
+      },
+    },
+
+    // ── Sales Quotations (Customer Quotes) ──────────────────────────────────
+    {
+      name: "list_quotations",
+      description: "Read-only list of customer Sales Quotations for the entity.",
+      readOnly: true,
+      inputSchema: z.object({
+        status: z
+          .enum(["draft", "sent", "accepted", "declined", "expired", "converted", "cancelled"])
+          .optional(),
+        customerId: UuidSchema.optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.quotations) return { markdown: "Quotations gateway unavailable." };
+        const args = z
+          .object({
+            status: z
+              .enum(["draft", "sent", "accepted", "declined", "expired", "converted", "cancelled"])
+              .optional(),
+            customerId: UuidSchema.optional(),
+            limit: z.number().int().min(1).max(100).optional(),
+          })
+          .parse(rawArgs ?? {});
+        const rows = await gateway.quotations.listQuotations({
+          ...(args.status ? { status: args.status } : {}),
+          ...(args.customerId ? { customerId: args.customerId } : {}),
+          ...(args.limit ? { limit: args.limit } : {}),
+        });
+        if (rows.length === 0) return { markdown: "No sales quotations found." };
+        return {
+          markdown: toMarkdownTable(
+            ["Number", "Customer", "Issue Date", "Valid Until", "Status", "Grand Total", "ID"],
+            rows.map((r) => [
+              String(r.quotation_number ?? ""),
+              String(r.customer_name ?? ""),
+              String(r.issue_date ?? ""),
+              String(r.valid_until ?? "—"),
+              String(r.status ?? ""),
+              `${String(r.currency ?? "")} ${String(r.grand_total_tx ?? "0.00")}`,
+              String(r.id ?? ""),
+            ]),
+          ),
+        };
+      },
+    },
+    {
+      name: "get_quotation",
+      description: "Read-only full detail of a customer Sales Quotation including line items.",
+      readOnly: true,
+      inputSchema: z.object({
+        quotationId: UuidSchema,
+      }),
+      async execute(rawArgs) {
+        if (!gateway.quotations) return { markdown: "Quotations gateway unavailable." };
+        const { quotationId } = z.object({ quotationId: UuidSchema }).parse(rawArgs);
+        const detail = await gateway.quotations.getQuotation(quotationId);
+        if (!detail) return { markdown: `Quotation \`${quotationId}\` not found.` };
+        const header = detail.header as Record<string, unknown>;
+        const lines = (detail.lines as Array<Record<string, unknown>>) ?? [];
+        return {
+          markdown: [
+            `### ${String(header.quotation_number)} — ${String(header.status)}`,
+            `Customer: **${String(header.customer_name)}** | Issue: ${String(header.issue_date)} | Valid Until: ${String(header.valid_until ?? "—")} | Total: **${String(header.currency)} ${String(header.grand_total_tx)}**`,
+            "",
+            toMarkdownTable(
+              ["#", "Description", "Qty", "Unit Price", "Discount", "Line Amount"],
+              lines.map((l) => [
+                String(l.line_no ?? ""),
+                String(l.description ?? ""),
+                String(l.quantity ?? "0"),
+                String(l.unit_price_tx ?? "0"),
+                String(l.discount_tx ?? "0.00"),
+                String(l.line_amount_tx ?? "0.00"),
+              ]),
+            ),
+          ].join("\n"),
+        };
+      },
+    },
+    {
+      name: "draft_quotation",
+      description:
+        "Creates a DRAFT customer Sales Quotation visible in ZeroERP Quotations UI for human review, PDF/email dispatch, and optional conversion to an Invoice draft (never sends or posts to ledger).",
+      readOnly: false,
+      inputSchema: z.object({
+        customerId: UuidSchema,
+        issueDate: FiscalDateSchema,
+        validUntil: FiscalDateSchema.optional(),
+        currency: CurrencyCodeSchema,
+        taxRate: DecimalStringSchema.optional(),
+        reference: z.string().max(120).optional(),
+        paymentTerms: z.string().max(120).optional(),
+        notes: z.string().max(2000).optional(),
+        termsAndConditions: z.string().max(4000).optional(),
+        lines: z
+          .array(
+            z.object({
+              itemId: UuidSchema.optional(),
+              accountId: UuidSchema.optional(),
+              description: z.string().min(1).max(500),
+              quantity: DecimalStringSchema,
+              unitPriceTx: DecimalStringSchema,
+              discountTx: DecimalStringSchema.optional(),
+              taxPoint: TaxPointSchema.optional(),
+            }),
+          )
+          .min(1),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.quotations) return { markdown: "Quotations gateway unavailable." };
+        const args = z
+          .object({
+            customerId: UuidSchema,
+            issueDate: FiscalDateSchema,
+            validUntil: FiscalDateSchema.optional(),
+            currency: CurrencyCodeSchema,
+            taxRate: DecimalStringSchema.optional(),
+            reference: z.string().max(120).optional(),
+            paymentTerms: z.string().max(120).optional(),
+            notes: z.string().max(2000).optional(),
+            termsAndConditions: z.string().max(4000).optional(),
+            lines: z
+              .array(
+                z.object({
+                  itemId: UuidSchema.optional(),
+                  accountId: UuidSchema.optional(),
+                  description: z.string().min(1).max(500),
+                  quantity: DecimalStringSchema,
+                  unitPriceTx: DecimalStringSchema,
+                  discountTx: DecimalStringSchema.optional(),
+                  taxPoint: TaxPointSchema.optional(),
+                }),
+              )
+              .min(1),
+          })
+          .parse(rawArgs);
+        const created = await gateway.quotations.draftQuotation({
+          customerId: args.customerId,
+          issueDate: args.issueDate,
+          ...(args.validUntil ? { validUntil: args.validUntil } : {}),
+          currency: args.currency,
+          ...(args.taxRate ? { taxRate: args.taxRate } : {}),
+          ...(args.reference ? { reference: args.reference } : {}),
+          ...(args.paymentTerms ? { paymentTerms: args.paymentTerms } : {}),
+          ...(args.notes ? { notes: args.notes } : {}),
+          ...(args.termsAndConditions ? { termsAndConditions: args.termsAndConditions } : {}),
+          lines: args.lines.map((l) => ({
+            ...(l.itemId ? { itemId: l.itemId } : {}),
+            ...(l.accountId ? { accountId: l.accountId } : {}),
+            description: l.description,
+            quantity: l.quantity,
+            unitPriceTx: l.unitPriceTx,
+            ...(l.discountTx ? { discountTx: l.discountTx } : {}),
+            ...(l.taxPoint ? { taxPoint: l.taxPoint } : {}),
+          })),
+        });
+        return {
+          markdown: `Created draft Sales Quotation **${created.quotationNumber}** (\`${created.id}\`, total ${args.currency} ${created.grandTotalTx}). Ready for human review & sending.`,
+          approvalUrl: `${baseUrl}/quotations`,
         };
       },
     },
