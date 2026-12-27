@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d7097a9af83b9492aa946bd9492ce588ec299b50ae036556f66c91e755fbfdac",
+  "pageVersion": "sha256:854167848a91d3c8e2ca7edaa065d09669e7706a9c6f02dd1397e138db6e6e0b",
   "claims": [
     {
       "id": "claim_2a0a743be756439a9d8e6aedfaf3b314",
@@ -18,17 +18,17 @@
       "evidence": [
         {
           "resource": "repo://.dependency-cruiser.cjs#L1-L137",
-          "version": "repo-lines-v1:sha256:7e998652c2e3f4182fcece728eb38451dfe9185dca42eb0282c72872ab47229f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzNzg4ZThlNGQ2NWE4YWMwMzZiMzVhZDE2M2VmYzc3OGY3Y2I1YzY0ZmJmOGM5ZGVlYTU3Y2JmOWMxZTk5MTg5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYTFkMWE2MzM5MDIyOWM3OTgzNDdlODNhMDQwNTQ0MWM5NDAwMDM1Mjg0YWQxNjhjMWJmNmNkZjFkNzBhMzcwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "version": "repo-lines-v1:sha256:fb564c0db3fe166b5e8782541314fc89b077742437229a5c62291a8ea00a8cf8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzNzg4ZThlNGQ2NWE4YWMwMzZiMzVhZDE2M2VmYzc3OGY3Y2I1YzY0ZmJmOGM5ZGVlYTU3Y2JmOWMxZTk5MTg5IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhYTFkMWE2MzM5MDIyOWM3OTgzNDdlODNhMDQwNTQ0MWM5NDAwMDM1Mjg0YWQxNjhjMWJmNmNkZjFkNzBhMzcwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
     },
     {
       "id": "claim_b507a196849d45a0b13c1b70057aa81a",
-      "statement": "createZeroErpRuntime is the single composition point: it builds the ModuleRegistry (built-in plus injected modules and packs), LocalizationPackRegistry, ledger services, and PostingOrchestrator from a ZeroErpDb, BlobStore, and pluggable ports.",
+      "statement": "createZeroErpRuntime is the single composition point: it builds the ModuleRegistry (built-in plus injected modules and packs), LocalizationPackRegistry, ledger services, the PostingOrchestrator, and the procurement, sourcing, and sales-quotation services with a dedicated ProcurementOrchestrator from a ZeroErpDb, BlobStore, and pluggable ports.",
       "evidence": [
         {
-          "resource": "repo://packages/runtime/src/index.ts#L96-L140",
-          "version": "repo-lines-v1:sha256:da7d5d947adc26785009c69ec36c02047c601f3657b554863a601cc170b41107:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MWZhYWM2YWFjMWQ1MDI2YmFiMzE3ZTYyZjkxZmNmYzg4M2M3ODhlZjQ5MDI4NzI0MzQxOTI2MDdkOWY2MDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxMmJkNmYzODBhMThmY2E0OWRkNmJkMDU5ZGI3NmVlZmFmNjY1OTFhZmMwMDVhMmU2ZDVhZjU2ZjFhZjdiOTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllZmE3NTA1MTE2ZDFjNDc5YjRkNmM3ZjljMzVhYzEwYzk0ZTcwNDdjZDdkOGFhOTJjOWNlNjZlMzI3Y2JiMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjYTJlZmJlN2UyOTA5ZmJmZjRhZGY3OGI1NmNkYzY0Yjc1NjFjMWM1ODNiMzZhNGZlMGU1ZGQ4MDZkNzU5ZjkifQ"
+          "resource": "repo://packages/runtime/src/index.ts#L102-L167",
+          "version": "repo-lines-v1:sha256:5dbc45c24f8b4b35a550499013390af2db46fbe05391aae722b6774caf1daaca:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MWZhYWM2YWFjMWQ1MDI2YmFiMzE3ZTYyZjkxZmNmYzg4M2M3ODhlZjQ5MDI4NzI0MzQxOTI2MDdkOWY2MDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1ZWYwMWJjMDhkYmMzYjYzZTRlNzVlYTNkMjZhNWI5NDE4OTE4NzdlMjdhZDg5MTMyOWM4NDExZDdkOGRjNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllZmE3NTA1MTE2ZDFjNDc5YjRkNmM3ZjljMzVhYzEwYzk0ZTcwNDdjZDdkOGFhOTJjOWNlNjZlMzI3Y2JiMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhYThhNzIyMTUwNzJiMjIyYmMzOTJkYWMwYzg2NWQ1Zjc4OGRjMjFlMDkyODUwYThkMDFjMWU3NTZkNGEwYWYifQ"
         }
       ]
     },
@@ -65,8 +65,8 @@
           "version": "repo-lines-v1:sha256:f20c6fbd8db9e8460ca9a9c40979af8c6edbe6a9af79da01bf09c05e9569db40:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhZjlmNzI0ZDg2YTYyNjhhYTcyYzhhMTg3MjQ4YzFkMDY5Mzc1MDE3ODRkYTQwMGI1YTMxOTkyNzBiYzNjNDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5OTY3ZWMxZWQzODM2ZjhlYjE3YWZmMTcyYjViZmVmN2RlNjA0ODVhNDM5YzZjYTExYzU5MWUxNzU1NzM5YWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://scripts/check-financial-math.ts#L1-L100",
-          "version": "repo-lines-v1:sha256:0aff79e97f0430de39901f564b4fc41ac1da47bf4152ce463611af5ae0e0f200:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxMjk5NGU1NjEyNTBlNDU2Y2Q5N2M1YzI3Mjc3MDhlMzlhMGZmMmMyNTZkMTQ2MjBhNDZjNzk3NzU2NTU0MmEyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1ZWYzYmFmYmVmYWVkMDI4MjNlMTYwNmY2NGQwNTA3MzY4ZGZhMjdjMzA0ZTY2YTkyYWM1ZmQ3ZTc2YjY5MzZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://scripts/check-financial-math.ts#L1-L105",
+          "version": "repo-lines-v1:sha256:38d2849da5067ec10c0b41c430d00d57f609eefcad46e86520713b1cabf54719:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxMjk5NGU1NjEyNTBlNDU2Y2Q5N2M1YzI3Mjc3MDhlMzlhMGZmMmMyNTZkMTQ2MjBhNDZjNzk3NzU2NTU0MmEyIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1ZWYzYmFmYmVmYWVkMDI4MjNlMTYwNmY2NGQwNTA3MzY4ZGZhMjdjMzA0ZTY2YTkyYWM1ZmQ3ZTc2YjY5MzZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
           "resource": "repo://scripts/check-spa-purity.ts#L1-L21",
@@ -79,11 +79,11 @@
       "statement": "The MCP tool surface is read + draft only: buildZeroErpMcpTools never registers approve, post, period-lock, or hard-delete tools, and module HTTP routes are mounted behind requireHuman() so agent actors cannot reach approval paths.",
       "evidence": [
         {
-          "resource": "repo://apps/api/src/app.ts#L518-L518",
+          "resource": "repo://apps/api/src/app.ts#L522-L522",
           "version": "repo-lines-v1:sha256:710f200b857b5a09f8fa23e5111f430ee74327f2b60c85b49f0251bf801e75dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTUyYTI5YjU5YjU4NDY5NGE5MGEyZWFhZmJiMTk3Nzg5YTdiMTc4Mzc0OWQ0NTc3MDYxYTMzYTYxYjMwMjM5MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDE1Mjc0Mzc0ODNkMTVmYmY3MzAzNjU0YjI5ZDlmN2E1NmRhM2YzYzE4MzFmZDRkMTNiZjNiYzA0N2VkMWU1ZCJ9"
         },
         {
-          "resource": "repo://packages/mcp/src/tools.ts#L30-L34",
+          "resource": "repo://packages/mcp/src/tools.ts#L50-L54",
           "version": "repo-lines-v1:sha256:2e14e5f9fa2eca9bcae8453829feeb8b419830fb0505878fe40381ce64cec8f9:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRkMTBlNGE3Mjg4ZWFlYjI5N2VjOTVmM2M4ZmVjYzQ1YjdmMGE4ZTU1MTU4NzQyOGQwYzkwYjZkOTJkMGNhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGU5MjEzNjkzOTMyYzAwYmJlNzE5YjNiOGY2MjM2OGMzYjg3YTAyMGU0OWI0ZDdjZGI3MGNmOWRlNDQ2M2RiMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzc5MjllOTFlMGY5OWMzZTgyNWRlNjliNDM1ZmI2NDg0ZDFiMGExZGYyZjQ2NTYxYWJmMWEyOWYwNDE4OGI4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNkN2U4NDAyNzBiNWE5ODdmYjA3ZmUyMGM3ZjI2MjI3OWE5NDU2ZWFmYzBmNGVkMTNjMTAzNjg1OGE1MDRhZCJ9"
         }
       ]
@@ -103,7 +103,7 @@
       "statement": "The stateless MCP HTTP endpoint answers with a complete JSON-RPC response in a single JSON body: handleStatelessMcpHttpRequest constructs WebStandardStreamableHTTPServerTransport with enableJsonResponse: true (no SSE streaming), asserted by a conformance-style security test that POSTs an initialize request to /mcp and expects a 200 application/json JSON-RPC result.",
       "evidence": [
         {
-          "resource": "repo://packages/mcp/src/server.ts#L128-L131",
+          "resource": "repo://packages/mcp/src/server.ts#L240-L243",
           "version": "repo-lines-v1:sha256:c03eb5fa10809213c41355c3dcb38d9fdde4dfff13de269a0dc893e63d16a2c3:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTU4N2M0YTMwNDdiYTczNGI4YzZmZDA1OGY3Nzc0N2Y1NzJjMDdkZGRlYTA2MmVjZWY2MjhkYWQxNmM2ZmZkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2EzZTQ2Zjk0Mjc2YjZmNmY0ZWQxZjAyYWY3OGJlZjZhMmVlMWM0MzlkZDU1ODRiOTczOTQ4MzEzMjE0ZDJiNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWUxMmI2MTE4OTQzZTMwYzAwNjgzM2U3ODE2MzBhNTNiMzJmNDE3ZWY1Zjk3OTVjM2YxMmYzMzA4MDI0YzVkOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjBiMzAwMWYxOTAyOWRiODIwNjZjZDJhYzkzYjBiMWRjYmQ5MTYxMjEzYjJiOGExYWJkMTUyZjk5NzA0MDkwZSJ9"
         },
         {
@@ -115,6 +115,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-26T22:45:08.240Z"
+    "at": "2026-12-27T22:22:44.651Z"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d7813ddb6807bdde86fdea6eebb4c17dc0f7c6fbcf6f740df0a329c7caca67b3",
+  "pageVersion": "sha256:e440a01596be8c80e9006056bc89480343ee297fac2d2b29dd65569e8a6608d0",
   "claims": [
     {
       "id": "claim_306180111fd444daa68a4533abec7c98",
@@ -65,7 +65,7 @@
           "version": "repo-lines-v1:sha256:e772607c4438dfda2e1e03c079cf5add979cb5e8631c329a9dad2718260fa41d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYWYyMmNmMDczMjU5MmMyNDcxNDFjYmU2MWVmYTExMDEyNjEyZjVhMzEyMmI5YWY5YmJhZjUyZjU3MjRkMTk0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmYjU4MGU5NjRmODNhNDczZjQzZDQ0Mzg0NjI5NDlkNjhiNTYwMGZkYTc4N2YxNjM3NDVkMDBkZTg5Y2JmMzZhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwYzQ5ZjE0NmU3NjViZmJhZDg4OGRiMzgwOTAwZjk0MWI1ODRhY2I3NzI0ZDE4YjY0Zjg1NjE0MjhiMjVhYWZjIn0"
         },
         {
-          "resource": "repo://apps/cli/src/index.ts#L854-L862",
+          "resource": "repo://apps/cli/src/index.ts#L917-L925",
           "version": "repo-lines-v1:sha256:ae8d6bc28bdbf70a0bffeecfc304014cb5c8e9d4d1fd18d785e0e5c523f3b5fd:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTA3NTQ0YjEwMmVhOWFlMTMzZGM4NzVlOTU5MzlhYTlhNDcxMDIwZDkzNTg4YWUwNjU0YmQwZmI5OGRkMGQ3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDk5MGViNmNjZGIwZmVmY2MzYzlhODgzYzg3OWM5ODY2YmUzMzkzMWNhYWFiZjM2NjJkN2FjNGM0MTNlYzhiMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzQ3YWY2NThmOGY4YTM1MTI3ZTk1Yzg2MzU3NzQyN2E4OGRjYzhmZTBlNWYxY2MyYzMzYWQwMDM3YjNjNmYzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjRjNzMzMDQzZGY0MmM2ODAyOThhYjMzNTJkN2E4ZThhMmJhZTVmN2JlMDRlY2YyNjM4ZTg0YjYzNzBmOGMwMyJ9"
         }
       ]
@@ -73,6 +73,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-26T22:45:08.240Z"
+    "at": "2026-12-27T22:22:44.651Z"
   }
 }

@@ -5,7 +5,7 @@ description: "ZeroERP verification gates, CI workflows, layered test strategy, p
 tags: [operations, testing, ci, docker, ota, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T22:45:08.240Z
+    at: 2026-12-27T22:22:44.651Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml

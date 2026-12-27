@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:11d637df0d2ef135948e8569e41b8aeb02c9e8d9f2fd8829886196b523a56113",
+  "pageVersion": "sha256:029f359a78cf21717eeb0d297dfee70e4dc8321375ad58a92e9d9415797c3ed9",
   "claims": [
     {
       "id": "claim_94280ea9e9e8460095cd35014e7bfdcc",
@@ -37,7 +37,7 @@
       "statement": "Playwright runs serially (fullyParallel: false, workers: 1) with one retry on CI.",
       "evidence": [
         {
-          "resource": "repo://playwright.config.ts#L103-L105",
+          "resource": "repo://playwright.config.ts#L108-L110",
           "version": "repo-lines-v1:sha256:3da08841ec70ceabc5e42495b022b459b0556ee1c055ccd934377d2d6a93f16e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ0Zjc3MTE0ZjliMDZjYmFlMWZhZmI1YjNiYWNhZDBhYTRlYWIzYTYxMTk5NGExODE4YWQxOWQzYTliMWJjOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjg3NDc0ZGQzYTQxZGFiYjg1MjVjY2ZjODQxMWEwYWY1OWJlMGYwMTQ5ZWZjMWRiMTNkODk4MDI5ZGFjMjc0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2ZhMzJjOWRkOTUyNzQ1YTI5MjNjZWU1OTQyZDU5MzZkODBjN2I3MWNhNGNiODhmYzkzNGFjMzMxNzczZGMzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmJmMDZkNTdkYTU0N2JlZjdlYWQ1YTAwMGQ1MDAxNTVjZjg5ODU1ZWRkYWMxZGRjY2JlMzY3YWQ0Y2VmZjliOCJ9"
         }
       ]
@@ -91,7 +91,7 @@
       "statement": "The production runbook (§4) documents backups with the shipped CLI: `zeroerp backup` captures PostgreSQL (pg_dump -Fc) and the attachment blobs in one command (sibling <dump>.blobs when ZEROERP_BLOB_LOCAL_DIR is set), and `zeroerp backup verify` mechanically proves a restore in an isolated scratch database (BYPASSRLS, row-count parity, per-entity Trial-Balance SHA-256 digests, IntegrityWatchdog, blobs when present), with a manual pg_dump/pg_restore fallback.",
       "evidence": [
         {
-          "resource": "repo://apps/cli/src/index.ts#L888-L925",
+          "resource": "repo://apps/cli/src/index.ts#L1142-L1179",
           "version": "repo-lines-v1:sha256:8b54bd1a3fb95d8ee01c8636221a742a01eecc1875ccc25e7b9948ca7bd5bd68:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlZWZiNzI1Njk4YzUyNjhjYjE2NDc0NzBlOTk3NjliMmUxNjlmZWQ1Nzk1ZjVmODhiNmQ0NWFkNmZjNTFiNzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5OTBlYjZjY2RiMGZlZmNjM2M5YTg4M2M4NzljOTg2NmJlMzM5MzFjYWFhYmYzNjYyZDdhYzRjNDEzZWM4YjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0N2FmNjU4ZjhmOGEzNTEyN2U5NWM4NjM1Nzc0MjdhODhkY2M4ZmUwZTVmMWNjMmMzM2FkMDAzN2IzYzZmMzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzODNhYzE5OThhZDg4Mjg4NDVjNzBlZGZmOWQyNWZjYzc4OTU3ZjU1MzBhNzk4MzhkNTE4NGExZTE3MGZlNDIifQ"
         },
         {
@@ -105,7 +105,7 @@
       "statement": "The idempotent production bootstrap (bun run db:bootstrap / zeroerp bootstrap) also seeds the default chart of accounts for the selected pack via seedDefaultCoa inside the bootstrap transaction, so a fresh production org starts with a usable CoA without running db:seed.",
       "evidence": [
         {
-          "resource": "repo://packages/db/src/bootstrap.ts#L263-L268",
+          "resource": "repo://packages/db/src/bootstrap.ts#L272-L277",
           "version": "repo-lines-v1:sha256:1c8618f475e3d1c6ea4f27e2579a3b35ef74adba85dac56873903c20f34871d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIzNDcxNTc0M2RhMjJkYzhiYWZiZWVjZDI2YjA2ZDI1ZjkwYTJlNjI4ZTFkZDE4NTNhOTQxYTkwMWYxNzc5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJkMTFjYWY0M2U5N2VmMzY5ZTZiZWVkMWEyNjhiZDA1ODM4ZjI5YjlkZDI1NGJmNjliYTY0ODg0MTQ3MjM0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzgxMGY4NjRiYmZkOWQ5ZTVkOTI2NjhiYmE2NzMyOGY2MWUwZjVjNWE0NWYwZjY1MzBmNjZhOTdlMmI0YmQwYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWRjY2MwZjY3ZDM0NWE3NzYwYmZhN2YxZTNiZTQwODY4ZWMyM2ZhOGFkMWM5OTRmYzk1MDllNTMyNzJlY2FkNyJ9"
         },
         {
@@ -131,6 +131,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-26T22:45:08.240Z"
+    "at": "2026-12-27T22:22:44.651Z"
   }
 }
