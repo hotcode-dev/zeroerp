@@ -47,6 +47,28 @@ interface ReversalSourceLine {
   tx_debit: string;
 }
 
+/**
+ * Maps original journal lines to offsetting reversal lines: swaps debits/credits
+ * and copies the fx fields. Single source of truth for the reversal line mapping
+ * shared by the Edit & Correct / Void flows, `reversePayment`, and
+ * `reverseBankTransaction`.
+ */
+export function mapReversalLines(origLines: readonly ReversalSourceLine[]) {
+  return origLines.map((l) => ({
+    accountId: l.account_id,
+    txCurrency: l.tx_currency,
+    txDebit: l.tx_credit,
+    txCredit: l.tx_debit,
+    fxRate: l.fx_rate,
+    fxRateType: l.fx_rate_type as FxRateType,
+    fxRateSource: l.fx_rate_source,
+    fxRateDate: l.fx_rate_date,
+    baseDebit: l.base_credit,
+    baseCredit: l.base_debit,
+    isFunctionalAdjustment: l.is_functional_adjustment,
+  }));
+}
+
 function addDaysToFiscalDate(date: FiscalDate, days: number): FiscalDate {
   const [y, m, d] = date.split("-").map(Number);
   const dt = new Date(Date.UTC(y!, m! - 1, d! + days));
@@ -1366,19 +1388,7 @@ export class PostingOrchestrator {
       postedByUserId: ctx.actor.userId,
       traceId: ctx.correlationId,
       orchestratorAuthorized: true,
-      lines: origLines.map((l) => ({
-        accountId: l.account_id,
-        txCurrency: l.tx_currency,
-        txDebit: l.tx_credit,
-        txCredit: l.tx_debit,
-        fxRate: l.fx_rate,
-        fxRateType: l.fx_rate_type as FxRateType,
-        fxRateSource: l.fx_rate_source,
-        fxRateDate: l.fx_rate_date,
-        baseDebit: l.base_credit,
-        baseCredit: l.base_debit,
-        isFunctionalAdjustment: l.is_functional_adjustment,
-      })),
+      lines: mapReversalLines(origLines),
     });
     return reversalEntryId;
   }
@@ -2629,19 +2639,7 @@ export class PostingOrchestrator {
         postedByUserId: input.actor.userId,
         traceId: input.correlationId,
         orchestratorAuthorized: true,
-        lines: origLines.map((l) => ({
-          accountId: l.account_id,
-          txCurrency: l.tx_currency,
-          txDebit: l.tx_credit,
-          txCredit: l.tx_debit,
-          fxRate: l.fx_rate,
-          fxRateType: l.fx_rate_type as FxRateType,
-          fxRateSource: l.fx_rate_source,
-          fxRateDate: l.fx_rate_date,
-          baseDebit: l.base_credit,
-          baseCredit: l.base_debit,
-          isFunctionalAdjustment: l.is_functional_adjustment,
-        })),
+        lines: mapReversalLines(origLines),
       });
 
       await tx
@@ -2902,19 +2900,7 @@ export class PostingOrchestrator {
         postedByUserId: input.actor.userId,
         traceId: input.correlationId,
         orchestratorAuthorized: true,
-        lines: origLines.map((l) => ({
-          accountId: l.account_id,
-          txCurrency: l.tx_currency,
-          txDebit: l.tx_credit,
-          txCredit: l.tx_debit,
-          fxRate: l.fx_rate,
-          fxRateType: l.fx_rate_type as FxRateType,
-          fxRateSource: l.fx_rate_source,
-          fxRateDate: l.fx_rate_date,
-          baseDebit: l.base_credit,
-          baseCredit: l.base_debit,
-          isFunctionalAdjustment: l.is_functional_adjustment,
-        })),
+        lines: mapReversalLines(origLines),
       });
 
       // If this entry cleared a payout transit lot, reopen the lot by marking the link reversed.
