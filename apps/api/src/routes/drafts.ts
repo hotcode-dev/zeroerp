@@ -6,6 +6,7 @@ import {
   FiscalDateSchema,
   ModuleSlugSchema,
 } from "@zeroerp/contracts";
+import { ProcurementDomainError } from "@zeroerp/core";
 import { LedgerDomainError } from "@zeroerp/ledger";
 import { DraftConflictError, type ZeroErpRuntime } from "@zeroerp/runtime";
 import {
@@ -14,6 +15,7 @@ import {
   getPrincipal,
   requireEntity,
   requirePermission,
+  resolvePrincipalRbacRole,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
 import { principalHasPermission } from "../services/auth.service.ts";
@@ -43,6 +45,7 @@ const DocumentDraftPartialPayloadSchema = z
       .array(
         z
           .object({
+            itemId: OptionalUuid,
             description: z.string().optional(),
             accountId: OptionalUuid,
             quantity: OptionalDecimal,
@@ -119,6 +122,7 @@ const ApproveBodySchema = z
   .object({
     expectedVersion: z.number().int().positive(),
     contentSha256: z.string().min(12),
+    varianceOverrideReason: z.string().min(1).max(500).optional(),
   })
   .openapi("ApproveDraftRequest");
 
@@ -410,6 +414,10 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
         expectedVersion: body.expectedVersion,
         contentSha256OrPrefix: body.contentSha256,
         actor: toHumanPostingActor(p),
+        approverRole: resolvePrincipalRbacRole(p, entityId),
+        ...(body.varianceOverrideReason
+          ? { varianceOverrideReason: body.varianceOverrideReason }
+          : {}),
         correlationId: c.get("traceId"),
         idempotencyKey,
       });
@@ -417,6 +425,16 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
     } catch (err) {
       if (err instanceof DraftConflictError) {
         return c.json(err.conflict, 409);
+      }
+      if (err instanceof ProcurementDomainError) {
+        return c.json(
+          {
+            code: err.code,
+            message: err.message,
+            ...(err.details ? { details: err.details } : {}),
+          },
+          err.statusCode as 400 | 403 | 404 | 422,
+        );
       }
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);

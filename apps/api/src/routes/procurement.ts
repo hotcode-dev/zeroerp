@@ -1,0 +1,533 @@
+import { OpenAPIHono, z } from "@hono/zod-openapi";
+import {
+  BillPoLinkInputSchema,
+  CreatePurchaseOrderInputSchema,
+  CurrencyCodeSchema,
+  DecimalStringSchema,
+  FiscalDateSchema,
+  GoodsReceiptTypeSchema,
+  ProcurementSettingsInputSchema,
+  PurchaseOrderLineInputSchema,
+  PurchaseOrderStatusSchema,
+  VendorPriceTierSchema,
+} from "@zeroerp/contracts";
+import { ProcurementDomainError } from "@zeroerp/core";
+import { runInOrgTx } from "@zeroerp/db";
+import type { ZeroErpRuntime } from "@zeroerp/runtime";
+import {
+  type ApiEnv,
+  getEntityId,
+  getPrincipal,
+  requireEntity,
+  requireHuman,
+  requirePermission,
+  resolvePrincipalRbacRole,
+} from "../middleware/auth.ts";
+import { renderPurchaseOrderPdf } from "../services/procurement-pdf.service.ts";
+
+export function createProcurementRoutes(runtime: ZeroErpRuntime | null) {
+  const app = new OpenAPIHono<ApiEnv>();
+  if (!runtime) return app;
+  const db = runtime.db.db;
+
+  app.onError((err, c) => {
+    if (err instanceof ProcurementDomainError) {
+      return c.json(
+        {
+          code: err.code,
+          message: err.message,
+          ...(err.details ? { details: err.details } : {}),
+        },
+        err.statusCode as 400 | 403 | 404 | 422,
+      );
+    }
+    throw err;
+  });
+
+  app.use("*", requireHuman(), requireEntity(db));
+
+  // ---------------------------------------------------------------------------
+  // Settings
+  // ---------------------------------------------------------------------------
+
+  app.get("/settings", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const settings = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.getSettings(tx, entityId),
+    );
+    return c.json({ settings });
+  });
+
+  app.put("/settings", requirePermission("entities:manage"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = ProcurementSettingsInputSchema.parse(await c.req.json());
+    const settings = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.upsertSettings(tx, {
+        orgId: p.orgId,
+        entityId,
+        ...body,
+      }),
+    );
+    return c.json({ settings });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Vendor Catalog & Price Lists
+  // ---------------------------------------------------------------------------
+
+  app.get("/catalog", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const vendorId = c.req.query("vendorId") || undefined;
+    const itemId = c.req.query("itemId") || undefined;
+    const includeInactive = c.req.query("includeInactive") === "true";
+
+    const items = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.listCatalogItems(tx, entityId, {
+        ...(vendorId ? { vendorId } : {}),
+        ...(itemId ? { itemId } : {}),
+        includeInactive,
+      }),
+    );
+    return c.json({ items });
+  });
+
+  app.get("/catalog/lookup", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const itemId = c.req.query("itemId");
+    if (!itemId) {
+      return c.json({ code: "VALIDATION_ERROR", message: "itemId query param is required." }, 400);
+    }
+    const vendorId = c.req.query("vendorId") || undefined;
+    const qty = c.req.query("qty") || undefined;
+    const asOfDate = c.req.query("asOfDate") || undefined;
+
+    const match = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.lookupVendorPrice(tx, {
+        entityId,
+        itemId,
+        ...(vendorId ? { vendorId } : {}),
+        ...(qty ? { qty } : {}),
+        ...(asOfDate ? { asOfDate } : {}),
+      }),
+    );
+    return c.json({ match });
+  });
+
+  app.post("/catalog", requirePermission("items:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = z
+      .object({
+        vendorId: z.string().uuid(),
+        itemId: z.string().uuid(),
+        vendorSku: z.string().max(120).optional(),
+        currency: CurrencyCodeSchema,
+        unitPrice: DecimalStringSchema,
+        moq: DecimalStringSchema.optional(),
+        leadTimeDays: z.number().int().min(0).max(365).optional(),
+        effectiveFrom: FiscalDateSchema.optional(),
+        effectiveTo: FiscalDateSchema.optional(),
+        isPreferred: z.boolean().optional(),
+        priceTiers: z.array(VendorPriceTierSchema).optional(),
+        notes: z.string().max(1000).optional(),
+      })
+      .parse(await c.req.json());
+
+    const created = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.createCatalogItem(tx, {
+        orgId: p.orgId,
+        entityId,
+        ...body,
+      }),
+    );
+    return c.json(created, 201);
+  });
+
+  app.patch("/catalog/:id", requirePermission("items:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const id = c.req.param("id");
+    const body = z
+      .object({
+        vendorSku: z.string().max(120).nullable().optional(),
+        currency: CurrencyCodeSchema.optional(),
+        unitPrice: DecimalStringSchema.optional(),
+        moq: DecimalStringSchema.optional(),
+        leadTimeDays: z.number().int().min(0).max(365).optional(),
+        effectiveFrom: FiscalDateSchema.nullable().optional(),
+        effectiveTo: FiscalDateSchema.nullable().optional(),
+        isPreferred: z.boolean().optional(),
+        priceTiers: z.array(VendorPriceTierSchema).optional(),
+        notes: z.string().max(1000).nullable().optional(),
+        isActive: z.boolean().optional(),
+      })
+      .parse(await c.req.json());
+
+    const ok = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.updateCatalogItem(tx, { entityId, id, ...body }),
+    );
+    if (!ok) {
+      return c.json({ code: "NOT_FOUND", message: "Catalog item not found." }, 404);
+    }
+    return c.json({ id, ok: true });
+  });
+
+  app.delete("/catalog/:id", requirePermission("items:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const id = c.req.param("id");
+    const ok = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.deleteCatalogItem(tx, entityId, id),
+    );
+    if (!ok) {
+      return c.json({ code: "NOT_FOUND", message: "Catalog item not found." }, 404);
+    }
+    return c.json({ ok: true });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Purchase Orders & Revisions
+  // ---------------------------------------------------------------------------
+
+  app.get("/purchase-orders", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const statusRaw = c.req.query("status");
+    const status = statusRaw ? PurchaseOrderStatusSchema.parse(statusRaw) : undefined;
+    const vendorId = c.req.query("vendorId") || undefined;
+    const limit = Math.min(200, Math.max(1, Number(c.req.query("limit") ?? "100") || 100));
+
+    const items = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.listPurchaseOrders(tx, entityId, {
+        ...(status ? { status } : {}),
+        ...(vendorId ? { vendorId } : {}),
+        limit,
+      }),
+    );
+    return c.json({ items });
+  });
+
+  app.get("/purchase-orders/:id", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const po = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.getPurchaseOrder(tx, entityId, c.req.param("id")),
+    );
+    if (!po) {
+      return c.json({ code: "PO_NOT_FOUND", message: "Purchase order not found." }, 404);
+    }
+    return c.json(po);
+  });
+
+  app.post("/purchase-orders", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = CreatePurchaseOrderInputSchema.parse(await c.req.json());
+
+    const created = await runtime.procurementOrchestrator.createPurchaseOrder({
+      orgId: p.orgId,
+      entityId,
+      vendorId: body.vendorId,
+      orderDate: body.orderDate,
+      ...(body.expectedDeliveryDate ? { expectedDeliveryDate: body.expectedDeliveryDate } : {}),
+      currency: body.currency,
+      ...(body.fxRate ? { fxRate: body.fxRate } : {}),
+      ...(body.paymentTermsDays !== undefined ? { paymentTermsDays: body.paymentTermsDays } : {}),
+      ...(body.paymentTermsLabel ? { paymentTermsLabel: body.paymentTermsLabel } : {}),
+      ...(body.shippingAddress ? { shippingAddress: body.shippingAddress } : {}),
+      ...(body.notes ? { notes: body.notes } : {}),
+      createdByUserId: p.userId,
+      createdByActor: `user:${p.userId}`,
+      lines: body.lines,
+    });
+    return c.json(created, 201);
+  });
+
+  app.patch("/purchase-orders/:id", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const poId = c.req.param("id");
+    const body = z
+      .object({
+        expectedDeliveryDate: FiscalDateSchema.nullable().optional(),
+        paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),
+        paymentTermsLabel: z.string().max(120).nullable().optional(),
+        shippingAddress: z.string().max(500).nullable().optional(),
+        notes: z.string().max(2000).nullable().optional(),
+        revisionReason: z.string().max(500).optional(),
+        lines: z
+          .array(
+            PurchaseOrderLineInputSchema.extend({
+              id: z.string().uuid().optional(),
+            }),
+          )
+          .min(1),
+      })
+      .parse(await c.req.json());
+
+    const res = await runtime.procurementOrchestrator.updateOrRevisePurchaseOrder({
+      orgId: p.orgId,
+      entityId,
+      poId,
+      ...(body.expectedDeliveryDate !== undefined
+        ? { expectedDeliveryDate: body.expectedDeliveryDate }
+        : {}),
+      ...(body.paymentTermsDays !== undefined ? { paymentTermsDays: body.paymentTermsDays } : {}),
+      ...(body.paymentTermsLabel !== undefined
+        ? { paymentTermsLabel: body.paymentTermsLabel }
+        : {}),
+      ...(body.shippingAddress !== undefined ? { shippingAddress: body.shippingAddress } : {}),
+      ...(body.notes !== undefined ? { notes: body.notes } : {}),
+      changedByUserId: p.userId,
+      ...(body.revisionReason ? { revisionReason: body.revisionReason } : {}),
+      lines: body.lines,
+    });
+    return c.json(res);
+  });
+
+  app.post("/purchase-orders/:id/submit", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.submitPurchaseOrder(tx, { entityId, poId: c.req.param("id") }),
+    );
+    return c.json(res);
+  });
+
+  app.post("/purchase-orders/:id/approve", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.approvePurchaseOrder(tx, {
+        orgId: p.orgId,
+        entityId,
+        poId: c.req.param("id"),
+        approverUserId: p.userId,
+        approverRole: resolvePrincipalRbacRole(p, entityId),
+      }),
+    );
+    return c.json(res);
+  });
+
+  app.post("/purchase-orders/:id/send", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.markPurchaseOrderSent(tx, { entityId, poId: c.req.param("id") }),
+    );
+    return c.json(res);
+  });
+
+  app.post("/purchase-orders/:id/close", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const raw = await c.req.json().catch(() => ({}));
+    const body = z.object({ reason: z.string().max(500).optional() }).parse(raw);
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.closePurchaseOrder(tx, {
+        entityId,
+        poId: c.req.param("id"),
+        ...(body.reason ? { reason: body.reason } : {}),
+      }),
+    );
+    return c.json(res);
+  });
+
+  app.post("/purchase-orders/:id/cancel", requirePermission("documents:write"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const raw = await c.req.json().catch(() => ({}));
+    const body = z.object({ reason: z.string().max(500).optional() }).parse(raw);
+    const res = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.cancelPurchaseOrder(tx, {
+        entityId,
+        poId: c.req.param("id"),
+        ...(body.reason ? { reason: body.reason } : {}),
+      }),
+    );
+    return c.json(res);
+  });
+
+  app.get("/purchase-orders/:id/pdf", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const { poNumber, revisionNo, pdfBytes } = await renderPurchaseOrderPdf(runtime, {
+      orgId: p.orgId,
+      entityId,
+      poId: c.req.param("id"),
+    });
+    const safeName = `${poNumber}-rev${revisionNo}.pdf`.replace(/[^a-zA-Z0-9._-]/g, "_");
+    return new Response(pdfBytes.buffer as ArrayBuffer, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename="${safeName}"`,
+      },
+    });
+  });
+
+  app.post("/purchase-orders/:id/create-bill-draft", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const raw = await c.req.json().catch(() => ({}));
+    const body = z
+      .object({
+        billDate: FiscalDateSchema.default(new Date().toISOString().slice(0, 10)),
+        defaultExpenseAccountId: z.string().uuid().optional(),
+        lines: z
+          .array(
+            z.object({
+              poLineId: z.string().uuid(),
+              quantity: DecimalStringSchema,
+              unitPriceTx: DecimalStringSchema.optional(),
+              accountId: z.string().uuid().optional(),
+              goodsReceiptLineId: z.string().uuid().optional(),
+            }),
+          )
+          .optional(),
+      })
+      .parse(raw);
+
+    const res = await runtime.procurementOrchestrator.createBillDraftFromPo({
+      orgId: p.orgId,
+      entityId,
+      poId: c.req.param("id"),
+      billDate: body.billDate,
+      ...(body.defaultExpenseAccountId
+        ? { defaultExpenseAccountId: body.defaultExpenseAccountId }
+        : {}),
+      sourceActor: "human",
+      actorId: p.userId,
+      sourceChannel: "web",
+      ...(body.lines ? { lines: body.lines } : {}),
+    });
+    return c.json(res, 201);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Goods Receipts (GRN) & Returns to Vendor (RTV)
+  // ---------------------------------------------------------------------------
+
+  app.get("/receipts", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const purchaseOrderId = c.req.query("purchaseOrderId") || undefined;
+    const typeRaw = c.req.query("receiptType");
+    const receiptType = typeRaw ? GoodsReceiptTypeSchema.parse(typeRaw) : undefined;
+    const limit = Math.min(200, Math.max(1, Number(c.req.query("limit") ?? "100") || 100));
+
+    const items = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.listGoodsReceipts(tx, entityId, {
+        ...(purchaseOrderId ? { purchaseOrderId } : {}),
+        ...(receiptType ? { receiptType } : {}),
+        limit,
+      }),
+    );
+    return c.json({ items });
+  });
+
+  app.get("/receipts/:id", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const receipt = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.getGoodsReceipt(tx, entityId, c.req.param("id")),
+    );
+    if (!receipt) {
+      return c.json({ code: "RECEIPT_NOT_FOUND", message: "Goods receipt not found." }, 404);
+    }
+    return c.json(receipt);
+  });
+
+  app.post("/receipts", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = z
+      .object({
+        purchaseOrderId: z.string().uuid(),
+        receiptType: GoodsReceiptTypeSchema.default("receipt"),
+        originalReceiptId: z.string().uuid().optional(),
+        receiptDate: FiscalDateSchema,
+        deliveryNoteNo: z.string().max(120).optional(),
+        attachmentSha256: z.string().length(64).optional(),
+        notes: z.string().max(1000).optional(),
+        createCreditNoteDraft: z.boolean().optional(),
+        lines: z
+          .array(
+            z.object({
+              poLineId: z.string().uuid(),
+              qtyReceived: DecimalStringSchema,
+              qtyRejected: DecimalStringSchema.optional(),
+              rejectionReason: z.string().max(500).optional(),
+              notes: z.string().max(500).optional(),
+            }),
+          )
+          .min(1),
+      })
+      .parse(await c.req.json());
+
+    const created = await runtime.procurementOrchestrator.createGoodsReceipt({
+      orgId: p.orgId,
+      entityId,
+      purchaseOrderId: body.purchaseOrderId,
+      receiptType: body.receiptType,
+      ...(body.originalReceiptId ? { originalReceiptId: body.originalReceiptId } : {}),
+      receiptDate: body.receiptDate,
+      ...(body.deliveryNoteNo ? { deliveryNoteNo: body.deliveryNoteNo } : {}),
+      ...(body.attachmentSha256 ? { attachmentSha256: body.attachmentSha256 } : {}),
+      ...(body.notes ? { notes: body.notes } : {}),
+      receivedByUserId: p.userId,
+      ...(body.createCreditNoteDraft !== undefined
+        ? { createCreditNoteDraft: body.createCreditNoteDraft }
+        : {}),
+      lines: body.lines,
+    });
+    return c.json(created, 201);
+  });
+
+  // ---------------------------------------------------------------------------
+  // 2-Way / 3-Way Bill Matching
+  // ---------------------------------------------------------------------------
+
+  app.get("/matching/draft/:draftId", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const links = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.getBillLinksForDraft(tx, entityId, c.req.param("draftId")),
+    );
+    const hasVarianceHold = links.some((l) => l.match_status === "variance_hold");
+    return c.json({ links, hasVarianceHold });
+  });
+
+  app.post("/matching/draft/:draftId/link", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = z
+      .object({
+        links: z.array(BillPoLinkInputSchema).min(1),
+      })
+      .parse(await c.req.json());
+
+    const result = await runtime.procurementOrchestrator.linkExistingDraftToPo({
+      orgId: p.orgId,
+      entityId,
+      draftId: c.req.param("draftId"),
+      links: body.links,
+    });
+    return c.json(result);
+  });
+
+  app.delete("/matching/draft/:draftId/links", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.clearBillLinksForDraft(tx, entityId, c.req.param("draftId")),
+    );
+    return c.json({ ok: true });
+  });
+
+  return app;
+}

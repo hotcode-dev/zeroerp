@@ -1,6 +1,7 @@
 import {
   type CurrencyCode,
   type DecimalString,
+  type ItemType,
   newUuidV7,
   type TaxPoint,
 } from "@zeroerp/contracts";
@@ -15,6 +16,7 @@ export class ItemService {
       sku?: string;
       name: string;
       nameLocal?: string;
+      itemType?: ItemType;
       defaultTaxPoint?: TaxPoint;
       defaultAccountId?: string;
       unitPrice?: DecimalString;
@@ -32,6 +34,7 @@ export class ItemService {
         sku: input.sku ?? null,
         name: input.name,
         name_local: input.nameLocal ?? null,
+        item_type: input.itemType ?? "goods",
         default_tax_point: input.defaultTaxPoint ?? "cash",
         default_account_id: input.defaultAccountId ?? null,
         unit_price: input.unitPrice ?? null,

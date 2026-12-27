@@ -278,6 +278,9 @@ export const CommercialDocTypeSchema = z
   .meta({ id: "CommercialDocType" });
 export type CommercialDocType = z.infer<typeof CommercialDocTypeSchema>;
 
+export const ItemTypeSchema = z.enum(["goods", "service"]).meta({ id: "ItemType" });
+export type ItemType = z.infer<typeof ItemTypeSchema>;
+
 /**
  * Validates a Thai 13-digit Tax ID / National ID using the standard Mod-11 check digit.
  */

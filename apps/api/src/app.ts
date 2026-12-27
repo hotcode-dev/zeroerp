@@ -58,6 +58,7 @@ import { createEntityRoutes } from "./routes/entities.ts";
 import { createItemRoutes } from "./routes/items.ts";
 import { createLedgerRoutes } from "./routes/ledger.ts";
 import { createModuleRoutes } from "./routes/modules.ts";
+import { createProcurementRoutes } from "./routes/procurement.ts";
 import { createReportRoutes, createTaxDocumentPdfRoutes } from "./routes/reports.ts";
 import { createPermissionCatalogRoutes, createRoleRoutes } from "./routes/roles.ts";
 import { createSettlementRoutes } from "./routes/settlements.ts";
@@ -759,6 +760,7 @@ export function createApiApp(deps: {
   app.route("/api/v1/attachments", createAttachmentRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/drafts", createDraftRoutes(deps.runtime));
   app.route("/api/v1/documents", createDocumentRoutes(deps.runtime, deps.boss));
+  app.route("/api/v1/procurement", createProcurementRoutes(deps.runtime));
   app.route("/api/v1/settlements", createSettlementRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/ledger", createLedgerRoutes(deps.runtime));
   app.route("/api/v1/bank-accounts", createBankAccountRoutes(deps.runtime));

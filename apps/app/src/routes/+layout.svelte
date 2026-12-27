@@ -67,6 +67,24 @@
     if (p.startsWith("/reconciliation")) {
       return { parent: null, current: workspace.t.nav.reconciliation };
     }
+    if (p.startsWith("/procurement/purchase-orders")) {
+      return {
+        parent: { href: "/procurement/purchase-orders", label: workspace.t.nav.procurement },
+        current: workspace.t.nav.purchaseOrders,
+      };
+    }
+    if (p.startsWith("/procurement/receipts")) {
+      return {
+        parent: { href: "/procurement/purchase-orders", label: workspace.t.nav.procurement },
+        current: workspace.t.nav.receipts,
+      };
+    }
+    if (p.startsWith("/procurement/catalog")) {
+      return {
+        parent: { href: "/procurement/purchase-orders", label: workspace.t.nav.procurement },
+        current: workspace.t.nav.vendorCatalog,
+      };
+    }
     if (p.startsWith("/contacts")) return { parent: null, current: workspace.t.nav.contacts };
     if (p.startsWith("/items")) return { parent: null, current: workspace.t.nav.items };
     if (p.startsWith("/ledger")) return { parent: null, current: workspace.t.nav.ledger };

@@ -7,6 +7,7 @@ import {
   type HumanPostingActor,
   newUuidV7,
   type OpsDomainEvent,
+  type ProcurementActorRole,
   type TaxRegime,
   type TaxReportingAction,
   type UUIDv7,
@@ -15,6 +16,7 @@ import {
   type BankAccountsService,
   computeAllocationFx,
   type DocumentService,
+  type ProcurementService,
   type SequenceService,
   type SettlementService,
 } from "@zeroerp/core";
@@ -104,6 +106,8 @@ export interface PostSettlementInput {
   attachmentSha256?: string;
   allocations: readonly PostSettlementAllocationInput[];
   actor: HumanPostingActor;
+  approverRole?: ProcurementActorRole;
+  varianceOverrideReason?: string;
   correlationId: string;
   idempotencyKey?: string;
 }
@@ -124,6 +128,8 @@ export interface ApproveDraftInput {
   /** Full 64-hex SHA-256 or >= 12-hex prefix (compact Telegram callback). */
   contentSha256OrPrefix: string;
   actor: HumanPostingActor;
+  approverRole?: ProcurementActorRole;
+  varianceOverrideReason?: string;
   correlationId: string;
   idempotencyKey?: string;
 }
@@ -151,6 +157,8 @@ export interface PostBankTransactionInput {
   clearsJournalLineId?: UUIDv7;
   memo: string;
   actor: HumanPostingActor;
+  approverRole?: ProcurementActorRole;
+  varianceOverrideReason?: string;
   correlationId: string;
   idempotencyKey?: string;
 }
@@ -199,6 +207,7 @@ export class PostingOrchestrator {
     private readonly boss?: PgBoss,
     private readonly bankAccounts?: BankAccountsService,
     private readonly fxResolver?: FxResolverService,
+    private readonly procurement?: ProcurementService,
   ) {}
 
   async approveAndPostDraft(input: ApproveDraftInput): Promise<ApproveDraftResult> {
@@ -749,6 +758,7 @@ export class PostingOrchestrator {
 
       const normalizedLines = rawLines.map((l, idx) => ({
         lineNo: idx + 1,
+        ...(typeof l.itemId === "string" && l.itemId ? { itemId: l.itemId } : {}),
         description: String(l.description ?? "Line"),
         accountId: String(l.accountId),
         quantity: String(l.quantity ?? "1"),
@@ -898,6 +908,20 @@ export class PostingOrchestrator {
           ...(contact.sub_unit_code ? { branch: contact.sub_unit_code } : {}),
         },
       });
+
+      // Commit any active 2-way / 3-way procurement bill links (enforcing variance hold + override).
+      if (!isInvoice && this.procurement) {
+        await this.procurement.commitBillLinksOnPost(tx, {
+          entityId: input.entityId,
+          draftId: draft.id,
+          documentId,
+          approverUserId: input.actor.userId,
+          ...(input.approverRole ? { approverRole: input.approverRole } : {}),
+          ...(input.varianceOverrideReason
+            ? { varianceOverrideReason: input.varianceOverrideReason }
+            : {}),
+        });
+      }
 
       // Under accrual VAT (§78 goods), immediately issue the statutory Tax Invoice and link vat_output lines.
       // Service cash-basis invoices record vat_output_deferred and consume no Tax Invoice sequence until settlement.
@@ -1468,6 +1492,13 @@ export class PostingOrchestrator {
         reversalJournalEntryId: reversalEntryId,
         cancelReason: input.reason,
       });
+
+      if (origDoc.doc_type === "bill" && this.procurement) {
+        await this.procurement.releaseBillLinksOnVoid(tx, {
+          entityId: input.entityId,
+          documentId: origDoc.id,
+        });
+      }
 
       return { reversalJournalEntryId: reversalEntryId, effectiveDate, taxReportingAction };
     });

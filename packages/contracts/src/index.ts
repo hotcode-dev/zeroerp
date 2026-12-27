@@ -4,4 +4,5 @@ export * from "./drafts.ts";
 export * from "./events.ts";
 export * from "./ota.ts";
 export * from "./primitives.ts";
+export * from "./procurement.ts";
 export * from "./ui-schema.ts";

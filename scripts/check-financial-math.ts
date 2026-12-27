@@ -15,6 +15,8 @@ const TARGET_GLOBS = [
   "packages/connectors/src/stripe.connector.ts",
   "packages/connectors/src/wise.connector.ts",
   "packages/core/src/statement-parser-xml.ts",
+  "packages/core/src/procurement.service.ts",
+  "packages/runtime/src/procurement.orchestrator.ts",
 ];
 
 const files: string[] = [];

@@ -60,7 +60,25 @@
     allocatedDocCcy: string;
   }
 
+  interface ProcurementLinkRow {
+    id: string;
+    document_line_no: number;
+    po_number: string;
+    po_line_no: number;
+    po_line_description: string;
+    match_mode: "two_way" | "three_way";
+    matched_qty: string;
+    billed_unit_price_tx: string;
+    po_unit_price_tx: string;
+    price_variance_tx: string;
+    qty_variance: string;
+    match_status: "matched" | "variance_hold" | "override_approved";
+  }
+
   let draft = $state<DraftEnvelope | null>(null);
+  let procurementLinks = $state<ProcurementLinkRow[]>([]);
+  let hasProcurementVarianceHold = $state(false);
+  let varianceOverrideReason = $state("");
   let contacts = $state<ContactOption[]>([]);
   let accounts = $state<AccountOption[]>([]);
   let bankAccounts = $state<BankAccountOption[]>([]);
@@ -111,7 +129,7 @@
     loading = true;
     try {
       const id = page.params.id;
-      const [d, cRes, aRes, bRes, docsRes] = await Promise.all([
+      const [d, cRes, aRes, bRes, docsRes, matchRes] = await Promise.all([
         apiFetch<DraftEnvelope>(`/api/v1/drafts/${id}`),
         apiFetch<{ items: ContactOption[] }>("/api/v1/contacts?includeArchived=true").catch(() => ({
           items: [],
@@ -121,12 +139,17 @@
           items: [],
         })),
         apiFetch<{ items: OpenDocOption[] }>("/api/v1/documents").catch(() => ({ items: [] })),
+        apiFetch<{ links: ProcurementLinkRow[]; hasVarianceHold: boolean }>(
+          `/api/v1/procurement/matching/draft/${id}`,
+        ).catch(() => ({ links: [], hasVarianceHold: false })),
       ]);
       draft = d;
       contacts = cRes.items;
       accounts = aRes.items;
       bankAccounts = bRes.items;
       openDocs = docsRes.items;
+      procurementLinks = matchRes.links;
+      hasProcurementVarianceHold = matchRes.hasVarianceHold;
       hydrateFields(d);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
@@ -225,6 +248,9 @@
         body: JSON.stringify({
           expectedVersion: draft.version,
           contentSha256: draft.contentSha256,
+          ...(varianceOverrideReason.trim()
+            ? { varianceOverrideReason: varianceOverrideReason.trim() }
+            : {}),
         }),
       });
       toast.success(workspace.t.toasts.draftApprovedLedger);
@@ -567,6 +593,54 @@
                 </div>
               {/if}
             </Field.FieldGroup>
+
+            {#if procurementLinks.length > 0}
+              <Separator />
+              <div class="flex flex-col gap-2.5 rounded-lg border p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-medium">Procurement PO / GRN Match</span>
+                  <Badge variant={hasProcurementVarianceHold ? "destructive" : "success"}>
+                    {hasProcurementVarianceHold ? "Variance Hold" : "Matched"}
+                  </Badge>
+                </div>
+                <div class="flex flex-col gap-1.5 text-xs">
+                  {#each procurementLinks as link (link.id)}
+                    <div class="bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded px-2.5 py-1.5">
+                      <div class="flex flex-col">
+                        <span class="font-medium">
+                          {link.po_number} #{link.po_line_no} · {link.po_line_description}
+                        </span>
+                        <span class="text-muted-foreground font-numeric">
+                          {link.match_mode === "three_way" ? "3-way" : "2-way"} · Qty {link.matched_qty}
+                          · Bill {link.billed_unit_price_tx} vs PO {link.po_unit_price_tx}
+                        </span>
+                      </div>
+                      <Badge
+                        variant={link.match_status === "variance_hold"
+                          ? "destructive"
+                          : link.match_status === "override_approved"
+                            ? "warning"
+                            : "success"}
+                      >
+                        {link.match_status}
+                      </Badge>
+                    </div>
+                  {/each}
+                </div>
+                {#if hasProcurementVarianceHold && draft.status === "pending"}
+                  <Field.Field>
+                    <Field.FieldLabel for="variance-override-reason">
+                      Admin / Owner Variance Override Reason
+                    </Field.FieldLabel>
+                    <Input
+                      id="variance-override-reason"
+                      bind:value={varianceOverrideReason}
+                      placeholder="Required for admin/owner to post despite price or qty variance"
+                    />
+                  </Field.Field>
+                {/if}
+              </div>
+            {/if}
 
             {#if workspace.viewMode === "cpa"}
               <Separator />

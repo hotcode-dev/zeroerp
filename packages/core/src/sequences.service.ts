@@ -11,6 +11,11 @@ const DOC_PREFIX: Record<string, string> = {
   tax_invoice: "TIV",
   tax_credit_note: "TCN",
   wht_certificate: "WHT",
+  purchase_requisition: "PR",
+  rfq: "RFQ",
+  purchase_order: "PO",
+  goods_receipt: "GRN",
+  goods_return: "RTV",
 };
 
 const MONOTONIC_DOC_TYPES = new Set(["tax_invoice", "tax_credit_note", "wht_certificate"]);

@@ -17,7 +17,7 @@ module.exports = {
       name: "contracts-root-no-server-imports",
       severity: "error",
       from: {
-        path: "^packages/contracts/src/(index|primitives|events|drafts|ui-schema|ota)\\.ts$",
+        path: "^packages/contracts/src/(index|primitives|events|drafts|procurement|ui-schema|ota)\\.ts$",
       },
       to: {
         path: "^packages/contracts/src/(server|ports|module|localization)\\.ts$",

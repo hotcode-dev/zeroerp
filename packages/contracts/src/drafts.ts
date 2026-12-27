@@ -40,6 +40,7 @@ export const DraftWarningCodeSchema = z
     "MISSING_TAX_INVOICE",
     "MISSING_CONTACT",
     "UNVERIFIED_QR_FALLBACK",
+    "PROCUREMENT_VARIANCE",
   ])
   .meta({ id: "DraftWarningCode" });
 export type DraftWarningCode = z.infer<typeof DraftWarningCodeSchema>;

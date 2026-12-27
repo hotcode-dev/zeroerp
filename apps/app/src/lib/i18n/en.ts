@@ -77,6 +77,7 @@ export const en = {
   },
   nav: {
     workspace: "Workspace",
+    procurement: "Procurement",
     directory: "Directory",
     compliance: "Accounting & Tax",
     extensions: "Extensions",
@@ -86,6 +87,9 @@ export const en = {
     documents: "Documents",
     settlements: "Settlements",
     reconciliation: "Bank Reconciliation",
+    purchaseOrders: "Purchase Orders",
+    receipts: "Goods Receipts",
+    vendorCatalog: "Vendor Catalog",
     contacts: "Contacts",
     items: "Items",
     ledger: "Ledger",

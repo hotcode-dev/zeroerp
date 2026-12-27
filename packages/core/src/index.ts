@@ -12,6 +12,7 @@ export * from "./modules/payroll-module.ts";
 export * from "./modules/people-module.ts";
 export * from "./modules/reimbursements-module.ts";
 export * from "./modules/thai-payroll-calc.ts";
+export * from "./procurement.service.ts";
 export * from "./sequences.service.ts";
 export * from "./settlements.service.ts";
 export * from "./statement-parser.ts";

@@ -23,6 +23,7 @@ import {
   EntityCutoverService,
   ExternalEventService,
   ItemService,
+  ProcurementService,
   SequenceService,
   SettlementService,
   TaxRegistrationService,
@@ -53,6 +54,7 @@ import { DbMcpGateway } from "./mcp-gateway.ts";
 import { ModuleRegistry } from "./module-registry.ts";
 import { LocalizationPackRegistry } from "./pack-registry.ts";
 import { PostingOrchestrator } from "./posting.orchestrator.ts";
+import { ProcurementOrchestrator } from "./procurement.orchestrator.ts";
 import { TypstPdfRenderer } from "./typst-renderer.ts";
 import { UpcasterRegistry } from "./upcasters.ts";
 
@@ -71,6 +73,7 @@ export * from "./module-i18n.ts";
 export * from "./module-registry.ts";
 export * from "./pack-registry.ts";
 export * from "./posting.orchestrator.ts";
+export * from "./procurement.orchestrator.ts";
 export * from "./secrets-crypto.ts";
 export * from "./telemetry.ts";
 export * from "./typst-renderer.ts";
@@ -111,6 +114,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
   const cutover = new EntityCutoverService(taxRegistrations);
   const documents = new DocumentService(taxRegistrations);
   const sequences = new SequenceService();
+  const procurement = new ProcurementService(sequences);
   const contacts = new ContactService();
   const items = new ItemService();
   const attachments = new AttachmentService(input.blobStore);
@@ -142,6 +146,16 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     upcasters,
     input.boss,
     bankAccounts,
+    fxResolver,
+    procurement,
+  );
+
+  const procurementOrchestrator = new ProcurementOrchestrator(
+    input.db.db,
+    procurement,
+    documents,
+    drafts,
+    packRegistry,
     fxResolver,
   );
 
@@ -347,6 +361,8 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
     attachments,
     attachmentDedupe,
     documents,
+    procurement,
+    procurementOrchestrator,
     settlements,
     bankAccounts,
     bankReconciliation,

@@ -1,4 +1,9 @@
-import type { HumanPostingActor, PermissionString, UUIDv7 } from "@zeroerp/contracts";
+import type {
+  HumanPostingActor,
+  PermissionString,
+  ProcurementActorRole,
+  UUIDv7,
+} from "@zeroerp/contracts";
 import { UuidSchema } from "@zeroerp/contracts";
 import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import type { Context, MiddlewareHandler } from "hono";
@@ -6,6 +11,7 @@ import { getCookie } from "hono/cookie";
 import {
   type AuthenticatedPrincipal,
   type AuthService,
+  getEffectivePermissions,
   principalCanAccessEntity,
   principalHasPermission,
 } from "../services/auth.service.ts";
@@ -268,6 +274,21 @@ export function getEntityId(c: Context<ApiEnv>): UUIDv7 {
   const e = c.get("entityId");
   if (!e) throw new Error("EntityId missing from entity-scoped route context");
   return e;
+}
+
+export function resolvePrincipalRbacRole(
+  principal: AuthenticatedPrincipal,
+  entityId: string,
+): ProcurementActorRole {
+  const activeRoles = principal.roleAssignments.filter(
+    (r) => r.entityId === null || r.entityId === entityId,
+  );
+  const slugs = new Set(activeRoles.map((r) => r.roleSlug));
+  const perms = new Set(getEffectivePermissions(principal.roleAssignments, entityId));
+  if (slugs.has("owner") || perms.has("*")) return "owner";
+  if (slugs.has("admin") || perms.has("entities:manage")) return "admin";
+  if (slugs.has("accountant") || perms.has("drafts:approve")) return "accountant";
+  return "member";
 }
 
 export function toHumanPostingActor(p: AuthenticatedPrincipal): HumanPostingActor {

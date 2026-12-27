@@ -2496,6 +2496,7 @@ export interface components {
         ApproveDraftRequest: {
             expectedVersion: number;
             contentSha256: string;
+            varianceOverrideReason?: string;
         };
         PostSettlementResponse: {
             /** Format: uuid */

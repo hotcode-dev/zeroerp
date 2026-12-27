@@ -31,6 +31,7 @@
     sku: string | null;
     name: string;
     name_local: string | null;
+    item_type: "goods" | "service";
     default_tax_point: "accrual" | "cash";
     default_account_id: string | null;
     unit_price: string | null;
@@ -60,6 +61,7 @@
   let sku = $state("");
   let name = $state("");
   let nameLocal = $state("");
+  let itemType = $state<"goods" | "service">("goods");
   let defaultTaxPoint = $state<"accrual" | "cash">("cash");
   let defaultAccountId = $state("");
   let unitPrice = $state("");
@@ -107,6 +109,7 @@
     sku = "";
     name = "";
     nameLocal = "";
+    itemType = "goods";
     defaultTaxPoint = "cash";
     defaultAccountId = "";
     unitPrice = "";
@@ -120,6 +123,7 @@
     sku = item.sku ?? "";
     name = item.name;
     nameLocal = item.name_local ?? "";
+    itemType = item.item_type ?? "goods";
     defaultTaxPoint = item.default_tax_point;
     defaultAccountId = item.default_account_id ?? "";
     unitPrice = item.unit_price ?? "";
@@ -144,6 +148,7 @@
           body: JSON.stringify({
             name: name.trim(),
             ...(nameLocal.trim() ? { nameLocal: nameLocal.trim() } : {}),
+            itemType,
             defaultTaxPoint,
             ...(defaultAccountId ? { defaultAccountId } : {}),
             ...(unitPrice.trim() ? { unitPrice: unitPrice.trim() } : {}),
@@ -157,6 +162,7 @@
             ...(sku.trim() ? { sku: sku.trim() } : {}),
             name: name.trim(),
             ...(nameLocal.trim() ? { nameLocal: nameLocal.trim() } : {}),
+            itemType,
             defaultTaxPoint,
             ...(defaultAccountId ? { defaultAccountId } : {}),
             ...(unitPrice.trim() ? { unitPrice: unitPrice.trim() } : {}),
@@ -267,6 +273,7 @@
               <Table.Row class="bg-muted/40 hover:bg-muted/40">
                 <Table.Head class="w-28">{workspace.t.items.colSku}</Table.Head>
                 <Table.Head>{workspace.t.items.colName}</Table.Head>
+                <Table.Head>{workspace.t.common.type}</Table.Head>
                 <Table.Head>{workspace.t.items.colTaxPoint}</Table.Head>
                 <Table.Head>{workspace.t.items.colDefaultAccount}</Table.Head>
                 <Table.Head class="text-right">{workspace.t.items.colUnitPrice}</Table.Head>
@@ -287,6 +294,11 @@
                         <span class="text-muted-foreground text-xs">{item.name_local}</span>
                       {/if}
                     </div>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <Badge variant={item.item_type === "service" ? "secondary" : "outline"}>
+                      {item.item_type === "service" ? "Service (2-way)" : "Goods (3-way)"}
+                    </Badge>
                   </Table.Cell>
                   <Table.Cell>
                     <Badge variant="outline">
@@ -378,6 +390,28 @@
                 <Input id="item-sku" class="font-numeric" bind:value={sku} placeholder="SRV-001" />
               </Field.Field>
             {/if}
+            <Field.Field>
+              <Field.FieldLabel for="item-type">Item Type (PO Match Mode)</Field.FieldLabel>
+              <Select.Root
+                type="single"
+                value={itemType}
+                onValueChange={(v) => {
+                  if (v === "goods" || v === "service") itemType = v;
+                }}
+              >
+                <Select.Trigger id="item-type" class="w-full">
+                  {itemType === "service" ? "Service (2-way match)" : "Goods (3-way match)"}
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="goods" label="Goods (3-way match)">
+                    Goods (3-way match)
+                  </Select.Item>
+                  <Select.Item value="service" label="Service (2-way match)">
+                    Service (2-way match)
+                  </Select.Item>
+                </Select.Content>
+              </Select.Root>
+            </Field.Field>
             <Field.Field>
               <Field.FieldLabel for="item-tax-point">
                 {workspace.t.items.defaultTaxPoint}

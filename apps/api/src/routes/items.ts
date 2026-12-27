@@ -1,5 +1,10 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
-import { CurrencyCodeSchema, DecimalStringSchema, TaxPointSchema } from "@zeroerp/contracts";
+import {
+  CurrencyCodeSchema,
+  DecimalStringSchema,
+  ItemTypeSchema,
+  TaxPointSchema,
+} from "@zeroerp/contracts";
 import { runInOrgTx } from "@zeroerp/db";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import {
@@ -38,6 +43,7 @@ export function createItemRoutes(runtime: ZeroErpRuntime | null) {
         sku: z.string().optional(),
         name: z.string().min(1),
         nameLocal: z.string().optional(),
+        itemType: ItemTypeSchema.default("goods"),
         defaultTaxPoint: TaxPointSchema.default("cash"),
         defaultAccountId: z.string().uuid().optional(),
         unitPrice: DecimalStringSchema.optional(),
@@ -51,6 +57,7 @@ export function createItemRoutes(runtime: ZeroErpRuntime | null) {
         orgId: p.orgId,
         entityId,
         name: body.name,
+        itemType: body.itemType,
         defaultTaxPoint: body.defaultTaxPoint,
         ...(body.sku ? { sku: body.sku } : {}),
         ...(body.nameLocal ? { nameLocal: body.nameLocal } : {}),
@@ -71,6 +78,7 @@ export function createItemRoutes(runtime: ZeroErpRuntime | null) {
       .object({
         name: z.string().min(1).optional(),
         nameLocal: z.string().optional(),
+        itemType: ItemTypeSchema.optional(),
         defaultTaxPoint: TaxPointSchema.optional(),
         defaultAccountId: z.string().uuid().optional(),
         unitPrice: DecimalStringSchema.optional(),
@@ -82,6 +90,7 @@ export function createItemRoutes(runtime: ZeroErpRuntime | null) {
       const patch: Record<string, unknown> = {};
       if (body.name !== undefined) patch.name = body.name;
       if (body.nameLocal !== undefined) patch.name_local = body.nameLocal;
+      if (body.itemType !== undefined) patch.item_type = body.itemType;
       if (body.defaultTaxPoint !== undefined) patch.default_tax_point = body.defaultTaxPoint;
       if (body.defaultAccountId !== undefined) patch.default_account_id = body.defaultAccountId;
       if (body.unitPrice !== undefined) patch.unit_price = body.unitPrice;

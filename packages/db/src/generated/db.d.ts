@@ -296,6 +296,8 @@ export interface OpsContacts {
   name: string;
   name_local: string | null;
   org_id: string;
+  payment_terms_days: number | null;
+  payment_terms_label: string | null;
   sub_unit_code: string | null;
   tax_id: string | null;
 }
@@ -395,6 +397,37 @@ export interface OpsExternalEvents {
   raw_payload_jsonb: Json;
 }
 
+export interface OpsGoodsReceiptLines {
+  entity_id: string;
+  goods_receipt_id: string;
+  id: string;
+  line_no: number;
+  notes: string | null;
+  org_id: string;
+  po_line_id: string;
+  qty_received: Numeric;
+  qty_rejected: Generated<Numeric>;
+  rejection_reason: string | null;
+}
+
+export interface OpsGoodsReceipts {
+  attachment_sha256: string | null;
+  created_at: Generated<Timestamp>;
+  delivery_note_no: string | null;
+  entity_id: string;
+  id: string;
+  notes: string | null;
+  org_id: string;
+  original_receipt_id: string | null;
+  purchase_order_id: string;
+  receipt_date: string;
+  receipt_number: string;
+  receipt_type: Generated<string>;
+  received_by_user_id: string;
+  status: Generated<string>;
+  vendor_id: string;
+}
+
 export interface OpsItems {
   created_at: Generated<Timestamp>;
   currency: string | null;
@@ -404,6 +437,7 @@ export interface OpsItems {
   ext: Generated<Json>;
   id: string;
   is_active: Generated<boolean>;
+  item_type: Generated<string>;
   name: string;
   name_local: string | null;
   org_id: string;
@@ -475,6 +509,253 @@ export interface OpsPayments {
   wht_deducted_tx: Generated<Numeric>;
 }
 
+export interface OpsProcurementApprovalRules {
+  created_at: Generated<Timestamp>;
+  doc_type: string;
+  entity_id: string;
+  id: string;
+  is_active: Generated<boolean>;
+  max_amount_base: Numeric | null;
+  min_amount_base: Numeric;
+  org_id: string;
+  required_role: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface OpsProcurementBillLinks {
+  billed_unit_price_tx: Numeric;
+  commercial_document_id: string | null;
+  created_at: Generated<Timestamp>;
+  document_line_no: number;
+  draft_id: string | null;
+  entity_id: string;
+  goods_receipt_line_id: string | null;
+  id: string;
+  match_status: string;
+  matched_qty: Numeric;
+  org_id: string;
+  override_at: Timestamp | null;
+  override_by_user_id: string | null;
+  override_reason: string | null;
+  po_line_id: string;
+  po_unit_price_tx: Numeric;
+  price_variance_tx: Generated<Numeric>;
+  purchase_order_id: string;
+  qty_variance: Generated<Numeric>;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface OpsProcurementSettings {
+  budget_overrun_policy: Generated<string>;
+  entity_id: string;
+  max_over_receipt_pct: Generated<Numeric>;
+  org_id: string;
+  price_variance_abs_base: Generated<Numeric>;
+  price_variance_pct: Generated<Numeric>;
+  qty_variance_pct: Generated<Numeric>;
+  require_sod: Generated<boolean>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface OpsPurchaseOrderLines {
+  account_id: string | null;
+  budget_category: string | null;
+  description: string;
+  entity_id: string;
+  explicit_tax_rate: Numeric | null;
+  id: string;
+  is_reverse_charge: Generated<boolean>;
+  item_id: string | null;
+  line_amount_tx: Numeric;
+  line_no: number;
+  match_mode: Generated<string>;
+  org_id: string;
+  purchase_order_id: string;
+  qty_billed: Generated<Numeric>;
+  qty_ordered: Numeric;
+  qty_received_net: Generated<Numeric>;
+  requisition_line_id: string | null;
+  rfq_quote_line_id: string | null;
+  tax_deductibility: Generated<string>;
+  tax_point: Generated<string>;
+  unit_price_tx: Numeric;
+  vendor_sku: string | null;
+  wht_income_type: string | null;
+}
+
+export interface OpsPurchaseOrderRevisions {
+  changed_by_user_id: string | null;
+  created_at: Generated<Timestamp>;
+  entity_id: string;
+  id: string;
+  org_id: string;
+  purchase_order_id: string;
+  reason: string | null;
+  revision_no: number;
+  snapshot_jsonb: Json;
+}
+
+export interface OpsPurchaseOrders {
+  approved_at: Timestamp | null;
+  approved_by_user_id: string | null;
+  budget_warning_jsonb: Json | null;
+  cancelled_at: Timestamp | null;
+  cancelled_reason: string | null;
+  closed_at: Timestamp | null;
+  closed_reason: string | null;
+  created_at: Generated<Timestamp>;
+  created_by_actor: string;
+  created_by_user_id: string | null;
+  currency: string;
+  entity_id: string;
+  estimated_tax_tx: Generated<Numeric>;
+  expected_delivery_date: string | null;
+  fx_rate: Generated<Numeric>;
+  fx_rate_date: string;
+  fx_rate_source: Generated<string>;
+  grand_total_base: Generated<Numeric>;
+  grand_total_tx: Generated<Numeric>;
+  id: string;
+  notes: string | null;
+  order_date: string;
+  org_id: string;
+  pack_id: string;
+  pack_version: string;
+  payment_terms_days: number | null;
+  payment_terms_label: string | null;
+  po_number: string;
+  required_approval_role: string | null;
+  revision_no: Generated<number>;
+  sent_at: Timestamp | null;
+  shipping_address: string | null;
+  status: Generated<string>;
+  subtotal_tx: Generated<Numeric>;
+  tax_regime: string;
+  updated_at: Generated<Timestamp>;
+  vendor_id: string;
+}
+
+export interface OpsPurchaseRequisitionLines {
+  account_id: string | null;
+  budget_category: string | null;
+  description: string;
+  entity_id: string;
+  estimated_line_amount_tx: Generated<Numeric>;
+  estimated_unit_price_tx: Generated<Numeric>;
+  id: string;
+  item_id: string | null;
+  line_no: number;
+  needed_by_date: string | null;
+  org_id: string;
+  preferred_vendor_id: string | null;
+  qty_ordered: Generated<Numeric>;
+  qty_requested: Numeric;
+  requisition_id: string;
+}
+
+export interface OpsPurchaseRequisitions {
+  approved_at: Timestamp | null;
+  approved_by_user_id: string | null;
+  budget_warning_jsonb: Json | null;
+  created_at: Generated<Timestamp>;
+  created_by_actor: string;
+  currency: string;
+  department: string | null;
+  entity_id: string;
+  estimated_total_base: Generated<Numeric>;
+  estimated_total_tx: Generated<Numeric>;
+  fx_rate: Generated<Numeric>;
+  id: string;
+  needed_by_date: string | null;
+  notes: string | null;
+  org_id: string;
+  pr_number: string;
+  rejected_reason: string | null;
+  request_date: string;
+  requester_user_id: string | null;
+  required_approval_role: string | null;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface OpsRfqLines {
+  budget_category: string | null;
+  description: string;
+  entity_id: string;
+  id: string;
+  item_id: string | null;
+  line_no: number;
+  org_id: string;
+  qty_requested: Numeric;
+  requisition_line_id: string | null;
+  rfq_id: string;
+  target_unit_price_tx: Numeric | null;
+}
+
+export interface OpsRfqQuoteLines {
+  awarded_qty: Generated<Numeric>;
+  entity_id: string;
+  id: string;
+  is_awarded: Generated<boolean>;
+  lead_time_days: number | null;
+  line_amount_tx: Numeric;
+  notes: string | null;
+  org_id: string;
+  qty_offered: Numeric;
+  quote_id: string;
+  rfq_line_id: string;
+  unit_price_tx: Numeric;
+}
+
+export interface OpsRfqQuotes {
+  attachment_sha256: string | null;
+  created_at: Generated<Timestamp>;
+  created_by_actor: string;
+  currency: string;
+  entity_id: string;
+  id: string;
+  notes: string | null;
+  org_id: string;
+  payment_terms_days: number | null;
+  quote_date: string;
+  quote_reference: string | null;
+  rfq_id: string;
+  status: Generated<string>;
+  total_tx: Generated<Numeric>;
+  updated_at: Generated<Timestamp>;
+  valid_until: string | null;
+  vendor_id: string;
+}
+
+export interface OpsRfqs {
+  created_at: Generated<Timestamp>;
+  created_by_actor: string;
+  created_by_user_id: string | null;
+  currency: string;
+  due_date: string | null;
+  entity_id: string;
+  id: string;
+  issue_date: string;
+  notes: string | null;
+  org_id: string;
+  rfq_number: string;
+  status: Generated<string>;
+  title: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface OpsRfqVendors {
+  entity_id: string;
+  id: string;
+  invited_at: Generated<Timestamp>;
+  org_id: string;
+  rfq_id: string;
+  sent_at: Timestamp | null;
+  status: Generated<string>;
+  vendor_id: string;
+}
+
 export interface OpsTaxDocuments {
   cancelled_at: Timestamp | null;
   cancelled_reason: string | null;
@@ -493,6 +774,27 @@ export interface OpsTaxDocuments {
   status: Generated<string>;
   wht_book_no: string | null;
   wht_seq_no: number | null;
+}
+
+export interface OpsVendorCatalogItems {
+  created_at: Generated<Timestamp>;
+  currency: string;
+  effective_from: string | null;
+  effective_to: string | null;
+  entity_id: string;
+  id: string;
+  is_active: Generated<boolean>;
+  is_preferred: Generated<boolean>;
+  item_id: string;
+  lead_time_days: Generated<number>;
+  moq: Generated<Numeric>;
+  notes: string | null;
+  org_id: string;
+  price_tiers_jsonb: Generated<Json>;
+  unit_price: Numeric;
+  updated_at: Generated<Timestamp>;
+  vendor_id: string;
+  vendor_sku: string | null;
 }
 
 export interface SysApiKeys {
@@ -785,12 +1087,28 @@ export interface DB {
   "ops.einvoice_submissions": OpsEinvoiceSubmissions;
   "ops.entity_tax_registrations": OpsEntityTaxRegistrations;
   "ops.external_events": OpsExternalEvents;
+  "ops.goods_receipt_lines": OpsGoodsReceiptLines;
+  "ops.goods_receipts": OpsGoodsReceipts;
   "ops.items": OpsItems;
   "ops.module_records": OpsModuleRecords;
   "ops.payment_allocations": OpsPaymentAllocations;
   "ops.payment_proof_fingerprints": OpsPaymentProofFingerprints;
   "ops.payments": OpsPayments;
+  "ops.procurement_approval_rules": OpsProcurementApprovalRules;
+  "ops.procurement_bill_links": OpsProcurementBillLinks;
+  "ops.procurement_settings": OpsProcurementSettings;
+  "ops.purchase_order_lines": OpsPurchaseOrderLines;
+  "ops.purchase_order_revisions": OpsPurchaseOrderRevisions;
+  "ops.purchase_orders": OpsPurchaseOrders;
+  "ops.purchase_requisition_lines": OpsPurchaseRequisitionLines;
+  "ops.purchase_requisitions": OpsPurchaseRequisitions;
+  "ops.rfq_lines": OpsRfqLines;
+  "ops.rfq_quote_lines": OpsRfqQuoteLines;
+  "ops.rfq_quotes": OpsRfqQuotes;
+  "ops.rfq_vendors": OpsRfqVendors;
+  "ops.rfqs": OpsRfqs;
   "ops.tax_documents": OpsTaxDocuments;
+  "ops.vendor_catalog_items": OpsVendorCatalogItems;
   "sys.api_keys": SysApiKeys;
   "sys.audit_log": SysAuditLog;
   "sys.chat_bindings": SysChatBindings;

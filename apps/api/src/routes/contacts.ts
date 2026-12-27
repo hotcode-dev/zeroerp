@@ -52,6 +52,8 @@ export function createContactRoutes(runtime: ZeroErpRuntime | null) {
         subUnitCode: z.string().optional(),
         bankCode: z.string().optional(),
         bankAccountNo: z.string().optional(),
+        paymentTermsDays: z.number().int().min(0).max(365).optional(),
+        paymentTermsLabel: z.string().max(120).optional(),
         ext: z.record(z.string(), z.unknown()).optional(),
       })
       .parse(await c.req.json());
@@ -74,6 +76,8 @@ export function createContactRoutes(runtime: ZeroErpRuntime | null) {
         ...(body.subUnitCode ? { subUnitCode: body.subUnitCode } : {}),
         ...(body.bankCode ? { bankCode: body.bankCode } : {}),
         ...(body.bankAccountNo ? { bankAccountNo: body.bankAccountNo } : {}),
+        ...(body.paymentTermsDays !== undefined ? { paymentTermsDays: body.paymentTermsDays } : {}),
+        ...(body.paymentTermsLabel ? { paymentTermsLabel: body.paymentTermsLabel } : {}),
         ...(body.ext ? { ext: body.ext } : {}),
         ...(pack.partyExtensionSchema
           ? { extSchemas: { [pack.id]: pack.partyExtensionSchema } }
@@ -95,6 +99,8 @@ export function createContactRoutes(runtime: ZeroErpRuntime | null) {
         subUnitCode: z.string().optional(),
         bankCode: z.string().optional(),
         bankAccountNo: z.string().optional(),
+        paymentTermsDays: z.number().int().min(0).max(365).nullable().optional(),
+        paymentTermsLabel: z.string().max(120).nullable().optional(),
         ext: z.record(z.string(), z.unknown()).optional(),
         isActive: z.boolean().optional(),
       })
@@ -117,6 +123,8 @@ export function createContactRoutes(runtime: ZeroErpRuntime | null) {
       if (body.nameLocal !== undefined) patch.name_local = body.nameLocal;
       if (body.taxId !== undefined) patch.tax_id = body.taxId;
       if (body.subUnitCode !== undefined) patch.sub_unit_code = body.subUnitCode;
+      if (body.paymentTermsDays !== undefined) patch.payment_terms_days = body.paymentTermsDays;
+      if (body.paymentTermsLabel !== undefined) patch.payment_terms_label = body.paymentTermsLabel;
       if (body.ext !== undefined) patch.ext = JSON.stringify(body.ext);
       if (body.isActive !== undefined) patch.is_active = body.isActive;
 

@@ -22,6 +22,8 @@ export class ContactService {
       subUnitCode?: string;
       bankCode?: string;
       bankAccountNo?: string;
+      paymentTermsDays?: number;
+      paymentTermsLabel?: string;
       ext?: Record<string, unknown>;
       extSchemas?: Readonly<Record<string, z.ZodType>>;
     },
@@ -47,6 +49,8 @@ export class ContactService {
         bank_code: input.bankCode ?? null,
         bank_account_last4: bankLast4,
         bank_account_hash: bankHash,
+        payment_terms_days: input.paymentTermsDays ?? null,
+        payment_terms_label: input.paymentTermsLabel ?? null,
         ext: JSON.stringify(validatedExt),
       })
       .execute();

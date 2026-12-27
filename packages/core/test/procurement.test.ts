@@ -1,0 +1,490 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { newUuidV7 } from "@zeroerp/contracts";
+import { createZeroErpDb, runInOrgTx, runMigrations, sql, type ZeroErpDb } from "@zeroerp/db";
+import { ContactService } from "../src/contacts.service.ts";
+import { ItemService } from "../src/items.service.ts";
+import {
+  ProcurementDomainError,
+  ProcurementService,
+  resolveTieredUnitPrice,
+} from "../src/procurement.service.ts";
+import { SequenceService } from "../src/sequences.service.ts";
+
+const migratorUrl = process.env.DATABASE_MIGRATOR_URL!;
+const appUrl = process.env.DATABASE_URL!;
+const mcpUrl = process.env.DATABASE_MCP_URL!;
+
+describe("@zeroerp/core Procurement Milestone 1 (Catalog, PO, Revisions, GRN/RTV, 2/3-Way Match, MCP Triggers)", () => {
+  let zdb: ZeroErpDb;
+  let migratorDb: ZeroErpDb;
+
+  const seqSvc = new SequenceService();
+  const procSvc = new ProcurementService(seqSvc);
+  const contactSvc = new ContactService();
+  const itemSvc = new ItemService();
+
+  const orgId = newUuidV7();
+  const otherOrgId = newUuidV7();
+  const entityId = newUuidV7();
+  const creatorUserId = newUuidV7();
+  const approverUserId = newUuidV7();
+  const expAcctId = newUuidV7();
+
+  let vendorId = "";
+  let goodsItemId = "";
+  let serviceItemId = "";
+
+  beforeAll(async () => {
+    await runMigrations(migratorUrl);
+    zdb = createZeroErpDb({ appUrl, mcpUrl });
+    migratorDb = createZeroErpDb({ appUrl: migratorUrl });
+
+    await sql`
+      INSERT INTO sys.orgs (id, slug, name)
+      VALUES
+        (${orgId}, ${`proc-org-${orgId.slice(-12)}`}, 'Procurement Test Org'),
+        (${otherOrgId}, ${`proc-other-${otherOrgId.slice(-12)}`}, 'Other Org')
+    `.execute(migratorDb.db);
+
+    await sql`
+      INSERT INTO sys.entities (id, org_id, legal_name, legal_type, timezone, functional_currency, functional_currency_scale, active_pack_id)
+      VALUES (${entityId}, ${orgId}, 'Proc Test Co., Ltd.', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.th')
+    `.execute(migratorDb.db);
+
+    await sql`
+      INSERT INTO ledger.accounts (id, org_id, entity_id, code, name_en, account_type, normal_balance)
+      VALUES (${expAcctId}, ${orgId}, ${entityId}, '5100', 'Purchases & Supplies', 'expense', 'debit')
+    `.execute(migratorDb.db);
+
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const v = await contactSvc.createContact(tx, {
+        orgId,
+        entityId,
+        contactType: "vendor",
+        legalType: "corporate",
+        name: "Siam Office Supply Co., Ltd.",
+        paymentTermsDays: 30,
+        paymentTermsLabel: "Net 30",
+      });
+      vendorId = v.id;
+
+      const g = await itemSvc.createItem(tx, {
+        orgId,
+        entityId,
+        sku: "PAPER-A4",
+        name: "A4 Copy Paper Box",
+        itemType: "goods",
+        defaultTaxPoint: "accrual",
+        defaultAccountId: expAcctId,
+        unitPrice: "500.00",
+        currency: "THB",
+      });
+      goodsItemId = g.id;
+
+      const s = await itemSvc.createItem(tx, {
+        orgId,
+        entityId,
+        sku: "CLOUD-SUPPORT",
+        name: "Managed Cloud Support",
+        itemType: "service",
+        defaultTaxPoint: "cash",
+        defaultAccountId: expAcctId,
+        unitPrice: "10000.00",
+        currency: "THB",
+      });
+      serviceItemId = s.id;
+    });
+  });
+
+  afterAll(async () => {
+    await migratorDb?.close();
+    await zdb?.close();
+  });
+
+  test("resolveTieredUnitPrice picks highest qualifying quantity break with Decimal precision", () => {
+    const tiers = [
+      { minQty: "10", unitPrice: "475.50" },
+      { minQty: "50", unitPrice: "440.00" },
+    ];
+    expect(resolveTieredUnitPrice("500.00", tiers, "5")).toBe("500.000000");
+    expect(resolveTieredUnitPrice("500.00", tiers, "10")).toBe("475.500000");
+    expect(resolveTieredUnitPrice("500.00", tiers, "75")).toBe("440.000000");
+  });
+
+  test("Vendor Catalog CRUD and tiered price lookup", async () => {
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const created = await procSvc.createCatalogItem(tx, {
+        orgId,
+        entityId,
+        vendorId,
+        itemId: goodsItemId,
+        vendorSku: "SOS-A4-BOX",
+        currency: "THB",
+        unitPrice: "490.00",
+        moq: "5",
+        leadTimeDays: 3,
+        isPreferred: true,
+        priceTiers: [
+          { minQty: "20", unitPrice: "450.00" },
+          { minQty: "100", unitPrice: "420.00" },
+        ],
+      });
+      expect(created.id).toBeTruthy();
+
+      const matchSmall = await procSvc.lookupVendorPrice(tx, {
+        entityId,
+        itemId: goodsItemId,
+        vendorId,
+        qty: "10",
+      });
+      expect(matchSmall?.unitPrice).toBe("490.000000");
+      expect(matchSmall?.vendorSku).toBe("SOS-A4-BOX");
+
+      const matchBulk = await procSvc.lookupVendorPrice(tx, {
+        entityId,
+        itemId: goodsItemId,
+        vendorId,
+        qty: "25",
+      });
+      expect(matchBulk?.unitPrice).toBe("450.000000");
+    });
+  });
+
+  test("PO lifecycle: default match modes, SoD approval, revisions, GRN/RTV & 2/3-way match", async () => {
+    let poId = "";
+    let goodsLineId = "";
+    let serviceLineId = "";
+
+    // 1. Create mixed goods (3-way) + service (2-way) PO
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      await procSvc.upsertSettings(tx, {
+        orgId,
+        entityId,
+        priceVariancePct: "2.0",
+        priceVarianceAbsBase: "100.00",
+        qtyVariancePct: "0",
+        maxOverReceiptPct: "0",
+        requireSod: true,
+        budgetOverrunPolicy: "warn",
+      });
+
+      const created = await procSvc.createPurchaseOrder(tx, {
+        orgId,
+        entityId,
+        vendorId,
+        orderDate: "2026-12-15",
+        currency: "THB",
+        fxRate: "1",
+        fxRateDate: "2026-12-15",
+        fxRateSource: "system",
+        taxRegime: "vat_registered",
+        packId: "pack.th",
+        packVersion: "0.1.0",
+        estimatedTaxTx: "1050.00",
+        functionalScale: 2,
+        createdByUserId: creatorUserId,
+        createdByActor: `user:${creatorUserId}`,
+        lines: [
+          {
+            itemId: goodsItemId,
+            description: "A4 Copy Paper Box",
+            accountId: expAcctId,
+            qtyOrdered: "10",
+            unitPriceTx: "500.00",
+          },
+          {
+            itemId: serviceItemId,
+            description: "Managed Cloud Support",
+            accountId: expAcctId,
+            qtyOrdered: "1",
+            unitPriceTx: "10000.00",
+          },
+        ],
+      });
+      poId = created.id;
+      expect(created.poNumber).toMatch(/^PO-202612-\d{4}$/);
+      expect(created.grandTotalTx).toBe("16050.00");
+
+      const detail = await procSvc.getPurchaseOrder(tx, entityId, poId);
+      expect(detail?.lines.length).toBe(2);
+      expect(detail?.lines[0]?.match_mode).toBe("three_way");
+      expect(detail?.lines[1]?.match_mode).toBe("two_way");
+      goodsLineId = detail!.lines[0]!.id;
+      serviceLineId = detail!.lines[1]!.id;
+
+      await procSvc.submitPurchaseOrder(tx, { entityId, poId });
+
+      // SoD rejects creator self-approval
+      await expect(
+        procSvc.approvePurchaseOrder(tx, {
+          orgId,
+          entityId,
+          poId,
+          approverUserId: creatorUserId,
+          approverRole: "admin",
+        }),
+      ).rejects.toThrow(ProcurementDomainError);
+
+      // Separate approver succeeds
+      await procSvc.approvePurchaseOrder(tx, {
+        orgId,
+        entityId,
+        poId,
+        approverUserId,
+        approverRole: "accountant",
+      });
+
+      await procSvc.markPurchaseOrderSent(tx, { entityId, poId });
+    });
+
+    // 2. Partial GRN (6 accepted, 1 rejected) -> partially_received, then over-receipt rejected, then RTV
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const grn1 = await procSvc.createGoodsReceipt(tx, {
+        orgId,
+        entityId,
+        purchaseOrderId: poId,
+        receiptType: "receipt",
+        receiptDate: "2026-12-16",
+        deliveryNoteNo: "DN-100",
+        receivedByUserId: creatorUserId,
+        lines: [
+          {
+            poLineId: goodsLineId,
+            qtyReceived: "6",
+            qtyRejected: "1",
+            rejectionReason: "Damaged carton",
+          },
+        ],
+      });
+      expect(grn1.receiptNumber).toMatch(/^GRN-202612-\d{4}$/);
+      expect(grn1.poStatus).toBe("partially_received");
+
+      // Over-receipt (6 + 5 = 11 > 10) rejected
+      await expect(
+        procSvc.createGoodsReceipt(tx, {
+          orgId,
+          entityId,
+          purchaseOrderId: poId,
+          receiptType: "receipt",
+          receiptDate: "2026-12-17",
+          receivedByUserId: creatorUserId,
+          lines: [{ poLineId: goodsLineId, qtyReceived: "5" }],
+        }),
+      ).rejects.toThrow("OVER_RECEIPT_EXCEEDED");
+
+      // Return 2 units -> net received becomes 4
+      const rtv = await procSvc.createGoodsReceipt(tx, {
+        orgId,
+        entityId,
+        purchaseOrderId: poId,
+        receiptType: "return",
+        originalReceiptId: grn1.id,
+        receiptDate: "2026-12-18",
+        receivedByUserId: creatorUserId,
+        lines: [{ poLineId: goodsLineId, qtyReceived: "2" }],
+      });
+      expect(rtv.receiptNumber).toMatch(/^RTV-202612-\d{4}$/);
+      expect(rtv.poStatus).toBe("partially_received");
+
+      // Revision cannot shrink goods line below net received (4)
+      await expect(
+        procSvc.updateOrRevisePurchaseOrder(tx, {
+          orgId,
+          entityId,
+          poId,
+          estimatedTaxTx: "700.00",
+          functionalScale: 2,
+          changedByUserId: approverUserId,
+          revisionReason: "Try invalid shrink",
+          lines: [
+            {
+              id: goodsLineId,
+              itemId: goodsItemId,
+              description: "A4 Copy Paper Box",
+              qtyOrdered: "3",
+              unitPriceTx: "500.00",
+            },
+            {
+              id: serviceLineId,
+              itemId: serviceItemId,
+              description: "Managed Cloud Support",
+              qtyOrdered: "1",
+              unitPriceTx: "10000.00",
+            },
+          ],
+        }),
+      ).rejects.toThrow("PO_QTY_BELOW_EXECUTED");
+
+      // Revision increasing qty triggers re-approval and increments revision_no to 2
+      const rev = await procSvc.updateOrRevisePurchaseOrder(tx, {
+        orgId,
+        entityId,
+        poId,
+        estimatedTaxTx: "1120.00",
+        functionalScale: 2,
+        changedByUserId: approverUserId,
+        revisionReason: "Add 2 more boxes",
+        lines: [
+          {
+            id: goodsLineId,
+            itemId: goodsItemId,
+            description: "A4 Copy Paper Box",
+            qtyOrdered: "12",
+            unitPriceTx: "500.00",
+          },
+          {
+            id: serviceLineId,
+            itemId: serviceItemId,
+            description: "Managed Cloud Support",
+            qtyOrdered: "1",
+            unitPriceTx: "10000.00",
+          },
+        ],
+      });
+      expect(rev.revisionNo).toBe(2);
+      expect(rev.reapprovalTriggered).toBe(true);
+      expect(rev.status).toBe("pending_approval");
+
+      // Re-approve
+      await procSvc.approvePurchaseOrder(tx, {
+        orgId,
+        entityId,
+        poId,
+        approverUserId,
+        approverRole: "admin",
+      });
+    });
+
+    // 3. 2-way & 3-way matching evaluation + variance hold + admin override
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const draftId = newUuidV7();
+      await tx
+        .insertInto("sys.drafts")
+        .values({
+          id: draftId,
+          org_id: orgId,
+          entity_id: entityId,
+          module_id: "core.invoicing",
+          kind: "core.expense",
+          schema_version: 1,
+          version: 1,
+          status: "pending",
+          risk_tier: "routine",
+          warnings_jsonb: "[]",
+          payload_jsonb: JSON.stringify({}),
+          content_sha256: "a".repeat(64),
+          source_actor: "human",
+          source_channel: "web",
+          expires_at: new Date(Date.now() + 86_400_000),
+        })
+        .execute();
+
+      // Match 4 received goods at 600 (exceeds 2% AND 100 THB tolerance -> variance_hold)
+      // + 1 service (2-way, no GRN needed) at 10000 (-> matched)
+      const evalRes = await procSvc.evaluateAndLinkBillDraft(tx, {
+        orgId,
+        entityId,
+        draftId,
+        fxRate: "1",
+        links: [
+          {
+            documentLineNo: 1,
+            purchaseOrderId: poId,
+            poLineId: goodsLineId,
+            matchedQty: "4",
+            billedUnitPriceTx: "600.00",
+          },
+          {
+            documentLineNo: 2,
+            purchaseOrderId: poId,
+            poLineId: serviceLineId,
+            matchedQty: "1",
+            billedUnitPriceTx: "10000.00",
+          },
+        ],
+      });
+      expect(evalRes.hasVarianceHold).toBe(true);
+      expect(evalRes.links[0]?.matchStatus).toBe("variance_hold");
+      expect(evalRes.links[1]?.matchStatus).toBe("matched");
+      expect(evalRes.warnings[0]?.code).toBe("PROCUREMENT_VARIANCE");
+
+      // Accountant cannot override variance hold
+      await expect(
+        procSvc.commitBillLinksOnPost(tx, {
+          entityId,
+          draftId,
+          documentId: newUuidV7(),
+          approverUserId,
+          approverRole: "accountant",
+          varianceOverrideReason: "Trying as accountant",
+        }),
+      ).rejects.toThrow("PROCUREMENT_VARIANCE_HOLD");
+
+      // Admin without reason also blocked
+      await expect(
+        procSvc.commitBillLinksOnPost(tx, {
+          entityId,
+          draftId,
+          documentId: newUuidV7(),
+          approverUserId,
+          approverRole: "admin",
+        }),
+      ).rejects.toThrow("PROCUREMENT_VARIANCE_HOLD");
+    });
+  });
+
+  test("PostgreSQL MCP trigger enforces draft-only writes and blocks approvals/overrides", async () => {
+    if (!zdb.mcpDb) return;
+
+    const draftPoId = newUuidV7();
+    await runInOrgTx(
+      zdb.mcpDb,
+      orgId,
+      async (tx) => {
+        // Allowed: MCP inserts a draft PO for its bound entity
+        await tx
+          .insertInto("ops.purchase_orders")
+          .values({
+            id: draftPoId,
+            org_id: orgId,
+            entity_id: entityId,
+            po_number: `PO-MCP-${draftPoId.slice(-6)}`,
+            status: "draft",
+            vendor_id: vendorId,
+            order_date: "2026-12-20",
+            currency: "THB",
+            fx_rate: "1",
+            fx_rate_date: "2026-12-20",
+            tax_regime: "vat_registered",
+            pack_id: "pack.th",
+            pack_version: "0.1.0",
+            created_by_actor: "agent_mcp",
+          })
+          .execute();
+      },
+      { entityId },
+    );
+
+    // Blocked: MCP attempts to approve its own draft PO (runs in its own TX so Postgres rollback is clean)
+    await expect(
+      runInOrgTx(
+        zdb.mcpDb,
+        orgId,
+        async (tx) => {
+          await tx
+            .updateTable("ops.purchase_orders")
+            .set({ status: "approved", approved_by_user_id: approverUserId })
+            .where("id", "=", draftPoId)
+            .execute();
+        },
+        { entityId },
+      ),
+    ).rejects.toThrow("MCP_PROCUREMENT_DRAFT_ONLY");
+
+    // RLS isolation: other org sees zero POs
+    const otherOrgPos = await runInOrgTx(zdb.db, otherOrgId, (tx) =>
+      procSvc.listPurchaseOrders(tx, entityId),
+    );
+    expect(otherOrgPos.length).toBe(0);
+  });
+});

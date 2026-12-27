@@ -78,6 +78,7 @@ export const th: I18nDict = {
   },
   nav: {
     workspace: "พื้นที่ทำงาน",
+    procurement: "จัดซื้อจัดจ้าง",
     directory: "ข้อมูลหลัก",
     compliance: "บัญชีและภาษี",
     extensions: "ส่วนเสริม",
@@ -87,6 +88,9 @@ export const th: I18nDict = {
     documents: "เอกสารการค้า",
     settlements: "การรับ-จ่ายเงิน",
     reconciliation: "กระทบยอดธนาคาร",
+    purchaseOrders: "ใบสั่งซื้อ (PO)",
+    receipts: "รับสินค้า / ส่งคืน",
+    vendorCatalog: "แคตตาล็อกผู้ขาย",
     contacts: "คู่ค้า",
     items: "สินค้าและบริการ",
     ledger: "สมุดบัญชีแยกประเภท",

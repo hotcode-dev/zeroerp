@@ -21,9 +21,12 @@
   import LayoutDashboardIcon from "@lucide/svelte/icons/layout-dashboard";
   import LogOutIcon from "@lucide/svelte/icons/log-out";
   import PackageIcon from "@lucide/svelte/icons/package";
+  import PackageCheckIcon from "@lucide/svelte/icons/package-check";
   import PuzzleIcon from "@lucide/svelte/icons/puzzle";
   import Settings2Icon from "@lucide/svelte/icons/settings-2";
   import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
+  import ShoppingCartIcon from "@lucide/svelte/icons/shopping-cart";
+  import TagIcon from "@lucide/svelte/icons/tag";
   import UsersIcon from "@lucide/svelte/icons/users";
   import { toast } from "svelte-sonner";
 
@@ -73,6 +76,32 @@
         active: pathname.startsWith("/reconciliation"),
         badge: null,
         permission: "bank:read",
+      },
+    ].filter((item) => workspace.hasPermission(item.permission)),
+  );
+
+  const procurementNav = $derived(
+    [
+      {
+        href: "/procurement/purchase-orders",
+        label: workspace.t.nav.purchaseOrders,
+        icon: ShoppingCartIcon,
+        active: pathname.startsWith("/procurement/purchase-orders"),
+        permission: "documents:read",
+      },
+      {
+        href: "/procurement/receipts",
+        label: workspace.t.nav.receipts,
+        icon: PackageCheckIcon,
+        active: pathname.startsWith("/procurement/receipts"),
+        permission: "documents:read",
+      },
+      {
+        href: "/procurement/catalog",
+        label: workspace.t.nav.vendorCatalog,
+        icon: TagIcon,
+        active: pathname.startsWith("/procurement/catalog"),
+        permission: "items:read",
       },
     ].filter((item) => workspace.hasPermission(item.permission)),
   );
@@ -322,6 +351,29 @@
     {/if}
 
     {#if directoryNav.length > 0}
+    {#if procurementNav.length > 0}
+    <Sidebar.Group>
+      <Sidebar.GroupLabel>{workspace.t.nav.procurement}</Sidebar.GroupLabel>
+      <Sidebar.GroupContent>
+        <Sidebar.Menu>
+          {#each procurementNav as item (item.href)}
+            {@const Icon = item.icon}
+            <Sidebar.MenuItem>
+              <Sidebar.MenuButton isActive={item.active} tooltipContent={item.label}>
+                {#snippet child({ props })}
+                  <a href={item.href} {...props}>
+                    <Icon />
+                    <span>{item.label}</span>
+                  </a>
+                {/snippet}
+              </Sidebar.MenuButton>
+            </Sidebar.MenuItem>
+          {/each}
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
+    {/if}
+
     <Sidebar.Group>
       <Sidebar.GroupLabel>{workspace.t.nav.directory}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
