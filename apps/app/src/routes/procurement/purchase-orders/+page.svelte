@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { apiFetch } from "#lib/api/client.ts";
+  import EmailPdfDialog from "$lib/components/EmailPdfDialog.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -406,8 +407,7 @@
     emailOpen = true;
   }
 
-  async function handleSendEmail(e: SubmitEvent) {
-    e.preventDefault();
+  async function handleSendEmail() {
     if (!emailTargetPo || !emailTo.trim() || sendingEmail) return;
     sendingEmail = true;
     try {
@@ -972,36 +972,17 @@
   </Dialog.Root>
 
   <!-- Email PO PDF Dialog -->
-  <Dialog.Root open={emailOpen} onOpenChange={(next) => { if (!next) emailOpen = false; }}>
-    <Dialog.Content class="sm:max-w-md">
-      <Dialog.Header>
-        <Dialog.Title>Email {emailTargetPo?.po_number ?? "Purchase Order"}</Dialog.Title>
-        <Dialog.Description>
-          Sends the bilingual Typst PO PDF attachment directly to the vendor email address.
-        </Dialog.Description>
-      </Dialog.Header>
-      <form class="flex flex-col gap-4" onsubmit={handleSendEmail}>
-        <Field.Field>
-          <Field.FieldLabel for="po-email-to">Recipient Email</Field.FieldLabel>
-          <Input id="po-email-to" type="email" bind:value={emailTo} required placeholder="vendor@example.com" />
-        </Field.Field>
-        <Field.Field>
-          <Field.FieldLabel for="po-email-msg">Message (Optional)</Field.FieldLabel>
-          <Input id="po-email-msg" bind:value={emailMsg} placeholder="Please confirm delivery date." />
-        </Field.Field>
-        <Dialog.Footer>
-          <Button type="button" variant="outline" onclick={() => (emailOpen = false)}>Cancel</Button>
-          <Button type="submit" disabled={sendingEmail || !emailTo.trim()}>
-            {#if sendingEmail}
-              <Spinner data-icon="inline-start" />
-              Sending…
-            {:else}
-              <MailIcon data-icon="inline-start" />
-              Send PO PDF
-            {/if}
-          </Button>
-        </Dialog.Footer>
-      </form>
-    </Dialog.Content>
-  </Dialog.Root>
+  <EmailPdfDialog
+    bind:open={emailOpen}
+    bind:to={emailTo}
+    bind:message={emailMsg}
+    title={`Email ${emailTargetPo?.po_number ?? "Purchase Order"}`}
+    description="Sends the bilingual Typst PO PDF attachment directly to the vendor email address."
+    recipientLabel="Recipient Email"
+    recipientPlaceholder="vendor@example.com"
+    messagePlaceholder="Please confirm delivery date."
+    submitLabel="Send PO PDF"
+    sending={sendingEmail}
+    onSubmit={handleSendEmail}
+  />
 </div>

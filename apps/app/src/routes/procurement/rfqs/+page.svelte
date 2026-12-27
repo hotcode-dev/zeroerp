@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { apiFetch } from "#lib/api/client.ts";
+  import EmailPdfDialog from "$lib/components/EmailPdfDialog.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -217,8 +218,7 @@
     emailOpen = true;
   }
 
-  async function handleSendEmail(e: SubmitEvent) {
-    e.preventDefault();
+  async function handleSendEmail() {
     if (!emailTargetRfq || !emailTo.trim() || sendingEmail) return;
     sendingEmail = true;
     try {
@@ -741,36 +741,17 @@
   </Dialog.Root>
 
   <!-- Email RFQ PDF Dialog -->
-  <Dialog.Root open={emailOpen} onOpenChange={(next) => { if (!next) emailOpen = false; }}>
-    <Dialog.Content class="sm:max-w-md">
-      <Dialog.Header>
-        <Dialog.Title>Email {emailTargetRfq?.rfq_number ?? "RFQ"}</Dialog.Title>
-        <Dialog.Description>
-          Sends the bilingual Typst RFQ PDF attachment to a vendor email address.
-        </Dialog.Description>
-      </Dialog.Header>
-      <form class="flex flex-col gap-4" onsubmit={handleSendEmail}>
-        <Field.Field>
-          <Field.FieldLabel for="rfq-email-to">Vendor Email</Field.FieldLabel>
-          <Input id="rfq-email-to" type="email" bind:value={emailTo} required placeholder="sales@vendor.com" />
-        </Field.Field>
-        <Field.Field>
-          <Field.FieldLabel for="rfq-email-msg">Message (Optional)</Field.FieldLabel>
-          <Input id="rfq-email-msg" bind:value={emailMsg} placeholder="Please reply with unit prices and lead times." />
-        </Field.Field>
-        <Dialog.Footer>
-          <Button type="button" variant="outline" onclick={() => (emailOpen = false)}>Cancel</Button>
-          <Button type="submit" disabled={sendingEmail || !emailTo.trim()}>
-            {#if sendingEmail}
-              <Spinner data-icon="inline-start" />
-              Sending…
-            {:else}
-              <MailIcon data-icon="inline-start" />
-              Send RFQ PDF
-            {/if}
-          </Button>
-        </Dialog.Footer>
-      </form>
-    </Dialog.Content>
-  </Dialog.Root>
+  <EmailPdfDialog
+    bind:open={emailOpen}
+    bind:to={emailTo}
+    bind:message={emailMsg}
+    title={`Email ${emailTargetRfq?.rfq_number ?? "RFQ"}`}
+    description="Sends the bilingual Typst RFQ PDF attachment to a vendor email address."
+    recipientLabel="Vendor Email"
+    recipientPlaceholder="sales@vendor.com"
+    messagePlaceholder="Please reply with unit prices and lead times."
+    submitLabel="Send RFQ PDF"
+    sending={sendingEmail}
+    onSubmit={handleSendEmail}
+  />
 </div>

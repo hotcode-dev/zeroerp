@@ -6,6 +6,7 @@
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
 	import DialogOverlay from "./dialog-overlay.svelte";
 	import DialogPortal from "./dialog-portal.svelte";
+	import { DIALOG_SIZE_CLASSES, type DialogSize } from "./variants.ts";
 	import type { Snippet } from "svelte";
 	import type { ComponentProps } from "svelte";
 
@@ -15,11 +16,13 @@
 		portalProps,
 		children,
 		showCloseButton = true,
+		size = "sm",
 		...restProps
 	}: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>;
 		children: Snippet;
 		showCloseButton?: boolean;
+		size?: DialogSize;
 	} = $props();
 </script>
 
@@ -29,7 +32,8 @@
 		bind:ref
 		data-slot="dialog-content"
 		class={cn(
-			"bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 grid max-w-[calc(100%_-_2rem)] gap-4 rounded-xl p-4 text-sm ring-1 duration-200 ease-[var(--ease-out)] sm:max-w-sm fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 overscroll-contain outline-none",
+			"bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 grid max-w-[calc(100%_-_2rem)] gap-4 rounded-xl p-4 text-sm shadow-lg ring-1 duration-200 ease-[var(--ease-out)] fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 overscroll-contain outline-none",
+			DIALOG_SIZE_CLASSES[size],
 			className
 		)}
 		{...restProps}
@@ -38,7 +42,7 @@
 		{#if showCloseButton}
 			<DialogPrimitive.Close data-slot="dialog-close">
 				{#snippet child({ props })}
-					<Button variant="ghost" class="absolute top-2 right-2" size="icon-sm" {...props}>
+					<Button variant="ghost" class="absolute top-3 right-3" size="icon-sm" {...props}>
 						<XIcon  />
 						<span class="sr-only">{workspace.t.common.close}</span>
 					</Button>
