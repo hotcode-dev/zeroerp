@@ -32,6 +32,21 @@ import type { LocalizationPackRegistry } from "./pack-registry.ts";
 import { zeroerpMetrics } from "./telemetry.ts";
 import type { UpcasterRegistry } from "./upcasters.ts";
 
+/** Minimal shape of a `ledger.journal_lines` row needed to build an offsetting reversal. */
+interface ReversalSourceLine {
+  account_id: string;
+  base_credit: string;
+  base_debit: string;
+  fx_rate: string;
+  fx_rate_date: string;
+  fx_rate_source: string;
+  fx_rate_type: string;
+  is_functional_adjustment: boolean;
+  tx_credit: string;
+  tx_currency: string;
+  tx_debit: string;
+}
+
 function addDaysToFiscalDate(date: FiscalDate, days: number): FiscalDate {
   const [y, m, d] = date.split("-").map(Number);
   const dt = new Date(Date.UTC(y!, m! - 1, d! + days));
@@ -1154,35 +1169,13 @@ export class PostingOrchestrator {
       }
 
       // 1. Post exact offsetting reversal entry (swapping debits and credits).
-      const reversalEntryId = newUuidV7();
-      await this.ledgerPosting.postEntry(tx, {
-        entryId: reversalEntryId,
-        orgId: input.orgId,
-        entityId: input.entityId,
-        entryDate: effectiveDate,
-        entryType: "reversal",
-        reversesEntryId: origDoc.journal_entry_id,
-        sourceModule: "core.invoicing",
-        sourceType: "EntryReversed",
-        sourceEventId: newUuidV7(),
-        postedByActorType: "human",
-        postedByUserId: input.actor.userId,
-        traceId: input.correlationId,
-        orchestratorAuthorized: true,
-        lines: origLines.map((l) => ({
-          accountId: l.account_id,
-          txCurrency: l.tx_currency,
-          txDebit: l.tx_credit,
-          txCredit: l.tx_debit,
-          fxRate: l.fx_rate,
-          fxRateType: l.fx_rate_type as FxRateType,
-          fxRateSource: l.fx_rate_source,
-          fxRateDate: l.fx_rate_date,
-          baseDebit: l.base_credit,
-          baseCredit: l.base_debit,
-          isFunctionalAdjustment: l.is_functional_adjustment,
-        })),
-      });
+      const reversalEntryId = await this.postOffsettingReversal(
+        tx,
+        input,
+        origDoc.journal_entry_id,
+        origLines,
+        effectiveDate,
+      );
 
       // 2. Mark original document superseded (preserving cancelled tax invoice number if any).
       await this.documents.markSupersededOrVoided(tx, {
@@ -1342,6 +1335,55 @@ export class PostingOrchestrator {
   }
 
   /**
+   * Posts an exact offsetting reversal entry (swapping debits and credits) that reverses the
+   * journal entry `reversesEntryId`, landing in `effectiveDate`. Shared by the Edit & Correct
+   * and Void document flows. Returns the reversal journal entry id.
+   */
+  private async postOffsettingReversal(
+    tx: DbTx,
+    ctx: {
+      orgId: UUIDv7;
+      entityId: UUIDv7;
+      actor: HumanPostingActor;
+      correlationId: string;
+    },
+    reversesEntryId: UUIDv7,
+    origLines: readonly ReversalSourceLine[],
+    effectiveDate: FiscalDate,
+  ): Promise<UUIDv7> {
+    const reversalEntryId = newUuidV7();
+    await this.ledgerPosting.postEntry(tx, {
+      entryId: reversalEntryId,
+      orgId: ctx.orgId,
+      entityId: ctx.entityId,
+      entryDate: effectiveDate,
+      entryType: "reversal",
+      reversesEntryId,
+      sourceModule: "core.invoicing",
+      sourceType: "EntryReversed",
+      sourceEventId: newUuidV7(),
+      postedByActorType: "human",
+      postedByUserId: ctx.actor.userId,
+      traceId: ctx.correlationId,
+      orchestratorAuthorized: true,
+      lines: origLines.map((l) => ({
+        accountId: l.account_id,
+        txCurrency: l.tx_currency,
+        txDebit: l.tx_credit,
+        txCredit: l.tx_debit,
+        fxRate: l.fx_rate,
+        fxRateType: l.fx_rate_type as FxRateType,
+        fxRateSource: l.fx_rate_source,
+        fxRateDate: l.fx_rate_date,
+        baseDebit: l.base_credit,
+        baseCredit: l.base_debit,
+        isFunctionalAdjustment: l.is_functional_adjustment,
+      })),
+    });
+    return reversalEntryId;
+  }
+
+  /**
    * Non-mutating document Void: posts an exact offsetting reversal entry (landing in the
    * earliest open fiscal period if the original period is locked) and marks the document `voided`.
    */
@@ -1401,35 +1443,13 @@ export class PostingOrchestrator {
         taxReportingAction = "prior_period_amendment";
       }
 
-      const reversalEntryId = newUuidV7();
-      await this.ledgerPosting.postEntry(tx, {
-        entryId: reversalEntryId,
-        orgId: input.orgId,
-        entityId: input.entityId,
-        entryDate: effectiveDate,
-        entryType: "reversal",
-        reversesEntryId: origDoc.journal_entry_id,
-        sourceModule: "core.invoicing",
-        sourceType: "EntryReversed",
-        sourceEventId: newUuidV7(),
-        postedByActorType: "human",
-        postedByUserId: input.actor.userId,
-        traceId: input.correlationId,
-        orchestratorAuthorized: true,
-        lines: origLines.map((l) => ({
-          accountId: l.account_id,
-          txCurrency: l.tx_currency,
-          txDebit: l.tx_credit,
-          txCredit: l.tx_debit,
-          fxRate: l.fx_rate,
-          fxRateType: l.fx_rate_type as FxRateType,
-          fxRateSource: l.fx_rate_source,
-          fxRateDate: l.fx_rate_date,
-          baseDebit: l.base_credit,
-          baseCredit: l.base_debit,
-          isFunctionalAdjustment: l.is_functional_adjustment,
-        })),
-      });
+      const reversalEntryId = await this.postOffsettingReversal(
+        tx,
+        input,
+        origDoc.journal_entry_id,
+        origLines,
+        effectiveDate,
+      );
 
       await this.documents.markSupersededOrVoided(tx, {
         entityId: input.entityId,
