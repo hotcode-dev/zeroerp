@@ -19,9 +19,10 @@ import type {
   BankReconciliationService,
   BankReconciliationSummary,
 } from "./bank-reconciliation.service.ts";
-import type {
-  FullIntegrityReport,
-  IntegrityWatchdogService,
+import {
+  type FullIntegrityReport,
+  type IntegrityWatchdogService,
+  runSqlWatchdogInTx,
 } from "./integrity-watchdog.service.ts";
 import type { LocalizationPackRegistry } from "./pack-registry.ts";
 
@@ -129,83 +130,6 @@ function emptyAging(): AgingBuckets {
     days90Plus: "0.00",
     totalBase: "0.00",
     openCount: 0,
-  };
-}
-
-/**
- * Shared SQL-only Watchdog check executed inside an active DB transaction
- * (`checkBlobs: false` semantics for sub-300ms Close Cockpit & REPEATABLE READ CPA Pack).
- */
-export async function runSqlWatchdogInTx(
-  tx: DbTx,
-  ledgerAuditor: LedgerIntegrityAuditor,
-  entityId: UUIDv7,
-): Promise<FullIntegrityReport> {
-  const ledger = await ledgerAuditor.auditEntity(tx, entityId);
-
-  const opsSub = await sql<{ doc_type: string; open_base: string }>`
-    SELECT
-      doc_type,
-      COALESCE(SUM(open_balance_base), 0)::text AS open_base
-    FROM ops.commercial_documents
-    WHERE entity_id = ${entityId}::uuid
-      AND status IN ('posted', 'partially_paid')
-      AND doc_type IN ('invoice', 'bill')
-    GROUP BY doc_type
-  `.execute(tx);
-
-  const opsAr = new Decimal(opsSub.rows.find((r) => r.doc_type === "invoice")?.open_base ?? "0");
-  const opsAp = new Decimal(opsSub.rows.find((r) => r.doc_type === "bill")?.open_base ?? "0");
-  const ledgerAr = new Decimal(ledger.controlBalances.AR_CONTROL ?? "0");
-  const ledgerAp = new Decimal(ledger.controlBalances.AP_CONTROL ?? "0").negated();
-
-  const arVariance = opsAr.minus(ledgerAr).toFixed(2);
-  const apVariance = opsAp.minus(ledgerAp).toFixed(2);
-
-  const seqs = await tx
-    .selectFrom("ops.document_sequences")
-    .select(["doc_type", "branch_code", "period_key", "last_seq"])
-    .where("entity_id", "=", entityId)
-    .where("doc_type", "in", ["tax_invoice", "tax_credit_note", "wht_certificate"])
-    .execute();
-
-  const sequenceGaps: FullIntegrityReport["sequenceGaps"] = [];
-  for (const s of seqs) {
-    const periodFormat = s.doc_type === "wht_certificate" ? "YYYY" : "YYYYMM";
-    const countRes = await sql<{ cnt: string }>`
-      SELECT COUNT(*)::text AS cnt
-      FROM ops.tax_documents td
-      JOIN ops.commercial_documents cd
-        ON cd.entity_id = td.entity_id
-       AND cd.id = td.commercial_document_id
-      WHERE td.entity_id = ${entityId}::uuid
-        AND td.doc_type = ${s.doc_type}
-        AND to_char(td.issue_date, ${periodFormat}) = ${s.period_key}
-        AND COALESCE(td.issuer_snapshot_jsonb->>'branchCode', '00000') = ${s.branch_code}
-        AND (td.doc_type = 'wht_certificate' OR cd.doc_type <> 'bill')
-    `.execute(tx);
-    const actualCount = Number.parseInt(countRes.rows[0]?.cnt ?? "0", 10);
-    if (actualCount !== s.last_seq) {
-      sequenceGaps.push({
-        docType: s.doc_type,
-        branchCode: s.branch_code,
-        periodKey: s.period_key,
-        expected: s.last_seq,
-        actualCount,
-      });
-    }
-  }
-
-  const ok =
-    ledger.ok && arVariance === "0.00" && apVariance === "0.00" && sequenceGaps.length === 0;
-
-  return {
-    ok,
-    ledger,
-    arVariance,
-    apVariance,
-    sequenceGaps,
-    missingBlobs: [],
   };
 }
 
