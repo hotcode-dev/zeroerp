@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:28d95dc9f7f509fd731a26b556bd1c71ffddd0e52918d5239c34b3cf4ddbbf7d",
+  "pageVersion": "sha256:66a9fbcdbfa5742989a7d289e4dea9722ceac6a3356b38a4ca3038eb84562ecc",
   "claims": [
     {
       "id": "claim_b0b99c4d64ac4a5792f66da6e56f38cf",
@@ -103,7 +103,7 @@
       "statement": "Database bootstrap and demo seed now also seed a default chart of accounts: seedDefaultCoa (packages/db/src/coa-seed.ts) idempotently inserts ledger.accounts and ledger.entity_system_accounts from getDefaultCoaPlan templates mirrored from the pack-th/pack-global localization packs (dependency-DAG safe, no pack imports in @zeroerp/db), called inside the bootstrap/seed transaction with taxRegime non_vat; a conformance test asserts both templates cover every SystemAccountRole.",
       "evidence": [
         {
-          "resource": "repo://packages/db/src/bootstrap.ts#L263-L268",
+          "resource": "repo://packages/db/src/bootstrap.ts#L272-L277",
           "version": "repo-lines-v1:sha256:1c8618f475e3d1c6ea4f27e2579a3b35ef74adba85dac56873903c20f34871d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIzNDcxNTc0M2RhMjJkYzhiYWZiZWVjZDI2YjA2ZDI1ZjkwYTJlNjI4ZTFkZDE4NTNhOTQxYTkwMWYxNzc5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJkMTFjYWY0M2U5N2VmMzY5ZTZiZWVkMWEyNjhiZDA1ODM4ZjI5YjlkZDI1NGJmNjliYTY0ODg0MTQ3MjM0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzgxMGY4NjRiYmZkOWQ5ZTVkOTI2NjhiYmE2NzMyOGY2MWUwZjVjNWE0NWYwZjY1MzBmNjZhOTdlMmI0YmQwYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWRjY2MwZjY3ZDM0NWE3NzYwYmZhN2YxZTNiZTQwODY4ZWMyM2ZhOGFkMWM5OTRmYzk1MDllNTMyNzJlY2FkNyJ9"
         },
         {
@@ -123,6 +123,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-26T22:45:08.240Z"
+    "at": "2026-12-27T22:22:44.651Z"
   }
 }

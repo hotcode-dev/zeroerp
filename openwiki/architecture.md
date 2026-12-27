@@ -5,7 +5,7 @@ description: "ZeroERP Bun monorepo topology, the machine-enforced dependency DAG
 tags: [architecture, monorepo, runtime, dependency-graph, module-system, agent-safety]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-26T22:45:08.240Z
+    at: 2026-12-27T22:22:44.651Z
 sources:
   - id: openwiki-source-739d3ff1d3f2cc6c1de83f4b
     resource: repo://.dependency-cruiser.cjs
@@ -35,7 +35,7 @@ sources:
     resource: repo://scripts/check-financial-math.ts
   - id: openwiki-source-0c22a3a0b774bcb390c764b2
     resource: repo://scripts/check-spa-purity.ts
-generated: { by: "hermes", at: "2026-12-26T22:45:08.240Z" }
+generated: { by: "hermes", at: "2026-12-27T22:22:44.651Z" }
 ---
 
 # Monorepo architecture
@@ -77,7 +77,7 @@ Boundaries are machine-enforced by dependency-cruiser (`bun run lint:deps`, `.de
 - **`LocalizationPackRegistry`** — the module graph filtered to `kind === "localization"` packs.
 - **Ledger services** — accounts, posting, query, fiscal periods, FX rates + pack-aware `FxRateService`/`FxResolverService`, integrity auditor, watchdog.
 - **`PostingOrchestrator`** — the single path from documents/settlements into posted journals (sequences, periods, upcasters, FX, pg-boss).
-- **Domain services** — `DraftService` (+ `UpcasterRegistry`), e-invoice, bank reconciliation, close cockpit, CPA pack, and the core operational services.
+- **Domain services** — `DraftService` (+ `UpcasterRegistry`), e-invoice, bank reconciliation, close cockpit, CPA pack, and the core operational services, including the procurement, sourcing, and sales-quotation engines and their `ProcurementOrchestrator`.
 
 Default PDF rendering is `TypstPdfRenderer`; every port is swappable by the host app.
 
