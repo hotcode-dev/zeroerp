@@ -1,27 +1,15 @@
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { QuotationDomainError } from "@zeroerp/core";
 import { runInOrgTx } from "@zeroerp/db";
-import { TypstPdfRenderer, type ZeroErpRuntime } from "@zeroerp/runtime";
+import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
-
-const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const TEMPLATES_DIR = join(API_ROOT, "templates");
-const REPO_ROOT = resolve(API_ROOT, "../..");
-const SARABUN_FONT_DIR = join(REPO_ROOT, "packages/pack-th/fonts");
-
-const renderer = new TypstPdfRenderer();
+import { fetchEntity, renderDocPdf } from "./pdf-context.ts";
 
 export async function renderQuotationPdf(
   runtime: ZeroErpRuntime,
   input: { orgId: string; entityId: string; quotationId: string },
 ): Promise<{ quotationNumber: string; pdfBytes: Uint8Array }> {
   const payload = await runInOrgTx(runtime.db.db, input.orgId, async (tx) => {
-    const entity = await tx
-      .selectFrom("sys.entities")
-      .selectAll()
-      .where("id", "=", input.entityId)
-      .executeTakeFirstOrThrow();
+    const entity = await fetchEntity(tx, input.entityId);
 
     const detail = await runtime.quotations.getQuotation(tx, input.entityId, input.quotationId);
     if (!detail) {
@@ -76,12 +64,7 @@ export async function renderQuotationPdf(
     };
   });
 
-  const pdfBytes = await renderer.render({
-    templatePath: join(TEMPLATES_DIR, "quotation.typ"),
-    rootDir: TEMPLATES_DIR,
-    fontDirs: [SARABUN_FONT_DIR],
-    data: payload.data,
-  });
+  const pdfBytes = await renderDocPdf("quotation.typ", payload.data);
 
   return {
     quotationNumber: payload.quotationNumber,
