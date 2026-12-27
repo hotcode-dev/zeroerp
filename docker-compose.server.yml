@@ -1,0 +1,36 @@
+# Local-build override layered over upstream docker-compose.prod.yml:
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.server.yml up -d --build
+#
+# One-off owner workspace bootstrap (empty DB after migrate):
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.server.yml run --rm \
+#     -e ZEROERP_BOOTSTRAP_ORG_SLUG=my-org \
+#     -e ZEROERP_BOOTSTRAP_ORG_NAME="My Org" \
+#     -e ZEROERP_BOOTSTRAP_OWNER_EMAIL=owner@example.com \
+#     -e ZEROERP_BOOTSTRAP_OWNER_PASSWORD="change-me-12-chars-min" \
+#     -e ZEROERP_BOOTSTRAP_PACK=th \
+#     migrate bun run db:bootstrap
+
+services:
+  migrate:
+    image: ${ZEROERP_IMAGE:-zeroerp:prod}
+    build: .
+    healthcheck:
+      disable: true
+
+  api:
+    image: ${ZEROERP_IMAGE:-zeroerp:prod}
+    build: .
+    environment:
+      ZEROERP_SECRETS_KEY: ${ZEROERP_SECRETS_KEY:-}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/v1/health/ready >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  worker:
+    image: ${ZEROERP_IMAGE:-zeroerp:prod}
+    build: .
+    healthcheck:
+      disable: true

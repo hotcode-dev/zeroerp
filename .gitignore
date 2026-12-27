@@ -5,6 +5,7 @@ build/
 .zeroerp-blobs/
 .env
 .env.local
+.env.prod
 coverage/
 *.log
 .DS_Store
