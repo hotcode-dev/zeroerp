@@ -1,27 +1,15 @@
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { ProcurementDomainError } from "@zeroerp/core";
 import { runInOrgTx } from "@zeroerp/db";
-import { TypstPdfRenderer, type ZeroErpRuntime } from "@zeroerp/runtime";
+import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
-
-const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const TEMPLATES_DIR = join(API_ROOT, "templates");
-const REPO_ROOT = resolve(API_ROOT, "../..");
-const SARABUN_FONT_DIR = join(REPO_ROOT, "packages/pack-th/fonts");
-
-const renderer = new TypstPdfRenderer();
+import { fetchEntity, renderDocPdf } from "./pdf-context.ts";
 
 export async function renderPurchaseOrderPdf(
   runtime: ZeroErpRuntime,
   input: { orgId: string; entityId: string; poId: string },
 ): Promise<{ poNumber: string; revisionNo: number; pdfBytes: Uint8Array }> {
   const payload = await runInOrgTx(runtime.db.db, input.orgId, async (tx) => {
-    const entity = await tx
-      .selectFrom("sys.entities")
-      .selectAll()
-      .where("id", "=", input.entityId)
-      .executeTakeFirstOrThrow();
+    const entity = await fetchEntity(tx, input.entityId);
 
     const po = await runtime.procurement.getPurchaseOrder(tx, input.entityId, input.poId);
     if (!po) {
@@ -77,12 +65,7 @@ export async function renderPurchaseOrderPdf(
     };
   });
 
-  const pdfBytes = await renderer.render({
-    templatePath: join(TEMPLATES_DIR, "purchase-order.typ"),
-    rootDir: TEMPLATES_DIR,
-    fontDirs: [SARABUN_FONT_DIR],
-    data: payload.data,
-  });
+  const pdfBytes = await renderDocPdf("purchase-order.typ", payload.data);
 
   return {
     poNumber: payload.poNumber,
@@ -96,11 +79,7 @@ export async function renderRfqPdf(
   input: { orgId: string; entityId: string; rfqId: string; vendorId?: string },
 ): Promise<{ rfqNumber: string; pdfBytes: Uint8Array }> {
   const payload = await runInOrgTx(runtime.db.db, input.orgId, async (tx) => {
-    const entity = await tx
-      .selectFrom("sys.entities")
-      .selectAll()
-      .where("id", "=", input.entityId)
-      .executeTakeFirstOrThrow();
+    const entity = await fetchEntity(tx, input.entityId);
 
     const rfq = await runtime.procurementSourcing.getRfq(tx, input.entityId, input.rfqId);
     if (!rfq) {
@@ -138,12 +117,7 @@ export async function renderRfqPdf(
     };
   });
 
-  const pdfBytes = await renderer.render({
-    templatePath: join(TEMPLATES_DIR, "rfq.typ"),
-    rootDir: TEMPLATES_DIR,
-    fontDirs: [SARABUN_FONT_DIR],
-    data: payload.data,
-  });
+  const pdfBytes = await renderDocPdf("rfq.typ", payload.data);
 
   return {
     rfqNumber: payload.rfqNumber,
