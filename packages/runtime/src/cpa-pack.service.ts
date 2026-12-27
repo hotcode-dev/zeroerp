@@ -14,8 +14,8 @@ import type {
   BankReconciliationService,
   BankReconciliationSummary,
 } from "./bank-reconciliation.service.ts";
-import { listTaxSnapshotsInTx, runSqlWatchdogInTx } from "./close-cockpit.service.ts";
-import type { FullIntegrityReport } from "./integrity-watchdog.service.ts";
+import { listTaxSnapshotsInTx } from "./close-cockpit.service.ts";
+import { type FullIntegrityReport, runSqlWatchdogInTx } from "./integrity-watchdog.service.ts";
 import type { LocalizationPackRegistry } from "./pack-registry.ts";
 
 const PDF_PREFLIGHT_CONCURRENCY = 8;
