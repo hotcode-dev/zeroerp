@@ -294,6 +294,87 @@ export interface McpGatewayPort {
     unitPrice?: DecimalString;
     isActive?: boolean;
   }): Promise<{ id: UUIDv7; ok: true }>;
+
+  // Procurement read + trigger-guarded draft-only operations (Milestone 3)
+  procurement?: McpProcurementPort;
+}
+
+export interface McpProcurementPort {
+  listPurchaseOrders(opts?: {
+    status?: string;
+    limit?: number;
+  }): Promise<Record<string, unknown>[]>;
+  getPurchaseOrder(poId: UUIDv7): Promise<Record<string, unknown> | null>;
+  listGoodsReceipts(opts?: {
+    purchaseOrderId?: UUIDv7;
+    limit?: number;
+  }): Promise<Record<string, unknown>[]>;
+  listVendorCatalog(opts?: {
+    vendorId?: UUIDv7;
+    itemId?: UUIDv7;
+  }): Promise<Record<string, unknown>[]>;
+  listPurchaseRequisitions(opts?: {
+    status?: string;
+    limit?: number;
+  }): Promise<Record<string, unknown>[]>;
+  listRfqs(opts?: { status?: string; limit?: number }): Promise<Record<string, unknown>[]>;
+  getRfqComparison(rfqId: UUIDv7): Promise<Record<string, unknown> | null>;
+  getBillMatchForDraft(draftId: UUIDv7): Promise<Record<string, unknown>[]>;
+  draftPurchaseOrder(input: {
+    vendorId: UUIDv7;
+    orderDate: FiscalDate;
+    expectedDeliveryDate?: FiscalDate;
+    currency: CurrencyCode;
+    notes?: string;
+    lines: readonly {
+      itemId?: UUIDv7;
+      description: string;
+      accountId?: UUIDv7;
+      matchMode?: "two_way" | "three_way";
+      qtyOrdered: DecimalString;
+      unitPriceTx: DecimalString;
+      budgetCategory?: string;
+    }[];
+  }): Promise<{ id: UUIDv7; poNumber: string; grandTotalTx: DecimalString }>;
+  draftPurchaseRequisition(input: {
+    requestDate: FiscalDate;
+    neededByDate?: FiscalDate;
+    currency: CurrencyCode;
+    department?: string;
+    notes?: string;
+    lines: readonly {
+      itemId?: UUIDv7;
+      preferredVendorId?: UUIDv7;
+      description: string;
+      qtyRequested: DecimalString;
+      estimatedUnitPriceTx?: DecimalString;
+      budgetCategory?: string;
+    }[];
+  }): Promise<{ id: UUIDv7; prNumber: string; estimatedTotalTx: DecimalString }>;
+  draftRfqQuote(input: {
+    rfqId: UUIDv7;
+    vendorId: UUIDv7;
+    quoteReference?: string;
+    quoteDate: FiscalDate;
+    currency: CurrencyCode;
+    notes?: string;
+    lines: readonly {
+      rfqLineId: UUIDv7;
+      qtyOffered: DecimalString;
+      unitPriceTx: DecimalString;
+      leadTimeDays?: number;
+    }[];
+  }): Promise<{ id: UUIDv7; totalTx: DecimalString }>;
+  stageMatchedBillDraft(input: {
+    poId: UUIDv7;
+    billDate: FiscalDate;
+    lines: readonly {
+      poLineId: UUIDv7;
+      quantity: DecimalString;
+      unitPriceTx: DecimalString;
+      accountId: UUIDv7;
+    }[];
+  }): Promise<{ draftId: UUIDv7; hasVarianceHold: boolean; warningCount: number }>;
 }
 
 // 10. Per-org monthly BYOK Vision usage quota port.

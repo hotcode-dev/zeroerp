@@ -1,5 +1,7 @@
 import {
+  type ApprovalDocType,
   type ApprovalRequiredRole,
+  type ApprovalRuleInput,
   type BillMatchStatus,
   type BillPoLinkInput,
   type BudgetOverrunPolicy,
@@ -239,6 +241,314 @@ export class ProcurementService {
       }
     }
     return matchedRole;
+  }
+
+  async listApprovalRules(tx: DbTx, entityId: string, docType?: ApprovalDocType) {
+    let q = tx
+      .selectFrom("ops.procurement_approval_rules")
+      .selectAll()
+      .where("entity_id", "=", entityId)
+      .where("is_active", "=", true);
+    if (docType) q = q.where("doc_type", "=", docType);
+    return q.orderBy("doc_type", "asc").orderBy("min_amount_base", "asc").execute();
+  }
+
+  async replaceApprovalRules(
+    tx: DbTx,
+    input: { orgId: string; entityId: string; rules: readonly ApprovalRuleInput[] },
+  ) {
+    for (const r of input.rules) {
+      const min = new Decimal(r.minAmountBase);
+      if (min.lt(0)) {
+        throw new ProcurementDomainError(
+          "INVALID_APPROVAL_RULE",
+          "Approval rule minAmountBase must be >= 0.",
+          422,
+        );
+      }
+      if (r.maxAmountBase !== undefined && r.maxAmountBase !== null) {
+        const max = new Decimal(r.maxAmountBase);
+        if (max.lt(min)) {
+          throw new ProcurementDomainError(
+            "INVALID_APPROVAL_RULE",
+            "Approval rule maxAmountBase must be >= minAmountBase.",
+            422,
+          );
+        }
+      }
+    }
+
+    await tx
+      .deleteFrom("ops.procurement_approval_rules")
+      .where("entity_id", "=", input.entityId)
+      .execute();
+
+    for (const r of input.rules) {
+      await tx
+        .insertInto("ops.procurement_approval_rules")
+        .values({
+          id: newUuidV7(),
+          org_id: input.orgId,
+          entity_id: input.entityId,
+          doc_type: r.docType,
+          min_amount_base: toDec6(r.minAmountBase),
+          max_amount_base:
+            r.maxAmountBase !== undefined && r.maxAmountBase !== null
+              ? toDec6(r.maxAmountBase)
+              : null,
+          required_role: r.requiredRole,
+          is_active: true,
+        })
+        .execute();
+    }
+
+    return this.listApprovalRules(tx, input.entityId);
+  }
+
+  /**
+   * Soft-linked budget check against optional `ext.budgets` module records (`ops.module_records`).
+   * Gracefully returns `{ enabled: false }` when `ext.budgets` is not enabled for the org.
+   */
+  async checkBudgetImpact(
+    tx: DbTx,
+    input: {
+      orgId: string;
+      entityId: string;
+      periodMonth: string;
+      category: string;
+      proposedAmountBase: DecimalString;
+    },
+  ): Promise<{
+    enabled: boolean;
+    matched: boolean;
+    periodMonth: string;
+    category: string;
+    limitAmount?: DecimalString;
+    currency?: string;
+    committedBase?: DecimalString;
+    billedBase?: DecimalString;
+    proposedBase: DecimalString;
+    projectedTotal?: DecimalString;
+    remainingAfter?: DecimalString;
+    exceeded: boolean;
+    overrunPolicy: BudgetOverrunPolicy;
+  }> {
+    const settings = await this.getSettings(tx, input.entityId);
+    const modRow = await tx
+      .selectFrom("sys.org_modules")
+      .select(["enabled"])
+      .where("org_id", "=", input.orgId)
+      .where("module_id", "=", "ext.budgets")
+      .executeTakeFirst();
+
+    const proposed = new Decimal(input.proposedAmountBase);
+    if (!modRow?.enabled) {
+      return {
+        enabled: false,
+        matched: false,
+        periodMonth: input.periodMonth,
+        category: input.category,
+        proposedBase: toDec2(proposed),
+        exceeded: false,
+        overrunPolicy: settings.budgetOverrunPolicy,
+      };
+    }
+
+    const normalizedCat = input.category.trim().toLowerCase();
+    const budgetRecords = await tx
+      .selectFrom("ops.module_records")
+      .select(["data_jsonb"])
+      .where("entity_id", "=", input.entityId)
+      .where("module_id", "=", "ext.budgets")
+      .where("record_type", "=", "budget_line")
+      .where("deleted_at", "is", null)
+      .execute();
+
+    let matchedBudget: { limitAmount: string; currency: string } | null = null;
+    for (const rec of budgetRecords) {
+      const data = (
+        typeof rec.data_jsonb === "string" ? JSON.parse(rec.data_jsonb) : rec.data_jsonb
+      ) as Record<string, unknown>;
+      if (
+        String(data.periodMonth ?? "") === input.periodMonth &&
+        String(data.category ?? "")
+          .trim()
+          .toLowerCase() === normalizedCat
+      ) {
+        matchedBudget = {
+          limitAmount: String(data.limitAmount ?? "0"),
+          currency: String(data.currency ?? "THB"),
+        };
+        break;
+      }
+    }
+
+    if (!matchedBudget) {
+      return {
+        enabled: true,
+        matched: false,
+        periodMonth: input.periodMonth,
+        category: input.category,
+        proposedBase: toDec2(proposed),
+        exceeded: false,
+        overrunPolicy: settings.budgetOverrunPolicy,
+      };
+    }
+
+    const periodStart = `${input.periodMonth}-01`;
+    const [yr, mo] = input.periodMonth.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(yr!, mo!, 0)).getUTCDate();
+    const periodEnd = `${input.periodMonth}-${String(lastDay).padStart(2, "0")}`;
+
+    const poLines = await tx
+      .selectFrom("ops.purchase_order_lines as pol")
+      .innerJoin("ops.purchase_orders as po", (join) =>
+        join
+          .onRef("po.id", "=", "pol.purchase_order_id")
+          .onRef("po.entity_id", "=", "pol.entity_id"),
+      )
+      .select([
+        "pol.qty_ordered",
+        "pol.qty_billed",
+        "pol.unit_price_tx",
+        "pol.budget_category",
+        "po.fx_rate",
+        "po.status",
+      ])
+      .where("po.entity_id", "=", input.entityId)
+      .where("po.order_date", ">=", periodStart)
+      .where("po.order_date", "<=", periodEnd)
+      .where("po.status", "in", ["approved", "sent", "partially_received", "received", "closed"])
+      .execute();
+
+    let committed = new Decimal(0);
+    let billed = new Decimal(0);
+    for (const l of poLines) {
+      if ((l.budget_category ?? "").trim().toLowerCase() !== normalizedCat) continue;
+      const fx = new Decimal(l.fx_rate);
+      const price = new Decimal(l.unit_price_tx);
+      const billedQty = new Decimal(l.qty_billed);
+      billed = billed.plus(billedQty.mul(price).mul(fx));
+      if (l.status !== "closed") {
+        const unbilledQty = Decimal.max(0, new Decimal(l.qty_ordered).minus(billedQty));
+        committed = committed.plus(unbilledQty.mul(price).mul(fx));
+      }
+    }
+
+    const limit = new Decimal(matchedBudget.limitAmount);
+    const projected = committed.plus(billed).plus(proposed);
+    const remaining = limit.minus(projected);
+    const exceeded = projected.gt(limit);
+
+    return {
+      enabled: true,
+      matched: true,
+      periodMonth: input.periodMonth,
+      category: input.category,
+      limitAmount: toDec2(limit),
+      currency: matchedBudget.currency,
+      committedBase: toDec2(committed),
+      billedBase: toDec2(billed),
+      proposedBase: toDec2(proposed),
+      projectedTotal: toDec2(projected),
+      remainingAfter: toDec2(remaining),
+      exceeded,
+      overrunPolicy: settings.budgetOverrunPolicy,
+    };
+  }
+
+  escalateApprovalRole(role: ApprovalRequiredRole): ApprovalRequiredRole {
+    if (role === "accountant") return "admin";
+    return "owner";
+  }
+
+  async getOverview(tx: DbTx, entityId: string) {
+    const [pos, prs, rfqs, holds] = await Promise.all([
+      tx
+        .selectFrom("ops.purchase_orders as po")
+        .innerJoin("ops.contacts as v", (join) =>
+          join.onRef("v.id", "=", "po.vendor_id").onRef("v.entity_id", "=", "po.entity_id"),
+        )
+        .select([
+          "po.id",
+          "po.po_number",
+          "po.status",
+          "po.order_date",
+          "po.currency",
+          "po.grand_total_tx",
+          "po.grand_total_base",
+          "po.required_approval_role",
+          "v.name as vendor_name",
+        ])
+        .where("po.entity_id", "=", entityId)
+        .orderBy("po.order_date", "desc")
+        .execute(),
+      tx
+        .selectFrom("ops.purchase_requisitions")
+        .select([
+          "id",
+          "pr_number",
+          "status",
+          "request_date",
+          "currency",
+          "estimated_total_tx",
+          "department",
+          "required_approval_role",
+        ])
+        .where("entity_id", "=", entityId)
+        .orderBy("request_date", "desc")
+        .execute(),
+      tx
+        .selectFrom("ops.rfqs")
+        .select(["id", "rfq_number", "title", "status", "due_date"])
+        .where("entity_id", "=", entityId)
+        .execute(),
+      tx
+        .selectFrom("ops.procurement_bill_links as pbl")
+        .innerJoin("ops.purchase_orders as po", (join) =>
+          join
+            .onRef("po.id", "=", "pbl.purchase_order_id")
+            .onRef("po.entity_id", "=", "pbl.entity_id"),
+        )
+        .select([
+          "pbl.id",
+          "pbl.draft_id",
+          "po.po_number",
+          "pbl.matched_qty",
+          "pbl.price_variance_tx",
+          "pbl.qty_variance",
+        ])
+        .where("pbl.entity_id", "=", entityId)
+        .where("pbl.status", "=", "active")
+        .where("pbl.match_status", "=", "variance_hold")
+        .execute(),
+    ]);
+
+    const openPoStatuses = new Set(["approved", "sent", "partially_received", "received"]);
+    const openPos = pos.filter((p) => openPoStatuses.has(p.status));
+    let openCommittedBase = new Decimal(0);
+    for (const p of openPos) {
+      openCommittedBase = openCommittedBase.plus(p.grand_total_base);
+    }
+
+    const pendingPos = pos.filter((p) => p.status === "pending_approval");
+    const pendingPrs = prs.filter((p) => p.status === "pending_approval");
+    const openRfqs = rfqs.filter((r) => ["draft", "sent", "evaluating"].includes(r.status));
+    const distinctHoldDrafts = new Set(holds.map((h) => h.draft_id).filter(Boolean));
+
+    return {
+      kpis: {
+        openPoCount: openPos.length,
+        openPoCommittedBase: toDec2(openCommittedBase),
+        pendingPrApprovalsCount: pendingPrs.length,
+        pendingPoApprovalsCount: pendingPos.length,
+        openRfqCount: openRfqs.length,
+        varianceHoldDraftCount: distinctHoldDrafts.size,
+      },
+      pendingRequisitions: pendingPrs.slice(0, 10),
+      pendingPurchaseOrders: pendingPos.slice(0, 10),
+      varianceHoldLinks: holds.slice(0, 10),
+    };
   }
 
   private async enforceSodOrSoloOwner(
@@ -737,12 +1047,39 @@ export class ProcurementService {
       .mul(input.fxRate)
       .toDecimalPlaces(input.functionalScale, Decimal.ROUND_HALF_UP);
 
-    const requiredRole = await this.resolveRequiredApprovalRole(
+    let requiredRole = await this.resolveRequiredApprovalRole(
       tx,
       input.entityId,
       "purchase_order",
       grandTotalBase.toFixed(input.functionalScale),
     );
+
+    // Optional soft-link budget check against ext.budgets when lines carry budgetCategory
+    const periodMonth = input.orderDate.slice(0, 7);
+    const amountByCategory = new Map<string, Decimal>();
+    for (const l of preparedLines) {
+      if (!l.budgetCategory) continue;
+      const cat = l.budgetCategory.trim();
+      if (!cat) continue;
+      const prev = amountByCategory.get(cat) ?? new Decimal(0);
+      amountByCategory.set(cat, prev.plus(new Decimal(l.lineAmountTx).mul(input.fxRate)));
+    }
+    const budgetWarnings: Array<Record<string, unknown>> = [];
+    for (const [cat, amtBase] of amountByCategory.entries()) {
+      const check = await this.checkBudgetImpact(tx, {
+        orgId: input.orgId,
+        entityId: input.entityId,
+        periodMonth,
+        category: cat,
+        proposedAmountBase: toDec2(amtBase),
+      });
+      if (check.exceeded) {
+        budgetWarnings.push(check);
+        if (check.overrunPolicy === "escalate") {
+          requiredRole = this.escalateApprovalRole(requiredRole);
+        }
+      }
+    }
 
     const seq = await this.sequences.nextNumber(tx, {
       orgId: input.orgId,
@@ -785,6 +1122,9 @@ export class ProcurementService {
         created_by_user_id: input.createdByUserId ?? null,
         created_by_actor: input.createdByActor,
         required_approval_role: requiredRole,
+        ...(budgetWarnings.length > 0
+          ? { budget_warning_jsonb: JSON.stringify(budgetWarnings) }
+          : {}),
       })
       .execute();
 
@@ -1154,7 +1494,7 @@ export class ProcurementService {
   async submitPurchaseOrder(tx: DbTx, input: { entityId: string; poId: string }) {
     const po = await tx
       .selectFrom("ops.purchase_orders")
-      .select(["id", "status", "grand_total_base"])
+      .select(["id", "status", "grand_total_base", "required_approval_role"])
       .where("entity_id", "=", input.entityId)
       .where("id", "=", input.poId)
       .forUpdate()
@@ -1169,12 +1509,17 @@ export class ProcurementService {
       );
     }
 
-    const requiredRole = await this.resolveRequiredApprovalRole(
+    const bracketRole = await this.resolveRequiredApprovalRole(
       tx,
       input.entityId,
       "purchase_order",
       po.grand_total_base,
     );
+    const existingRole = po.required_approval_role as ApprovalRequiredRole | null;
+    const requiredRole: ApprovalRequiredRole =
+      existingRole && APPROVAL_ROLE_RANK[existingRole] > APPROVAL_ROLE_RANK[bracketRole]
+        ? existingRole
+        : bracketRole;
 
     await tx
       .updateTable("ops.purchase_orders")

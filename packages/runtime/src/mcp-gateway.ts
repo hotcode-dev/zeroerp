@@ -8,10 +8,21 @@ import {
   newUuidV7,
   type UUIDv7,
 } from "@zeroerp/contracts";
-import type { McpGatewayPort, TrialBalanceRow } from "@zeroerp/contracts/server";
-import { ContactService, ItemService } from "@zeroerp/core";
+import type {
+  McpGatewayPort,
+  McpProcurementPort,
+  TrialBalanceRow,
+} from "@zeroerp/contracts/server";
+import {
+  ContactService,
+  ItemService,
+  ProcurementService,
+  ProcurementSourcingService,
+  SequenceService,
+} from "@zeroerp/core";
 import { runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import { AccountService, LedgerQueryService } from "@zeroerp/ledger";
+import Decimal from "decimal.js";
 import {
   computeDraftContentSha256,
   computeFieldDiffs,
@@ -37,6 +48,464 @@ export class DbMcpGateway implements McpGatewayPort {
   private readonly contacts = new ContactService();
   private readonly items = new ItemService();
   private readonly accounts = new AccountService();
+  private readonly sequences = new SequenceService();
+  private readonly procurementSvc = new ProcurementService(this.sequences);
+  private readonly sourcingSvc = new ProcurementSourcingService(
+    this.sequences,
+    this.procurementSvc,
+  );
+
+  readonly procurement: McpProcurementPort = {
+    listPurchaseOrders: async (opts) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const rows = await this.procurementSvc.listPurchaseOrders(tx, this.entityId, {
+            ...(opts?.status ? { status: opts.status as never } : {}),
+            ...(opts?.limit ? { limit: opts.limit } : {}),
+          });
+          return rows as unknown as Record<string, unknown>[];
+        },
+        { entityId: this.entityId },
+      ),
+
+    getPurchaseOrder: async (poId) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const res = await this.procurementSvc.getPurchaseOrder(tx, this.entityId, poId);
+          return res as unknown as Record<string, unknown> | null;
+        },
+        { entityId: this.entityId },
+      ),
+
+    listGoodsReceipts: async (opts) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const rows = await this.procurementSvc.listGoodsReceipts(tx, this.entityId, {
+            ...(opts?.purchaseOrderId ? { purchaseOrderId: opts.purchaseOrderId } : {}),
+            ...(opts?.limit ? { limit: opts.limit } : {}),
+          });
+          return rows as unknown as Record<string, unknown>[];
+        },
+        { entityId: this.entityId },
+      ),
+
+    listVendorCatalog: async (opts) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const rows = await this.procurementSvc.listCatalogItems(tx, this.entityId, {
+            ...(opts?.vendorId ? { vendorId: opts.vendorId } : {}),
+            ...(opts?.itemId ? { itemId: opts.itemId } : {}),
+          });
+          return rows as unknown as Record<string, unknown>[];
+        },
+        { entityId: this.entityId },
+      ),
+
+    listPurchaseRequisitions: async (opts) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const rows = await this.sourcingSvc.listRequisitions(tx, this.entityId, {
+            ...(opts?.status ? { status: opts.status as never } : {}),
+            ...(opts?.limit ? { limit: opts.limit } : {}),
+          });
+          return rows as unknown as Record<string, unknown>[];
+        },
+        { entityId: this.entityId },
+      ),
+
+    listRfqs: async (opts) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const rows = await this.sourcingSvc.listRfqs(tx, this.entityId, {
+            ...(opts?.status ? { status: opts.status as never } : {}),
+            ...(opts?.limit ? { limit: opts.limit } : {}),
+          });
+          return rows as unknown as Record<string, unknown>[];
+        },
+        { entityId: this.entityId },
+      ),
+
+    getRfqComparison: async (rfqId) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const res = await this.sourcingSvc.getRfqComparison(tx, this.entityId, rfqId);
+          return res as unknown as Record<string, unknown> | null;
+        },
+        { entityId: this.entityId },
+      ),
+
+    getBillMatchForDraft: async (draftId) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const rows = await this.procurementSvc.getBillLinksForDraft(tx, this.entityId, draftId);
+          return rows as unknown as Record<string, unknown>[];
+        },
+        { entityId: this.entityId },
+      ),
+
+    draftPurchaseOrder: async (input) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const entity = await tx
+            .selectFrom("sys.entities")
+            .select(["active_pack_id", "functional_currency_scale"])
+            .where("id", "=", this.entityId)
+            .executeTakeFirstOrThrow();
+
+          const poId = newUuidV7();
+          const poNumber = `PO-AI-${poId.slice(-8).toUpperCase()}`;
+          let subtotal = new Decimal(0);
+          const prepared = input.lines.map((l, idx) => {
+            const qty = new Decimal(l.qtyOrdered);
+            const price = new Decimal(l.unitPriceTx);
+            const amt = qty.mul(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+            subtotal = subtotal.plus(amt);
+            return {
+              id: newUuidV7(),
+              lineNo: idx + 1,
+              ...l,
+              qtyOrdered: qty.toFixed(6),
+              unitPriceTx: price.toFixed(6),
+              lineAmountTx: amt.toFixed(2),
+            };
+          });
+
+          const totalTx = subtotal.toFixed(2);
+          await tx
+            .insertInto("ops.purchase_orders")
+            .values({
+              id: poId,
+              org_id: this.orgId,
+              entity_id: this.entityId,
+              po_number: poNumber,
+              revision_no: 1,
+              status: "draft",
+              vendor_id: input.vendorId,
+              order_date: input.orderDate,
+              expected_delivery_date: input.expectedDeliveryDate ?? null,
+              currency: input.currency,
+              fx_rate: "1",
+              fx_rate_date: input.orderDate,
+              fx_rate_source: "system",
+              notes: input.notes ?? null,
+              subtotal_tx: totalTx,
+              estimated_tax_tx: "0.00",
+              grand_total_tx: totalTx,
+              grand_total_base: subtotal.toFixed(entity.functional_currency_scale),
+              tax_regime: "non_vat",
+              pack_id: entity.active_pack_id,
+              pack_version: "0.1.0",
+              created_by_actor: `agent_mcp:${this.apiKeyId}`,
+            })
+            .execute();
+
+          for (const l of prepared) {
+            await tx
+              .insertInto("ops.purchase_order_lines")
+              .values({
+                id: l.id,
+                org_id: this.orgId,
+                entity_id: this.entityId,
+                purchase_order_id: poId,
+                line_no: l.lineNo,
+                item_id: l.itemId ?? null,
+                description: l.description,
+                account_id: l.accountId ?? null,
+                match_mode: l.matchMode ?? "three_way",
+                qty_ordered: l.qtyOrdered,
+                qty_received_net: "0.000000",
+                qty_billed: "0.000000",
+                unit_price_tx: l.unitPriceTx,
+                line_amount_tx: l.lineAmountTx,
+                budget_category: l.budgetCategory ?? null,
+              })
+              .execute();
+          }
+
+          return { id: poId, poNumber, grandTotalTx: totalTx };
+        },
+        { entityId: this.entityId },
+      ),
+
+    draftPurchaseRequisition: async (input) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const entity = await tx
+            .selectFrom("sys.entities")
+            .select(["functional_currency_scale"])
+            .where("id", "=", this.entityId)
+            .executeTakeFirstOrThrow();
+
+          const prId = newUuidV7();
+          const prNumber = `PR-AI-${prId.slice(-8).toUpperCase()}`;
+          let total = new Decimal(0);
+          const prepared = input.lines.map((l, idx) => {
+            const qty = new Decimal(l.qtyRequested);
+            const price = new Decimal(l.estimatedUnitPriceTx ?? "0");
+            const amt = qty.mul(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+            total = total.plus(amt);
+            return {
+              id: newUuidV7(),
+              lineNo: idx + 1,
+              ...l,
+              qtyRequested: qty.toFixed(6),
+              estimatedUnitPriceTx: price.toFixed(6),
+              estimatedLineAmountTx: amt.toFixed(2),
+            };
+          });
+
+          const totalTx = total.toFixed(2);
+          await tx
+            .insertInto("ops.purchase_requisitions")
+            .values({
+              id: prId,
+              org_id: this.orgId,
+              entity_id: this.entityId,
+              pr_number: prNumber,
+              status: "draft",
+              created_by_actor: `agent_mcp:${this.apiKeyId}`,
+              request_date: input.requestDate,
+              needed_by_date: input.neededByDate ?? null,
+              currency: input.currency,
+              fx_rate: "1",
+              estimated_total_tx: totalTx,
+              estimated_total_base: total.toFixed(entity.functional_currency_scale),
+              department: input.department ?? null,
+              notes: input.notes ?? null,
+            })
+            .execute();
+
+          for (const l of prepared) {
+            await tx
+              .insertInto("ops.purchase_requisition_lines")
+              .values({
+                id: l.id,
+                org_id: this.orgId,
+                entity_id: this.entityId,
+                requisition_id: prId,
+                line_no: l.lineNo,
+                item_id: l.itemId ?? null,
+                preferred_vendor_id: l.preferredVendorId ?? null,
+                description: l.description,
+                qty_requested: l.qtyRequested,
+                qty_ordered: "0.000000",
+                estimated_unit_price_tx: l.estimatedUnitPriceTx,
+                estimated_line_amount_tx: l.estimatedLineAmountTx,
+                budget_category: l.budgetCategory ?? null,
+              })
+              .execute();
+          }
+
+          return { id: prId, prNumber, estimatedTotalTx: totalTx };
+        },
+        { entityId: this.entityId },
+      ),
+
+    draftRfqQuote: async (input) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const quoteId = newUuidV7();
+          let total = new Decimal(0);
+          const prepared = input.lines.map((l) => {
+            const qty = new Decimal(l.qtyOffered);
+            const price = new Decimal(l.unitPriceTx);
+            const amt = qty.mul(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+            total = total.plus(amt);
+            return {
+              id: newUuidV7(),
+              rfqLineId: l.rfqLineId,
+              qtyOffered: qty.toFixed(6),
+              unitPriceTx: price.toFixed(6),
+              lineAmountTx: amt.toFixed(2),
+              leadTimeDays: l.leadTimeDays ?? null,
+            };
+          });
+
+          await tx
+            .insertInto("ops.rfq_quotes")
+            .values({
+              id: quoteId,
+              org_id: this.orgId,
+              entity_id: this.entityId,
+              rfq_id: input.rfqId,
+              vendor_id: input.vendorId,
+              quote_reference: input.quoteReference ?? null,
+              quote_date: input.quoteDate,
+              currency: input.currency,
+              total_tx: total.toFixed(2),
+              status: "draft",
+              notes: input.notes ?? null,
+              created_by_actor: `agent_mcp:${this.apiKeyId}`,
+            })
+            .execute();
+
+          for (const ql of prepared) {
+            await tx
+              .insertInto("ops.rfq_quote_lines")
+              .values({
+                id: ql.id,
+                org_id: this.orgId,
+                entity_id: this.entityId,
+                quote_id: quoteId,
+                rfq_line_id: ql.rfqLineId,
+                qty_offered: ql.qtyOffered,
+                unit_price_tx: ql.unitPriceTx,
+                line_amount_tx: ql.lineAmountTx,
+                lead_time_days: ql.leadTimeDays,
+                is_awarded: false,
+                awarded_qty: "0.000000",
+              })
+              .execute();
+          }
+
+          return { id: quoteId, totalTx: total.toFixed(2) };
+        },
+        { entityId: this.entityId },
+      ),
+
+    stageMatchedBillDraft: async (input) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const po = await this.procurementSvc.getPurchaseOrder(tx, this.entityId, input.poId);
+          if (!po) throw new Error("PO_NOT_FOUND");
+          const poLineMap = new Map(po.lines.map((l) => [l.id, l]));
+
+          let total = new Decimal(0);
+          const draftLines = input.lines.map((l) => {
+            const poLine = poLineMap.get(l.poLineId);
+            if (!poLine) throw new Error(`PO_LINE_NOT_FOUND: ${l.poLineId}`);
+            const qty = new Decimal(l.quantity);
+            const price = new Decimal(l.unitPriceTx);
+            const amt = qty.mul(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+            total = total.plus(amt);
+            return {
+              ...(poLine.item_id ? { itemId: poLine.item_id } : {}),
+              description: poLine.description,
+              accountId: l.accountId,
+              quantity: qty.toFixed(6),
+              unitPriceTx: price.toFixed(6),
+              lineAmountTx: amt.toFixed(2),
+              taxPoint: poLine.tax_point,
+              taxDeductibility: poLine.tax_deductibility,
+              isReverseCharge: poLine.is_reverse_charge,
+            };
+          });
+
+          const payload: Record<string, unknown> = {
+            contactId: po.header.vendor_id,
+            docDate: input.billDate,
+            taxDate: input.billDate,
+            currency: po.header.currency,
+            fxRate: po.header.fx_rate,
+            amount: total.toFixed(2),
+            description: `Vendor Bill for ${po.header.po_number}`,
+            purchaseOrderId: po.header.id,
+            poNumber: po.header.po_number,
+            lines: draftLines,
+          };
+
+          const evaluated = await this.drafts.evaluateRisk(tx, {
+            entityId: this.entityId,
+            payload,
+          });
+          const draftId = newUuidV7();
+          const sha = computeDraftContentSha256(payload);
+
+          await tx
+            .insertInto("sys.drafts")
+            .values({
+              id: draftId,
+              org_id: this.orgId,
+              entity_id: this.entityId,
+              module_id: "core.invoicing",
+              kind: "core.expense",
+              schema_version: 1,
+              version: 1,
+              status: "pending",
+              risk_tier: evaluated.riskTier,
+              warnings_jsonb: JSON.stringify(evaluated.warnings),
+              payload_jsonb: JSON.stringify(payload),
+              content_sha256: sha,
+              source_actor: "agent_mcp",
+              source_channel: "mcp",
+            })
+            .execute();
+
+          await tx
+            .insertInto("sys.draft_revisions")
+            .values({
+              id: newUuidV7(),
+              org_id: this.orgId,
+              entity_id: this.entityId,
+              draft_id: draftId,
+              version: 1,
+              actor_type: "agent_mcp",
+              actor_id: this.apiKeyId,
+              payload_jsonb: JSON.stringify(payload),
+              content_sha256: sha,
+            })
+            .execute();
+
+          const matchRes = await this.procurementSvc.evaluateAndLinkBillDraft(tx, {
+            orgId: this.orgId,
+            entityId: this.entityId,
+            draftId,
+            fxRate: po.header.fx_rate,
+            links: input.lines.map((l, idx) => ({
+              documentLineNo: idx + 1,
+              purchaseOrderId: po.header.id,
+              poLineId: l.poLineId,
+              matchedQty: l.quantity,
+              billedUnitPriceTx: l.unitPriceTx,
+            })),
+          });
+
+          const allWarnings = [...evaluated.warnings, ...matchRes.warnings];
+          if (matchRes.warnings.length > 0) {
+            await tx
+              .updateTable("sys.drafts")
+              .set({
+                warnings_jsonb: JSON.stringify(allWarnings),
+                risk_tier: "needs_attention",
+                updated_at: new Date(),
+              })
+              .where("id", "=", draftId)
+              .execute();
+          }
+
+          return {
+            draftId,
+            hasVarianceHold: matchRes.hasVarianceHold,
+            warningCount: allWarnings.length,
+          };
+        },
+        { entityId: this.entityId },
+      ),
+  };
 
   constructor(
     private readonly mcpDb: ZeroErpKysely,

@@ -1,5 +1,6 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import {
+  ApprovalDocTypeSchema,
   AwardRfqInputSchema,
   BillPoLinkInputSchema,
   ConvertPrLinesToPoInputSchema,
@@ -17,6 +18,7 @@ import {
   PurchaseOrderStatusSchema,
   PurchaseRequisitionLineInputSchema,
   PurchaseRequisitionStatusSchema,
+  ReplaceApprovalRulesInputSchema,
   RfqStatusSchema,
   VendorPriceTierSchema,
 } from "@zeroerp/contracts";
@@ -80,6 +82,67 @@ export function createProcurementRoutes(runtime: ZeroErpRuntime | null) {
       }),
     );
     return c.json({ settings });
+  });
+
+  app.get("/approval-rules", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const docTypeRaw = c.req.query("docType");
+    const docType = docTypeRaw ? ApprovalDocTypeSchema.parse(docTypeRaw) : undefined;
+    const rules = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.listApprovalRules(tx, entityId, docType),
+    );
+    return c.json({ rules });
+  });
+
+  app.put("/approval-rules", requirePermission("entities:manage"), async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const body = ReplaceApprovalRulesInputSchema.parse(await c.req.json());
+    const rules = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.replaceApprovalRules(tx, {
+        orgId: p.orgId,
+        entityId,
+        rules: body.rules,
+      }),
+    );
+    return c.json({ rules });
+  });
+
+  app.get("/budget-check", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const periodMonth = c.req.query("periodMonth") ?? new Date().toISOString().slice(0, 7);
+    const category = c.req.query("category") ?? "";
+    const amountBase = c.req.query("amountBase") ?? "0";
+    if (!/^\d{4}-\d{2}$/.test(periodMonth) || !category.trim()) {
+      return c.json(
+        {
+          code: "VALIDATION_ERROR",
+          message: "periodMonth (YYYY-MM) and category query parameters are required.",
+        },
+        400,
+      );
+    }
+    const result = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.checkBudgetImpact(tx, {
+        orgId: p.orgId,
+        entityId,
+        periodMonth,
+        category: category.trim(),
+        proposedAmountBase: DecimalStringSchema.parse(amountBase),
+      }),
+    );
+    return c.json(result);
+  });
+
+  app.get("/overview", async (c) => {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const overview = await runInOrgTx(db, p.orgId, (tx) =>
+      runtime.procurement.getOverview(tx, entityId),
+    );
+    return c.json(overview);
   });
 
   // ---------------------------------------------------------------------------

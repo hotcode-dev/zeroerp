@@ -87,6 +87,13 @@
   const procurementNav = $derived(
     [
       {
+        href: "/procurement",
+        label: workspace.t.nav.procurementOverview,
+        icon: LayoutDashboardIcon,
+        active: pathname === "/procurement",
+        permission: "documents:read",
+      },
+      {
         href: "/procurement/requisitions",
         label: workspace.t.nav.requisitions,
         icon: ClipboardListIcon,

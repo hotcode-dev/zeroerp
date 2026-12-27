@@ -281,3 +281,22 @@ export const AwardRfqInputSchema = z
   })
   .meta({ id: "AwardRfqInput" });
 export type AwardRfqInput = z.infer<typeof AwardRfqInputSchema>;
+
+// Milestone 3: Tiered Approval Rules & Budget Impact Checks
+
+export const ApprovalRuleInputSchema = z
+  .object({
+    docType: ApprovalDocTypeSchema,
+    minAmountBase: DecimalStringSchema,
+    maxAmountBase: DecimalStringSchema.nullable().optional(),
+    requiredRole: ApprovalRequiredRoleSchema,
+  })
+  .meta({ id: "ApprovalRuleInput" });
+export type ApprovalRuleInput = z.infer<typeof ApprovalRuleInputSchema>;
+
+export const ReplaceApprovalRulesInputSchema = z
+  .object({
+    rules: z.array(ApprovalRuleInputSchema),
+  })
+  .meta({ id: "ReplaceApprovalRulesInput" });
+export type ReplaceApprovalRulesInput = z.infer<typeof ReplaceApprovalRulesInputSchema>;

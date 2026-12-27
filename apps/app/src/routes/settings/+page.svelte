@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiClientError, apiFetch } from "#lib/api/client.ts";
+  import ProcurementSettingsTab from "$lib/components/ProcurementSettingsTab.svelte";
   import SettingsSystemTabs from "$lib/components/SettingsSystemTabs.svelte";
   import SsoSettings from "$lib/components/SsoSettings.svelte";
   import TeamRolesSettings from "$lib/components/TeamRolesSettings.svelte";
@@ -30,6 +31,7 @@
   import MessageSquareIcon from "@lucide/svelte/icons/message-square";
   import ReceiptPercentIcon from "@lucide/svelte/icons/percent";
   import ShieldIcon from "@lucide/svelte/icons/shield";
+  import ShoppingCartIcon from "@lucide/svelte/icons/shopping-cart";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -297,6 +299,10 @@
           <ReceiptPercentIcon data-icon="inline-start" class="hidden sm:inline" />
           {workspace.t.settings.tabTax}
         </Tabs.Trigger>
+        <Tabs.Trigger id="settings-tab-procurement" data-testid="settings-tab-procurement" value="procurement" class="px-2 text-xs sm:px-3 sm:text-sm">
+          <ShoppingCartIcon data-icon="inline-start" class="hidden sm:inline" />
+          {workspace.t.nav.procurement}
+        </Tabs.Trigger>
       </Tabs.List>
     </div>
 
@@ -306,6 +312,10 @@
         <TeamRolesSettings />
       </Tabs.Content>
     {/if}
+
+    <Tabs.Content value="procurement">
+      <ProcurementSettingsTab />
+    </Tabs.Content>
 
     <Tabs.Content value="sso">
       <SsoSettings />

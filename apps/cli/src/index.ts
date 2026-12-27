@@ -948,6 +948,197 @@ const main = defineCommand({
       },
     }),
 
+    procurement: defineCommand({
+      meta: { description: "Procure-to-Pay inspection & budget check commands" },
+      subCommands: {
+        overview: defineCommand({
+          meta: {
+            description: "Show procurement KPIs, pending approval queues, and variance holds",
+          },
+          args: {
+            orgId: { type: "string", required: true },
+            entityId: { type: "string", required: true },
+            json: { type: "boolean", default: false },
+          },
+          async run({ args }) {
+            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
+            const runtime = createZeroErpRuntime({
+              db: zdb,
+              blobStore: createBlobStoreFromEnv(),
+              packs: [thaiLocalizationPack, globalLocalizationPack],
+            });
+            try {
+              const overview = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
+                runtime.procurement.getOverview(tx, String(args.entityId)),
+              );
+              emit(overview, Boolean(args.json));
+            } finally {
+              await zdb.close();
+            }
+          },
+        }),
+        po: defineCommand({
+          meta: { description: "List Purchase Orders for an entity" },
+          args: {
+            orgId: { type: "string", required: true },
+            entityId: { type: "string", required: true },
+            status: { type: "string" },
+            json: { type: "boolean", default: false },
+          },
+          async run({ args }) {
+            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
+            const runtime = createZeroErpRuntime({
+              db: zdb,
+              blobStore: createBlobStoreFromEnv(),
+              packs: [thaiLocalizationPack, globalLocalizationPack],
+            });
+            try {
+              const items = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
+                runtime.procurement.listPurchaseOrders(tx, String(args.entityId), {
+                  ...(typeof args.status === "string" ? { status: args.status as never } : {}),
+                }),
+              );
+              emit({ count: items.length, items }, Boolean(args.json));
+            } finally {
+              await zdb.close();
+            }
+          },
+        }),
+        pr: defineCommand({
+          meta: { description: "List Purchase Requisitions for an entity" },
+          args: {
+            orgId: { type: "string", required: true },
+            entityId: { type: "string", required: true },
+            status: { type: "string" },
+            json: { type: "boolean", default: false },
+          },
+          async run({ args }) {
+            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
+            const runtime = createZeroErpRuntime({
+              db: zdb,
+              blobStore: createBlobStoreFromEnv(),
+              packs: [thaiLocalizationPack, globalLocalizationPack],
+            });
+            try {
+              const items = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
+                runtime.procurementSourcing.listRequisitions(tx, String(args.entityId), {
+                  ...(typeof args.status === "string" ? { status: args.status as never } : {}),
+                }),
+              );
+              emit({ count: items.length, items }, Boolean(args.json));
+            } finally {
+              await zdb.close();
+            }
+          },
+        }),
+        rfq: defineCommand({
+          meta: { description: "List RFQs for an entity" },
+          args: {
+            orgId: { type: "string", required: true },
+            entityId: { type: "string", required: true },
+            json: { type: "boolean", default: false },
+          },
+          async run({ args }) {
+            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
+            const runtime = createZeroErpRuntime({
+              db: zdb,
+              blobStore: createBlobStoreFromEnv(),
+              packs: [thaiLocalizationPack, globalLocalizationPack],
+            });
+            try {
+              const items = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
+                runtime.procurementSourcing.listRfqs(tx, String(args.entityId)),
+              );
+              emit({ count: items.length, items }, Boolean(args.json));
+            } finally {
+              await zdb.close();
+            }
+          },
+        }),
+        grn: defineCommand({
+          meta: { description: "List Goods Receipts (GRN) and Returns (RTV) for an entity" },
+          args: {
+            orgId: { type: "string", required: true },
+            entityId: { type: "string", required: true },
+            json: { type: "boolean", default: false },
+          },
+          async run({ args }) {
+            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
+            const runtime = createZeroErpRuntime({
+              db: zdb,
+              blobStore: createBlobStoreFromEnv(),
+              packs: [thaiLocalizationPack, globalLocalizationPack],
+            });
+            try {
+              const items = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
+                runtime.procurement.listGoodsReceipts(tx, String(args.entityId)),
+              );
+              emit({ count: items.length, items }, Boolean(args.json));
+            } finally {
+              await zdb.close();
+            }
+          },
+        }),
+        catalog: defineCommand({
+          meta: { description: "List Vendor Catalog negotiated prices" },
+          args: {
+            orgId: { type: "string", required: true },
+            entityId: { type: "string", required: true },
+            json: { type: "boolean", default: false },
+          },
+          async run({ args }) {
+            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
+            const runtime = createZeroErpRuntime({
+              db: zdb,
+              blobStore: createBlobStoreFromEnv(),
+              packs: [thaiLocalizationPack, globalLocalizationPack],
+            });
+            try {
+              const items = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
+                runtime.procurement.listCatalogItems(tx, String(args.entityId)),
+              );
+              emit({ count: items.length, items }, Boolean(args.json));
+            } finally {
+              await zdb.close();
+            }
+          },
+        }),
+        "budget-check": defineCommand({
+          meta: { description: "Check proposed spend impact against ext.budgets" },
+          args: {
+            orgId: { type: "string", required: true },
+            entityId: { type: "string", required: true },
+            periodMonth: { type: "string", required: true },
+            category: { type: "string", required: true },
+            amountBase: { type: "string", required: true },
+            json: { type: "boolean", default: false },
+          },
+          async run({ args }) {
+            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
+            const runtime = createZeroErpRuntime({
+              db: zdb,
+              blobStore: createBlobStoreFromEnv(),
+              packs: [thaiLocalizationPack, globalLocalizationPack],
+            });
+            try {
+              const res = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
+                runtime.procurement.checkBudgetImpact(tx, {
+                  orgId: String(args.orgId),
+                  entityId: String(args.entityId),
+                  periodMonth: String(args.periodMonth),
+                  category: String(args.category),
+                  proposedAmountBase: String(args.amountBase),
+                }),
+              );
+              emit(res, Boolean(args.json));
+            } finally {
+              await zdb.close();
+            }
+          },
+        }),
+      },
+    }),
+
     backup: defineCommand({
       meta: { description: "Create and restore-verify PostgreSQL backups" },
       args: {

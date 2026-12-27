@@ -183,12 +183,38 @@ export class ProcurementSourcingService {
       .mul(input.fxRate)
       .toDecimalPlaces(input.functionalScale, Decimal.ROUND_HALF_UP);
 
-    const requiredRole = await this.procurement.resolveRequiredApprovalRole(
+    let requiredRole = await this.procurement.resolveRequiredApprovalRole(
       tx,
       input.entityId,
       "purchase_requisition",
       totalBase.toFixed(input.functionalScale),
     );
+
+    const periodMonth = input.requestDate.slice(0, 7);
+    const amountByCategory = new Map<string, Decimal>();
+    for (const l of prepared) {
+      if (!l.budgetCategory) continue;
+      const cat = l.budgetCategory.trim();
+      if (!cat) continue;
+      const prev = amountByCategory.get(cat) ?? new Decimal(0);
+      amountByCategory.set(cat, prev.plus(new Decimal(l.estimatedLineAmountTx).mul(input.fxRate)));
+    }
+    const budgetWarnings: Array<Record<string, unknown>> = [];
+    for (const [cat, amtBase] of amountByCategory.entries()) {
+      const check = await this.procurement.checkBudgetImpact(tx, {
+        orgId: input.orgId,
+        entityId: input.entityId,
+        periodMonth,
+        category: cat,
+        proposedAmountBase: toDec2(amtBase),
+      });
+      if (check.exceeded) {
+        budgetWarnings.push(check);
+        if (check.overrunPolicy === "escalate") {
+          requiredRole = this.procurement.escalateApprovalRole(requiredRole);
+        }
+      }
+    }
 
     const seq = await this.sequences.nextNumber(tx, {
       orgId: input.orgId,
@@ -217,6 +243,9 @@ export class ProcurementSourcingService {
         department: input.department ?? null,
         notes: input.notes ?? null,
         required_approval_role: requiredRole,
+        ...(budgetWarnings.length > 0
+          ? { budget_warning_jsonb: JSON.stringify(budgetWarnings) }
+          : {}),
       })
       .execute();
 
@@ -363,7 +392,7 @@ export class ProcurementSourcingService {
   async submitRequisition(tx: DbTx, input: { entityId: string; prId: string }) {
     const pr = await tx
       .selectFrom("ops.purchase_requisitions")
-      .select(["id", "status", "estimated_total_base"])
+      .select(["id", "status", "estimated_total_base", "required_approval_role"])
       .where("entity_id", "=", input.entityId)
       .where("id", "=", input.prId)
       .forUpdate()
@@ -378,12 +407,17 @@ export class ProcurementSourcingService {
       );
     }
 
-    const requiredRole = await this.procurement.resolveRequiredApprovalRole(
+    const bracketRole = await this.procurement.resolveRequiredApprovalRole(
       tx,
       input.entityId,
       "purchase_requisition",
       pr.estimated_total_base,
     );
+    const existingRole = pr.required_approval_role as ApprovalRequiredRole | null;
+    const requiredRole: ApprovalRequiredRole =
+      existingRole && APPROVAL_ROLE_RANK[existingRole] > APPROVAL_ROLE_RANK[bracketRole]
+        ? existingRole
+        : bracketRole;
 
     await tx
       .updateTable("ops.purchase_requisitions")

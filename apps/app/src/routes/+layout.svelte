@@ -67,6 +67,9 @@
     if (p.startsWith("/reconciliation")) {
       return { parent: null, current: workspace.t.nav.reconciliation };
     }
+    if (p === "/procurement") {
+      return { parent: null, current: workspace.t.nav.procurementOverview };
+    }
     if (p.startsWith("/procurement/requisitions")) {
       return {
         parent: { href: "/procurement/requisitions", label: workspace.t.nav.procurement },

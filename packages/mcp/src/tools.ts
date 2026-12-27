@@ -1152,6 +1152,509 @@ export function buildZeroErpMcpTools(
         return { markdown: `Restored account \`${accountId}\`.` };
       },
     },
+    // ── Procurement Tools (Read + Trigger-Guarded Drafts) ───────────────────
+    {
+      name: "list_purchase_orders",
+      description: "List entity Purchase Orders (optional status filter).",
+      readOnly: true,
+      inputSchema: z.object({
+        status: z.string().optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const args = z
+          .object({ status: z.string().optional(), limit: z.number().int().optional() })
+          .parse(rawArgs ?? {});
+        const rows = await gateway.procurement.listPurchaseOrders({
+          ...(args.status ? { status: args.status } : {}),
+          ...(args.limit ? { limit: args.limit } : {}),
+        });
+        if (rows.length === 0) return { markdown: "No purchase orders found." };
+        return {
+          markdown: toMarkdownTable(
+            ["PO Number", "Vendor", "Date", "Status", "Total", "ID"],
+            rows.map((r) => [
+              String(r.po_number ?? ""),
+              String(r.vendor_name ?? ""),
+              String(r.order_date ?? ""),
+              String(r.status ?? ""),
+              `${String(r.currency ?? "")} ${String(r.grand_total_tx ?? "0.00")}`,
+              String(r.id ?? ""),
+            ]),
+          ),
+        };
+      },
+    },
+    {
+      name: "get_purchase_order",
+      description:
+        "Inspect a Purchase Order with line items (match_mode, qty_ordered, qty_received_net, qty_billed), revisions, and receipts.",
+      readOnly: true,
+      inputSchema: z.object({ poId: UuidSchema }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const { poId } = z.object({ poId: UuidSchema }).parse(rawArgs);
+        const po = await gateway.procurement.getPurchaseOrder(poId);
+        if (!po) return { markdown: `Purchase Order \`${poId}\` not found.` };
+        const header = po.header as Record<string, unknown>;
+        const lines = (po.lines as Array<Record<string, unknown>>) ?? [];
+        return {
+          markdown: [
+            `### ${String(header.po_number)} (Rev ${String(header.revision_no)}) — ${String(header.status)}`,
+            `Vendor: **${String(header.vendor_name)}** | Date: ${String(header.order_date)} | Grand Total: **${String(header.currency)} ${String(header.grand_total_tx)}**`,
+            "",
+            toMarkdownTable(
+              [
+                "#",
+                "Line ID",
+                "Description",
+                "Match",
+                "Ordered",
+                "Received",
+                "Billed",
+                "Unit Price",
+              ],
+              lines.map((l) => [
+                String(l.line_no ?? ""),
+                String(l.id ?? ""),
+                String(l.description ?? ""),
+                String(l.match_mode ?? ""),
+                String(l.qty_ordered ?? "0"),
+                String(l.qty_received_net ?? "0"),
+                String(l.qty_billed ?? "0"),
+                String(l.unit_price_tx ?? "0"),
+              ]),
+            ),
+          ].join("\n"),
+        };
+      },
+    },
+    {
+      name: "draft_purchase_order",
+      description:
+        "Creates a DRAFT Purchase Order visible in ZeroERP Procurement UI for human review & approval (never approves or sends).",
+      readOnly: false,
+      inputSchema: z.object({
+        vendorId: UuidSchema,
+        orderDate: FiscalDateSchema,
+        expectedDeliveryDate: FiscalDateSchema.optional(),
+        currency: CurrencyCodeSchema,
+        notes: z.string().optional(),
+        lines: z
+          .array(
+            z.object({
+              itemId: UuidSchema.optional(),
+              description: z.string().min(1),
+              accountId: UuidSchema.optional(),
+              matchMode: z.enum(["two_way", "three_way"]).optional(),
+              qtyOrdered: DecimalStringSchema,
+              unitPriceTx: DecimalStringSchema,
+              budgetCategory: z.string().optional(),
+            }),
+          )
+          .min(1),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const args = z
+          .object({
+            vendorId: UuidSchema,
+            orderDate: FiscalDateSchema,
+            expectedDeliveryDate: FiscalDateSchema.optional(),
+            currency: CurrencyCodeSchema,
+            notes: z.string().optional(),
+            lines: z
+              .array(
+                z.object({
+                  itemId: UuidSchema.optional(),
+                  description: z.string().min(1),
+                  accountId: UuidSchema.optional(),
+                  matchMode: z.enum(["two_way", "three_way"]).optional(),
+                  qtyOrdered: DecimalStringSchema,
+                  unitPriceTx: DecimalStringSchema,
+                  budgetCategory: z.string().optional(),
+                }),
+              )
+              .min(1),
+          })
+          .parse(rawArgs);
+        const created = await gateway.procurement.draftPurchaseOrder({
+          vendorId: args.vendorId,
+          orderDate: args.orderDate,
+          ...(args.expectedDeliveryDate ? { expectedDeliveryDate: args.expectedDeliveryDate } : {}),
+          currency: args.currency,
+          ...(args.notes ? { notes: args.notes } : {}),
+          lines: args.lines.map((l) => ({
+            ...(l.itemId ? { itemId: l.itemId } : {}),
+            description: l.description,
+            ...(l.accountId ? { accountId: l.accountId } : {}),
+            ...(l.matchMode ? { matchMode: l.matchMode } : {}),
+            qtyOrdered: l.qtyOrdered,
+            unitPriceTx: l.unitPriceTx,
+            ...(l.budgetCategory ? { budgetCategory: l.budgetCategory } : {}),
+          })),
+        });
+        return {
+          markdown: `Created draft Purchase Order **${created.poNumber}** (\`${created.id}\`, total ${args.currency} ${created.grandTotalTx}). Ready for human review & approval.`,
+          approvalUrl: `${baseUrl}/procurement/purchase-orders`,
+        };
+      },
+    },
+    {
+      name: "list_goods_receipts",
+      description:
+        "List Goods Receipts (GRN) and Returns to Vendor (RTV) for the entity or a specific PO.",
+      readOnly: true,
+      inputSchema: z.object({
+        purchaseOrderId: UuidSchema.optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const args = z
+          .object({ purchaseOrderId: UuidSchema.optional(), limit: z.number().int().optional() })
+          .parse(rawArgs ?? {});
+        const rows = await gateway.procurement.listGoodsReceipts({
+          ...(args.purchaseOrderId ? { purchaseOrderId: args.purchaseOrderId } : {}),
+          ...(args.limit ? { limit: args.limit } : {}),
+        });
+        if (rows.length === 0) return { markdown: "No goods receipts found." };
+        return {
+          markdown: toMarkdownTable(
+            ["Number", "Type", "PO", "Vendor", "Date"],
+            rows.map((r) => [
+              String(r.receipt_number ?? ""),
+              String(r.receipt_type ?? ""),
+              String(r.po_number ?? ""),
+              String(r.vendor_name ?? ""),
+              String(r.receipt_date ?? ""),
+            ]),
+          ),
+        };
+      },
+    },
+    {
+      name: "list_vendor_catalog",
+      description: "List active Vendor Catalog negotiated prices, SKUs, MOQs, and lead times.",
+      readOnly: true,
+      inputSchema: z.object({
+        vendorId: UuidSchema.optional(),
+        itemId: UuidSchema.optional(),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const args = z
+          .object({ vendorId: UuidSchema.optional(), itemId: UuidSchema.optional() })
+          .parse(rawArgs ?? {});
+        const rows = await gateway.procurement.listVendorCatalog({
+          ...(args.vendorId ? { vendorId: args.vendorId } : {}),
+          ...(args.itemId ? { itemId: args.itemId } : {}),
+        });
+        if (rows.length === 0) return { markdown: "No vendor catalog items found." };
+        return {
+          markdown: toMarkdownTable(
+            ["Item", "Vendor", "Vendor SKU", "Unit Price", "MOQ", "Lead (d)", "Preferred"],
+            rows.map((r) => [
+              String(r.item_name ?? ""),
+              String(r.vendor_name ?? ""),
+              String(r.vendor_sku ?? "—"),
+              `${String(r.currency ?? "")} ${String(r.unit_price ?? "0")}`,
+              String(r.moq ?? "1"),
+              String(r.lead_time_days ?? "0"),
+              r.is_preferred ? "Yes" : "No",
+            ]),
+          ),
+        };
+      },
+    },
+    {
+      name: "list_purchase_requisitions",
+      description: "List internal Purchase Requisitions (PR) for the entity.",
+      readOnly: true,
+      inputSchema: z.object({
+        status: z.string().optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const args = z
+          .object({ status: z.string().optional(), limit: z.number().int().optional() })
+          .parse(rawArgs ?? {});
+        const rows = await gateway.procurement.listPurchaseRequisitions({
+          ...(args.status ? { status: args.status } : {}),
+          ...(args.limit ? { limit: args.limit } : {}),
+        });
+        if (rows.length === 0) return { markdown: "No purchase requisitions found." };
+        return {
+          markdown: toMarkdownTable(
+            ["PR Number", "Dept", "Date", "Status", "Est. Total", "ID"],
+            rows.map((r) => [
+              String(r.pr_number ?? ""),
+              String(r.department ?? "—"),
+              String(r.request_date ?? ""),
+              String(r.status ?? ""),
+              `${String(r.currency ?? "")} ${String(r.estimated_total_tx ?? "0.00")}`,
+              String(r.id ?? ""),
+            ]),
+          ),
+        };
+      },
+    },
+    {
+      name: "draft_purchase_requisition",
+      description: "Creates a DRAFT Purchase Requisition for human submission and approval.",
+      readOnly: false,
+      inputSchema: z.object({
+        requestDate: FiscalDateSchema,
+        neededByDate: FiscalDateSchema.optional(),
+        currency: CurrencyCodeSchema,
+        department: z.string().optional(),
+        notes: z.string().optional(),
+        lines: z
+          .array(
+            z.object({
+              itemId: UuidSchema.optional(),
+              preferredVendorId: UuidSchema.optional(),
+              description: z.string().min(1),
+              qtyRequested: DecimalStringSchema,
+              estimatedUnitPriceTx: DecimalStringSchema.optional(),
+              budgetCategory: z.string().optional(),
+            }),
+          )
+          .min(1),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const args = z
+          .object({
+            requestDate: FiscalDateSchema,
+            neededByDate: FiscalDateSchema.optional(),
+            currency: CurrencyCodeSchema,
+            department: z.string().optional(),
+            notes: z.string().optional(),
+            lines: z
+              .array(
+                z.object({
+                  itemId: UuidSchema.optional(),
+                  preferredVendorId: UuidSchema.optional(),
+                  description: z.string().min(1),
+                  qtyRequested: DecimalStringSchema,
+                  estimatedUnitPriceTx: DecimalStringSchema.optional(),
+                  budgetCategory: z.string().optional(),
+                }),
+              )
+              .min(1),
+          })
+          .parse(rawArgs);
+        const created = await gateway.procurement.draftPurchaseRequisition({
+          requestDate: args.requestDate,
+          ...(args.neededByDate ? { neededByDate: args.neededByDate } : {}),
+          currency: args.currency,
+          ...(args.department ? { department: args.department } : {}),
+          ...(args.notes ? { notes: args.notes } : {}),
+          lines: args.lines.map((l) => ({
+            ...(l.itemId ? { itemId: l.itemId } : {}),
+            ...(l.preferredVendorId ? { preferredVendorId: l.preferredVendorId } : {}),
+            description: l.description,
+            qtyRequested: l.qtyRequested,
+            ...(l.estimatedUnitPriceTx ? { estimatedUnitPriceTx: l.estimatedUnitPriceTx } : {}),
+            ...(l.budgetCategory ? { budgetCategory: l.budgetCategory } : {}),
+          })),
+        });
+        return {
+          markdown: `Created draft Purchase Requisition **${created.prNumber}** (\`${created.id}\`, est. ${args.currency} ${created.estimatedTotalTx}).`,
+          approvalUrl: `${baseUrl}/procurement/requisitions`,
+        };
+      },
+    },
+    {
+      name: "list_rfqs",
+      description: "List Requests for Quotation (RFQs) for the entity.",
+      readOnly: true,
+      inputSchema: z.object({
+        status: z.string().optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const args = z
+          .object({ status: z.string().optional(), limit: z.number().int().optional() })
+          .parse(rawArgs ?? {});
+        const rows = await gateway.procurement.listRfqs({
+          ...(args.status ? { status: args.status } : {}),
+          ...(args.limit ? { limit: args.limit } : {}),
+        });
+        if (rows.length === 0) return { markdown: "No RFQs found." };
+        return {
+          markdown: toMarkdownTable(
+            ["RFQ Number", "Title", "Issue Date", "Due Date", "Status", "ID"],
+            rows.map((r) => [
+              String(r.rfq_number ?? ""),
+              String(r.title ?? ""),
+              String(r.issue_date ?? ""),
+              String(r.due_date ?? "—"),
+              String(r.status ?? ""),
+              String(r.id ?? ""),
+            ]),
+          ),
+        };
+      },
+    },
+    {
+      name: "get_rfq_comparison",
+      description:
+        "Returns side-by-side vendor quote comparison matrix for an RFQ with lowest price & fastest lead time flags.",
+      readOnly: true,
+      inputSchema: z.object({ rfqId: UuidSchema }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const { rfqId } = z.object({ rfqId: UuidSchema }).parse(rawArgs);
+        const comp = await gateway.procurement.getRfqComparison(rfqId);
+        if (!comp) return { markdown: `RFQ \`${rfqId}\` not found.` };
+        const rfq = comp.rfq as Record<string, unknown>;
+        const lines = (comp.lines as Array<Record<string, unknown>>) ?? [];
+        const sections = lines.map((line) => {
+          const quotes = (line.quotes as Array<Record<string, unknown>>) ?? [];
+          const qTable =
+            quotes.length === 0
+              ? "_No quotes yet_"
+              : toMarkdownTable(
+                  ["Vendor", "Unit Price", "Qty", "Line Total", "Lead (d)", "Flags"],
+                  quotes.map((q) => [
+                    String(q.vendorName ?? ""),
+                    `${String(q.currency ?? "")} ${String(q.unitPriceTx ?? "")}`,
+                    String(q.qtyOffered ?? ""),
+                    String(q.lineAmountTx ?? ""),
+                    String(q.leadTimeDays ?? "—"),
+                    [
+                      q.isLowestPrice ? "Lowest Price" : "",
+                      q.isFastestLead ? "Fastest" : "",
+                      q.isAwarded ? "Awarded" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || "—",
+                  ]),
+                );
+          return `#### #${String(line.lineNo)} ${String(line.description)} (Qty ${String(line.qtyRequested)})\n${qTable}`;
+        });
+        return {
+          markdown: `### RFQ Comparison: ${String(rfq.rfq_number)} — ${String(rfq.title)}\n\n${sections.join("\n\n")}`,
+        };
+      },
+    },
+    {
+      name: "draft_rfq_quote",
+      description:
+        "Records a DRAFT vendor quotation against an open RFQ for human review and award decision.",
+      readOnly: false,
+      inputSchema: z.object({
+        rfqId: UuidSchema,
+        vendorId: UuidSchema,
+        quoteReference: z.string().optional(),
+        quoteDate: FiscalDateSchema,
+        currency: CurrencyCodeSchema,
+        notes: z.string().optional(),
+        lines: z
+          .array(
+            z.object({
+              rfqLineId: UuidSchema,
+              qtyOffered: DecimalStringSchema,
+              unitPriceTx: DecimalStringSchema,
+              leadTimeDays: z.number().int().min(0).optional(),
+            }),
+          )
+          .min(1),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const args = z
+          .object({
+            rfqId: UuidSchema,
+            vendorId: UuidSchema,
+            quoteReference: z.string().optional(),
+            quoteDate: FiscalDateSchema,
+            currency: CurrencyCodeSchema,
+            notes: z.string().optional(),
+            lines: z
+              .array(
+                z.object({
+                  rfqLineId: UuidSchema,
+                  qtyOffered: DecimalStringSchema,
+                  unitPriceTx: DecimalStringSchema,
+                  leadTimeDays: z.number().int().min(0).optional(),
+                }),
+              )
+              .min(1),
+          })
+          .parse(rawArgs);
+        const created = await gateway.procurement.draftRfqQuote({
+          rfqId: args.rfqId,
+          vendorId: args.vendorId,
+          ...(args.quoteReference ? { quoteReference: args.quoteReference } : {}),
+          quoteDate: args.quoteDate,
+          currency: args.currency,
+          ...(args.notes ? { notes: args.notes } : {}),
+          lines: args.lines.map((l) => ({
+            rfqLineId: l.rfqLineId,
+            qtyOffered: l.qtyOffered,
+            unitPriceTx: l.unitPriceTx,
+            ...(l.leadTimeDays !== undefined ? { leadTimeDays: l.leadTimeDays } : {}),
+          })),
+        });
+        return {
+          markdown: `Recorded draft vendor quote (\`${created.id}\`, total ${args.currency} ${created.totalTx}).`,
+          approvalUrl: `${baseUrl}/procurement/rfqs`,
+        };
+      },
+    },
+    {
+      name: "stage_matched_bill_draft",
+      description:
+        "Stages a Vendor Bill draft in Approval Inbox linked to Purchase Order line(s) and automatically runs 2-way/3-way variance evaluation.",
+      readOnly: false,
+      inputSchema: z.object({
+        poId: UuidSchema,
+        billDate: FiscalDateSchema,
+        lines: z
+          .array(
+            z.object({
+              poLineId: UuidSchema,
+              quantity: DecimalStringSchema,
+              unitPriceTx: DecimalStringSchema,
+              accountId: UuidSchema,
+            }),
+          )
+          .min(1),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        const args = z
+          .object({
+            poId: UuidSchema,
+            billDate: FiscalDateSchema,
+            lines: z
+              .array(
+                z.object({
+                  poLineId: UuidSchema,
+                  quantity: DecimalStringSchema,
+                  unitPriceTx: DecimalStringSchema,
+                  accountId: UuidSchema,
+                }),
+              )
+              .min(1),
+          })
+          .parse(rawArgs);
+        const res = await gateway.procurement.stageMatchedBillDraft(args);
+        const statusNote = res.hasVarianceHold
+          ? "**VARIANCE HOLD** (admin/owner override required)"
+          : "Matched within tolerance";
+        return {
+          markdown: `Staged PO-matched Vendor Bill draft \`${res.draftId}\` — ${statusNote} (${res.warningCount} warning(s)).`,
+          approvalUrl: `${baseUrl}/drafts/${res.draftId}`,
+        };
+      },
+    },
   ];
 
   return [...coreTools, ...(opts.extraTools ?? [])];
