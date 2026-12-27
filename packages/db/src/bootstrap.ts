@@ -44,6 +44,8 @@ export type BootstrapWorkspaceResult =
       reason: "already_bootstrapped";
       existingOrgId: string;
       existingOrgSlug: string;
+      /** First entity of the existing org (oldest by created_at), or null when it has none. */
+      existingEntityId: string | null;
     };
 
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -169,12 +171,19 @@ export async function bootstrapWorkspace(
       "SELECT id, slug FROM sys.orgs ORDER BY created_at ASC LIMIT 1",
     );
     if (existingOrg.rows[0]) {
+      // Surface the existing org's first entity too, so re-runs (the common
+      // path) still yield the entity id `zeroerp mcp` / `m` require.
+      const existingEntity = await client.query<{ id: string }>(
+        "SELECT id FROM sys.entities WHERE org_id = $1 ORDER BY created_at ASC LIMIT 1",
+        [existingOrg.rows[0].id],
+      );
       await client.query("ROLLBACK");
       return {
         created: false,
         reason: "already_bootstrapped",
         existingOrgId: existingOrg.rows[0].id,
         existingOrgSlug: existingOrg.rows[0].slug,
+        existingEntityId: existingEntity.rows[0]?.id ?? null,
       };
     }
 
@@ -331,7 +340,9 @@ if (import.meta.main) {
     );
   } else {
     console.log(
-      `Workspace already bootstrapped: existing org=${res.existingOrgId} (${res.existingOrgSlug}). No changes made.`,
+      `Workspace already bootstrapped: existing org=${res.existingOrgId} (${res.existingOrgSlug})` +
+        (res.existingEntityId ? ` entity=${res.existingEntityId}` : "") +
+        ". No changes made.",
     );
   }
 }

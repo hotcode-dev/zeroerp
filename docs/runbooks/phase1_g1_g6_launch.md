@@ -78,7 +78,7 @@ Start API + worker (either via `docker compose up -d` or `bun run dev` + `bun ap
 ### 3. Pair Telegram & External MCP Client
 
 1. **Telegram:** In the web app (`Settings -> Chat Integrations`), generate a 5-minute pairing token and send `/pair <token>` to your Telegram bot. Forward a real Thai bank transfer slip photo to verify OCR staging, Mini-QR fingerprint dedupe, and approval.
-2. **External AI Assistant (Claude Desktop / Cursor):** In `Settings -> API Keys`, create an entity-scoped `agent_mcp` key and connect via `bunx zeroerp mcp` (`stdio`) or `POST /mcp` (Streamable HTTP). Stage a real USD client invoice draft and approve it in the web app.
+2. **External AI Assistant (Claude Desktop / Cursor):** In `Settings -> API Keys`, create an entity-scoped `agent_mcp` key. The required `--org-id` / `--entity-id` are listed read-only by `bun apps/cli/src/index.ts orgs` from the repo checkout (the npm-published `zeroerp` bin exposes the subcommand only after the next publish); then connect via `bunx zeroerp mcp` (`stdio`) or `POST /mcp` (Streamable HTTP). Stage a real USD client invoice draft and approve it in the web app.
 3. **Stripe / Wise Payouts:** Upload your monthly Stripe/Wise CSV export via `Reconciliation -> Import Statement` (`POST /api/v1/bank-accounts/:id/imports`) and settle open USD invoices against Wise payouts.
 
 ### 4. Daily & Weekly G1 Verification
