@@ -8,6 +8,7 @@ import Overlay from "./dialog-overlay.svelte";
 import Portal from "./dialog-portal.svelte";
 import Title from "./dialog-title.svelte";
 import Trigger from "./dialog-trigger.svelte";
+import { DIALOG_SIZE_CLASSES, type DialogSize } from "./variants.ts";
 
 export {
   Close,
@@ -16,6 +17,8 @@ export {
   Content as DialogContent,
   Description,
   Description as DialogDescription,
+  DIALOG_SIZE_CLASSES,
+  type DialogSize,
   Footer,
   Footer as DialogFooter,
   Header,
