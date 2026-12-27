@@ -446,6 +446,30 @@ const stubPack: LocalizationPack = {
   statutoryReports: [],
 };
 
+type MirrorLine = {
+  account_id: string;
+  tx_debit: string;
+  tx_credit: string;
+  base_debit: string;
+  base_credit: string;
+};
+
+/** Canonical sorted keys for offsetting-reversal line comparisons. */
+const mirrorKeys = (lines: readonly MirrorLine[]): string[] =>
+  lines
+    .map((l) => `${l.account_id}|${l.tx_debit}|${l.tx_credit}|${l.base_debit}|${l.base_credit}`)
+    .sort();
+
+/** The same lines with transaction/base debits and credits swapped (what a reversal posts). */
+const swapDebitsCredits = (lines: readonly MirrorLine[]) =>
+  lines.map((l) => ({
+    ...l,
+    tx_debit: l.tx_credit,
+    tx_credit: l.tx_debit,
+    base_debit: l.base_credit,
+    base_credit: l.base_debit,
+  }));
+
 describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcpGateway & Watchdog", () => {
   let zdb: ZeroErpDb;
   let migratorDb: ZeroErpDb;
@@ -623,6 +647,33 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
     const audit = await rt.watchdog.verifyEntity(orgId, entityId);
     expect(audit.ok).toBe(true);
     expect(audit.apVariance).toBe("0.00");
+
+    // Edit & Correct posts an exact offsetting reversal: header fields + mirror lines
+    const [corrEntry, corrRevLines, corrOrigLines] = await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const entry = await tx
+        .selectFrom("ledger.journal_entries")
+        .selectAll()
+        .where("id", "=", corrected.reversalJournalEntryId)
+        .executeTakeFirstOrThrow();
+      const revLines = await tx
+        .selectFrom("ledger.journal_lines")
+        .selectAll()
+        .where("entry_id", "=", corrected.reversalJournalEntryId)
+        .execute();
+      const origLines = await tx
+        .selectFrom("ledger.journal_lines")
+        .selectAll()
+        .where("entry_id", "=", winner.journalEntryId)
+        .execute();
+      return [entry, revLines, origLines] as const;
+    });
+    expect(corrEntry.entry_type).toBe("reversal");
+    expect(corrEntry.reverses_entry_id).toBe(winner.journalEntryId);
+    expect(corrEntry.source_module).toBe("core.invoicing");
+    expect(corrEntry.source_type).toBe("EntryReversed");
+    expect(corrEntry.entry_date).toBe("2026-12-01");
+    expect(corrEntry.trace_id).toBe("corr-edit");
+    expect(mirrorKeys(corrRevLines)).toEqual(mirrorKeys(swapDebitsCredits(corrOrigLines)));
   });
 
   test("bulkApproveDrafts rejects needs_attention drafts server-side and DbMcpGateway masks PII", async () => {
@@ -944,5 +995,110 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
     expect(report.arVariance).toBe("0.00");
     expect(report.apVariance).toBe("0.00");
     expect(report.ok).toBe(true);
+  });
+
+  test("voidDocument posts an offsetting reversal mirror entry, links it to the voided document, and rejects double-void", async () => {
+    const rt = createZeroErpRuntime({
+      db: zdb,
+      blobStore: new LocalFsBlobStore(blobDir),
+      packs: [stubPack],
+    });
+    const actor = { type: "human" as const, userId, authSurface: "web_cookie" as const };
+
+    const draft = await rt.drafts.createDraft(zdb.db, {
+      orgId,
+      entityId,
+      moduleId: "core.expenses",
+      kind: "core.expense",
+      payload: {
+        contactId: vendorId,
+        accountId: expAcctId,
+        docDate: "2026-12-15",
+        currency: "THB",
+        amount: "750.00",
+        description: "Duplicate bill to void",
+      },
+      sourceActor: "human",
+      actorId: userId,
+      sourceChannel: "web",
+    });
+    const posted = await rt.orchestrator.approveAndPostDraft({
+      orgId,
+      entityId,
+      draftId: draft.id,
+      expectedVersion: 1,
+      contentSha256OrPrefix: draft.contentSha256,
+      actor,
+      correlationId: "corr-void-pre",
+    });
+
+    const voided = await rt.orchestrator.voidDocument({
+      orgId,
+      entityId,
+      documentId: posted.documentId!,
+      reason: "Posted twice by mistake",
+      actor,
+      correlationId: "corr-void",
+    });
+
+    const [doc, voidEntry, voidRevLines, voidOrigLines] = await runInOrgTx(
+      zdb.db,
+      orgId,
+      async (tx) => {
+        const d = await tx
+          .selectFrom("ops.commercial_documents")
+          .select(["status", "reversal_journal_entry_id", "tax_date"])
+          .where("id", "=", posted.documentId!)
+          .executeTakeFirstOrThrow();
+        const entry = await tx
+          .selectFrom("ledger.journal_entries")
+          .selectAll()
+          .where("id", "=", voided.reversalJournalEntryId)
+          .executeTakeFirstOrThrow();
+        const revLines = await tx
+          .selectFrom("ledger.journal_lines")
+          .selectAll()
+          .where("entry_id", "=", voided.reversalJournalEntryId)
+          .execute();
+        const origLines = await tx
+          .selectFrom("ledger.journal_lines")
+          .selectAll()
+          .where("entry_id", "=", posted.journalEntryId)
+          .execute();
+        return [d, entry, revLines, origLines] as const;
+      },
+    );
+
+    // Open December period -> reversal lands on the document's tax date, normal reporting
+    expect(voided.effectiveDate).toBe("2026-12-15");
+    expect(voided.effectiveDate).toBe(doc.tax_date);
+    expect(voided.taxReportingAction).toBe("normal");
+
+    // Document marked voided and linked to the reversal entry
+    expect(doc.status).toBe("voided");
+    expect(doc.reversal_journal_entry_id).toBe(voided.reversalJournalEntryId);
+
+    // Reversal header fields match the shared postOffsettingReversal contract
+    expect(voidEntry.entry_type).toBe("reversal");
+    expect(voidEntry.reverses_entry_id).toBe(posted.journalEntryId);
+    expect(voidEntry.source_module).toBe("core.invoicing");
+    expect(voidEntry.source_type).toBe("EntryReversed");
+    expect(voidEntry.entry_date).toBe("2026-12-15");
+    expect(voidEntry.trace_id).toBe("corr-void");
+
+    // Reversal lines are the exact offsetting mirror of the original lines
+    expect(mirrorKeys(voidRevLines)).toEqual(mirrorKeys(swapDebitsCredits(voidOrigLines)));
+
+    // Voiding an already-voided document is rejected
+    await expect(
+      rt.orchestrator.voidDocument({
+        orgId,
+        entityId,
+        documentId: posted.documentId!,
+        reason: "Again",
+        actor,
+        correlationId: "corr-void-2",
+      }),
+    ).rejects.toThrow(/DOCUMENT_ALREADY_VOIDED/);
   });
 });
