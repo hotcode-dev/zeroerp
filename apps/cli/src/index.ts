@@ -260,6 +260,57 @@ export async function runDoctor(): Promise<{
   return { ok, checks };
 }
 
+export interface OrgSummary {
+  id: string;
+  slug: string;
+  name: string;
+  entities: Array<{ id: string; name: string }>;
+}
+
+/**
+ * Groups active-entity rows under their org, preserving SQL ordering. Pure
+ * (no DB) so the `orgs` row shape is unit-testable without PostgreSQL.
+ */
+export function mapOrgSummaries(
+  orgRows: Array<{ id: string; slug: string; name: string }>,
+  entityRows: Array<{ org_id: string; id: string; legal_name: string }>,
+): OrgSummary[] {
+  const byOrg = new Map<string, OrgSummary>();
+  for (const o of orgRows) {
+    byOrg.set(o.id, { id: o.id, slug: o.slug, name: o.name, entities: [] });
+  }
+  for (const e of entityRows) {
+    byOrg.get(e.org_id)?.entities.push({ id: e.id, name: e.legal_name });
+  }
+  return [...byOrg.values()];
+}
+
+/**
+ * Read-only org/entity discovery for the `zeroerp mcp` / `zeroerp m` required
+ * --org-id/--entity-id args. Queries as the migrator (BYPASSRLS) so FORCE RLS
+ * on sys.entities never hides rows; reuses the existing is_active entity
+ * query pattern from runLedgerVerify/runBackupVerify.
+ */
+export async function runOrgs(): Promise<{ orgs: OrgSummary[] }> {
+  const url = process.env.DATABASE_MIGRATOR_URL;
+  if (!url) {
+    console.error("DATABASE_MIGRATOR_URL is required");
+    process.exit(1); // single line, no stack trace — matches ensureDevDatabase
+  }
+  const zdb = createZeroErpDb({ appUrl: url });
+  try {
+    const orgsRes = await sql<{ id: string; slug: string; name: string }>`
+      SELECT id, slug, name FROM sys.orgs ORDER BY created_at ASC
+    `.execute(zdb.db);
+    const entitiesRes = await sql<{ org_id: string; id: string; legal_name: string }>`
+      SELECT org_id, id, legal_name FROM sys.entities WHERE is_active = true ORDER BY created_at ASC
+    `.execute(zdb.db);
+    return { orgs: mapOrgSummaries(orgsRes.rows, entitiesRes.rows) };
+  } finally {
+    await zdb.close();
+  }
+}
+
 export async function runLedgerVerify(opts: { orgId?: string; entityId?: string }) {
   const appUrl = process.env.DATABASE_URL;
   const migratorUrl = process.env.DATABASE_MIGRATOR_URL ?? appUrl;
@@ -730,6 +781,18 @@ const main = defineCommand({
           ...(currency ? { functionalCurrency: String(currency) } : {}),
           ...(timezone ? { timezone: String(timezone) } : {}),
         });
+        emit({ ok: true, ...res }, Boolean(args.json));
+      },
+    }),
+
+    orgs: defineCommand({
+      meta: {
+        description:
+          "List all orgs and their active entities (read-only ids for mcp / m --org-id / --entity-id)",
+      },
+      args: { json: { type: "boolean", default: false } },
+      async run({ args }) {
+        const res = await runOrgs();
         emit({ ok: true, ...res }, Boolean(args.json));
       },
     }),
