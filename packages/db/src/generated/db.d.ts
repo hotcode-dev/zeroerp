@@ -953,6 +953,31 @@ export interface SysIdempotencyKeys {
   scope: string;
 }
 
+export interface SysMcpApprovalChallenges {
+  action: string;
+  approved_by_name: string | null;
+  approved_by_user_id: string | null;
+  content_sha256: string;
+  created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
+  decision_ip: string | null;
+  decision_note: string | null;
+  decision_user_agent: string | null;
+  entity_id: string;
+  expected_version: number | null;
+  expires_at: Timestamp;
+  id: string;
+  initiated_by_actor: string;
+  initiated_by_api_key_id: string | null;
+  org_id: string;
+  requested_note: string | null;
+  result_jsonb: Json | null;
+  status: Generated<string>;
+  summary_jsonb: Generated<Json>;
+  target_id: string;
+  target_kind: string;
+}
+
 export interface SysOrgMembershipRoles {
   created_at: Generated<Timestamp>;
   entity_id: string | null;
@@ -1167,6 +1192,7 @@ export interface DB {
   "sys.drafts": SysDrafts;
   "sys.entities": SysEntities;
   "sys.idempotency_keys": SysIdempotencyKeys;
+  "sys.mcp_approval_challenges": SysMcpApprovalChallenges;
   "sys.org_membership_roles": SysOrgMembershipRoles;
   "sys.org_memberships": SysOrgMemberships;
   "sys.org_modules": SysOrgModules;

@@ -1889,6 +1889,119 @@ export function buildZeroErpMcpTools(
         };
       },
     },
+
+    // ── 2-Step Human Confirmation Handoff (Never approves/posts directly) ───
+    {
+      name: "request_human_confirmation",
+      description:
+        "Creates a short-lived (15 min) 2-step confirmation link for a human to review and approve/confirm a staged Draft, Sales Quotation, or Purchase Order in ZeroERP (with SHA-256 integrity check, human acceptance audit log, and instant PDF download after confirmation). Never executes the approval itself.",
+      readOnly: false,
+      inputSchema: z.object({
+        targetKind: z.enum(["draft", "quotation", "purchase_order"]),
+        targetId: UuidSchema,
+        action: z.enum([
+          "approve_draft",
+          "send_quotation",
+          "accept_quotation",
+          "convert_quotation",
+          "approve_po",
+        ]),
+        note: z.string().max(500).optional(),
+        ttlMinutes: z.number().int().min(5).max(60).optional(),
+      }),
+      async execute(rawArgs) {
+        if (!gateway.confirmations) {
+          return { markdown: "Human confirmation handoff gateway unavailable." };
+        }
+        const args = z
+          .object({
+            targetKind: z.enum(["draft", "quotation", "purchase_order"]),
+            targetId: UuidSchema,
+            action: z.enum([
+              "approve_draft",
+              "send_quotation",
+              "accept_quotation",
+              "convert_quotation",
+              "approve_po",
+            ]),
+            note: z.string().max(500).optional(),
+            ttlMinutes: z.number().int().min(5).max(60).optional(),
+          })
+          .parse(rawArgs);
+        const challenge = await gateway.confirmations.requestConfirmation({
+          targetKind: args.targetKind,
+          targetId: args.targetId,
+          action: args.action,
+          ...(args.note ? { note: args.note } : {}),
+          ...(args.ttlMinutes ? { ttlMinutes: args.ttlMinutes } : {}),
+        });
+        const confirmUrl = `${baseUrl}/approve/${challenge.id}`;
+        const docRef = String(
+          challenge.summary.docNumber ?? challenge.summary.kind ?? challenge.targetId,
+        );
+        const totalDisplay =
+          challenge.summary.currency && (challenge.summary.grandTotalTx ?? challenge.summary.amount)
+            ? `${String(challenge.summary.currency)} ${String(challenge.summary.grandTotalTx ?? challenge.summary.amount)}`
+            : null;
+        return {
+          markdown: [
+            `Created 2-step human confirmation request \`${challenge.id}\` for **${docRef}** (action: \`${challenge.action}\`${totalDisplay ? `, total: **${totalDisplay}**` : ""}).`,
+            `- Status: **pending human confirmation** (expires ${challenge.expiresAt})`,
+            `- Content SHA-256: \`${challenge.contentSha256.slice(0, 12)}...\``,
+            `- **Confirm in ZeroERP (2nd step):** ${confirmUrl}`,
+            "",
+            `After the user clicks Approve on that page, ZeroERP logs their acceptance and enables instant PDF download (for Quotations / POs). You can check completion with \`get_confirmation_status\` using \`challengeId: "${challenge.id}"\`.`,
+          ].join("\n"),
+          approvalUrl: confirmUrl,
+        };
+      },
+    },
+    {
+      name: "get_confirmation_status",
+      description:
+        "Read-only status check for a 2-step human confirmation link created via `request_human_confirmation`.",
+      readOnly: true,
+      inputSchema: z.object({
+        challengeId: UuidSchema,
+      }),
+      async execute(rawArgs) {
+        if (!gateway.confirmations) {
+          return { markdown: "Human confirmation handoff gateway unavailable." };
+        }
+        const { challengeId } = z.object({ challengeId: UuidSchema }).parse(rawArgs);
+        const ch = await gateway.confirmations.getConfirmationStatus(challengeId);
+        if (!ch) return { markdown: `Confirmation request \`${challengeId}\` not found.` };
+        const confirmUrl = `${baseUrl}/approve/${ch.id}`;
+        const lines = [
+          `### Confirmation \`${ch.id}\` — **${ch.status.toUpperCase()}**`,
+          `- Target: \`${ch.targetKind}\` (\`${ch.targetId}\`) | Action: \`${ch.action}\``,
+          `- Expires: ${ch.expiresAt}`,
+        ];
+        if (ch.approvedByDisplayName) {
+          lines.push(`- Decided by: **${ch.approvedByDisplayName}** at ${ch.decidedAt ?? "—"}`);
+        }
+        if (ch.decisionNote) {
+          lines.push(`- Decision note: ${ch.decisionNote}`);
+        }
+        if (ch.result && Object.keys(ch.result).length > 0) {
+          const docNum = ch.result.docNumber ?? ch.result.quotationNumber ?? ch.result.poNumber;
+          if (docNum) lines.push(`- Document: **${String(docNum)}**`);
+          if (ch.result.journalEntryId) {
+            lines.push(`- Journal Entry: \`${String(ch.result.journalEntryId)}\``);
+          }
+          if (ch.result.draftId) {
+            lines.push(`- Created Draft: \`${String(ch.result.draftId)}\``);
+          }
+          if (ch.result.viewUrl) {
+            lines.push(`- View in ZeroERP: ${baseUrl}${String(ch.result.viewUrl)}`);
+          }
+        }
+        if (ch.status === "pending") {
+          lines.push(`- **Confirm in ZeroERP:** ${confirmUrl}`);
+        }
+        return { markdown: lines.join("\n") };
+      },
+    },
   ];
 
   return [...coreTools, ...(opts.extraTools ?? [])];

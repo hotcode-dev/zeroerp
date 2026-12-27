@@ -63,6 +63,12 @@
       };
     }
     if (p.startsWith("/quotations")) return { parent: null, current: workspace.t.nav.quotations };
+    if (p.startsWith("/approve/")) {
+      return {
+        parent: { href: "/inbox", label: workspace.t.nav.inbox },
+        current: "Confirm Action",
+      };
+    }
     if (p.startsWith("/documents")) return { parent: null, current: workspace.t.nav.documents };
     if (p.startsWith("/settlements")) return { parent: null, current: workspace.t.nav.settlements };
     if (p.startsWith("/reconciliation")) {
@@ -170,7 +176,10 @@
 
       if (isNativePlatform() && !getServerUrl()) {
         if (page.url.pathname !== "/login" && !page.url.pathname.startsWith("/invite/")) {
-          await goto("/login");
+          const next = `${page.url.pathname}${page.url.search}`;
+          const target =
+            next && next !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login";
+          await goto(target);
         }
         return;
       }
@@ -207,7 +216,10 @@
           return;
         }
         if (page.url.pathname !== "/login" && !page.url.pathname.startsWith("/invite/")) {
-          await goto("/login");
+          const next = `${page.url.pathname}${page.url.search}`;
+          const target =
+            next && next !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login";
+          await goto(target);
         }
       }
     })();

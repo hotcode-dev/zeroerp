@@ -60,6 +60,7 @@ import { ProcurementOrchestrator } from "./procurement.orchestrator.ts";
 import { TypstPdfRenderer } from "./typst-renderer.ts";
 import { UpcasterRegistry } from "./upcasters.ts";
 
+export * from "./approval-challenge.ts";
 export * from "./bank-reconciliation.service.ts";
 export * from "./close-cockpit.service.ts";
 export * from "./connector-sync.service.ts";

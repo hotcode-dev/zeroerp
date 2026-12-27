@@ -41,6 +41,7 @@ import {
   authRateLimitMiddleware,
   securityHeadersMiddleware,
 } from "./middleware/security.ts";
+import { createApprovalRoutes } from "./routes/approvals.ts";
 import { createAttachmentRoutes } from "./routes/attachments.ts";
 import { createAuthRoutes } from "./routes/auth.ts";
 import {
@@ -763,6 +764,7 @@ export function createApiApp(deps: {
   app.route("/api/v1/drafts", createDraftRoutes(deps.runtime));
   app.route("/api/v1/documents", createDocumentRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/quotations", createQuotationRoutes(deps.runtime, emailDelivery));
+  app.route("/api/v1/approvals", createApprovalRoutes(deps.runtime));
   app.route("/api/v1/procurement", createProcurementRoutes(deps.runtime, emailDelivery));
   app.route("/api/v1/settlements", createSettlementRoutes(deps.runtime, deps.boss));
   app.route("/api/v1/ledger", createLedgerRoutes(deps.runtime));

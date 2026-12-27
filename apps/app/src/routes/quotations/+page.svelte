@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { apiFetch } from "#lib/api/client.ts";
+  import { apiDownload, apiFetch } from "#lib/api/client.ts";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -250,23 +250,24 @@
   }
 
   async function loadAll() {
-    if (!workspace.activeEntityId) return;
+    if (!workspace.selectedEntityId) return;
     loading = true;
     try {
       const [qRes, cRes, iRes, aRes] = await Promise.all([
         apiFetch<{ quotations: QuotationListRow[] }>("/api/v1/quotations"),
-        apiFetch<{ contacts: ContactOption[] }>("/api/v1/contacts"),
-        apiFetch<{ items: ItemOption[] }>("/api/v1/items"),
-        apiFetch<{ accounts: AccountOption[] }>("/api/v1/ledger/accounts"),
+        apiFetch<{ items: ContactOption[] }>("/api/v1/contacts").catch(() => ({ items: [] })),
+        apiFetch<{ items: ItemOption[] }>("/api/v1/items").catch(() => ({ items: [] })),
+        apiFetch<{ items: AccountOption[] }>("/api/v1/ledger/accounts").catch(() => ({ items: [] })),
       ]);
       quotations = qRes.quotations ?? [];
-      customers = (cRes.contacts ?? []).filter(
+      customers = (cRes.items ?? []).filter(
         (c) => c.contact_type === "customer" || c.contact_type === "both",
       );
       items = iRes.items ?? [];
-      accounts = aRes.accounts ?? [];
-      const activeEntity = workspace.entities.find((e) => e.id === workspace.activeEntityId);
-      if (activeEntity?.functional_currency) currency = activeEntity.functional_currency;
+      accounts = aRes.items ?? [];
+      if (workspace.activeEntity?.functionalCurrency) {
+        currency = workspace.activeEntity.functionalCurrency;
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to load quotations.");
     } finally {
@@ -277,12 +278,12 @@
   function openCreateDialog() {
     editingQuotation = null;
     formError = "";
-    const activeEntity = workspace.entities.find((e) => e.id === workspace.activeEntityId);
+    const activeEntity = workspace.activeEntity;
     customerId = customers[0]?.id ?? "";
     issueDate = new Date().toISOString().slice(0, 10);
     validUntil = defaultValidUntil(issueDate);
-    currency = activeEntity?.functional_currency ?? "THB";
-    taxRatePct = activeEntity?.active_pack_id === "pack.th" ? "7" : "0";
+    currency = activeEntity?.functionalCurrency ?? "THB";
+    taxRatePct = currency === "THB" ? "7" : "0";
     reference = "";
     paymentTerms = "";
     notes = "";
@@ -453,21 +454,15 @@
     }
   }
 
-  async function downloadPdf(id: string) {
-    if (!workspace.activeEntityId) return;
+  async function downloadPdf(id: string, quotationNumber?: string) {
+    if (!workspace.selectedEntityId) return;
     try {
-      const res = await fetch(`/api/v1/quotations/${id}/pdf`, {
-        method: "GET",
-        credentials: "include",
-        headers: {
-          "X-ZeroERP-Entity-Id": workspace.activeEntityId,
-        },
-      });
-      if (!res.ok) throw new Error(`PDF download failed (${res.status})`);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      window.open(url, "_blank", "noopener");
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      const filename = await apiDownload(
+        `/api/v1/quotations/${id}/pdf`,
+        `${quotationNumber ?? "quotation"}.pdf`,
+        { entityId: workspace.selectedEntityId },
+      );
+      toast.success(`${workspace.t.toasts.downloadedPrefix} ${filename}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not render quotation PDF.");
     }
@@ -519,7 +514,7 @@
   });
 
   $effect(() => {
-    if (workspace.activeEntityId) {
+    if (workspace.selectedEntityId) {
       void loadAll();
     }
   });
@@ -672,7 +667,7 @@
                     <Button size="icon" variant="ghost" title="View details" onclick={() => openDetail(q.id)}>
                       <EyeIcon class="size-4" />
                     </Button>
-                    <Button size="icon" variant="ghost" title="Download PDF" onclick={() => downloadPdf(q.id)}>
+                    <Button size="icon" variant="ghost" title="Download PDF" onclick={() => downloadPdf(q.id, q.quotation_number)}>
                       <FileDownIcon class="size-4" />
                     </Button>
                     {#if q.converted_draft_id}
@@ -1031,7 +1026,7 @@
         <!-- Actions Bar -->
         <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
           <div class="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onclick={() => downloadPdf(h.id)}>
+            <Button size="sm" variant="outline" onclick={() => downloadPdf(h.id, h.quotation_number)}>
               <FileDownIcon class="mr-1.5 size-3.5" />
               Download PDF
             </Button>

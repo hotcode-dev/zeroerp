@@ -46,6 +46,7 @@ function buildServerInstructions(skills: readonly McpSkillDescriptor[]): string 
   const lines = [
     "ZeroERP MCP server (entity-scoped, read + draft-only).",
     "Never claim a document is posted, approved, or sent: all write tools create drafts for human review in ZeroERP UI (always surface the returned review URL).",
+    "When the user asks to approve, issue, or get a PDF for a draft/quotation/PO, call `request_human_confirmation` to generate a 1-click ZeroERP confirmation link (2nd step) where the human verifies, gets audit-logged, and downloads the PDF; use `get_confirmation_status` to check if they confirmed.",
     "Key workflows: use `draft_quotation` / `list_quotations` / `get_quotation` for customer Sales Quotations; `stage_invoice_draft` / `stage_expense_draft` / `stage_journal_draft` / `stage_payment_draft` for Approval Inbox drafts; `draft_purchase_requisition` / `draft_rfq` / `draft_rfq_quote` / `draft_purchase_order` / `stage_matched_bill_draft` for Procurement.",
   ];
   if (skills.length > 0) {
@@ -163,8 +164,12 @@ export function createZeroErpMcpServer(input: CreateMcpServerInput): Server {
         gateway: input.gateway,
         ...(input.taxSnapshots ? { taxSnapshots: input.taxSnapshots } : {}),
       });
+      const text =
+        res.approvalUrl && !res.markdown.includes(res.approvalUrl)
+          ? `${res.markdown}\n\nReview in ZeroERP: ${res.approvalUrl}`
+          : res.markdown;
       return {
-        content: [{ type: "text", text: res.markdown }],
+        content: [{ type: "text", text }],
       };
     } catch (err) {
       const conflict = (err as { conflict?: unknown })?.conflict;

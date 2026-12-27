@@ -9,6 +9,7 @@ import {
   type UUIDv7,
 } from "@zeroerp/contracts";
 import type {
+  McpConfirmationPort,
   McpGatewayPort,
   McpProcurementPort,
   McpQuotationPort,
@@ -26,6 +27,7 @@ import {
 import { runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import { AccountService, LedgerQueryService } from "@zeroerp/ledger";
 import Decimal from "decimal.js";
+import { buildChallengeSnapshotInTx } from "./approval-challenge.ts";
 import {
   computeDraftContentSha256,
   computeFieldDiffs,
@@ -709,6 +711,136 @@ export class DbMcpGateway implements McpGatewayPort {
           }
 
           return { id: quotationId, quotationNumber, grandTotalTx: computed.grandTotalTx };
+        },
+        { entityId: this.entityId },
+      ),
+  };
+
+  readonly confirmations: McpConfirmationPort = {
+    requestConfirmation: async (input) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const snapshot = await buildChallengeSnapshotInTx(tx, {
+            entityId: this.entityId,
+            targetKind: input.targetKind,
+            targetId: input.targetId,
+            action: input.action,
+            quotationsSvc: this.quotationsSvc,
+            procurementSvc: this.procurementSvc,
+          });
+
+          const challengeId = newUuidV7();
+          const ttlMinutes = Math.min(Math.max(input.ttlMinutes ?? 15, 5), 60);
+          const expiresAt = new Date(Date.now() + ttlMinutes * 60_000);
+
+          await tx
+            .insertInto("sys.mcp_approval_challenges")
+            .values({
+              id: challengeId,
+              org_id: this.orgId,
+              entity_id: this.entityId,
+              target_kind: input.targetKind,
+              target_id: input.targetId,
+              action: input.action,
+              content_sha256: snapshot.contentSha256,
+              expected_version: snapshot.expectedVersion,
+              summary_jsonb: JSON.stringify(snapshot.summary),
+              requested_note: input.note?.trim() || null,
+              status: "pending",
+              initiated_by_actor: `agent_mcp:${this.apiKeyId}`,
+              initiated_by_api_key_id: this.apiKeyId,
+              expires_at: expiresAt,
+            })
+            .execute();
+
+          return {
+            id: challengeId,
+            targetKind: input.targetKind,
+            targetId: input.targetId,
+            action: input.action,
+            contentSha256: snapshot.contentSha256,
+            expiresAt: expiresAt.toISOString(),
+            summary: snapshot.summary,
+          };
+        },
+        { entityId: this.entityId },
+      ),
+
+    getConfirmationStatus: async (challengeId) =>
+      runInOrgTx(
+        this.mcpDb,
+        this.orgId,
+        async (tx) => {
+          const row = await tx
+            .selectFrom("sys.mcp_approval_challenges")
+            .select([
+              "id",
+              "target_kind",
+              "target_id",
+              "action",
+              "status",
+              "content_sha256",
+              "expected_version",
+              "summary_jsonb",
+              "requested_note",
+              "expires_at",
+              "decided_at",
+              "decision_note",
+              "result_jsonb",
+              "approved_by_name",
+            ])
+            .where("entity_id", "=", this.entityId)
+            .where("id", "=", challengeId)
+            .executeTakeFirst();
+
+          if (!row) return null;
+
+          const expiresAtDate =
+            row.expires_at instanceof Date ? row.expires_at : new Date(String(row.expires_at));
+          const effectiveStatus =
+            row.status === "pending" && expiresAtDate.getTime() < Date.now()
+              ? "expired"
+              : (row.status as "pending" | "approved" | "rejected" | "expired");
+
+          const parseObj = (val: unknown): Record<string, unknown> => {
+            if (!val) return {};
+            if (typeof val === "string") {
+              try {
+                return JSON.parse(val) as Record<string, unknown>;
+              } catch {
+                return {};
+              }
+            }
+            return typeof val === "object" ? (val as Record<string, unknown>) : {};
+          };
+
+          return {
+            id: row.id as UUIDv7,
+            targetKind: row.target_kind as "draft" | "quotation" | "purchase_order",
+            targetId: row.target_id as UUIDv7,
+            action: row.action as
+              | "approve_draft"
+              | "send_quotation"
+              | "accept_quotation"
+              | "convert_quotation"
+              | "approve_po",
+            status: effectiveStatus,
+            contentSha256: row.content_sha256,
+            expectedVersion: row.expected_version,
+            summary: parseObj(row.summary_jsonb),
+            requestedNote: row.requested_note,
+            expiresAt: expiresAtDate.toISOString(),
+            decidedAt: row.decided_at
+              ? row.decided_at instanceof Date
+                ? row.decided_at.toISOString()
+                : String(row.decided_at)
+              : null,
+            approvedByDisplayName: row.approved_by_name ?? null,
+            decisionNote: row.decision_note,
+            result: row.result_jsonb ? parseObj(row.result_jsonb) : null,
+          };
         },
         { entityId: this.entityId },
       ),

@@ -208,7 +208,13 @@
         });
       }
       toast.success(workspace.t.login.signedInToast);
-      await goto("/");
+      const nextParam =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("next")
+          : null;
+      const safeNext =
+        nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
+      await goto(safeNext);
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : workspace.t.login.signInFailed;
     } finally {

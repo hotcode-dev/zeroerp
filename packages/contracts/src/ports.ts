@@ -300,6 +300,9 @@ export interface McpGatewayPort {
 
   // Sales Quotations read + trigger-guarded draft-only operations
   quotations?: McpQuotationPort;
+
+  // 2-Step human confirmation handoff (MCP may only insert pending challenges & read status)
+  confirmations?: McpConfirmationPort;
 }
 
 export interface McpProcurementPort {
@@ -423,6 +426,51 @@ export interface McpQuotationPort {
       taxPoint?: "cash" | "accrual";
     }[];
   }): Promise<{ id: UUIDv7; quotationNumber: string; grandTotalTx: DecimalString }>;
+}
+
+export type McpConfirmationTargetKind = "draft" | "quotation" | "purchase_order";
+
+export type McpConfirmationAction =
+  | "approve_draft"
+  | "send_quotation"
+  | "accept_quotation"
+  | "convert_quotation"
+  | "approve_po";
+
+export interface McpConfirmationChallengeView {
+  id: UUIDv7;
+  targetKind: McpConfirmationTargetKind;
+  targetId: UUIDv7;
+  action: McpConfirmationAction;
+  status: "pending" | "approved" | "rejected" | "expired";
+  contentSha256: string;
+  expectedVersion: number | null;
+  summary: Record<string, unknown>;
+  requestedNote: string | null;
+  expiresAt: string;
+  decidedAt: string | null;
+  approvedByDisplayName: string | null;
+  decisionNote: string | null;
+  result: Record<string, unknown> | null;
+}
+
+export interface McpConfirmationPort {
+  requestConfirmation(input: {
+    targetKind: McpConfirmationTargetKind;
+    targetId: UUIDv7;
+    action: McpConfirmationAction;
+    note?: string;
+    ttlMinutes?: number;
+  }): Promise<{
+    id: UUIDv7;
+    targetKind: McpConfirmationTargetKind;
+    targetId: UUIDv7;
+    action: McpConfirmationAction;
+    contentSha256: string;
+    expiresAt: string;
+    summary: Record<string, unknown>;
+  }>;
+  getConfirmationStatus(challengeId: UUIDv7): Promise<McpConfirmationChallengeView | null>;
 }
 
 // 10. Per-org monthly BYOK Vision usage quota port.
