@@ -6,6 +6,7 @@ import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import { deleteCookie, setCookie } from "hono/cookie";
 import {
   type ApiEnv,
+  csrfOriginGuard,
   getEntityId,
   getPrincipal,
   requireAuth,
@@ -101,10 +102,52 @@ const refreshRoute = createRoute({
   },
 });
 
+const ChangePasswordBodySchema = z
+  .object({
+    currentPassword: z.string().min(1).max(128),
+    newPassword: z.string().min(12, "New password must be at least 12 characters.").max(128),
+  })
+  .openapi("ChangePasswordRequest");
+
+const changePasswordRoute = createRoute({
+  method: "post",
+  path: "/change-password",
+  tags: ["Auth"],
+  request: {
+    body: { content: { "application/json": { schema: ChangePasswordBodySchema } } },
+  },
+  responses: {
+    200: {
+      description: "Password updated and other sessions revoked",
+      content: {
+        "application/json": {
+          schema: z.object({
+            ok: z.literal(true),
+            revokedOtherSessions: z.number().int().nonnegative(),
+          }),
+        },
+      },
+    },
+    400: {
+      description: "Validation error or SSO-only account",
+      content: { "application/json": { schema: ErrorSchema } },
+    },
+    401: {
+      description: "Incorrect current password or unauthenticated",
+      content: { "application/json": { schema: ErrorSchema } },
+    },
+    403: {
+      description: "CSRF forbidden or non-human actor",
+      content: { "application/json": { schema: ErrorSchema } },
+    },
+  },
+});
+
 export function createAuthRoutes(deps: {
   runtime: ZeroErpRuntime | null;
   authService: AuthService | null;
   pairingSecret: string;
+  allowedOrigins?: readonly string[];
 }) {
   const app = new OpenAPIHono<ApiEnv>();
 
@@ -239,7 +282,7 @@ export function createAuthRoutes(deps: {
       const data = await runInOrgTx(db, p.orgId, async (tx) => {
         const user = await tx
           .selectFrom("sys.users")
-          .select(["id", "email", "display_name", "locale", "default_view"])
+          .select(["id", "email", "display_name", "locale", "default_view", "password_hash"])
           .where("id", "=", p.userId)
           .executeTakeFirstOrThrow();
         const orgs = await tx
@@ -265,6 +308,7 @@ export function createAuthRoutes(deps: {
           id: data.user.id,
           email: data.user.email,
           displayName: data.user.display_name,
+          hasPassword: data.user.password_hash !== null,
         },
         locale: data.user.locale,
         defaultView: data.user.default_view,
@@ -281,6 +325,9 @@ export function createAuthRoutes(deps: {
         })),
       });
     });
+
+    const csrfMw = csrfOriginGuard(deps.allowedOrigins ?? ["http://localhost:3000"]);
+    app.use("/change-password", authMw, csrfMw, requireHuman());
 
     app.patch("/preferences", authMw, requireHuman(), async (c) => {
       const p = getPrincipal(c);
@@ -463,6 +510,23 @@ export function createAuthRoutes(deps: {
       return c.json({ ok: true, bindingId, entityId: claims.entityId });
     });
   }
+
+  app.openapi(changePasswordRoute, async (c) => {
+    const authService = deps.authService!;
+    const p = getPrincipal(c);
+    const body = c.req.valid("json");
+    const result = await authService.changePassword({
+      orgId: p.orgId,
+      userId: p.userId,
+      currentPassword: body.currentPassword,
+      newPassword: body.newPassword,
+      ...(p.sessionId ? { currentSessionId: p.sessionId } : {}),
+    });
+    if (!result.ok) {
+      return c.json({ code: result.code, message: result.message }, result.status);
+    }
+    return c.json({ ok: true as const, revokedOtherSessions: result.revokedOtherSessions }, 200);
+  });
 
   return app;
 }

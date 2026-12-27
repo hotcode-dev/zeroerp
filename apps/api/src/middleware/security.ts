@@ -324,6 +324,14 @@ export function authRateLimitMiddleware(options: AuthRateLimitOptions): Middlewa
       return next();
     }
 
+    if (path === "/api/v1/auth/change-password") {
+      const ipRes = limiter.consume(`change-password:ip:${ip}`, loginMaxPerIp, windowMs);
+      if (!ipRes.allowed) {
+        return rateLimitExceededResponse(c, ipRes.retryAfterSec);
+      }
+      return next();
+    }
+
     if (path === "/api/v1/auth/refresh") {
       const res = limiter.consume(`refresh:ip:${ip}`, refreshMaxPerIp, windowMs);
       if (!res.allowed) {

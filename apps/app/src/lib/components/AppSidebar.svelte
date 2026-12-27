@@ -3,6 +3,7 @@
   import { page } from "$app/state";
   import { signOutClient } from "#lib/api/client.ts";
   import { isNativePlatform } from "#lib/platform/bridge.ts";
+  import ChangePasswordDialog from "$lib/components/ChangePasswordDialog.svelte";
   import ZeroLogo from "$lib/components/ZeroLogo.svelte";
   import * as Avatar from "$lib/components/ui/avatar";
   import { Badge } from "$lib/components/ui/badge";
@@ -17,6 +18,7 @@
   import ChevronsUpDownIcon from "@lucide/svelte/icons/chevrons-up-down";
   import FileTextIcon from "@lucide/svelte/icons/file-text";
   import InboxIcon from "@lucide/svelte/icons/inbox";
+  import KeyRoundIcon from "@lucide/svelte/icons/key-round";
   import LandmarkIcon from "@lucide/svelte/icons/landmark";
   import LayoutDashboardIcon from "@lucide/svelte/icons/layout-dashboard";
   import LogOutIcon from "@lucide/svelte/icons/log-out";
@@ -167,6 +169,8 @@
         ]
       : [],
   );
+
+  let changePasswordOpen = $state(false);
 
   async function handleLogout() {
     await signOutClient();
@@ -561,6 +565,16 @@
               </DropdownMenu.Group>
               <DropdownMenu.Separator />
               <DropdownMenu.Group>
+                {#if workspace.hasPassword}
+                  <DropdownMenu.Item
+                    id="nav-change-password-btn"
+                    data-testid="nav-change-password-btn"
+                    onclick={() => (changePasswordOpen = true)}
+                  >
+                    <KeyRoundIcon />
+                    <span>{workspace.t.nav.changePassword}</span>
+                  </DropdownMenu.Item>
+                {/if}
                 <DropdownMenu.Item
                   id="nav-logout-btn"
                   data-testid="nav-logout-btn"
@@ -580,3 +594,8 @@
 
   <Sidebar.Rail />
 </Sidebar.Root>
+
+<ChangePasswordDialog
+  open={changePasswordOpen}
+  onOpenChange={(next) => (changePasswordOpen = next)}
+/>

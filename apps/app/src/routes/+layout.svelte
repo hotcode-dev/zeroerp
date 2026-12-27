@@ -165,7 +165,7 @@
       }
       try {
         const me = await apiFetch<{
-          user: { email: string; displayName?: string };
+          user: { email: string; displayName?: string; hasPassword?: boolean };
           locale: Locale;
           defaultView: ViewMode;
           entities: Array<{ id: string; legalName: string; functionalCurrency: string }>;

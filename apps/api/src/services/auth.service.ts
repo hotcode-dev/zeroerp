@@ -310,6 +310,83 @@ export class AuthService {
     };
   }
 
+  async changePassword(input: {
+    orgId: UUIDv7;
+    userId: UUIDv7;
+    currentPassword: string;
+    newPassword: string;
+    currentSessionId?: UUIDv7;
+  }): Promise<
+    | { ok: true; revokedOtherSessions: number }
+    | {
+        ok: false;
+        code: "PASSWORD_NOT_SET" | "INVALID_CURRENT_PASSWORD" | "PASSWORD_UNCHANGED";
+        message: string;
+        status: 400 | 401;
+      }
+  > {
+    const userRow = await runInOrgTx(this.db, input.orgId, (tx) =>
+      tx
+        .selectFrom("sys.users")
+        .select(["id", "password_hash"])
+        .where("id", "=", input.userId)
+        .executeTakeFirst(),
+    );
+
+    if (!userRow?.password_hash) {
+      return {
+        ok: false,
+        code: "PASSWORD_NOT_SET",
+        message: "This account signs in via SSO and does not have a local password.",
+        status: 400,
+      };
+    }
+
+    const valid = await Bun.password.verify(input.currentPassword, userRow.password_hash);
+    if (!valid) {
+      return {
+        ok: false,
+        code: "INVALID_CURRENT_PASSWORD",
+        message: "Current password is incorrect.",
+        status: 401,
+      };
+    }
+
+    if (input.newPassword === input.currentPassword) {
+      return {
+        ok: false,
+        code: "PASSWORD_UNCHANGED",
+        message: "New password must be different from your current password.",
+        status: 400,
+      };
+    }
+
+    const nextHash = await Bun.password.hash(input.newPassword, { algorithm: "argon2id" });
+
+    const revokedOtherSessions = await runInOrgTx(this.db, input.orgId, async (tx) => {
+      await tx
+        .updateTable("sys.users")
+        .set({ password_hash: nextHash })
+        .where("id", "=", input.userId)
+        .execute();
+
+      let revokeQuery = tx
+        .updateTable("sys.sessions")
+        .set({ revoked_at: new Date().toISOString() })
+        .where("user_id", "=", input.userId)
+        .where("revoked_at", "is", null);
+
+      if (input.currentSessionId) {
+        revokeQuery = revokeQuery.where("id", "!=", input.currentSessionId);
+      }
+
+      const revoked = await revokeQuery.returning("id").execute();
+      return revoked.length;
+    });
+
+    return { ok: true, revokedOtherSessions };
+  }
+
   async resolveCookieSession(cookieToken: string): Promise<AuthenticatedPrincipal | null> {
     const hash = sha256Hex(cookieToken);
     const res = await sql<{

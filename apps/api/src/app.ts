@@ -495,6 +495,7 @@ export function createApiApp(deps: {
       runtime: deps.runtime,
       authService,
       pairingSecret: config.pairingSecret,
+      allowedOrigins: [config.publicOrigin, ...config.mcpAllowedOrigins],
     }),
   );
 

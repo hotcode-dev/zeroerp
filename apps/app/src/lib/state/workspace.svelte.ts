@@ -55,6 +55,7 @@ class WorkspaceState {
   selectedEntityId = $state("");
   userEmail = $state("");
   userDisplayName = $state("");
+  hasPassword = $state(true);
   roleAssignments = $state<RoleAssignmentSummary[]>([]);
   orgPermissions = $state<string[]>([]);
   entityPermissions = $state<Record<string, string[]>>({});
@@ -174,7 +175,7 @@ class WorkspaceState {
   });
 
   hydrate(me: {
-    user: { email: string; displayName?: string };
+    user: { email: string; displayName?: string; hasPassword?: boolean };
     locale: Locale;
     defaultView: ViewMode;
     entities: WorkspaceEntity[];
@@ -184,6 +185,7 @@ class WorkspaceState {
   }) {
     this.userEmail = me.user.email;
     this.userDisplayName = me.user.displayName ?? me.user.email;
+    this.hasPassword = me.user.hasPassword ?? true;
     this.locale = me.locale;
     this.viewMode = me.defaultView;
     this.entities = me.entities;
@@ -209,6 +211,7 @@ class WorkspaceState {
   reset() {
     this.userEmail = "";
     this.userDisplayName = "";
+    this.hasPassword = true;
     this.entities = [];
     this.selectedEntityId = "";
     this.roleAssignments = [];
