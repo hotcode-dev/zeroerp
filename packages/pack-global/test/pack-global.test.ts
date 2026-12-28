@@ -435,6 +435,8 @@ describe("@zeroerp/pack-global", () => {
     expect(reminders).toHaveLength(1);
     expect(reminders[0]?.code).toBe("SALES_TAX");
     expect(reminders[0]?.amountBase).toBe("82.50");
+    // taxMonth 2026-12 + day 20 -> 20th of the following month.
+    expect(reminders[0]?.dueDate).toBe("2027-01-20");
     expect(globalLocalizationPack.id).toBe("pack.global");
     expect(globalLocalizationPack.countryCode).toBe("XX");
   });

@@ -1,4 +1,4 @@
-import type { DecimalString, FiscalDate } from "@zeroerp/contracts";
+import { type DecimalString, nextMonthDate } from "@zeroerp/contracts";
 import type {
   LocalizationPack,
   StatementImportPreset,
@@ -33,21 +33,10 @@ export const GlobalDocumentExtensionSchema = z.object({
   taxRate: z.string().optional(),
 });
 
-function nextMonthDueDate(taxMonth: string, day: number): FiscalDate {
-  const [yStr, mStr] = taxMonth.split("-");
-  let year = Number.parseInt(yStr ?? "2026", 10);
-  let month = Number.parseInt(mStr ?? "1", 10) + 1;
-  if (month > 12) {
-    year += 1;
-    month = 1;
-  }
-  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}` as FiscalDate;
-}
-
 export function computeGlobalTaxReminders(ctx: TaxReminderContext): TaxReminderItem[] {
   const reminders: TaxReminderItem[] = [];
   const activeRows = ctx.snapshots.filter((s) => s.taxDocumentStatus !== "cancelled");
-  const dueDate = nextMonthDueDate(ctx.taxMonth, 20);
+  const dueDate = nextMonthDate(ctx.taxMonth, 20);
 
   if (ctx.taxRegime === "sales_tax") {
     let salesTaxOutput = new Decimal(0);

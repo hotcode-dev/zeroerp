@@ -30,6 +30,22 @@ export const FiscalDateSchema = z
   .meta({ id: "FiscalDate" });
 export type FiscalDate = z.infer<typeof FiscalDateSchema>;
 
+/**
+ * Returns the `YYYY-MM-DD` fiscal date falling on `day` of the calendar month
+ * following `taxMonth` (a `YYYY-MM` string). Month and day are zero-padded;
+ * December rolls over to January of the next year.
+ */
+export function nextMonthDate(taxMonth: string, day: number): FiscalDate {
+  const [yStr, mStr] = taxMonth.split("-");
+  let year = Number.parseInt(yStr ?? "2026", 10);
+  let month = Number.parseInt(mStr ?? "1", 10) + 1;
+  if (month > 12) {
+    year += 1;
+    month = 1;
+  }
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}` as FiscalDate;
+}
+
 export const UuidSchema = z.string().regex(UUID_RE, "Expected UUID").meta({ id: "UUIDv7" });
 export type UUIDv7 = z.infer<typeof UuidSchema>;
 
