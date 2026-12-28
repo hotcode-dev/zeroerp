@@ -1,5 +1,6 @@
 // Server-only contracts (CI-blocked from browser bundle apps/app).
 
+export * from "./coa-templates.ts";
 export * from "./csv.ts";
 export * from "./localization.ts";
 export * from "./module.ts";
