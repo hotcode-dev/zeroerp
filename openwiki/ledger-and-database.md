@@ -5,33 +5,37 @@ description: "ZeroERP's trust core: integer-minor-unit money, five least-privile
 tags: [ledger, postgresql, rls, migrations, double-entry, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-27T22:22:44.651Z
+    at: 2026-12-28T23:02:17.561Z
 sources:
+  - id: openwiki-source-845f9b94c2a1acd1413b78ae
+    resource: repo://apps/api/src/routes/consolidation.ts
   - id: openwiki-source-7e9091de2d6558ec69b77d2a
     resource: repo://docker/postgres/init-roles.sql
+  - id: openwiki-source-63cb24262d520c69eedb4114
+    resource: repo://packages/contracts/src/coa-templates.ts
   - id: openwiki-source-939914b73cf21e7519efe6e1
     resource: repo://packages/db/migrations/0003_ledger_schema.sql
-  - id: openwiki-source-c2b10ae963ebff12c446eba2
-    resource: repo://packages/db/src/bootstrap.ts
   - id: openwiki-source-dc7383b8680e1a24d58c9cee
     resource: repo://packages/db/src/client.ts
   - id: openwiki-source-23fc9e09c7b018900c923c9d
     resource: repo://packages/db/src/coa-seed.ts
   - id: openwiki-source-fa90ecff53a168d8d9d90427
     resource: repo://packages/db/src/migrator.ts
-  - id: openwiki-source-851a24a3325287ce3fe44e86
-    resource: repo://packages/db/src/seed.ts
   - id: openwiki-source-d3f58416d66e2c5e6c157df6
     resource: repo://packages/db/src/tx.ts
-  - id: openwiki-source-fe797253213af847136ddcbd
-    resource: repo://packages/db/test/bootstrap.test.ts
   - id: openwiki-source-4a7fe256990a83230171db25
     resource: repo://packages/ledger/src/auditor.service.ts
+  - id: openwiki-source-7d67a3ed2e106b2711320fcb
+    resource: repo://packages/ledger/src/consolidation.service.ts
   - id: openwiki-source-d9162b5d4f3934eac0b34f48
     resource: repo://packages/ledger/src/periods.service.ts
   - id: openwiki-source-384aacd2ab068ee82aad2e4c
     resource: repo://packages/ledger/src/posting.service.ts
-generated: { by: "hermes", at: "2026-12-26T22:45:08.240Z" }
+  - id: openwiki-source-6d6f9bfa4e48060042ae049c
+    resource: repo://packages/ledger/src/query.service.ts
+  - id: openwiki-source-8179a95e2bebe130d67ec93f
+    resource: repo://tests/conformance/coa-templates-single-source.test.ts
+generated: { by: "hermes", at: "2026-12-28T23:02:17.561Z" }
 ---
 
 # Ledger core and database security
@@ -75,7 +79,7 @@ Every `org_id`-scoped table across `sys.*`, `ops.*`, `ledger.*` gets `ENABLE` + 
 
 ## Default chart of accounts seeding
 
-`packages/db/src/coa-seed.ts` mirrors the default CoA templates of `@zeroerp/pack-th` and `@zeroerp/pack-global` as `CoaSeedPlan`s (`getDefaultCoaPlan(packId)`), so `@zeroerp/db` can seed accounts without importing the packs (dependency-DAG safe). `seedDefaultCoa` idempotently inserts `ledger.accounts` and `ledger.entity_system_accounts` (reusing existing account codes, upgrading the control-account flag, `ON CONFLICT (entity_id, role) DO NOTHING` on system-role mappings), respecting the tax regime — `inactiveInNonVat` accounts seed active only under `vat_registered`, plus a `sales_tax` exception for the `VAT_OUTPUT` system account. Both `bootstrapWorkspace` (pack from `ZEROERP_BOOTSTRAP_PACK`, default `pack.global`) and `seedDemoWorkspace` (`pack.th`) call it inside the same transaction with `taxRegime: "non_vat"`; a conformance test (`packages/db/test/bootstrap.test.ts`) asserts both templates cover every `SystemAccountRole`.
+The default CoA templates are **single-sourced** in `packages/contracts/src/coa-templates.ts` (`THAI_COA_TEMPLATE` / `GLOBAL_COA_TEMPLATE` as `CoaSeedPlan`s — pure data, no financial math): `@zeroerp/pack-th` and `@zeroerp/pack-global` expose them through thin `coaTemplate()` wrappers, and `packages/db/src/coa-seed.ts`'s `getDefaultCoaPlan(packId)` returns the same constants, so the production entity-seeding path and the bootstrap/demo seeding path can never diverge — and `@zeroerp/db` seeds accounts without importing the packs (dependency-DAG safe). `seedDefaultCoa` idempotently inserts `ledger.accounts` and `ledger.entity_system_accounts` (reusing existing account codes, upgrading the control-account flag, `ON CONFLICT (entity_id, role) DO NOTHING` on system-role mappings), respecting the tax regime — `inactiveInNonVat` accounts seed active only under `vat_registered`, plus a `sales_tax` exception for the `VAT_OUTPUT` system account. Both `bootstrapWorkspace` (pack from `ZEROERP_BOOTSTRAP_PACK`, default `pack.global`) and `seedDemoWorkspace` (`pack.th`) call it inside the same transaction with `taxRegime: "non_vat"`; a conformance test (`packages/db/test/bootstrap.test.ts`) asserts both templates cover every `SystemAccountRole`.
 
 ## Double-entry posting engine
 
@@ -104,6 +108,10 @@ Every `org_id`-scoped table across `sys.*`, `ops.*`, `ledger.*` gets `ENABLE` + 
 ## Integrity auditing
 
 `LedgerIntegrityAuditor` (`packages/ledger/src/auditor.service.ts`) is strictly `ledger.*`-scoped (zero `ops.*` queries): unbalanced entries, trial-balance net (must be zero for `ok`), control-account balances (AR/AP/CASH_DEFAULT), referenced `attachment_sha256`s. Cross-schema reconciliation (AR/AP vs `ops.*`, sequence gaps) runs one layer up in `packages/runtime`'s `IntegrityWatchdogService` on the pg-boss `integrity.watchdog` queue.
+
+## Read-only multi-entity consolidation
+
+`ConsolidationService` (`packages/ledger/src/consolidation.service.ts`, Increment 1) aggregates per-entity trial balances of **same-currency / same-pack** entities into group-level statements — consolidated trial balance, P&L, and balance sheet — served read-only at `/api/v1/ledger/consolidation` behind `requireHuman` plus per-entity `ledger:read`. It merges rows by account code with exact `decimal.js` math, deduplicates repeated entity IDs, and never posts to the ledger. Scope violations — an entity outside the org (invisible under RLS → `NOT_IN_ORG`), a currency mismatch, or a pack mismatch — raise a typed `CONSOLIDATION_SCOPE_MISMATCH` (HTTP 409) listing structured exclusion reasons instead of silently aggregating a subset. The P&L and balance-sheet derivations are shared with the single-entity reports via generic helpers in `query.service.ts` (`deriveProfitAndLossFromRows`, `deriveBalanceSheetFromRows`, `computeTrialBalanceDigest`), so consolidated and per-entity statements stay structurally identical.
 
 ## FX rates, blobs, and job queues
 

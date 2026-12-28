@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e440a01596be8c80e9006056bc89480343ee297fac2d2b29dd65569e8a6608d0",
+  "pageVersion": "sha256:0c073c666741577748367370e11e4dca0f3536851f5388dfa4bb76917f959965",
   "claims": [
     {
       "id": "claim_306180111fd444daa68a4533abec7c98",
@@ -61,11 +61,11 @@
       "statement": "`zeroerp doctor` is the post-setup health check: it verifies the five least-privilege PostgreSQL roles with non-migrator BYPASSRLS=0, FORCE ROW LEVEL SECURITY on the sys/ledger/ops tables, and non-internal ledger triggers, plus a non-fatal Typst diagnostic resolved exactly as the PDF renderer does (`TYPST_BIN` → `~/.local/bin/typst` → PATH — a missing binary is the documented 503 degraded mode, never a doctor failure) and AI/channels diagnostics; it exits non-zero if any check fails.",
       "evidence": [
         {
-          "resource": "repo://apps/cli/src/index.ts#L162-L261",
+          "resource": "repo://apps/cli/src/index.ts#L191-L290",
           "version": "repo-lines-v1:sha256:e772607c4438dfda2e1e03c079cf5add979cb5e8631c329a9dad2718260fa41d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlYWYyMmNmMDczMjU5MmMyNDcxNDFjYmU2MWVmYTExMDEyNjEyZjVhMzEyMmI5YWY5YmJhZjUyZjU3MjRkMTk0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmYjU4MGU5NjRmODNhNDczZjQzZDQ0Mzg0NjI5NDlkNjhiNTYwMGZkYTc4N2YxNjM3NDVkMDBkZTg5Y2JmMzZhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwYzQ5ZjE0NmU3NjViZmJhZDg4OGRiMzgwOTAwZjk0MWI1ODRhY2I3NzI0ZDE4YjY0Zjg1NjE0MjhiMjVhYWZjIn0"
         },
         {
-          "resource": "repo://apps/cli/src/index.ts#L917-L925",
+          "resource": "repo://apps/cli/src/index.ts#L946-L954",
           "version": "repo-lines-v1:sha256:ae8d6bc28bdbf70a0bffeecfc304014cb5c8e9d4d1fd18d785e0e5c523f3b5fd:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTA3NTQ0YjEwMmVhOWFlMTMzZGM4NzVlOTU5MzlhYTlhNDcxMDIwZDkzNTg4YWUwNjU0YmQwZmI5OGRkMGQ3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDk5MGViNmNjZGIwZmVmY2MzYzlhODgzYzg3OWM5ODY2YmUzMzkzMWNhYWFiZjM2NjJkN2FjNGM0MTNlYzhiMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzQ3YWY2NThmOGY4YTM1MTI3ZTk1Yzg2MzU3NzQyN2E4OGRjYzhmZTBlNWYxY2MyYzMzYWQwMDM3YjNjNmYzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjRjNzMzMDQzZGY0MmM2ODAyOThhYjMzNTJkN2E4ZThhMmJhZTVmN2JlMDRlY2YyNjM4ZTg0YjYzNzBmOGMwMyJ9"
         }
       ]
@@ -73,6 +73,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-27T22:22:44.651Z"
+    "at": "2026-12-28T23:02:17.561Z"
   }
 }

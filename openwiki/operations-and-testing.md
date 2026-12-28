@@ -5,7 +5,7 @@ description: "ZeroERP verification gates, CI workflows, layered test strategy, p
 tags: [operations, testing, ci, docker, ota, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-27T22:22:44.651Z
+    at: 2026-12-28T23:02:17.561Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -13,6 +13,8 @@ sources:
     resource: repo://.github/workflows/e2e.yml
   - id: openwiki-source-9ab161c6e9774cf771b19ced
     resource: repo://.zerofactory/precommit.sh
+  - id: openwiki-source-7ba85d03e60e21fb511c12b7
+    resource: repo://.zerofactory/prestart.sh
   - id: openwiki-source-4ebb5fa53b02dceeada37550
     resource: repo://apps/api/src/middleware/security.ts
   - id: openwiki-source-748d6806e86495e1cb036718
@@ -33,9 +35,7 @@ sources:
     resource: repo://playwright.config.ts
   - id: openwiki-source-8c0cd3157b3e60c409997b7f
     resource: repo://tests/conformance/dependency-declarations.test.ts
-  - id: openwiki-source-a8cade2e5d6abbb0cc2e25c9
-    resource: repo://tests/conformance/ota-dead-test-seam.test.ts
-generated: { by: "hermes", at: "2026-12-26T22:45:08.240Z" }
+generated: { by: "hermes", at: "2026-12-28T23:02:17.561Z" }
 ---
 
 # Operations and testing
@@ -63,13 +63,13 @@ bun run test:db     # PostgreSQL security & DB tests (needs a migrated DB)
 
 **Pre-commit** (`bun run hooks:install`, all with `bun run ci:local`) mirrors CI locally and adds a staged Gitleaks secret scan, a dependency audit when `package.json`/`bun.lock` change, the codegen-drift check, and the e2e/visual suites.
 
-A second deterministic gate — `.zerofactory/precommit.sh` (the Zero Factory precommit script) — runs three phases: **format** (`biome check --write` in place), **build** (lint + lint:deps + typecheck + static SPA build), and **test** (`db:migrate` plus the unit, component, and DB suites against a reachable PostgreSQL; it auto-creates `.env` from `.env.example` when missing). Its `install-hook` phase symlinks `.git/hooks/pre-commit` to the script — overwriting the pre-commit framework's hook — so pick one hook owner per checkout (`bun run ci:local` runs the framework hooks either way).
+A second deterministic gate — `.zerofactory/precommit.sh` (the Zero Factory precommit script) — runs three phases: **format** (`biome check --write` in place), **build** (lint + lint:deps + typecheck + static SPA build), and **test** (`db:migrate` plus the unit, component, and DB suites against a reachable PostgreSQL; it auto-creates `.env` from `.env.example` when missing). Its `install-hook` phase symlinks `.git/hooks/pre-commit` to the script — overwriting the pre-commit framework's hook — so pick one hook owner per checkout (`bun run ci:local` runs the framework hooks either way). The companion `.zerofactory/prestart.sh` is a fast, token-free worktree bootstrap run by the Zero Factory dispatcher before agent work starts: it resolves `bun` (hard-blocks with exit 78 when absent), hydrates gitignored deps from the frozen lockfile, seeds the gitignored `.env`, and runs a no-write Biome baseline, staying git-clean.
 
 ## Layered test strategy
 
 | Layer | Command | Scope |
 | --- | --- | --- |
-| Unit + conformance | `bun run test` | All `packages/*` test dirs plus `tests/conformance` (dual-pack contract, Thai CPA golden fixtures, close benchmark, dev-stack workers, dependency-declaration and OTA dead-seam guards, and the pre-commit gate self-test) |
+| Unit + conformance | `bun run test` | All `packages/*` test dirs plus `tests/conformance` (dual-pack contract, Thai CPA golden fixtures, close benchmark, dev-stack workers, dependency-declaration, CoA/statement single-source, OTA dead-seam, and procurement approval-rank guards, and the pre-commit + prestart gate self-tests) |
 | App components | `bun run test:app` | SvelteKit component tests (vitest) |
 | DB security | `bun run test:db` | PostgreSQL role/RLS/immutability behavior against a live database |
 | E2E flows | `bun run test:e2e` (+ `:flows`, `:modules`, `:mobile`, `:a11y`) | Playwright, `apps/app/e2e` |

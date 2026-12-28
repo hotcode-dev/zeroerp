@@ -5,7 +5,7 @@ description: "ZeroERP local setup in two minutes via the one-command `zeroerp de
 tags: [quickstart, setup, environment, testing, cli]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-27T22:22:44.651Z
+    at: 2026-12-28T23:02:17.561Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
