@@ -5,4 +5,5 @@ export * from "./localization.ts";
 export * from "./module.ts";
 export * from "./ports.ts";
 export * from "./posting-plan.ts";
+export * from "./report-utils.ts";
 export * from "./xml.ts";

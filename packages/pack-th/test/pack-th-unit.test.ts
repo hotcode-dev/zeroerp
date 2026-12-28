@@ -429,4 +429,37 @@ describe("@zeroerp/pack-th unit suite", () => {
       "1|0105566012345|12/2569|18/12/2569|BILL-2026-0003|GitHub Inc.|US|USD|1000.00|35.1250|2458.75\r\n",
     );
   });
+
+  test("amendments report keeps only prior-period amendment rows via the shared mapper", () => {
+    const amendments = THAI_STATUTORY_REPORTS.find((r) => r.id === "amendments")!;
+    const csv = amendments.formatCsv([
+      {
+        documentId: "01950000-0000-7000-8000-000000000001",
+        docNumber: "NORMAL-001",
+        taxType: "vat_output",
+        taxRate: "0.070000",
+        taxableBaseBaseCcy: "1000.00",
+        taxAmountBaseCcy: "70.00",
+        taxPointDate: "2026-12-05",
+        taxMonth: "2026-12",
+        taxReportingAction: "normal",
+        counterpartyName: "Normal Client",
+      },
+      {
+        documentId: "01950000-0000-7000-8000-000000000002",
+        docNumber: "AMEND-001",
+        taxType: "vat_output",
+        taxRate: "0.070000",
+        taxableBaseBaseCcy: "500.00",
+        taxAmountBaseCcy: "35.00",
+        taxPointDate: "2026-11-20",
+        taxMonth: "2026-11",
+        taxReportingAction: "prior_period_amendment",
+        counterpartyName: "Amendment Client",
+      },
+    ]);
+    expect(csv).toContain("AMEND-001");
+    expect(csv).toContain("Amendment Client");
+    expect(csv).not.toContain("NORMAL-001");
+  });
 });
