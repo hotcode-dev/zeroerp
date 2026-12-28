@@ -15,7 +15,11 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { newUuidV7, type OpsDomainEvent, type SystemAccountRole } from "@zeroerp/contracts";
-import type { PersistedTaxLineSnapshot, SystemAccountMap } from "@zeroerp/contracts/server";
+import {
+  buildCsv,
+  type PersistedTaxLineSnapshot,
+  type SystemAccountMap,
+} from "@zeroerp/contracts/server";
 import {
   buildThaiPostingPlan,
   computeThaiDocumentTaxes,
@@ -75,16 +79,6 @@ function buildCoaAccountMaps(): {
     revenueAcctId,
     expenseAcctId,
   };
-}
-
-function csvCell(val: string | number): string {
-  const s = String(val);
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-function toUtf8BomCsv(headers: readonly string[], rows: ReadonlyArray<readonly string[]>): string {
-  const lines = [headers.map(csvCell).join(","), ...rows.map((r) => r.map(csvCell).join(","))];
-  return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
 
 async function main() {
@@ -681,7 +675,7 @@ async function main() {
 
   await writeFile(
     resolve(reportsDir, "general-ledger-cuj4.csv"),
-    toUtf8BomCsv(
+    buildCsv(
       [
         "entry_date",
         "entry_id",
@@ -702,7 +696,7 @@ async function main() {
   );
   await writeFile(
     resolve(reportsDir, "trial-balance-cuj4.csv"),
-    toUtf8BomCsv(
+    buildCsv(
       [
         "account_code",
         "name_en",
