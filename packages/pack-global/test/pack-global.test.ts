@@ -438,4 +438,38 @@ describe("@zeroerp/pack-global", () => {
     expect(globalLocalizationPack.id).toBe("pack.global");
     expect(globalLocalizationPack.countryCode).toBe("XX");
   });
+
+  test("amendments report keeps only prior-period amendment rows via the shared mapper", () => {
+    const rows: PersistedTaxLineSnapshot[] = [
+      {
+        documentId: newUuidV7(),
+        docNumber: "NORMAL-001",
+        taxMonth: "2026-12",
+        taxPointDate: "2026-12-05",
+        taxType: "sales_tax_output",
+        taxRate: "0.082500",
+        taxableBaseBaseCcy: "1000.00",
+        taxAmountBaseCcy: "82.50",
+        taxReportingAction: "normal",
+        counterpartyName: "Normal Client",
+      },
+      {
+        documentId: newUuidV7(),
+        docNumber: "AMEND-001",
+        taxMonth: "2026-11",
+        taxPointDate: "2026-11-20",
+        taxType: "sales_tax_output",
+        taxRate: "0.082500",
+        taxableBaseBaseCcy: "500.00",
+        taxAmountBaseCcy: "41.25",
+        taxReportingAction: "prior_period_amendment",
+        counterpartyName: "Amendment Client",
+      },
+    ];
+    const amendments = GLOBAL_STATUTORY_REPORTS.find((r) => r.id === "amendments")!;
+    const csv = amendments.formatCsv(rows);
+    expect(csv).toContain("AMEND-001");
+    expect(csv).toContain("Amendment Client");
+    expect(csv).not.toContain("NORMAL-001");
+  });
 });

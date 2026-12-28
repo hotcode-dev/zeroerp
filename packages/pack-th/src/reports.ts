@@ -1,13 +1,14 @@
 import {
   buildCsv,
+  buildXlsx,
   csvCell,
+  mapAmendmentRows,
   type PersistedTaxLineSnapshot,
   type StatutoryFilingMeta,
   type StatutoryReportDefinition,
   type StatutoryTextExport,
 } from "@zeroerp/contracts/server";
 import Decimal from "decimal.js";
-import ExcelJS from "exceljs";
 
 export { csvCell };
 
@@ -183,22 +184,6 @@ function formatPp36RdPrepText(
   };
 }
 
-async function buildXlsx(
-  sheetName: string,
-  headers: readonly string[],
-  rows: ReadonlyArray<readonly string[]>,
-): Promise<Uint8Array> {
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet(sheetName);
-  ws.addRow([...headers]);
-  ws.getRow(1).font = { bold: true };
-  for (const r of rows) {
-    ws.addRow([...r]);
-  }
-  const buf = await wb.xlsx.writeBuffer();
-  return new Uint8Array(buf);
-}
-
 const PP30_HEADERS = [
   "seq",
   "tax_date",
@@ -314,21 +299,6 @@ const AMENDMENT_HEADERS = [
   "taxable_base_thb",
   "tax_amount_thb",
 ] as const;
-
-function mapAmendmentRows(rows: readonly PersistedTaxLineSnapshot[]): string[][] {
-  return rows
-    .filter((r) => r.taxReportingAction === "prior_period_amendment")
-    .map((r, idx) => [
-      String(idx + 1),
-      r.taxMonth,
-      r.taxPointDate,
-      r.docNumber,
-      r.taxType,
-      r.counterpartyName,
-      r.taxableBaseBaseCcy,
-      r.taxAmountBaseCcy,
-    ]);
-}
 
 export const THAI_STATUTORY_REPORTS: readonly StatutoryReportDefinition[] = [
   {
