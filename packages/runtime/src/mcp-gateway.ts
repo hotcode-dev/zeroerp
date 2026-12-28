@@ -19,6 +19,7 @@ import {
   ContactService,
   computeQuotationTotals,
   ItemService,
+  insertQuotationLines,
   ProcurementService,
   ProcurementSourcingService,
   SalesQuotationService,
@@ -689,26 +690,7 @@ export class DbMcpGateway implements McpGatewayPort {
             })
             .execute();
 
-          for (const line of computed.lines) {
-            await tx
-              .insertInto("ops.sales_quotation_lines")
-              .values({
-                id: line.id,
-                org_id: this.orgId,
-                entity_id: this.entityId,
-                quotation_id: quotationId,
-                line_no: line.lineNo,
-                item_id: line.itemId,
-                account_id: line.accountId,
-                description: line.description,
-                quantity: line.quantity,
-                unit_price_tx: line.unitPriceTx,
-                discount_tx: line.discountTx,
-                line_amount_tx: line.lineAmountTx,
-                tax_point: line.taxPoint,
-              })
-              .execute();
-          }
+          await insertQuotationLines(tx, this.orgId, this.entityId, quotationId, computed.lines);
 
           return { id: quotationId, quotationNumber, grandTotalTx: computed.grandTotalTx };
         },
