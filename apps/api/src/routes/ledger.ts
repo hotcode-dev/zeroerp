@@ -322,9 +322,6 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
       });
       return c.json(resolved, 200);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
-      }
       throw err;
     }
   });
@@ -573,9 +570,6 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
       );
       return c.json(res, 201);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
-      }
       throw err;
     }
   });

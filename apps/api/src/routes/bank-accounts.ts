@@ -633,9 +633,6 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       });
       return c.json(created, 201);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
-      }
       if (err instanceof StatementValidationError) {
         return c.json({ code: err.code, message: err.message, ...(err.details ?? {}) }, 422);
       }
@@ -727,9 +724,6 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       });
       return c.json(committed, 201);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
-      }
       if (err instanceof StatementValidationError) {
         return c.json(
           { code: err.code, message: err.message, ...(err.details ?? {}) },
@@ -785,9 +779,6 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       });
       return c.json(res, 201);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
-      }
       if (err instanceof StatementValidationError) {
         return c.json({ code: err.code, message: err.message }, 422);
       }
@@ -899,9 +890,6 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       });
       return c.json(res, 200);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
-      }
       if (err instanceof StatementValidationError && err.httpStatus === 404) {
         return c.json({ code: err.code, message: err.message }, 404);
       }
@@ -970,9 +958,6 @@ export function createBankReconciliationLinkRoutes(runtime: ZeroErpRuntime | nul
       });
       return c.json(res, 200);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
-      }
       if (err instanceof StatementValidationError && err.httpStatus === 404) {
         return c.json({ code: err.code, message: err.message }, 404);
       }
