@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { newUuidV7, type OpsDomainEvent } from "@zeroerp/contracts";
-import type { SystemAccountMap } from "@zeroerp/contracts/server";
+import type { PersistedTaxLineSnapshot, SystemAccountMap } from "@zeroerp/contracts/server";
 import Decimal from "decimal.js";
 import { botFxRateProvider } from "../src/bot-fx.ts";
 import { buildThaiCoaTemplate } from "../src/coa.ts";
@@ -9,7 +9,7 @@ import {
   formatThaiBranchCode,
   formatThaiLegalDate,
 } from "../src/formatters.ts";
-import { thaiLocalizationPack } from "../src/index.ts";
+import { computeThaiTaxReminders, thaiLocalizationPack } from "../src/index.ts";
 import { computeEmvCrc16, parseThaiMiniQrPayload } from "../src/mini-qr.ts";
 import { buildThaiPostingPlan } from "../src/posting-rules.ts";
 import { THAI_STATUTORY_REPORTS } from "../src/reports.ts";
@@ -461,5 +461,46 @@ describe("@zeroerp/pack-th unit suite", () => {
     expect(csv).toContain("AMEND-001");
     expect(csv).toContain("Amendment Client");
     expect(csv).not.toContain("NORMAL-001");
+  });
+
+  test("computeThaiTaxReminders derives PP 30 / PP 36 / WHT due dates from the following month", () => {
+    const snapshots: PersistedTaxLineSnapshot[] = [
+      {
+        documentId: newUuidV7(),
+        docNumber: "INV-TH-001",
+        taxMonth: "2026-12",
+        taxPointDate: "2026-12-05",
+        taxType: "vat_output",
+        taxRate: "0.070000",
+        taxableBaseBaseCcy: "1000.00",
+        taxAmountBaseCcy: "70.00",
+        taxReportingAction: "normal",
+        counterpartyName: "Client A",
+      },
+      {
+        documentId: newUuidV7(),
+        docNumber: "INV-TH-002",
+        taxMonth: "2026-12",
+        taxPointDate: "2026-12-06",
+        taxType: "vat_reverse_charge",
+        taxRate: "0.070000",
+        taxableBaseBaseCcy: "500.00",
+        taxAmountBaseCcy: "35.00",
+        taxReportingAction: "normal",
+        counterpartyName: "Foreign Co",
+      },
+    ];
+    const reminders = computeThaiTaxReminders({
+      taxRegime: "vat_registered",
+      taxMonth: "2026-12",
+      snapshots,
+      deferredInputVatDocCount: 0,
+      deferredInputVatBase: "0.00",
+    });
+    // PP 30 is due the 23rd; PP 36 / WHT the 15th — both in the month after taxMonth.
+    expect(reminders.find((r) => r.id === "pp30")?.dueDate).toBe("2027-01-23");
+    expect(reminders.find((r) => r.id === "pp36")?.dueDate).toBe("2027-01-15");
+    // No WHT rows -> the fallback PND reminder also uses the 15th.
+    expect(reminders.find((r) => r.id === "pnd_wht")?.dueDate).toBe("2027-01-15");
   });
 });
