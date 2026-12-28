@@ -55,6 +55,21 @@ export class DraftConflictError extends Error {
   }
 }
 
+export function draftVersionConflictError(
+  input: { draftId: UUIDv7; expectedVersion: number; payload: Record<string, unknown> },
+  current: { version: number; content_sha256: string },
+  actualPayload: Record<string, unknown>,
+): DraftConflictError {
+  return new DraftConflictError({
+    code: "DRAFT_VERSION_CONFLICT",
+    draftId: input.draftId,
+    expectedVersion: input.expectedVersion,
+    actualVersion: current.version,
+    actualContentSha256: current.content_sha256,
+    diffs: computeFieldDiffs(input.payload, actualPayload),
+  });
+}
+
 export class DraftService {
   constructor(private readonly upcasters: UpcasterRegistry) {}
 
@@ -249,14 +264,7 @@ export class DraftService {
 
       const actualPayload = this.parseJsonObject(current.payload_jsonb);
       if (current.version !== input.expectedVersion || current.status !== "pending") {
-        throw new DraftConflictError({
-          code: "DRAFT_VERSION_CONFLICT",
-          draftId: input.draftId,
-          expectedVersion: input.expectedVersion,
-          actualVersion: current.version,
-          actualContentSha256: current.content_sha256,
-          diffs: computeFieldDiffs(input.payload, actualPayload),
-        });
+        throw draftVersionConflictError(input, current, actualPayload);
       }
 
       const prevWarnings = (
