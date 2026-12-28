@@ -1,5 +1,7 @@
 <script lang="ts">
   import { apiFetch, StructuredLedgerApiError } from "#lib/api/client.ts";
+  import BalanceSheetCard from "$lib/components/BalanceSheetCard.svelte";
+  import PnlStatementCard from "$lib/components/PnlStatementCard.svelte";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
@@ -9,7 +11,6 @@
   import { Label } from "$lib/components/ui/label";
   import * as Table from "$lib/components/ui/table";
   import * as Tabs from "$lib/components/ui/tabs";
-  import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatMoneyDisplay } from "$lib/utils.js";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -429,107 +430,11 @@
       </Tabs.Content>
 
       <Tabs.Content value="pnl">
-        <Card.Root>
-          <Card.Header>
-            <Card.Title class="text-base">
-              {workspace.t.reports.tabPnl} ({fromDate} – {toDate})
-            </Card.Title>
-            <Card.Description>
-              {workspace.t.reports.totalRevenue}
-              <strong class="font-numeric">{formatMoneyDisplay(pnl.totalRevenue)}</strong>
-              · {workspace.t.reports.totalExpenses}
-              <strong class="font-numeric">{formatMoneyDisplay(pnl.totalExpenses)}</strong>
-              · {workspace.t.reports.netIncome}
-              <strong class="font-numeric">{formatMoneyDisplay(pnl.netIncome)}</strong>
-            </Card.Description>
-          </Card.Header>
-          <Card.Content class="flex flex-col gap-4">
-            <div class="overflow-x-auto rounded-lg border">
-              <Table.Root>
-                <Table.Header>
-                  <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                    <Table.Head class="w-28">{workspace.t.ledger.colCode}</Table.Head>
-                    <Table.Head>{workspace.t.reports.colAccount}</Table.Head>
-                    <Table.Head>{workspace.t.reports.colClass}</Table.Head>
-                    <Table.Head class="text-right">{workspace.t.reports.colPeriodDr}</Table.Head>
-                    <Table.Head class="text-right">{workspace.t.reports.colPeriodCr}</Table.Head>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {#each [...pnl.revenue, ...pnl.expenses] as r (r.code)}
-                    <Table.Row>
-                      <Table.Cell class="font-numeric font-medium">{r.code}</Table.Cell>
-                      <Table.Cell>{r.nameEn}</Table.Cell>
-                      <Table.Cell>
-                        <Badge variant="outline">
-                          {r.accountType ? translateCode(workspace.t, r.accountType) : "—"}
-                        </Badge>
-                      </Table.Cell>
-                      <Table.Cell class="font-numeric text-right">
-                        {formatMoneyDisplay(r.periodDebit)}
-                      </Table.Cell>
-                      <Table.Cell class="font-numeric text-right">
-                        {formatMoneyDisplay(r.periodCredit)}
-                      </Table.Cell>
-                    </Table.Row>
-                  {/each}
-                </Table.Body>
-              </Table.Root>
-            </div>
-          </Card.Content>
-        </Card.Root>
+        <PnlStatementCard statement={pnl} fromDate={fromDate} toDate={toDate} />
       </Tabs.Content>
 
       <Tabs.Content value="bs">
-        <Card.Root>
-          <Card.Header>
-            <Card.Title class="text-base">
-              {workspace.t.reports.tabBs} ({workspace.t.reports.asOfPrefix} {bs.asOfDate})
-            </Card.Title>
-            <Card.Description>
-              {workspace.t.reports.assetsLabel}
-              <strong class="font-numeric">{formatMoneyDisplay(bs.totalAssets)}</strong>
-              · {workspace.t.reports.liabilitiesLabel}
-              <strong class="font-numeric">{formatMoneyDisplay(bs.totalLiabilities)}</strong>
-              · {workspace.t.reports.equityLabel}
-              <strong class="font-numeric">{formatMoneyDisplay(bs.totalEquity)}</strong>
-            </Card.Description>
-          </Card.Header>
-          <Card.Content>
-            <div class="overflow-x-auto rounded-lg border">
-              <Table.Root>
-                <Table.Header>
-                  <Table.Row class="bg-muted/40 hover:bg-muted/40">
-                    <Table.Head class="w-28">{workspace.t.ledger.colCode}</Table.Head>
-                    <Table.Head>{workspace.t.reports.colAccount}</Table.Head>
-                    <Table.Head>{workspace.t.reports.colClass}</Table.Head>
-                    <Table.Head class="text-right">{workspace.t.reports.colClosingDr}</Table.Head>
-                    <Table.Head class="text-right">{workspace.t.reports.colClosingCr}</Table.Head>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {#each [...bs.assets, ...bs.liabilities, ...bs.equity] as r (r.code)}
-                    <Table.Row>
-                      <Table.Cell class="font-numeric font-medium">{r.code}</Table.Cell>
-                      <Table.Cell>{r.nameEn}</Table.Cell>
-                      <Table.Cell>
-                        <Badge variant="outline">
-                          {r.accountType ? translateCode(workspace.t, r.accountType) : "—"}
-                        </Badge>
-                      </Table.Cell>
-                      <Table.Cell class="font-numeric text-right">
-                        {formatMoneyDisplay(r.closingDebit)}
-                      </Table.Cell>
-                      <Table.Cell class="font-numeric text-right">
-                        {formatMoneyDisplay(r.closingCredit)}
-                      </Table.Cell>
-                    </Table.Row>
-                  {/each}
-                </Table.Body>
-              </Table.Root>
-            </div>
-          </Card.Content>
-        </Card.Root>
+        <BalanceSheetCard statement={bs} />
       </Tabs.Content>
     </Tabs.Root>
   {:else if loading}
