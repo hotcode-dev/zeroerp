@@ -795,4 +795,47 @@ describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", ()
     expect(xlsxBuf[0]).toBe(0x50);
     expect(xlsxBuf[1]).toBe(0x4b);
   });
+
+  test("Manual journal with unbalanced lines -> 422 structured LEDGER_UNBALANCED_ENTRY via global onError", async () => {
+    const login = await api.request("/api/v1/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: ownerEmail, password, surface: "jwt_bearer" }),
+    });
+    const { accessToken } = (await login.json()) as { accessToken: string };
+
+    // The route no longer maps LedgerDomainError locally; the global app.onError
+    // must still produce the same 422 structured body (regression guard).
+    const res = await api.request("/api/v1/ledger/manual-journals", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        "content-type": "application/json",
+        "X-ZeroERP-Entity-Id": entityId,
+      },
+      body: JSON.stringify({
+        entryDate: "2026-12-15",
+        lines: [
+          {
+            accountId: expenseAcctId,
+            txCurrency: "THB",
+            txDebit: "100.00",
+            baseDebit: "100.00",
+            fxRateDate: "2026-12-15",
+          },
+          {
+            accountId: revenueAcctId,
+            txCurrency: "THB",
+            txCredit: "90.00",
+            baseCredit: "90.00",
+            fxRateDate: "2026-12-15",
+          },
+        ],
+      }),
+    });
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { code: string; userMessage: string };
+    expect(body.code).toBe("LEDGER_UNBALANCED_ENTRY");
+    expect(body.userMessage).toContain("unbalanced");
+  });
 });

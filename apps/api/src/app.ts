@@ -11,6 +11,7 @@ import {
 import type { EmailDeliveryPort } from "@zeroerp/contracts/server";
 import { ModuleRecordsService } from "@zeroerp/core";
 import { type PgBoss, runInOrgTx, sql } from "@zeroerp/db";
+import { LedgerDomainError } from "@zeroerp/ledger";
 import { buildZeroErpMcpTools, handleStatelessMcpHttpRequest } from "@zeroerp/mcp";
 import {
   createOtaRoutes,
@@ -278,6 +279,11 @@ export function createApiApp(deps: {
     // actionable 503 (matching the UNAVAILABLE 503 pattern) instead of a bare 500.
     if (err instanceof TypstBinUnavailableError) {
       return c.json({ code: "PDF_RENDERER_UNAVAILABLE", message: err.message }, 503);
+    }
+    // Ledger domain errors carry a structured client-safe payload; map them once
+    // here so route handlers can simply re-throw instead of repeating this branch.
+    if (err instanceof LedgerDomainError) {
+      return c.json(err.structured, 422);
     }
     apiLogger.error({ traceId: c.get("traceId"), err: err.message }, "Unhandled API error");
     return c.json({ code: "INTERNAL_ERROR", message: "Internal server error." }, 500);
