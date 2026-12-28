@@ -36,6 +36,35 @@ export interface PreparedQuotationLine {
   taxPoint: "cash" | "accrual";
 }
 
+export async function insertQuotationLines(
+  tx: DbTx,
+  orgId: string,
+  entityId: string,
+  quotationId: string,
+  lines: readonly PreparedQuotationLine[],
+): Promise<void> {
+  for (const line of lines) {
+    await tx
+      .insertInto("ops.sales_quotation_lines")
+      .values({
+        id: line.id,
+        org_id: orgId,
+        entity_id: entityId,
+        quotation_id: quotationId,
+        line_no: line.lineNo,
+        item_id: line.itemId,
+        account_id: line.accountId,
+        description: line.description,
+        quantity: line.quantity,
+        unit_price_tx: line.unitPriceTx,
+        discount_tx: line.discountTx,
+        line_amount_tx: line.lineAmountTx,
+        tax_point: line.taxPoint,
+      })
+      .execute();
+  }
+}
+
 export interface ComputedQuotationTotals {
   lines: PreparedQuotationLine[];
   subtotalTx: DecimalString;
@@ -371,26 +400,7 @@ export class SalesQuotationService {
       })
       .execute();
 
-    for (const line of computed.lines) {
-      await tx
-        .insertInto("ops.sales_quotation_lines")
-        .values({
-          id: line.id,
-          org_id: input.orgId,
-          entity_id: input.entityId,
-          quotation_id: quotationId,
-          line_no: line.lineNo,
-          item_id: line.itemId,
-          account_id: line.accountId,
-          description: line.description,
-          quantity: line.quantity,
-          unit_price_tx: line.unitPriceTx,
-          discount_tx: line.discountTx,
-          line_amount_tx: line.lineAmountTx,
-          tax_point: line.taxPoint,
-        })
-        .execute();
-    }
+    await insertQuotationLines(tx, input.orgId, input.entityId, quotationId, computed.lines);
 
     return {
       id: quotationId,
@@ -513,26 +523,13 @@ export class SalesQuotationService {
           .where("quotation_id", "=", input.quotationId)
           .execute();
 
-        for (const line of computed.lines) {
-          await tx
-            .insertInto("ops.sales_quotation_lines")
-            .values({
-              id: line.id,
-              org_id: input.orgId,
-              entity_id: input.entityId,
-              quotation_id: input.quotationId,
-              line_no: line.lineNo,
-              item_id: line.itemId,
-              account_id: line.accountId,
-              description: line.description,
-              quantity: line.quantity,
-              unit_price_tx: line.unitPriceTx,
-              discount_tx: line.discountTx,
-              line_amount_tx: line.lineAmountTx,
-              tax_point: line.taxPoint,
-            })
-            .execute();
-        }
+        await insertQuotationLines(
+          tx,
+          input.orgId,
+          input.entityId,
+          input.quotationId,
+          computed.lines,
+        );
       }
     }
 
