@@ -3,6 +3,7 @@ import { type FiscalDate, newUuidV7, type UUIDv7 } from "@zeroerp/contracts";
 import type { ExternalConnector, NormalizedConnectorEvent } from "@zeroerp/contracts/server";
 import type { BankAccountsService, ExternalEventService, ParsedStatementRow } from "@zeroerp/core";
 import { type DbTx, runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
+import { parseJsonObject } from "./json-utils.ts";
 import type { ModuleRegistry } from "./module-registry.ts";
 
 export const CONNECTOR_ENV_VAR_REGEX = /^ZEROERP_CONN_[A-Z0-9_]+$/;
@@ -94,19 +95,6 @@ function resolveSecretsFromConfig(
     }
   }
   return secrets;
-}
-
-function parseJsonObject(raw: unknown): Record<string, unknown> {
-  if (!raw) return {};
-  if (typeof raw === "string") {
-    try {
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-    } catch {
-      return {};
-    }
-  }
-  return typeof raw === "object" ? (raw as Record<string, unknown>) : {};
 }
 
 export class ConnectorSyncService {
