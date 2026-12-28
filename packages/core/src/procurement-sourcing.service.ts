@@ -13,6 +13,7 @@ import {
 } from "@zeroerp/contracts";
 import type { DbTx } from "@zeroerp/db";
 import Decimal from "decimal.js";
+import { toDec2, toDec6 } from "./decimal-utils.ts";
 import { ProcurementDomainError, type ProcurementService } from "./procurement.service.ts";
 import type { SequenceService } from "./sequences.service.ts";
 
@@ -22,14 +23,6 @@ const APPROVAL_ROLE_RANK: Readonly<Record<ProcurementActorRole, number>> = {
   admin: 3,
   owner: 4,
 };
-
-function toDec6(val: Decimal.Value): DecimalString {
-  return new Decimal(val).toDecimalPlaces(6, Decimal.ROUND_HALF_UP).toFixed(6);
-}
-
-function toDec2(val: Decimal.Value): DecimalString {
-  return new Decimal(val).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2);
-}
 
 export interface RfqComparisonLine {
   rfqLineId: string;
