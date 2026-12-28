@@ -25,6 +25,7 @@
   import LandmarkIcon from "@lucide/svelte/icons/landmark";
   import LayoutDashboardIcon from "@lucide/svelte/icons/layout-dashboard";
   import LogOutIcon from "@lucide/svelte/icons/log-out";
+  import NetworkIcon from "@lucide/svelte/icons/network";
   import PackageIcon from "@lucide/svelte/icons/package";
   import PackageCheckIcon from "@lucide/svelte/icons/package-check";
   import PuzzleIcon from "@lucide/svelte/icons/puzzle";
@@ -174,6 +175,13 @@
         icon: BarChart3Icon,
         active: pathname.startsWith("/reports"),
         permission: "reports:read",
+      },
+      {
+        href: "/consolidation",
+        label: workspace.t.nav.consolidation,
+        icon: NetworkIcon,
+        active: pathname.startsWith("/consolidation"),
+        permission: "ledger:read",
       },
     ].filter((item) => workspace.hasPermission(item.permission)),
   );

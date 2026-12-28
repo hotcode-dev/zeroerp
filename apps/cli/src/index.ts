@@ -395,8 +395,8 @@ async function assertMigratorBypassRls(connUrl: string): Promise<{
   }
 }
 
-export async function runBackupCreate(outFile: string) {
-  const migratorUrl = process.env.DATABASE_MIGRATOR_URL;
+export async function runBackupCreate(outFile: string, migratorUrlOverride?: string) {
+  const migratorUrl = migratorUrlOverride ?? process.env.DATABASE_MIGRATOR_URL;
   if (!migratorUrl) throw new Error("DATABASE_MIGRATOR_URL is required for backup");
   await assertMigratorBypassRls(migratorUrl);
 
@@ -438,9 +438,9 @@ export async function runBackupCreate(outFile: string) {
 }
 
 export async function runBackupVerify(
-  opts: { file?: string; orgId?: string; entityId?: string } = {},
+  opts: { file?: string; orgId?: string; entityId?: string; migratorUrl?: string } = {},
 ) {
-  const migratorUrl = process.env.DATABASE_MIGRATOR_URL;
+  const migratorUrl = opts.migratorUrl ?? process.env.DATABASE_MIGRATOR_URL;
   const superuserUrl =
     process.env.DATABASE_SUPERUSER_URL ??
     (() => {

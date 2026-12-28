@@ -51,6 +51,7 @@ import {
   createBankTransactionRoutes,
 } from "./routes/bank-accounts.ts";
 import { createConnectorRoutes } from "./routes/connectors.ts";
+import { createConsolidationRoutes } from "./routes/consolidation.ts";
 import { createContactRoutes } from "./routes/contacts.ts";
 import { createDashboardRoutes } from "./routes/dashboard.ts";
 import { createDocumentRoutes } from "./routes/documents.ts";
@@ -767,6 +768,12 @@ export function createApiApp(deps: {
   app.route("/api/v1/approvals", createApprovalRoutes(deps.runtime));
   app.route("/api/v1/procurement", createProcurementRoutes(deps.runtime, emailDelivery));
   app.route("/api/v1/settlements", createSettlementRoutes(deps.runtime, deps.boss));
+  // ORDER-BEARING: the consolidation sub-app must be mounted BEFORE /api/v1/ledger.
+  // Hono merges sub-app routes (including the ledger sub-app's `use("*")` entity +
+  // permission middleware) into the parent router in registration order; if the
+  // ledger wildcard were registered first it would intercept these paths and 400
+  // with ENTITY_HEADER_REQUIRED (verified against hono@5.0.0 dispatch semantics).
+  app.route("/api/v1/ledger/consolidation", createConsolidationRoutes(deps.runtime));
   app.route("/api/v1/ledger", createLedgerRoutes(deps.runtime));
   app.route("/api/v1/bank-accounts", createBankAccountRoutes(deps.runtime));
   app.route("/api/v1/bank-imports", createBankImportRoutes(deps.runtime));

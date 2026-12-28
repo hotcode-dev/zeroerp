@@ -98,6 +98,7 @@ export const en = {
     items: "Items",
     ledger: "Ledger",
     reports: "Reports",
+    consolidation: "Group Reports",
     settings: "Settings",
     changePassword: "Change Password",
     logout: "Sign Out",
@@ -796,6 +797,20 @@ export const en = {
     apVariance: "AP Variance",
     sequenceGaps: "Sequence Gaps",
     missingBlobs: "Missing Blobs",
+  },
+  consolidation: {
+    title: "Group Reports (Consolidation)",
+    subtitle:
+      "Read-only consolidated trial balance, P&L, and balance sheet across entities sharing one functional currency and localization pack.",
+    readOnlyBadge: "Read-only",
+    eligibleTitle: "Entities in this group",
+    excludedTitle: "Excluded entities",
+    reasonCurrency: "Different functional currency",
+    reasonPack: "Different localization pack",
+    reasonNotInOrg: "Not in your organization",
+    selectAtLeastOne: "Select at least one entity to build the consolidated statements.",
+    colOpeningDr: "Opening DR",
+    colOpeningCr: "Opening CR",
   },
   cockpit: {
     title: "Monthly Close Cockpit",

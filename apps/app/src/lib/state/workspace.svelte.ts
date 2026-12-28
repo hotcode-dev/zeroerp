@@ -18,6 +18,7 @@ export interface WorkspaceEntity {
   id: string;
   legalName: string;
   functionalCurrency: string;
+  activePackId: string;
 }
 
 export interface WorkspaceModuleItem {

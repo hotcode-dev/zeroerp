@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { seedDemoWorkspace } from "@zeroerp/db";
+import { createZeroErpDb, runMigrations, seedDemoWorkspace, sql } from "@zeroerp/db";
 import {
   isTcpPortReachable,
   resolveDevDbHostPort,
@@ -61,7 +61,10 @@ describe("apps/cli (zeroerp) doctor, ledger verify & backup verify", () => {
     });
     expect(autoVerified.ok).toBe(true);
     expect(autoVerified.rowCountParity.ok).toBe(true);
-  }, 30_000);
+    // pg_dump -Fc + pg_restore round-trip + two full verify passes exceed 30s
+    // on slow hardware (e.g. Raspberry Pi with the full demo seed); the work
+    // is deterministic, only the wall-clock budget needs headroom.
+  }, 120_000);
 });
 
 describe("dev: PostgreSQL reachability probe (no DB or Docker required)", () => {
