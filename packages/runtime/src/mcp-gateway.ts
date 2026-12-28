@@ -32,8 +32,8 @@ import { buildChallengeSnapshotInTx } from "./approval-challenge.ts";
 import {
   computeDraftContentSha256,
   computeFieldDiffs,
-  DraftConflictError,
   type DraftService,
+  draftVersionConflictError,
 } from "./drafts.service.ts";
 
 /**
@@ -1603,14 +1603,7 @@ export class DbMcpGateway implements McpGatewayPort {
         ) as Record<string, unknown>;
 
         if (current.version !== input.expectedVersion || current.status !== "pending") {
-          throw new DraftConflictError({
-            code: "DRAFT_VERSION_CONFLICT",
-            draftId: input.draftId,
-            expectedVersion: input.expectedVersion,
-            actualVersion: current.version,
-            actualContentSha256: current.content_sha256,
-            diffs: computeFieldDiffs(input.payload, actualPayload),
-          });
+          throw draftVersionConflictError(input, current, actualPayload);
         }
 
         const nextVer = current.version + 1;
