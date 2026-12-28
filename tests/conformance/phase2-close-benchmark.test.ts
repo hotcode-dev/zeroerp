@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateRawSync } from "node:zlib";
@@ -858,8 +858,29 @@ describe("Milestone 2.3 — 50-Transaction / 3-Account Monthly Close Benchmark &
     // 8. Offline DB-less Goal G6 CPA pack generator remains compatible
     const cpaOutDir = join(tmpdir(), `zeroerp-g6-cpa-${Date.now()}`);
     try {
-      const proc = Bun.spawnSync(["bun", "scripts/generate-cpa-review-pack.ts", cpaOutDir]);
+      const proc = Bun.spawnSync([
+        "bun",
+        "scripts/generate-cpa-review-pack.ts",
+        "--out",
+        cpaOutDir,
+      ]);
       expect(proc.exitCode).toBe(0);
+      // CSV exports must honor the shared buildCsv contract (BOM + CRLF + RFC 4180
+      // header); neutralization itself is pinned by the contracts unit tests.
+      const glCsv = await readFile(join(cpaOutDir, "reports", "general-ledger-cuj4.csv"), "utf8");
+      expect(
+        glCsv.startsWith(
+          "\uFEFFentry_date,entry_id,source_type,doc_number,account_code,description,tx_currency,tx_debit,tx_credit,fx_rate,base_debit,base_credit\r\n",
+        ),
+      ).toBe(true);
+      expect(glCsv.endsWith("\r\n")).toBe(true);
+      const tbCsv = await readFile(join(cpaOutDir, "reports", "trial-balance-cuj4.csv"), "utf8");
+      expect(
+        tbCsv.startsWith(
+          "\uFEFFaccount_code,name_en,name_local,opening_dr,opening_cr,period_dr,period_cr,closing_dr,closing_cr\r\n",
+        ),
+      ).toBe(true);
+      expect(tbCsv.endsWith("\r\n")).toBe(true);
     } finally {
       await rm(cpaOutDir, { recursive: true, force: true });
     }
