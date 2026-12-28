@@ -783,6 +783,227 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ledger/consolidation/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    /** @description Comma-separated entity UUIDs (deduplicated; each must be a UUID). */
+                    entityIds: string;
+                    fromDate?: string;
+                    toDate?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consolidated trial balance across same-currency/same-pack entities */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidatedTrialBalance"];
+                    };
+                };
+                /** @description Missing/invalid entityIds (each segment must be a UUID) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationApiError"];
+                    };
+                };
+                /** @description Caller lacks ledger:read on any selected entity, or is not a human actor */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationApiError"];
+                    };
+                };
+                /** @description CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationScopeMismatchError"];
+                    };
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/consolidation/pnl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    /** @description Comma-separated entity UUIDs (deduplicated; each must be a UUID). */
+                    entityIds: string;
+                    fromDate?: string;
+                    toDate?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consolidated profit & loss derived from the consolidated trial balance */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidatedProfitAndLoss"];
+                    };
+                };
+                /** @description Missing/invalid entityIds (each segment must be a UUID) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationApiError"];
+                    };
+                };
+                /** @description Caller lacks ledger:read on any selected entity, or is not a human actor */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationApiError"];
+                    };
+                };
+                /** @description CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationScopeMismatchError"];
+                    };
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/consolidation/balance-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    /** @description Comma-separated entity UUIDs (deduplicated; each must be a UUID). */
+                    entityIds: string;
+                    asOfDate?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Consolidated balance sheet derived from the consolidated trial balance */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidatedBalanceSheet"];
+                    };
+                };
+                /** @description Missing/invalid entityIds (each segment must be a UUID) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationApiError"];
+                    };
+                };
+                /** @description Caller lacks ledger:read on any selected entity, or is not a human actor */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationApiError"];
+                    };
+                };
+                /** @description CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationScopeMismatchError"];
+                    };
+                };
+                /** @description Runtime unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ledger/periods/{id}/status": {
         parameters: {
             query?: never;
@@ -2626,6 +2847,78 @@ export interface components {
         };
         ReverseSettlementRequest: {
             reason: string;
+        };
+        ConsolidatedTrialBalance: {
+            fromDate: string;
+            toDate: string;
+            functionalCurrency: string;
+            activePackId: string;
+            entities: components["schemas"]["ConsolidationScopeEntity"][];
+            rows: components["schemas"]["ConsolidatedTrialBalanceRow"][];
+            sha256Digest: string;
+        };
+        ConsolidationScopeEntity: {
+            entityId: string;
+            legalName: string;
+            functionalCurrency: string;
+            activePackId: string;
+        };
+        ConsolidatedTrialBalanceRow: {
+            accountId: string;
+            /** @example 1110 */
+            code: string;
+            nameEn: string;
+            nameLocal?: string;
+            /** @enum {string} */
+            accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
+            openingDebit: string;
+            openingCredit: string;
+            periodDebit: string;
+            periodCredit: string;
+            closingDebit: string;
+            closingCredit: string;
+            contributions: components["schemas"]["ConsolidatedAccountContribution"][];
+        };
+        ConsolidatedAccountContribution: {
+            entityId: string;
+            openingDebit: string;
+            openingCredit: string;
+            periodDebit: string;
+            periodCredit: string;
+            closingDebit: string;
+            closingCredit: string;
+        };
+        ConsolidationApiError: {
+            code: string;
+            message: string;
+        };
+        ConsolidationScopeMismatchError: {
+            /** @enum {string} */
+            code: "CONSOLIDATION_SCOPE_MISMATCH";
+            userMessage: string;
+            technicalDetail: string;
+            recoveryHint: string;
+            fixTarget: string;
+            context?: {
+                [key: string]: unknown;
+            };
+        };
+        ConsolidatedProfitAndLoss: {
+            revenue: components["schemas"]["ConsolidatedTrialBalanceRow"][];
+            expenses: components["schemas"]["ConsolidatedTrialBalanceRow"][];
+            totalRevenue: string;
+            totalExpenses: string;
+            netIncome: string;
+        };
+        ConsolidatedBalanceSheet: {
+            asOfDate: string;
+            assets: components["schemas"]["ConsolidatedTrialBalanceRow"][];
+            liabilities: components["schemas"]["ConsolidatedTrialBalanceRow"][];
+            equity: components["schemas"]["ConsolidatedTrialBalanceRow"][];
+            totalAssets: string;
+            totalLiabilities: string;
+            totalEquity: string;
+            currentEarnings: string;
         };
         PeriodStatusTransitionResponse: {
             /** @enum {boolean} */

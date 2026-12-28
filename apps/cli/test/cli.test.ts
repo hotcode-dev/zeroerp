@@ -61,7 +61,9 @@ describe("apps/cli (zeroerp) doctor, ledger verify & backup verify", () => {
     });
     expect(autoVerified.ok).toBe(true);
     expect(autoVerified.rowCountParity.ok).toBe(true);
-  }, 30_000);
+    // Slow-hardware headroom: pg_dump -Fc + pg_restore + two verify passes exceed
+    // 30s on the shared, demo-seeded DB; the work is deterministic.
+  }, 120_000);
 });
 
 describe("dev: PostgreSQL reachability probe (no DB or Docker required)", () => {

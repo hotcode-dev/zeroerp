@@ -99,6 +99,7 @@ export const th: I18nDict = {
     items: "สินค้าและบริการ",
     ledger: "สมุดบัญชีแยกประเภท",
     reports: "รายงานและภาษี",
+    consolidation: "รายงานกลุ่ม",
     settings: "ตั้งค่า",
     changePassword: "เปลี่ยนรหัสผ่าน",
     logout: "ออกจากระบบ",
@@ -765,6 +766,20 @@ export const th: I18nDict = {
     apVariance: "ผลต่างเจ้าหนี้ (AP)",
     sequenceGaps: "ช่องว่างเลขที่เอกสาร",
     missingBlobs: "ไฟล์แนบที่สูญหาย",
+  },
+  consolidation: {
+    title: "รายงานกลุ่ม (งบการเงินรวม)",
+    subtitle:
+      "งบทดลอง งบกำไรขาดทุน และงบดุลแบบรวมกลุ่ม อ่านอย่างเดียว สำหรับกิจการที่ใช้สกุลเงินหลักและชุดบัญชีท้องถิ่นเดียวกัน",
+    readOnlyBadge: "อ่านอย่างเดียว",
+    eligibleTitle: "กิจการในกลุ่มนี้",
+    excludedTitle: "กิจการที่ถูกตัดออก",
+    reasonCurrency: "สกุลเงินหลักต่างกัน",
+    reasonPack: "ชุดบัญชีท้องถิ่นต่างกัน",
+    reasonNotInOrg: "ไม่อยู่ภายในองค์กรของคุณ",
+    selectAtLeastOne: "เลือกอย่างน้อยหนึ่งกิจการเพื่อสร้างงบการเงินรวม",
+    colOpeningDr: "ต้นงวด DR",
+    colOpeningCr: "ต้นงวด CR",
   },
   cockpit: {
     title: "ศูนย์ปิดงวดบัญชีประจำเดือน",

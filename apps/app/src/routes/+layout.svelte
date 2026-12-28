@@ -193,7 +193,12 @@
           user: { email: string; displayName?: string; hasPassword?: boolean };
           locale: Locale;
           defaultView: ViewMode;
-          entities: Array<{ id: string; legalName: string; functionalCurrency: string }>;
+          entities: Array<{
+            id: string;
+            legalName: string;
+            functionalCurrency: string;
+            activePackId: string;
+          }>;
           roleAssignments?: Array<{
             roleId: string;
             roleSlug: string;

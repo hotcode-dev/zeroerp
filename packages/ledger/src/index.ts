@@ -2,6 +2,7 @@ import type { ZeroErpModule } from "@zeroerp/contracts/server";
 
 export * from "./accounts.service.ts";
 export * from "./auditor.service.ts";
+export * from "./consolidation.service.ts";
 export * from "./fx.service.ts";
 export * from "./periods.service.ts";
 export * from "./posting.service.ts";

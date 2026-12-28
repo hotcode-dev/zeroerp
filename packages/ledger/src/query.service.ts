@@ -14,6 +14,115 @@ import Decimal from "decimal.js";
 type QueryExecutor = ZeroErpKysely | DbTx;
 
 /**
+ * Canonical rows-only TB integrity digest: `code|openingDebit|openingCredit|periodDebit|periodCredit|closingDebit|closingCredit`
+ * per row (rows in code-ASC order), joined by `\n`. Shared by single-entity and consolidated trial balances.
+ */
+export function computeTrialBalanceDigest(rows: readonly TrialBalanceRow[]): string {
+  const canonical = rows
+    .map(
+      (r) =>
+        `${r.code}|${r.openingDebit}|${r.openingCredit}|${r.periodDebit}|${r.periodCredit}|${r.closingDebit}|${r.closingCredit}`,
+    )
+    .join("\n");
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
+export interface ProfitAndLossDerivation<R extends TrialBalanceRow = TrialBalanceRow> {
+  revenue: R[];
+  expenses: R[];
+  totalRevenue: string;
+  totalExpenses: string;
+  netIncome: string;
+}
+
+/**
+ * Pure P&L derivation from trial-balance rows — the single source of the
+ * revenue/expense/net-income math shared by single-entity and consolidated views.
+ */
+export function deriveProfitAndLossFromRows<R extends TrialBalanceRow>(
+  rows: readonly R[],
+): ProfitAndLossDerivation<R> {
+  const revenue = rows.filter((r) => r.accountType === "revenue");
+  const expenses = rows.filter((r) => r.accountType === "expense");
+  let totalRevenue = new Decimal(0);
+  for (const r of revenue) {
+    totalRevenue = totalRevenue.plus(new Decimal(r.periodCredit).minus(r.periodDebit));
+  }
+  let totalExpenses = new Decimal(0);
+  for (const e of expenses) {
+    totalExpenses = totalExpenses.plus(new Decimal(e.periodDebit).minus(e.periodCredit));
+  }
+  return {
+    revenue,
+    expenses,
+    totalRevenue: totalRevenue.toFixed(2),
+    totalExpenses: totalExpenses.toFixed(2),
+    netIncome: totalRevenue.minus(totalExpenses).toFixed(2),
+  };
+}
+
+export interface BalanceSheetDerivation<R extends TrialBalanceRow = TrialBalanceRow> {
+  asOfDate: FiscalDate;
+  assets: R[];
+  liabilities: R[];
+  equity: R[];
+  totalAssets: string;
+  totalLiabilities: string;
+  totalEquity: string;
+  currentEarnings: string;
+}
+
+/**
+ * Pure balance-sheet derivation from trial-balance rows — the single source of
+ * the assets/liabilities/equity/retained-earnings math shared by single-entity
+ * and consolidated views.
+ */
+export function deriveBalanceSheetFromRows<R extends TrialBalanceRow>(
+  rows: readonly R[],
+  asOfDate: FiscalDate,
+): BalanceSheetDerivation<R> {
+  const assets = rows.filter((r) => r.accountType === "asset");
+  const liabilities = rows.filter((r) => r.accountType === "liability");
+  const equity = rows.filter((r) => r.accountType === "equity");
+
+  let totalAssets = new Decimal(0);
+  for (const a of assets) {
+    totalAssets = totalAssets.plus(new Decimal(a.closingDebit).minus(a.closingCredit));
+  }
+  let totalLiabilities = new Decimal(0);
+  for (const l of liabilities) {
+    totalLiabilities = totalLiabilities.plus(new Decimal(l.closingCredit).minus(l.closingDebit));
+  }
+  let totalEquity = new Decimal(0);
+  for (const e of equity) {
+    totalEquity = totalEquity.plus(new Decimal(e.closingCredit).minus(e.closingDebit));
+  }
+  let retainedNetIncome = new Decimal(0);
+  for (const r of rows) {
+    if (r.accountType === "revenue") {
+      retainedNetIncome = retainedNetIncome.plus(
+        new Decimal(r.closingCredit).minus(r.closingDebit),
+      );
+    } else if (r.accountType === "expense") {
+      retainedNetIncome = retainedNetIncome.minus(
+        new Decimal(r.closingDebit).minus(r.closingCredit),
+      );
+    }
+  }
+
+  return {
+    asOfDate,
+    assets,
+    liabilities,
+    equity,
+    totalAssets: totalAssets.toFixed(2),
+    totalLiabilities: totalLiabilities.toFixed(2),
+    totalEquity: totalEquity.plus(retainedNetIncome).toFixed(2),
+    currentEarnings: retainedNetIncome.toFixed(2),
+  };
+}
+
+/**
  * Strictly read-only implementation of `LedgerQueryPort` (Trial Balance + SHA-256 digest,
  * GL, P&L, Balance Sheet, period lookup, FX lookup).
  */
@@ -97,13 +206,7 @@ export class LedgerQueryService implements LedgerQueryPort {
       };
     });
 
-    const canonical = rows
-      .map(
-        (r) =>
-          `${r.code}|${r.openingDebit}|${r.openingCredit}|${r.periodDebit}|${r.periodCredit}|${r.closingDebit}|${r.closingCredit}`,
-      )
-      .join("\n");
-    const sha256Digest = createHash("sha256").update(canonical).digest("hex");
+    const sha256Digest = computeTrialBalanceDigest(rows);
 
     return { rows, sha256Digest };
   }
@@ -159,65 +262,11 @@ export class LedgerQueryService implements LedgerQueryPort {
 
   async getProfitAndLoss(entityId: UUIDv7, fromDate: FiscalDate, toDate: FiscalDate) {
     const { rows } = await this.getTrialBalance(entityId, fromDate, toDate);
-    const revenue = rows.filter((r) => r.accountType === "revenue");
-    const expenses = rows.filter((r) => r.accountType === "expense");
-    let totalRevenue = new Decimal(0);
-    for (const r of revenue) {
-      totalRevenue = totalRevenue.plus(new Decimal(r.periodCredit).minus(r.periodDebit));
-    }
-    let totalExpenses = new Decimal(0);
-    for (const e of expenses) {
-      totalExpenses = totalExpenses.plus(new Decimal(e.periodDebit).minus(e.periodCredit));
-    }
-    return {
-      revenue,
-      expenses,
-      totalRevenue: totalRevenue.toFixed(2),
-      totalExpenses: totalExpenses.toFixed(2),
-      netIncome: totalRevenue.minus(totalExpenses).toFixed(2),
-    };
+    return deriveProfitAndLossFromRows(rows);
   }
 
   async getBalanceSheet(entityId: UUIDv7, asOfDate: FiscalDate) {
     const { rows } = await this.getTrialBalance(entityId, "1900-01-01", asOfDate);
-    const assets = rows.filter((r) => r.accountType === "asset");
-    const liabilities = rows.filter((r) => r.accountType === "liability");
-    const equity = rows.filter((r) => r.accountType === "equity");
-
-    let totalAssets = new Decimal(0);
-    for (const a of assets) {
-      totalAssets = totalAssets.plus(new Decimal(a.closingDebit).minus(a.closingCredit));
-    }
-    let totalLiabilities = new Decimal(0);
-    for (const l of liabilities) {
-      totalLiabilities = totalLiabilities.plus(new Decimal(l.closingCredit).minus(l.closingDebit));
-    }
-    let totalEquity = new Decimal(0);
-    for (const e of equity) {
-      totalEquity = totalEquity.plus(new Decimal(e.closingCredit).minus(e.closingDebit));
-    }
-    let retainedNetIncome = new Decimal(0);
-    for (const r of rows) {
-      if (r.accountType === "revenue") {
-        retainedNetIncome = retainedNetIncome.plus(
-          new Decimal(r.closingCredit).minus(r.closingDebit),
-        );
-      } else if (r.accountType === "expense") {
-        retainedNetIncome = retainedNetIncome.minus(
-          new Decimal(r.closingDebit).minus(r.closingCredit),
-        );
-      }
-    }
-
-    return {
-      asOfDate,
-      assets,
-      liabilities,
-      equity,
-      totalAssets: totalAssets.toFixed(2),
-      totalLiabilities: totalLiabilities.toFixed(2),
-      totalEquity: totalEquity.plus(retainedNetIncome).toFixed(2),
-      currentEarnings: retainedNetIncome.toFixed(2),
-    };
+    return deriveBalanceSheetFromRows(rows, asOfDate);
   }
 }

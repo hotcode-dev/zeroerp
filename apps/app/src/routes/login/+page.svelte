@@ -177,7 +177,12 @@
         user?: { email: string };
         locale?: Locale;
         defaultView?: ViewMode;
-        entities: Array<{ id: string; legalName?: string; functionalCurrency?: string }>;
+        entities: Array<{
+          id: string;
+          legalName?: string;
+          functionalCurrency?: string;
+          activePackId?: string;
+        }>;
       }>("/api/v1/auth/login", {
         method: "POST",
         body: JSON.stringify({
@@ -204,6 +209,7 @@
             id: ent.id,
             legalName: ent.legalName ?? "Primary Entity",
             functionalCurrency: ent.functionalCurrency ?? "THB",
+            activePackId: ent.activePackId ?? "",
           })),
         });
       }
