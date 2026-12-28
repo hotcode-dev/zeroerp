@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import type { CurrencyCode, DecimalString, FiscalDate } from "@zeroerp/contracts";
-import type { StatementImportPreset } from "@zeroerp/contracts/server";
+import {
+  STRIPE_BALANCE_CSV_PRESET,
+  type StatementImportPreset,
+  WISE_CSV_PRESET,
+} from "@zeroerp/contracts/server";
 import Decimal from "decimal.js";
 import { z } from "zod";
 
@@ -66,34 +70,7 @@ export interface ParsedStatementResult {
   detectedClosingBalanceTx: DecimalString | null;
 }
 
-export const WISE_CSV_PRESET: StatementImportPreset = {
-  id: "wise_csv",
-  label: "Wise Business CSV",
-  institutionCode: "WISE",
-  headerRowIndex: 0,
-  dateColumn: "Date",
-  dateFormat: "DMY",
-  fallbackEncoding: "utf-8",
-  descriptionColumn: "Description",
-  referenceColumn: "Payment Reference",
-  amountMode: "signed",
-  amountColumn: "Amount",
-  balanceColumn: "Running Balance",
-};
-
-export const STRIPE_BALANCE_CSV_PRESET: StatementImportPreset = {
-  id: "stripe_balance_csv",
-  label: "Stripe Balance Transactions CSV",
-  institutionCode: "STRIPE",
-  headerRowIndex: 0,
-  dateColumn: "Created (UTC)",
-  dateFormat: "ISO",
-  fallbackEncoding: "utf-8",
-  descriptionColumn: "Description",
-  referenceColumn: "id",
-  amountMode: "signed",
-  amountColumn: "Net",
-};
+export { STRIPE_BALANCE_CSV_PRESET, WISE_CSV_PRESET };
 
 export const BUILTIN_STATEMENT_PRESETS: readonly StatementImportPreset[] = [
   WISE_CSV_PRESET,

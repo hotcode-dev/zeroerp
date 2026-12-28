@@ -170,6 +170,41 @@ export interface StatementImportPreset {
   readonly balanceColumn?: string;
 }
 
+/**
+ * Built-in bank statement import presets. Single source of truth shared by
+ * `@zeroerp/core` (`BUILTIN_STATEMENT_PRESETS`) and the localization packs, so
+ * the runtime's per-pack preset merge (`resolvePresetsForPack`) can never
+ * silently diverge from core.
+ */
+export const WISE_CSV_PRESET: StatementImportPreset = {
+  id: "wise_csv",
+  label: "Wise Business CSV",
+  institutionCode: "WISE",
+  headerRowIndex: 0,
+  dateColumn: "Date",
+  dateFormat: "DMY",
+  fallbackEncoding: "utf-8",
+  descriptionColumn: "Description",
+  referenceColumn: "Payment Reference",
+  amountMode: "signed",
+  amountColumn: "Amount",
+  balanceColumn: "Running Balance",
+};
+
+export const STRIPE_BALANCE_CSV_PRESET: StatementImportPreset = {
+  id: "stripe_balance_csv",
+  label: "Stripe Balance Transactions CSV",
+  institutionCode: "STRIPE",
+  headerRowIndex: 0,
+  dateColumn: "Created (UTC)",
+  dateFormat: "ISO",
+  fallbackEncoding: "utf-8",
+  descriptionColumn: "Description",
+  referenceColumn: "id",
+  amountMode: "signed",
+  amountColumn: "Net",
+};
+
 export interface TaxReminderContext {
   readonly taxRegime: TaxRegime;
   readonly taxMonth: string;
