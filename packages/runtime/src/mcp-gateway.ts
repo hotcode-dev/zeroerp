@@ -1,7 +1,4 @@
 import {
-  type CounterpartyLegalType,
-  type CurrencyCode,
-  type DecimalString,
   type DraftEnvelope,
   type FiscalDate,
   type ModuleSlug,
@@ -10,9 +7,14 @@ import {
 } from "@zeroerp/contracts";
 import type {
   McpConfirmationPort,
+  McpCreateAccountInput,
+  McpCreateContactInput,
+  McpCreateItemInput,
   McpGatewayPort,
   McpProcurementPort,
   McpQuotationPort,
+  McpUpdateContactInput,
+  McpUpdateItemInput,
   TrialBalanceRow,
 } from "@zeroerp/contracts/server";
 import {
@@ -935,14 +937,7 @@ export class DbMcpGateway implements McpGatewayPort {
     );
   }
 
-  async createAccount(input: {
-    code: string;
-    nameEn: string;
-    nameLocal?: string;
-    accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
-    normalBalance: "debit" | "credit";
-    isControlAccount?: boolean;
-  }): Promise<{ id: UUIDv7 }> {
+  async createAccount(input: McpCreateAccountInput): Promise<{ id: UUIDv7 }> {
     return runInOrgTx(
       this.mcpDb,
       this.orgId,
@@ -1395,16 +1390,7 @@ export class DbMcpGateway implements McpGatewayPort {
     );
   }
 
-  async createContact(input: {
-    contactType: "customer" | "vendor" | "both";
-    legalType: CounterpartyLegalType;
-    name: string;
-    nameLocal?: string;
-    taxId?: string;
-    subUnitCode?: string;
-    bankCode?: string;
-    bankAccountNo?: string;
-  }): Promise<{ id: UUIDv7 }> {
+  async createContact(input: McpCreateContactInput): Promise<{ id: UUIDv7 }> {
     return runInOrgTx(
       this.mcpDb,
       this.orgId,
@@ -1418,14 +1404,7 @@ export class DbMcpGateway implements McpGatewayPort {
     );
   }
 
-  async updateContact(input: {
-    contactId: UUIDv7;
-    name?: string;
-    nameLocal?: string;
-    taxId?: string;
-    subUnitCode?: string;
-    isActive?: boolean;
-  }): Promise<{ id: UUIDv7; ok: true }> {
+  async updateContact(input: McpUpdateContactInput): Promise<{ id: UUIDv7; ok: true }> {
     await runInOrgTx(
       this.mcpDb,
       this.orgId,
@@ -1464,15 +1443,7 @@ export class DbMcpGateway implements McpGatewayPort {
     );
   }
 
-  async createItem(input: {
-    sku?: string;
-    name: string;
-    nameLocal?: string;
-    defaultTaxPoint?: "accrual" | "cash";
-    defaultAccountId?: UUIDv7;
-    unitPrice?: DecimalString;
-    currency?: CurrencyCode;
-  }): Promise<{ id: UUIDv7 }> {
+  async createItem(input: McpCreateItemInput): Promise<{ id: UUIDv7 }> {
     return runInOrgTx(
       this.mcpDb,
       this.orgId,
@@ -1486,15 +1457,7 @@ export class DbMcpGateway implements McpGatewayPort {
     );
   }
 
-  async updateItem(input: {
-    itemId: UUIDv7;
-    name?: string;
-    nameLocal?: string;
-    defaultTaxPoint?: "accrual" | "cash";
-    defaultAccountId?: UUIDv7;
-    unitPrice?: DecimalString;
-    isActive?: boolean;
-  }): Promise<{ id: UUIDv7; ok: true }> {
+  async updateItem(input: McpUpdateItemInput): Promise<{ id: UUIDv7; ok: true }> {
     await runInOrgTx(
       this.mcpDb,
       this.orgId,
