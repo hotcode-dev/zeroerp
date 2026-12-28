@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:66a9fbcdbfa5742989a7d289e4dea9722ceac6a3356b38a4ca3038eb84562ecc",
+  "pageVersion": "sha256:62db1084a26d1b14ba69f5fd2a9b2a92c69842e873b201dddd0bf2885e3b6f77",
   "claims": [
     {
       "id": "claim_b0b99c4d64ac4a5792f66da6e56f38cf",
@@ -55,11 +55,11 @@
       "statement": "LedgerPostingService.postEntry is the single write path into the journals: it rejects manual reversals touching control accounts, absorbs balance diffs of at most 0.01 into the rounding account, inserts inside withLedgerWriterRole, and validates the deferred balance constraint trigger IMMEDIATE before restoring it.",
       "evidence": [
         {
-          "resource": "repo://packages/ledger/src/posting.service.ts#L166-L214",
+          "resource": "repo://packages/ledger/src/posting.service.ts#L176-L224",
           "version": "repo-lines-v1:sha256:ebe91f7995ccb2c842706976ea9825b79d751d71cba5f829986d0c3a8b7a80ff:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliODY3OWFiNjc5NzQzMTU3MmZhM2U4MTBhZWM2M2ZmZTIwYWIzYjQ0NTJkMTM5ODA0ZDViOWUwNzJlMTY3YzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMmQzOTMyZTY2MTdmYzVmYThlMWE0YThkZTY2YmI5M2EwMDFkM2Y0YmFjZWMwOTNhZjZmYjg4NDEyODRiMWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiZThlYTQxMDY3ODA2NjYwNTA0ODBhYzcyYWY1NDU5YTFiMjI4NGIzNDM0NGNhMDBiZTgzMTVlYzNkN2U5MzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzOWY1MDE5M2JiMjIwYTM2NzE4MWNhYWI0YmY0ZmM5OWE2ZmUxNWI2ZWJkYmI2ZmUyZTIyNzA0NWU5MmI5NTcifQ"
         },
         {
-          "resource": "repo://packages/ledger/src/posting.service.ts#L285-L332",
+          "resource": "repo://packages/ledger/src/posting.service.ts#L295-L342",
           "version": "repo-lines-v1:sha256:6f3da40be97b22f789ce3ca13c087b7f362e17bb37f765ab67b94ea3966f3869:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxMGNlY2ZjYjQ5ZDQ3NGE1ODZlOWEzNWU2ZDMwYjk1MzhjZDljNmM3MmFmMjhhMWZhODA2MjZhMTY2MWY2MzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkYTZhMjdmY2M3Y2I2YzBiNTI1MTczMWJkMjY2MjkzNzA3YzY1MjIzNDEzNzhkMjQwMWNhNTRkZGE5ZGViODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE3MzkxOGI4YTAyZWQwM2JjMzkwZTcwMmY3YzNmOThiZmYxNDZiYWJiZmIxYTJjZDYxODc4NzA2YTg5ZGI2MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4NmE4OGI5ZTQ3YTkxMzExMGZiYjZkYWYwZjc5OGUxYTcyMDQ0ODBjY2Y0MDU0MTg3NDkxNDg2M2MyYjZkN2QifQ"
         }
       ]
@@ -83,7 +83,7 @@
           "version": "repo-lines-v1:sha256:76bef88a98bee363bef716d9aacdc7e088efd8cd55daaf93b8ad6ba973663e1b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1NmZlNGNlNTIyM2JiNzFmOTQzZWRmNTc1MzZiY2Y4Yzg2MTdmMjBjOGFiMDI5M2IwMDNhNGE0ZWExZDJlY2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5Y2QyMjIxMzE1ZTZlZjE0OTNlOTA2NzM2OWM0NDRlYmRjYTRkMDVhYWFkNzdmYWFiMjYzZjMzOGU1OThlMDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU0NjYwMmE0NzViNDEwODdhMjM2NDI0ZTc1MTEzNTNhMWNiODBmNWNkNzk1ZTBmNzhjZGQ5ODg4ZTNlNTg1ZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjM2U2NTBhYjEzZTFkNjcwYmVkN2RhZTM5NzNmY2Q3NTJiZTg4MTU3YzRkMzIxMmQ5NDcxYjQ0OTZkZmJmN2IifQ"
         },
         {
-          "resource": "repo://packages/ledger/src/periods.service.ts#L33-L65",
+          "resource": "repo://packages/ledger/src/periods.service.ts#L37-L69",
           "version": "repo-lines-v1:sha256:29481f35f0299f9d2c69d473818c07a6c21cc9715fa582691e6031edbd7be00f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4YTc4N2ZmZjZhZjAyNTAyYWFkMjYwZDYwZjZmNzhhODMzYjM3NTdlNmY5OTY1NzM4ZGIyMWY2ZmQwZGMxN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0NDg0ZjEzNjU4MWI5NDI5Njk3Yjk3Zjg5Y2UxZTA0N2MxYTA1ZTY5NWJlNzZmNDAzNmI3ZmVlMWVhMmZmYzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVhOTI5M2ZkODA1NGI2ZTQ3MjQ4MzczZjM5ZjRkZDc3ODAwMTA1ZWI3NTgzNDg2ODcyNTQyODVjZDEyODJiNzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI5ZDJiNTJiODg3NWJkYTY2ZDBhZTk5MmVlNzU4YjY2NTM2OTZhZjA1NDU4MDliZjg0NDM5NGMyZWUyYzA3YmEifQ"
         }
       ]
@@ -100,29 +100,43 @@
     },
     {
       "id": "claim_9608573155f545939bd96e1b77b3e2a4",
-      "statement": "Database bootstrap and demo seed now also seed a default chart of accounts: seedDefaultCoa (packages/db/src/coa-seed.ts) idempotently inserts ledger.accounts and ledger.entity_system_accounts from getDefaultCoaPlan templates mirrored from the pack-th/pack-global localization packs (dependency-DAG safe, no pack imports in @zeroerp/db), called inside the bootstrap/seed transaction with taxRegime non_vat; a conformance test asserts both templates cover every SystemAccountRole.",
+      "statement": "Database bootstrap and demo seed also seed a default chart of accounts from templates single-sourced in packages/contracts/src/coa-templates.ts (THAI_COA_TEMPLATE / GLOBAL_COA_TEMPLATE): @zeroerp/pack-th and @zeroerp/pack-global expose them through thin coaTemplate() wrappers and @zeroerp/db's getDefaultCoaPlan returns the same constants (reference-identity guarded by tests/conformance/coa-templates-single-source.test.ts), so seedDefaultCoa (packages/db/src/coa-seed.ts) idempotently inserts ledger.accounts and ledger.entity_system_accounts with the production seeding path never diverging (dependency-DAG safe, no pack imports in @zeroerp/db), called inside the bootstrap/seed transaction with taxRegime non_vat; a conformance test asserts both templates cover every SystemAccountRole.",
       "evidence": [
         {
-          "resource": "repo://packages/db/src/bootstrap.ts#L272-L277",
-          "version": "repo-lines-v1:sha256:1c8618f475e3d1c6ea4f27e2579a3b35ef74adba85dac56873903c20f34871d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIzNDcxNTc0M2RhMjJkYzhiYWZiZWVjZDI2YjA2ZDI1ZjkwYTJlNjI4ZTFkZDE4NTNhOTQxYTkwMWYxNzc5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJkMTFjYWY0M2U5N2VmMzY5ZTZiZWVkMWEyNjhiZDA1ODM4ZjI5YjlkZDI1NGJmNjliYTY0ODg0MTQ3MjM0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzgxMGY4NjRiYmZkOWQ5ZTVkOTI2NjhiYmE2NzMyOGY2MWUwZjVjNWE0NWYwZjY1MzBmNjZhOTdlMmI0YmQwYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWRjY2MwZjY3ZDM0NWE3NzYwYmZhN2YxZTNiZTQwODY4ZWMyM2ZhOGFkMWM5OTRmYzk1MDllNTMyNzJlY2FkNyJ9"
+          "resource": "repo://packages/contracts/src/coa-templates.ts#L1-L12",
+          "version": "repo-lines-v1:sha256:90a4cdcf764b71346c4a9441cc85aea0ad4871d8f344caa277afa96e09a4ffe0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkNmI3OGE0N2YwOTgwNGEzNTJlZDdjZWI1NjFlNDhjNTM1MDE2YzU3ZDg3ZTRlOTRiNmQyYmRlZDc0YmMyZmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5Y2E4OTFiZmY3YWMxZjdjZWFhZTQwZWYwNTEwNjZiZTllZmU0N2I0ZTQyODFlODZjMzE5YmUyYzU1ZWJjZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkNTFkZTAwNTYwYjdkNTI2ZWIzN2IxYzUyMmFmNTFkMTA5ZjRiMWMyY2I4Yjc5OTk3ZDQ0Yjk4NjE4N2ZiMGUifQ"
         },
         {
-          "resource": "repo://packages/db/src/coa-seed.ts#L465-L530",
-          "version": "repo-lines-v1:sha256:7437aa21bd3b062bdaafc0883b51987c0aaf3c0d05e81e0a5b3125984187a6ab:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1YmVhMjlkMmM1YzA4MzQ3YjIwMDRkZGVlZTQ5OGE3NzRiMjg0YmViYzE0Mzg3NGYxOTQ5NWQxZGNiMDdlMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3OTI5ZTkxZTBmOTljM2U4MjVkZTY5YjQzNWZiNjQ4NGQxYjBhMWRmMmY0NjU2MWFiZjFhMjlmMDQxODhiODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://packages/db/src/coa-seed.ts#L1-L21",
+          "version": "repo-lines-v1:sha256:2d093ca413c87ec3c9c3e54441cc0ab7de4af2f58735de231a44fe227b4bd561:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzOTc3OTYxZjM2OTc1MTc3YjhhMmJkNDhiNzkxMWVjMjRmYmRmNzVhMjQ4ODdiMDA2OTdmMDgwN2YyYTFmNWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyZjE1MWY3YTA3NGUxOGE5Y2UzODAzZTA5ZDg3ZjEyZTg4NTJlNzFjMjAwYTc1ZWY2MGI0MzZlZGIzYzM5YTQifQ"
         },
         {
-          "resource": "repo://packages/db/src/seed.ts#L122-L127",
-          "version": "repo-lines-v1:sha256:59c636a8049fce03af9f4edbda3834a15a520ae0b6db4ec7ba149fab49c5ea29:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIzNDcxNTc0M2RhMjJkYzhiYWZiZWVjZDI2YjA2ZDI1ZjkwYTJlNjI4ZTFkZDE4NTNhOTQxYTkwMWYxNzc5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJkMTFjYWY0M2U5N2VmMzY5ZTZiZWVkMWEyNjhiZDA1ODM4ZjI5YjlkZDI1NGJmNjliYTY0ODg0MTQ3MjM0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2ZhN2Y0MDgxZGUzNTVjMzkyYjBjMWQ5NmMxN2JjNDQxODdkOWU5OWZlMzMxYWI3YWVhYjc2Y2FlNzU2ODlmYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDg1ZmM3OTUyNzBkZTc5Y2I0ZTcyMTdjNDFmYWI3ZTM2NTdiYzUxYjA5ZDZjMmQyMmNhNDdmZTFiMTJhMWUxMCJ9"
+          "resource": "repo://tests/conformance/coa-templates-single-source.test.ts#L17-L37",
+          "version": "repo-lines-v1:sha256:91c01e118042d7073afcc89fb839b7407ac2257bbd822e9eab64bd4e5cb17b86:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllMTZjYzY0MmQxOWQ5MzQ3NzIyOGQ4ZjZkM2IzYWY0MGI4YTBlNjRjZTQ0ZTUwNDc0M2FiN2E3MjkxZmQ3ZWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmYTJjMjk2MGJiM2FhZDRkN2MxNDYwNTE0NzgwMzg5ZWIyMmZmNGQ5NjZkMmE4Y2NhOTQyZThiYjFmMjc0ODQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3YjhhZDljNGIzZWY0Zjc3YmZiNzBkN2M1ZTNiM2UzNzY4M2VmYWE1YjM2ZjgxMTQ1YWFkOGU5ZTk3YmZhOGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2ZmNmNTdmOThiYTg2YjE2ZjIyMmEzYTgxYmQxNzkyOTMzMzU5OTI1OTIxMGIwZDdhZmY3OWRlMDBhZjM3MjUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_147f7c8ac98145988995f630660f7747",
+      "statement": "ConsolidationService (packages/ledger/src/consolidation.service.ts, Increment 1) is a strictly read-only multi-entity aggregation: it merges per-entity trial balances of same-currency/same-pack entities by account code with exact decimal.js math (deduplicated entity IDs, never posts), raises typed CONSOLIDATION_SCOPE_MISMATCH (HTTP 409 at the API route) with NOT_IN_ORG/CURRENCY_MISMATCH/PACK_MISMATCH exclusion reasons instead of silently aggregating a subset, and derives consolidated P&L and balance sheet through the same generic helpers the single-entity reports use (deriveProfitAndLossFromRows, deriveBalanceSheetFromRows, computeTrialBalanceDigest in query.service.ts); the API sub-app is mounted at /api/v1/ledger/consolidation before /api/v1/ledger and gated by requireHuman plus per-entity ledger:read.",
+      "evidence": [
+        {
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L244-L248",
+          "version": "repo-lines-v1:sha256:8949557b01cf8ca4c3ea1b840a7fe163662a6c6dbd3e080ae968b9d20e46394c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzRmOTZiMWVlMWMyYWE2MGFlYmRjMTM5MzA1YmQ1NjQwODJhZmI5NDY5MmU5NzI4OWY0YjBlMTc3YTY2ZDEyMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzVhZmExYTMzMTk2ZjZiNGQ0OWIxOWNmZDI2OGNiODU5MzI1MGViNzk5ODkxZDczZTc1ZmU0ZGI1YTdkYzNlZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmEwNWIzNWNhN2JjMDBmZDljN2JiNzgxODdlYmVhYmU4MmVkYTJlMzdhNWNhZDljYTQzZmU0MDEwNWEzNjQwOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQxYzc3NGI5ZDNkNjA5YmU4ZDc3YTJkZGMzYzAxODliN2VjZTkxMmVjNjIzY2VjZjk4YzRlYjdkMmUyMGFjZSJ9"
         },
         {
-          "resource": "repo://packages/db/test/bootstrap.test.ts#L80-L90",
-          "version": "repo-lines-v1:sha256:f85ee417485f1adbfc50407a23957a7757d82f38ad399a464d79c2d5ece7f3b4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwZjU1MzIxYTBkNjliYTFmNDgwMzFlZGNjOGQ0NTkwZjhkNGJkYzFhYjQzOWMzNThiODYxNDk4Njc3MGFjZDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4NmFhMTY5YzQ1OTc2NzIyMzk3ZWE4ZjQ5MWE1NTY3NjQ1YmJlMDc4ODMwM2FjYmNhNTIyYWFlYmI2NDc0ZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://packages/ledger/src/consolidation.service.ts#L95-L115",
+          "version": "repo-lines-v1:sha256:f9b0b6dcea80bce923588df839e1f258305d7f7e795f47859632838a6ad122e8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjMmRiNGMxNzJjNzM4OWNmY2NlYjBhZGQ5NWFjNTllYTFmNmUyYTY2MzlmMGJlMzU0ZWRiMjViYzM5MzY4M2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkMGYyZDNhM2FhZGEyNzU4NjQ1NzhkMGE0MzkxNTYzOGQ1NDNmZWNhMmM5NDg1OGRiOTQxMjExZTg2Y2VmMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjODQ1M2NmNTRlOGRlMmQ3ZjAyNjE0NGY4OWM1YWQ3ZDFiNTFlODI0M2JiMGY2MjE2ZWYxOWI5MDRlYmJjZWQifQ"
+        },
+        {
+          "resource": "repo://packages/ledger/src/query.service.ts#L20-L80",
+          "version": "repo-lines-v1:sha256:a9c946ca7baf8746f76fe806f64fd4b9b93d68369285da30ba5b349ed970644f:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMGFiMDNhM2U5MTQ1NTk2YTc3OWI2MmNhNzFmNzE0MzE5MmIwNmE2NTkwYjYyMGM0YTBkZWIyOTQwMzQyYWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjNThiYzMyN2QwZTBjYjIzOGZhYWVmNDc5NTM0MDg5MzMwYmU0ZjRkOTU2NDgyMjlhMGU3Yjg2NjBlOTM2OTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkxZTMwNmQ5Nzg3YzY3MTJkYjM3MzI3MzBmNDhkZTczODc5OGEzY2I0ODQzYzExMGE0OTJmOWVjNmM1ZTI1MjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxZDRlNDViZWM1ZmM1YjdmNjkxNTlkNTY3MGMyYTcwZDI0ZDgwZjcxOWU2MTk4ZjFjMWJiOTE2OTk4ZDc2YjMifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-27T22:22:44.651Z"
+    "at": "2026-12-28T23:02:17.561Z"
   }
 }

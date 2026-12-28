@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:854167848a91d3c8e2ca7edaa065d09669e7706a9c6f02dd1397e138db6e6e0b",
+  "pageVersion": "sha256:e30bfcfacf781056da35fc4646d8b38cdcfaae46b0e2589f9fc7cb26ab5f5a3d",
   "claims": [
     {
       "id": "claim_2a0a743be756439a9d8e6aedfaf3b314",
@@ -27,7 +27,7 @@
       "statement": "createZeroErpRuntime is the single composition point: it builds the ModuleRegistry (built-in plus injected modules and packs), LocalizationPackRegistry, ledger services, the PostingOrchestrator, and the procurement, sourcing, and sales-quotation services with a dedicated ProcurementOrchestrator from a ZeroErpDb, BlobStore, and pluggable ports.",
       "evidence": [
         {
-          "resource": "repo://packages/runtime/src/index.ts#L102-L167",
+          "resource": "repo://packages/runtime/src/index.ts#L103-L168",
           "version": "repo-lines-v1:sha256:5dbc45c24f8b4b35a550499013390af2db46fbe05391aae722b6774caf1daaca:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MWZhYWM2YWFjMWQ1MDI2YmFiMzE3ZTYyZjkxZmNmYzg4M2M3ODhlZjQ5MDI4NzI0MzQxOTI2MDdkOWY2MDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1ZWYwMWJjMDhkYmMzYjYzZTRlNzVlYTNkMjZhNWI5NDE4OTE4NzdlMjdhZDg5MTMyOWM4NDExZDdkOGRjNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllZmE3NTA1MTE2ZDFjNDc5YjRkNmM3ZjljMzVhYzEwYzk0ZTcwNDdjZDdkOGFhOTJjOWNlNjZlMzI3Y2JiMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhYThhNzIyMTUwNzJiMjIyYmMzOTJkYWMwYzg2NWQ1Zjc4OGRjMjFlMDkyODUwYThkMDFjMWU3NTZkNGEwYWYifQ"
         }
       ]
@@ -79,11 +79,11 @@
       "statement": "The MCP tool surface is read + draft only: buildZeroErpMcpTools never registers approve, post, period-lock, or hard-delete tools, and module HTTP routes are mounted behind requireHuman() so agent actors cannot reach approval paths.",
       "evidence": [
         {
-          "resource": "repo://apps/api/src/app.ts#L522-L522",
+          "resource": "repo://apps/api/src/app.ts#L530-L530",
           "version": "repo-lines-v1:sha256:710f200b857b5a09f8fa23e5111f430ee74327f2b60c85b49f0251bf801e75dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTUyYTI5YjU5YjU4NDY5NGE5MGEyZWFhZmJiMTk3Nzg5YTdiMTc4Mzc0OWQ0NTc3MDYxYTMzYTYxYjMwMjM5MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDE1Mjc0Mzc0ODNkMTVmYmY3MzAzNjU0YjI5ZDlmN2E1NmRhM2YzYzE4MzFmZDRkMTNiZjNiYzA0N2VkMWU1ZCJ9"
         },
         {
-          "resource": "repo://packages/mcp/src/tools.ts#L50-L54",
+          "resource": "repo://packages/mcp/src/tools.ts#L79-L83",
           "version": "repo-lines-v1:sha256:2e14e5f9fa2eca9bcae8453829feeb8b419830fb0505878fe40381ce64cec8f9:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRkMTBlNGE3Mjg4ZWFlYjI5N2VjOTVmM2M4ZmVjYzQ1YjdmMGE4ZTU1MTU4NzQyOGQwYzkwYjZkOTJkMGNhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGU5MjEzNjkzOTMyYzAwYmJlNzE5YjNiOGY2MjM2OGMzYjg3YTAyMGU0OWI0ZDdjZGI3MGNmOWRlNDQ2M2RiMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzc5MjllOTFlMGY5OWMzZTgyNWRlNjliNDM1ZmI2NDg0ZDFiMGExZGYyZjQ2NTYxYWJmMWEyOWYwNDE4OGI4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNkN2U4NDAyNzBiNWE5ODdmYjA3ZmUyMGM3ZjI2MjI3OWE5NDU2ZWFmYzBmNGVkMTNjMTAzNjg1OGE1MDRhZCJ9"
         }
       ]
@@ -111,10 +111,38 @@
           "version": "repo-lines-v1:sha256:a34a809e94fcb7bfa94bf610e8639a62f47f6a445473ff8e373bb92e6a8fe92b:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3MDIzZjk0YmNiYTZiNTI1OGU0NTgyZTU0YmM3N2RjY2NkNzE0MzBlZDBhNTAyMGNmYjAwZWMxYTdmMDdlYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIifQ"
         }
       ]
+    },
+    {
+      "id": "claim_0167c9f147c9490493fb0c1ad2c844a4",
+      "statement": "The API exposes a read-only multi-entity consolidation surface at /api/v1/ledger/consolidation (GET trial-balance, /pnl, /balance-sheet) backed by ConsolidationService in @zeroerp/ledger: it merges per-entity trial balances of same-currency/same-pack entities with exact Decimal math, never posts, and raises typed CONSOLIDATION_SCOPE_MISMATCH (HTTP 409) on scope violations instead of silently aggregating a subset. The sub-app is registered before /api/v1/ledger (Hono merges sub-app middleware in registration order), carries no wildcard entity middleware, and gates every handler with requireHuman plus per-entity ledger:read (403).",
+      "evidence": [
+        {
+          "resource": "repo://apps/api/src/app.ts#L773-L779",
+          "version": "repo-lines-v1:sha256:cbdaed5cbe536f7ff1fe785acc6b5f3defb001d49dbc3285cea18aa1c53a3b6f:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTc5ODZmODcwNzRhOTc0N2VmZDdjYmU5NzZjZjhhMGE0Mjg4ZTA4MjA2NmE0NzcxOGFlMWY1NmNmZGZmMWY2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQzZjljZmExMjVmMThlYmQwNWVjNzNlYmFhNTJlMjJmYjk4Yzk2MDczMjM0OWFiY2IyNjc3ZmRiNzRjNTIwMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDdhNTc1OTgyZWY3OTBlMWU0YmRkNzE2MGZlM2M5NDc3MDk4NjJmYTgzNzVkZTJhMzdmOGU3M2UzMzRiOTYwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTQ4MDc1ZTQ2YzFkYmIwOTA0MDJlYzlhN2MwY2EzZGI2ZDZiMGFiZTZiM2M1YzIwMjZmN2Q4MDJhOWE2NDc2YSJ9"
+        },
+        {
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L244-L246",
+          "version": "repo-lines-v1:sha256:c7b7ec08dee6a656bdb979afc5b895690c6aaa5dd160610091bd098a96429016:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzRmOTZiMWVlMWMyYWE2MGFlYmRjMTM5MzA1YmQ1NjQwODJhZmI5NDY5MmU5NzI4OWY0YjBlMTc3YTY2ZDEyMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTYxMjFlOGJkNzA4MDZlYmVlZTQyOTJjYWE4ZTkxNDZmNjFjZDk0YTM4NzIwMGNlNGNhOTQ3OWMwM2YzZDVmNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmEwNWIzNWNhN2JjMDBmZDljN2JiNzgxODdlYmVhYmU4MmVkYTJlMzdhNWNhZDljYTQzZmU0MDEwNWEzNjQwOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmY1NDIzMzkzZTQ2NTc4YzQ2ZWNlZGU0MDRkYmQzYTBmZDRkYzZlNmMxZGYxYzhjZGJlNjFkODA4YjI5NDYyZSJ9"
+        },
+        {
+          "resource": "repo://packages/ledger/src/consolidation.service.ts#L99-L108",
+          "version": "repo-lines-v1:sha256:483ecac70361f5694b8f57c7b248e9a7e84936c7823a3096298aed71b50aa29a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxOGIzYjY5ZjdkMTY3YzJhNDlmODQ3MmQwZDU4MWQ4MmNkMmY3MmMzZmViMDdkNzkxNTliODZkZDQ2ODQ5NGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3OWUyMjFkYjQ4NzYxMjJmOTYzN2ZjYTcyNGZjNzY2ZDk2OWM5Zjk3ZGJlNjQ4OTllOGVhMjA0OGEzYmZhOTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmOGM0NTgzNDk1ODE3YmQwZGNhN2E0ZjViZGZmYjhjNzE5ZDJhM2Y0N2E2Zjk3NjA4MjQxNzM2NGZkNGJkZGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmY2Y2MzMyYzVmZThhYWJjZDE3NDJmN2E1Yzc4ZmQyNzJmZGRmNDExNTVjNWE5MDBlN2ZiYzFkZDY1ZDFhMjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1292105dd9ff4554aafabe41e983ab90",
+      "statement": "A single global onError in apps/api/src/app.ts maps domain failures to structured JSON exactly once — ZodError to 400 VALIDATION_ERROR with issue paths, LedgerDomainError to 422 with its structured payload (code/message/fixTarget), TypstBinUnavailableError to 503 PDF_RENDERER_UNAVAILABLE, anything else to 500 INTERNAL_ERROR with the traceId logged — so route handlers re-throw instead of repeating per-route mapping branches.",
+      "evidence": [
+        {
+          "resource": "repo://apps/api/src/app.ts#L267-L288",
+          "version": "repo-lines-v1:sha256:0bf2b54021b64e1cd4fad28701a28ae98915feac7f875553ba050dda53b0c75a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmOTYzY2JkNzViYWVmMjAwN2YzZmU4ZjUyOTIzNWU4YTVmMzFkMWFmYzQzMDRmOTI2OWJhMTg3Y2U2YjczOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMWRlZWU2OTBkODI2NmI3OTQ4YzRmNjI1NTc3MDIwYTFmNDQxZDcxM2EwYjY4YjE1MTZhMTdjMDA0OWY0NTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkNWVlZTE1NmExYTQyOTY1ZWNiMjY1ZmI4MDI0MGZlNDM5OGY5ZjQxZTdkNzRjYTc4ZDc1NGZjOGY0MzZhOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2YzM3MzUyMDUzY2IxMjIxMDJmYmIwODNmMjVmYjE4YmI5ZDBkMjc4MzgxMzJlZWM5YTg4MzBjMjNiZGJmMmYifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-27T22:22:44.651Z"
+    "at": "2026-12-28T23:02:17.561Z"
   }
 }
