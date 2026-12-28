@@ -3,6 +3,7 @@ import type { McpConfirmationAction, McpConfirmationTargetKind } from "@zeroerp/
 import type { ProcurementService, SalesQuotationService } from "@zeroerp/core";
 import type { DbTx } from "@zeroerp/db";
 import { canonicalJson } from "./drafts.service.ts";
+import { parseJsonObject } from "./json-utils.ts";
 
 export class ApprovalChallengeError extends Error {
   constructor(
@@ -36,21 +37,6 @@ export function validateChallengeTargetAction(
 
 export function sha256Canonical(value: unknown): string {
   return createHash("sha256").update(canonicalJson(value)).digest("hex");
-}
-
-function parseJsonObj(raw: unknown): Record<string, unknown> {
-  if (!raw) return {};
-  if (typeof raw === "string") {
-    try {
-      const parsed = JSON.parse(raw);
-      return typeof parsed === "object" && parsed !== null
-        ? (parsed as Record<string, unknown>)
-        : {};
-    } catch {
-      return {};
-    }
-  }
-  return typeof raw === "object" ? (raw as Record<string, unknown>) : {};
 }
 
 function parseJsonArray(raw: unknown): unknown[] {
@@ -109,7 +95,7 @@ export async function buildChallengeSnapshotInTx(
         422,
       );
     }
-    const payload = parseJsonObj(row.payload_jsonb);
+    const payload = parseJsonObject(row.payload_jsonb);
     const warnings = parseJsonArray(row.warnings_jsonb);
     const contactId = typeof payload.contactId === "string" ? payload.contactId : null;
     let contactName: string | null = null;
