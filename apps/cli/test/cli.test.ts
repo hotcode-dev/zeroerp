@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createZeroErpDb, runMigrations, seedDemoWorkspace, sql } from "@zeroerp/db";
+import { seedDemoWorkspace } from "@zeroerp/db";
 import {
   isTcpPortReachable,
   resolveDevDbHostPort,
@@ -61,9 +61,8 @@ describe("apps/cli (zeroerp) doctor, ledger verify & backup verify", () => {
     });
     expect(autoVerified.ok).toBe(true);
     expect(autoVerified.rowCountParity.ok).toBe(true);
-    // pg_dump -Fc + pg_restore round-trip + two full verify passes exceed 30s
-    // on slow hardware (e.g. Raspberry Pi with the full demo seed); the work
-    // is deterministic, only the wall-clock budget needs headroom.
+    // Slow-hardware headroom: pg_dump -Fc + pg_restore + two verify passes exceed
+    // 30s on the shared, demo-seeded DB; the work is deterministic.
   }, 120_000);
 });
 
