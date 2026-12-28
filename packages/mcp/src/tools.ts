@@ -9,6 +9,7 @@ import {
 import type {
   McpGatewayPort,
   McpToolDefinition,
+  McpToolRegistrationContext,
   TaxSnapshotQueryPort,
 } from "@zeroerp/contracts/server";
 import { z } from "zod";
@@ -16,8 +17,8 @@ import { z } from "zod";
 /**
  * Single source of truth for the `request_human_confirmation` input contract.
  * server.ts forwards raw MCP tool arguments to execute (no pre-validation),
- * so this schema is both advertised via inputSchema AND re-parsed in execute;
- * both usages must reference this one const so they can never diverge.
+ * so defineTool validates rawArgs through this schema before the handler runs;
+ * the advertised inputSchema and the handler's validation can never diverge.
  */
 const RequestHumanConfirmationSchema = z.object({
   targetKind: z.enum(["draft", "quotation", "purchase_order"]),
@@ -32,6 +33,34 @@ const RequestHumanConfirmationSchema = z.object({
   note: z.string().max(500).optional(),
   ttlMinutes: z.number().int().min(5).max(60).optional(),
 });
+
+/**
+ * Single source of truth for one tool contract: `inputSchema` is both the
+ * advertised schema (ListTools via z.toJSONSchema) and the validation that
+ * defineTool runs on raw MCP arguments before invoking `execute`. Handlers
+ * receive the parsed, typed payload — a tool's schema and its validation can
+ * never drift apart, and no handler may re-declare its own input schema.
+ */
+function defineTool<S extends z.ZodType>(spec: {
+  name: string;
+  description: string;
+  readOnly: boolean;
+  inputSchema: S;
+  execute(
+    args: z.infer<S>,
+    ctx: McpToolRegistrationContext,
+  ): Promise<{ markdown: string; approvalUrl?: string }>;
+}): McpToolDefinition {
+  return {
+    name: spec.name,
+    description: spec.description,
+    readOnly: spec.readOnly,
+    inputSchema: spec.inputSchema,
+    async execute(rawArgs, ctx) {
+      return spec.execute(spec.inputSchema.parse(rawArgs ?? {}) as z.infer<S>, ctx);
+    },
+  };
+}
 
 function toMarkdownTable(headers: string[], rows: string[][]): string {
   const head = `| ${headers.join(" | ")} |`;
@@ -59,7 +88,7 @@ export function buildZeroErpMcpTools(
 
   const coreTools: McpToolDefinition[] = [
     // ── Read Tools ──────────────────────────────────────────────────────────
-    {
+    defineTool({
       name: "get_entity",
       description: "Read-only profile of the session-bound legal entity.",
       readOnly: true,
@@ -84,8 +113,8 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "get_trial_balance",
       description: "Read-only Trial Balance for the session-bound entity and date range.",
       readOnly: true,
@@ -93,10 +122,8 @@ export function buildZeroErpMcpTools(
         fromDate: FiscalDateSchema,
         toDate: FiscalDateSchema,
       }),
-      async execute(rawArgs) {
-        const { fromDate, toDate } = z
-          .object({ fromDate: FiscalDateSchema, toDate: FiscalDateSchema })
-          .parse(rawArgs);
+      async execute(args) {
+        const { fromDate, toDate } = args;
         const rows = await gateway.getTrialBalance(fromDate, toDate);
         const md = toMarkdownTable(
           ["Code", "Account", "Period Dr", "Period Cr", "Closing Dr", "Closing Cr"],
@@ -111,8 +138,8 @@ export function buildZeroErpMcpTools(
         );
         return { markdown: md };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "get_pnl",
       description: "Read-only Profit & Loss statement for the session-bound entity and date range.",
       readOnly: true,
@@ -120,10 +147,8 @@ export function buildZeroErpMcpTools(
         fromDate: FiscalDateSchema,
         toDate: FiscalDateSchema,
       }),
-      async execute(rawArgs) {
-        const { fromDate, toDate } = z
-          .object({ fromDate: FiscalDateSchema, toDate: FiscalDateSchema })
-          .parse(rawArgs);
+      async execute(args) {
+        const { fromDate, toDate } = args;
         const pnl = await gateway.getPnl(fromDate, toDate);
         return {
           markdown: [
@@ -141,16 +166,16 @@ export function buildZeroErpMcpTools(
           ].join("\n\n"),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "get_balance_sheet",
       description: "Read-only Balance Sheet as of a fiscal date for the session-bound entity.",
       readOnly: true,
       inputSchema: z.object({
         asOfDate: FiscalDateSchema,
       }),
-      async execute(rawArgs) {
-        const { asOfDate } = z.object({ asOfDate: FiscalDateSchema }).parse(rawArgs);
+      async execute(args) {
+        const { asOfDate } = args;
         const bs = await gateway.getBalanceSheet(asOfDate);
         return {
           markdown: [
@@ -168,16 +193,15 @@ export function buildZeroErpMcpTools(
           ].join("\n\n"),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_accounts",
       description: "Read-only Chart of Accounts (optionally including soft-archived accounts).",
       readOnly: true,
       inputSchema: z.object({
         includeArchived: z.boolean().default(false),
       }),
-      async execute(rawArgs) {
-        const args = z.object({ includeArchived: z.boolean().default(false) }).parse(rawArgs);
+      async execute(args) {
         const rows = await gateway.listAccounts(args);
         return {
           markdown: toMarkdownTable(
@@ -193,18 +217,15 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_journal_entries",
       description: "Read-only bounded list (max 100) of immutable ledger journal entries.",
       readOnly: true,
       inputSchema: z.object({
         limit: z.number().int().min(1).max(100).default(25),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({ limit: z.number().int().min(1).max(100).default(25) })
-          .parse(rawArgs);
+      async execute(args) {
         const entries = await gateway.listJournalEntries(args);
         return {
           markdown: toMarkdownTable(
@@ -219,8 +240,8 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_fiscal_periods",
       description: "Read-only list of fiscal periods and open/soft_closed/locked statuses.",
       readOnly: true,
@@ -240,18 +261,15 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_fx_rates",
       description: "Read-only bounded list (max 100) of recorded FX exchange rates.",
       readOnly: true,
       inputSchema: z.object({
         limit: z.number().int().min(1).max(100).default(25),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({ limit: z.number().int().min(1).max(100).default(25) })
-          .parse(rawArgs);
+      async execute(args) {
         const rates = await gateway.listFxRates(args);
         return {
           markdown: toMarkdownTable(
@@ -266,8 +284,8 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_documents",
       description: "Read-only bounded list (max 100) of operational documents.",
       readOnly: true,
@@ -276,14 +294,7 @@ export function buildZeroErpMcpTools(
         status: z.string().optional(),
         limit: z.number().int().min(1).max(100).default(25),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            docType: z.string().optional(),
-            status: z.string().optional(),
-            limit: z.number().int().min(1).max(100).default(25),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const docs = await gateway.listDocuments({
           limit: args.limit,
           ...(args.docType ? { docType: args.docType } : {}),
@@ -304,32 +315,29 @@ export function buildZeroErpMcpTools(
         );
         return { markdown: md };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "get_document",
       description: "Read-only full detail of a commercial document including lines and tax lines.",
       readOnly: true,
       inputSchema: z.object({
         documentId: UuidSchema,
       }),
-      async execute(rawArgs) {
-        const { documentId } = z.object({ documentId: UuidSchema }).parse(rawArgs);
+      async execute(args) {
+        const { documentId } = args;
         const detail = await gateway.getDocument(documentId);
         if (!detail) return { markdown: `Document ${documentId} not found.` };
         return { markdown: `\`\`\`json\n${JSON.stringify(detail, null, 2)}\n\`\`\`` };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_settlements",
       description: "Read-only bounded list (max 100) of recorded payment settlements.",
       readOnly: true,
       inputSchema: z.object({
         limit: z.number().int().min(1).max(100).default(25),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({ limit: z.number().int().min(1).max(100).default(25) })
-          .parse(rawArgs);
+      async execute(args) {
         const items = await gateway.listSettlements(args);
         return {
           markdown: toMarkdownTable(
@@ -346,8 +354,8 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_bank_accounts",
       description:
         "Read-only list of configured bank and payout accounts mapped to leaf GL accounts.",
@@ -370,8 +378,8 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "get_reconciliation_status",
       description:
         "Read-only bank statement reconciliation status (unmatched counts and native-currency balances) as of a date.",
@@ -380,13 +388,7 @@ export function buildZeroErpMcpTools(
         bankAccountId: UuidSchema.optional(),
         asOfDate: FiscalDateSchema.optional(),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            bankAccountId: UuidSchema.optional(),
-            asOfDate: FiscalDateSchema.optional(),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const rows = await gateway.getReconciliationStatus({
           ...(args.bankAccountId ? { bankAccountId: args.bankAccountId } : {}),
           ...(args.asOfDate ? { asOfDate: args.asOfDate } : {}),
@@ -416,8 +418,8 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_tax_registrations",
       description: "Read-only list of effective-dated entity tax registrations (VAT/non-VAT).",
       readOnly: true,
@@ -438,8 +440,8 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_modules",
       description: "Read-only list of organization modules and enabled states.",
       readOnly: true,
@@ -457,8 +459,8 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_pending_drafts",
       description:
         "Read-only bounded list of pending drafts (optionally including soft-rejected drafts for restoration).",
@@ -467,13 +469,7 @@ export function buildZeroErpMcpTools(
         limit: z.number().int().min(1).max(100).default(25),
         includeRejected: z.boolean().default(false),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            limit: z.number().int().min(1).max(100).default(25),
-            includeRejected: z.boolean().default(false),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const drafts = await gateway.listPendingDrafts(args);
         const md = toMarkdownTable(
           ["Draft ID", "Kind", "Status", "Version", "Risk Tier", "Review Link"],
@@ -488,16 +484,16 @@ export function buildZeroErpMcpTools(
         );
         return { markdown: md };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "get_draft",
       description: "Read-only full detail of a single draft including payload and warnings.",
       readOnly: true,
       inputSchema: z.object({
         draftId: UuidSchema,
       }),
-      async execute(rawArgs) {
-        const { draftId } = z.object({ draftId: UuidSchema }).parse(rawArgs);
+      async execute(args) {
+        const { draftId } = args;
         const draft = await gateway.getDraft(draftId);
         if (!draft) return { markdown: `Draft ${draftId} not found.` };
         const approvalUrl = `${baseUrl}/drafts/${draft.id}`;
@@ -506,8 +502,8 @@ export function buildZeroErpMcpTools(
           approvalUrl,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "search_contacts",
       description:
         "Read-only search over contacts (PII masked; optionally includes soft-archived contacts).",
@@ -517,14 +513,7 @@ export function buildZeroErpMcpTools(
         limit: z.number().int().min(1).max(100).default(20),
         includeArchived: z.boolean().default(false),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            query: z.string().max(100).optional(),
-            limit: z.number().int().min(1).max(100).default(20),
-            includeArchived: z.boolean().default(false),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const contacts = await gateway.searchContacts({
           limit: args.limit,
           includeArchived: args.includeArchived,
@@ -543,16 +532,15 @@ export function buildZeroErpMcpTools(
         );
         return { markdown: md };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_items",
       description: "Read-only list of catalog items (optionally including soft-archived items).",
       readOnly: true,
       inputSchema: z.object({
         includeArchived: z.boolean().default(false),
       }),
-      async execute(rawArgs) {
-        const args = z.object({ includeArchived: z.boolean().default(false) }).parse(rawArgs);
+      async execute(args) {
         const items = await gateway.listItems(args);
         return {
           markdown: toMarkdownTable(
@@ -569,10 +557,10 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
+    }),
 
     // ── Draft Staging & Reversible Draft Lifecycle ──────────────────────────
-    {
+    defineTool({
       name: "stage_invoice_draft",
       description: "Stages a pending sales invoice draft in sys.drafts for human approval.",
       readOnly: false,
@@ -585,18 +573,7 @@ export function buildZeroErpMcpTools(
         description: z.string().min(1),
         idempotencyKey: z.string().min(1).optional(),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            contactId: UuidSchema,
-            accountId: UuidSchema,
-            docDate: FiscalDateSchema,
-            currency: CurrencyCodeSchema.default("USD"),
-            amount: DecimalStringSchema,
-            description: z.string().min(1),
-            idempotencyKey: z.string().min(1).optional(),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const { idempotencyKey, ...payload } = args;
         const draft = await gateway.stageDraft({
           moduleId: "core.invoicing",
@@ -623,8 +600,8 @@ export function buildZeroErpMcpTools(
         ].join("\n");
         return { markdown: md, approvalUrl };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "stage_expense_draft",
       description: "Stages a pending expense/bill draft in sys.drafts for human approval.",
       readOnly: false,
@@ -637,18 +614,7 @@ export function buildZeroErpMcpTools(
         description: z.string().min(1),
         idempotencyKey: z.string().min(1).optional(),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            contactId: UuidSchema,
-            accountId: UuidSchema,
-            docDate: FiscalDateSchema,
-            currency: CurrencyCodeSchema.default("THB"),
-            amount: DecimalStringSchema,
-            description: z.string().min(1),
-            idempotencyKey: z.string().min(1).optional(),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const { idempotencyKey, ...payload } = args;
         const draft = await gateway.stageDraft({
           moduleId: "core.expenses",
@@ -675,8 +641,8 @@ export function buildZeroErpMcpTools(
         ].join("\n");
         return { markdown: md, approvalUrl };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "stage_journal_draft",
       description: "Stages a pending manual journal draft in sys.drafts for human review.",
       readOnly: false,
@@ -695,24 +661,7 @@ export function buildZeroErpMcpTools(
           .min(2),
         idempotencyKey: z.string().min(1).optional(),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            entryDate: FiscalDateSchema,
-            description: z.string().min(1),
-            currency: CurrencyCodeSchema.default("THB"),
-            lines: z
-              .array(
-                z.object({
-                  accountId: UuidSchema,
-                  debit: DecimalStringSchema.default("0"),
-                  credit: DecimalStringSchema.default("0"),
-                }),
-              )
-              .min(2),
-            idempotencyKey: z.string().min(1).optional(),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const { idempotencyKey, ...payload } = args;
         const draft = await gateway.stageDraft({
           moduleId: "core.ledger",
@@ -726,8 +675,8 @@ export function buildZeroErpMcpTools(
           approvalUrl,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "stage_credit_note_draft",
       description:
         "Stages a pending credit note draft referencing a commercial document for human review.",
@@ -739,16 +688,7 @@ export function buildZeroErpMcpTools(
         reasonCode: z.string().min(1),
         idempotencyKey: z.string().min(1).optional(),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            parentDocumentId: UuidSchema,
-            issueDate: FiscalDateSchema,
-            amountTx: DecimalStringSchema,
-            reasonCode: z.string().min(1),
-            idempotencyKey: z.string().min(1).optional(),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const { idempotencyKey, ...payload } = args;
         const draft = await gateway.stageDraft({
           moduleId: "core.invoicing",
@@ -762,8 +702,8 @@ export function buildZeroErpMcpTools(
           approvalUrl,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "stage_payment_draft",
       description: "Stages a pending payment/settlement draft for human review.",
       readOnly: false,
@@ -787,29 +727,7 @@ export function buildZeroErpMcpTools(
           .min(1),
         idempotencyKey: z.string().min(1).optional(),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            direction: z.enum(["inbound", "outbound"]),
-            contactId: UuidSchema,
-            paymentDate: FiscalDateSchema,
-            currency: CurrencyCodeSchema.default("THB"),
-            grossAmountTx: DecimalStringSchema,
-            netCashTx: DecimalStringSchema,
-            bankFeeTx: DecimalStringSchema.default("0"),
-            whtDeductedTx: DecimalStringSchema.default("0"),
-            cashAccountId: UuidSchema,
-            allocations: z
-              .array(
-                z.object({
-                  documentId: UuidSchema,
-                  allocatedDocCcy: DecimalStringSchema,
-                }),
-              )
-              .min(1),
-            idempotencyKey: z.string().min(1).optional(),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const { idempotencyKey, ...payload } = args;
         const draft = await gateway.stageDraft({
           moduleId: "core.settlements",
@@ -823,8 +741,8 @@ export function buildZeroErpMcpTools(
           approvalUrl,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "stage_advance_deposit_draft",
       description: "Stages a pending customer/vendor advance deposit draft for human review.",
       readOnly: false,
@@ -836,17 +754,7 @@ export function buildZeroErpMcpTools(
         description: z.string().min(1),
         idempotencyKey: z.string().min(1).optional(),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            contactId: UuidSchema,
-            docDate: FiscalDateSchema,
-            currency: CurrencyCodeSchema.default("THB"),
-            amount: DecimalStringSchema,
-            description: z.string().min(1),
-            idempotencyKey: z.string().min(1).optional(),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const { idempotencyKey, ...payload } = args;
         const draft = await gateway.stageDraft({
           moduleId: "core.invoicing",
@@ -860,8 +768,8 @@ export function buildZeroErpMcpTools(
           approvalUrl,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "update_draft",
       description: "Updates a pending draft payload using optimistic expectedVersion CAS.",
       readOnly: false,
@@ -870,14 +778,7 @@ export function buildZeroErpMcpTools(
         expectedVersion: z.number().int().positive(),
         payload: z.record(z.string(), z.unknown()),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            draftId: UuidSchema,
-            expectedVersion: z.number().int().positive(),
-            payload: z.record(z.string(), z.unknown()),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const draft = await gateway.updateDraft(args);
         const approvalUrl = `${baseUrl}/drafts/${draft.id}`;
         return {
@@ -885,8 +786,8 @@ export function buildZeroErpMcpTools(
           approvalUrl,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "reject_draft",
       description:
         "Soft-rejects a pending draft (reversible via restore_draft; never hard-deletes).",
@@ -894,23 +795,23 @@ export function buildZeroErpMcpTools(
       inputSchema: z.object({
         draftId: UuidSchema,
       }),
-      async execute(rawArgs) {
-        const { draftId } = z.object({ draftId: UuidSchema }).parse(rawArgs);
+      async execute(args) {
+        const { draftId } = args;
         await gateway.rejectDraft(draftId);
         return {
           markdown: `Soft-rejected draft ${draftId}. You can restore it with \`restore_draft\`.`,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "restore_draft",
       description: "Restores a previously soft-rejected draft back to pending status.",
       readOnly: false,
       inputSchema: z.object({
         draftId: UuidSchema,
       }),
-      async execute(rawArgs) {
-        const { draftId } = z.object({ draftId: UuidSchema }).parse(rawArgs);
+      async execute(args) {
+        const { draftId } = args;
         const restored = await gateway.restoreDraft(draftId);
         if (!restored) {
           return { markdown: `Draft ${draftId} was not in rejected status or not found.` };
@@ -921,10 +822,10 @@ export function buildZeroErpMcpTools(
           approvalUrl,
         };
       },
-    },
+    }),
 
     // ── Reversible Master-Data CRUD (Soft-Archive & Restore Only) ───────────
-    {
+    defineTool({
       name: "create_contact",
       description: "Creates a customer or vendor contact in the session-bound entity.",
       readOnly: false,
@@ -938,19 +839,7 @@ export function buildZeroErpMcpTools(
         bankCode: z.string().optional(),
         bankAccountNo: z.string().optional(),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            contactType: z.enum(["customer", "vendor", "both"]),
-            legalType: CounterpartyLegalTypeSchema,
-            name: z.string().min(1),
-            nameLocal: z.string().optional(),
-            taxId: z.string().optional(),
-            subUnitCode: z.string().optional(),
-            bankCode: z.string().optional(),
-            bankAccountNo: z.string().optional(),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const created = await gateway.createContact({
           contactType: args.contactType,
           legalType: args.legalType,
@@ -963,8 +852,8 @@ export function buildZeroErpMcpTools(
         });
         return { markdown: `Created contact **${args.name}** (\`${created.id}\`).` };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "update_contact",
       description: "Updates editable fields on an existing contact.",
       readOnly: false,
@@ -975,16 +864,7 @@ export function buildZeroErpMcpTools(
         taxId: z.string().optional(),
         subUnitCode: z.string().optional(),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            contactId: UuidSchema,
-            name: z.string().min(1).optional(),
-            nameLocal: z.string().optional(),
-            taxId: z.string().optional(),
-            subUnitCode: z.string().optional(),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         await gateway.updateContact({
           contactId: args.contactId,
           ...(args.name !== undefined ? { name: args.name } : {}),
@@ -994,32 +874,32 @@ export function buildZeroErpMcpTools(
         });
         return { markdown: `Updated contact \`${args.contactId}\`.` };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "archive_contact",
       description: "Soft-archives a contact (is_active = false; reversible via restore_contact).",
       readOnly: false,
       inputSchema: z.object({ contactId: UuidSchema }),
-      async execute(rawArgs) {
-        const { contactId } = z.object({ contactId: UuidSchema }).parse(rawArgs);
+      async execute(args) {
+        const { contactId } = args;
         await gateway.updateContact({ contactId, isActive: false });
         return {
           markdown: `Soft-archived contact \`${contactId}\`. Restore anytime with \`restore_contact\`.`,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "restore_contact",
       description: "Restores a soft-archived contact back to active status.",
       readOnly: false,
       inputSchema: z.object({ contactId: UuidSchema }),
-      async execute(rawArgs) {
-        const { contactId } = z.object({ contactId: UuidSchema }).parse(rawArgs);
+      async execute(args) {
+        const { contactId } = args;
         await gateway.updateContact({ contactId, isActive: true });
         return { markdown: `Restored contact \`${contactId}\`.` };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "create_item",
       description: "Creates a product or service catalog item in the session-bound entity.",
       readOnly: false,
@@ -1032,18 +912,7 @@ export function buildZeroErpMcpTools(
         unitPrice: DecimalStringSchema.optional(),
         currency: CurrencyCodeSchema.optional(),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            sku: z.string().optional(),
-            name: z.string().min(1),
-            nameLocal: z.string().optional(),
-            defaultTaxPoint: TaxPointSchema.default("cash"),
-            defaultAccountId: UuidSchema.optional(),
-            unitPrice: DecimalStringSchema.optional(),
-            currency: CurrencyCodeSchema.optional(),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const created = await gateway.createItem({
           name: args.name,
           defaultTaxPoint: args.defaultTaxPoint,
@@ -1055,8 +924,8 @@ export function buildZeroErpMcpTools(
         });
         return { markdown: `Created item **${args.name}** (\`${created.id}\`).` };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "update_item",
       description: "Updates editable fields on a catalog item.",
       readOnly: false,
@@ -1068,17 +937,7 @@ export function buildZeroErpMcpTools(
         defaultAccountId: UuidSchema.optional(),
         unitPrice: DecimalStringSchema.optional(),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            itemId: UuidSchema,
-            name: z.string().min(1).optional(),
-            nameLocal: z.string().optional(),
-            defaultTaxPoint: TaxPointSchema.optional(),
-            defaultAccountId: UuidSchema.optional(),
-            unitPrice: DecimalStringSchema.optional(),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         await gateway.updateItem({
           itemId: args.itemId,
           ...(args.name !== undefined ? { name: args.name } : {}),
@@ -1091,32 +950,32 @@ export function buildZeroErpMcpTools(
         });
         return { markdown: `Updated item \`${args.itemId}\`.` };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "archive_item",
       description: "Soft-archives a catalog item (is_active = false; reversible via restore_item).",
       readOnly: false,
       inputSchema: z.object({ itemId: UuidSchema }),
-      async execute(rawArgs) {
-        const { itemId } = z.object({ itemId: UuidSchema }).parse(rawArgs);
+      async execute(args) {
+        const { itemId } = args;
         await gateway.updateItem({ itemId, isActive: false });
         return {
           markdown: `Soft-archived item \`${itemId}\`. Restore anytime with \`restore_item\`.`,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "restore_item",
       description: "Restores a soft-archived catalog item back to active status.",
       readOnly: false,
       inputSchema: z.object({ itemId: UuidSchema }),
-      async execute(rawArgs) {
-        const { itemId } = z.object({ itemId: UuidSchema }).parse(rawArgs);
+      async execute(args) {
+        const { itemId } = args;
         await gateway.updateItem({ itemId, isActive: true });
         return { markdown: `Restored item \`${itemId}\`.` };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "create_account",
       description: "Creates a new account in the entity Chart of Accounts.",
       readOnly: false,
@@ -1127,16 +986,7 @@ export function buildZeroErpMcpTools(
         accountType: z.enum(["asset", "liability", "equity", "revenue", "expense"]),
         normalBalance: z.enum(["debit", "credit"]),
       }),
-      async execute(rawArgs) {
-        const args = z
-          .object({
-            code: z.string().min(1).max(20),
-            nameEn: z.string().min(1),
-            nameLocal: z.string().optional(),
-            accountType: z.enum(["asset", "liability", "equity", "revenue", "expense"]),
-            normalBalance: z.enum(["debit", "credit"]),
-          })
-          .parse(rawArgs);
+      async execute(args) {
         const created = await gateway.createAccount({
           code: args.code,
           nameEn: args.nameEn,
@@ -1146,34 +996,34 @@ export function buildZeroErpMcpTools(
         });
         return { markdown: `Created account **${args.code} ${args.nameEn}** (\`${created.id}\`).` };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "archive_account",
       description:
         "Soft-archives a Chart of Accounts entry (is_active = false; reversible via restore_account).",
       readOnly: false,
       inputSchema: z.object({ accountId: UuidSchema }),
-      async execute(rawArgs) {
-        const { accountId } = z.object({ accountId: UuidSchema }).parse(rawArgs);
+      async execute(args) {
+        const { accountId } = args;
         await gateway.setAccountArchived(accountId, true);
         return {
           markdown: `Soft-archived account \`${accountId}\`. Restore anytime with \`restore_account\`.`,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "restore_account",
       description: "Restores a soft-archived Chart of Accounts entry back to active status.",
       readOnly: false,
       inputSchema: z.object({ accountId: UuidSchema }),
-      async execute(rawArgs) {
-        const { accountId } = z.object({ accountId: UuidSchema }).parse(rawArgs);
+      async execute(args) {
+        const { accountId } = args;
         await gateway.setAccountArchived(accountId, false);
         return { markdown: `Restored account \`${accountId}\`.` };
       },
-    },
+    }),
     // ── Procurement Tools (Read + Trigger-Guarded Drafts) ───────────────────
-    {
+    defineTool({
       name: "list_purchase_orders",
       description: "List entity Purchase Orders (optional status filter).",
       readOnly: true,
@@ -1181,11 +1031,8 @@ export function buildZeroErpMcpTools(
         status: z.string().optional(),
         limit: z.number().int().min(1).max(100).optional(),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const args = z
-          .object({ status: z.string().optional(), limit: z.number().int().optional() })
-          .parse(rawArgs ?? {});
         const rows = await gateway.procurement.listPurchaseOrders({
           ...(args.status ? { status: args.status } : {}),
           ...(args.limit ? { limit: args.limit } : {}),
@@ -1205,16 +1052,16 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "get_purchase_order",
       description:
         "Inspect a Purchase Order with line items (match_mode, qty_ordered, qty_received_net, qty_billed), revisions, and receipts.",
       readOnly: true,
       inputSchema: z.object({ poId: UuidSchema }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const { poId } = z.object({ poId: UuidSchema }).parse(rawArgs);
+        const { poId } = args;
         const po = await gateway.procurement.getPurchaseOrder(poId);
         if (!po) return { markdown: `Purchase Order \`${poId}\` not found.` };
         const header = po.header as Record<string, unknown>;
@@ -1249,8 +1096,8 @@ export function buildZeroErpMcpTools(
           ].join("\n"),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "draft_purchase_order",
       description:
         "Creates a DRAFT Purchase Order visible in ZeroERP Procurement UI for human review & approval (never approves or sends).",
@@ -1275,30 +1122,8 @@ export function buildZeroErpMcpTools(
           )
           .min(1),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const args = z
-          .object({
-            vendorId: UuidSchema,
-            orderDate: FiscalDateSchema,
-            expectedDeliveryDate: FiscalDateSchema.optional(),
-            currency: CurrencyCodeSchema,
-            notes: z.string().optional(),
-            lines: z
-              .array(
-                z.object({
-                  itemId: UuidSchema.optional(),
-                  description: z.string().min(1),
-                  accountId: UuidSchema.optional(),
-                  matchMode: z.enum(["two_way", "three_way"]).optional(),
-                  qtyOrdered: DecimalStringSchema,
-                  unitPriceTx: DecimalStringSchema,
-                  budgetCategory: z.string().optional(),
-                }),
-              )
-              .min(1),
-          })
-          .parse(rawArgs);
         const created = await gateway.procurement.draftPurchaseOrder({
           vendorId: args.vendorId,
           orderDate: args.orderDate,
@@ -1320,8 +1145,8 @@ export function buildZeroErpMcpTools(
           approvalUrl: `${baseUrl}/procurement/purchase-orders`,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_goods_receipts",
       description:
         "List Goods Receipts (GRN) and Returns to Vendor (RTV) for the entity or a specific PO.",
@@ -1330,11 +1155,8 @@ export function buildZeroErpMcpTools(
         purchaseOrderId: UuidSchema.optional(),
         limit: z.number().int().min(1).max(100).optional(),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const args = z
-          .object({ purchaseOrderId: UuidSchema.optional(), limit: z.number().int().optional() })
-          .parse(rawArgs ?? {});
         const rows = await gateway.procurement.listGoodsReceipts({
           ...(args.purchaseOrderId ? { purchaseOrderId: args.purchaseOrderId } : {}),
           ...(args.limit ? { limit: args.limit } : {}),
@@ -1353,8 +1175,8 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_vendor_catalog",
       description: "List active Vendor Catalog negotiated prices, SKUs, MOQs, and lead times.",
       readOnly: true,
@@ -1362,11 +1184,8 @@ export function buildZeroErpMcpTools(
         vendorId: UuidSchema.optional(),
         itemId: UuidSchema.optional(),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const args = z
-          .object({ vendorId: UuidSchema.optional(), itemId: UuidSchema.optional() })
-          .parse(rawArgs ?? {});
         const rows = await gateway.procurement.listVendorCatalog({
           ...(args.vendorId ? { vendorId: args.vendorId } : {}),
           ...(args.itemId ? { itemId: args.itemId } : {}),
@@ -1387,8 +1206,8 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_purchase_requisitions",
       description: "List internal Purchase Requisitions (PR) for the entity.",
       readOnly: true,
@@ -1396,11 +1215,8 @@ export function buildZeroErpMcpTools(
         status: z.string().optional(),
         limit: z.number().int().min(1).max(100).optional(),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const args = z
-          .object({ status: z.string().optional(), limit: z.number().int().optional() })
-          .parse(rawArgs ?? {});
         const rows = await gateway.procurement.listPurchaseRequisitions({
           ...(args.status ? { status: args.status } : {}),
           ...(args.limit ? { limit: args.limit } : {}),
@@ -1420,8 +1236,8 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "draft_purchase_requisition",
       description: "Creates a DRAFT Purchase Requisition for human submission and approval.",
       readOnly: false,
@@ -1444,29 +1260,8 @@ export function buildZeroErpMcpTools(
           )
           .min(1),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const args = z
-          .object({
-            requestDate: FiscalDateSchema,
-            neededByDate: FiscalDateSchema.optional(),
-            currency: CurrencyCodeSchema,
-            department: z.string().optional(),
-            notes: z.string().optional(),
-            lines: z
-              .array(
-                z.object({
-                  itemId: UuidSchema.optional(),
-                  preferredVendorId: UuidSchema.optional(),
-                  description: z.string().min(1),
-                  qtyRequested: DecimalStringSchema,
-                  estimatedUnitPriceTx: DecimalStringSchema.optional(),
-                  budgetCategory: z.string().optional(),
-                }),
-              )
-              .min(1),
-          })
-          .parse(rawArgs);
         const created = await gateway.procurement.draftPurchaseRequisition({
           requestDate: args.requestDate,
           ...(args.neededByDate ? { neededByDate: args.neededByDate } : {}),
@@ -1487,8 +1282,8 @@ export function buildZeroErpMcpTools(
           approvalUrl: `${baseUrl}/procurement/requisitions`,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "list_rfqs",
       description: "List Requests for Quotation (RFQs) for the entity.",
       readOnly: true,
@@ -1496,11 +1291,8 @@ export function buildZeroErpMcpTools(
         status: z.string().optional(),
         limit: z.number().int().min(1).max(100).optional(),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const args = z
-          .object({ status: z.string().optional(), limit: z.number().int().optional() })
-          .parse(rawArgs ?? {});
         const rows = await gateway.procurement.listRfqs({
           ...(args.status ? { status: args.status } : {}),
           ...(args.limit ? { limit: args.limit } : {}),
@@ -1520,16 +1312,16 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "get_rfq_comparison",
       description:
         "Returns side-by-side vendor quote comparison matrix for an RFQ with lowest price & fastest lead time flags.",
       readOnly: true,
       inputSchema: z.object({ rfqId: UuidSchema }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const { rfqId } = z.object({ rfqId: UuidSchema }).parse(rawArgs);
+        const { rfqId } = args;
         const comp = await gateway.procurement.getRfqComparison(rfqId);
         if (!comp) return { markdown: `RFQ \`${rfqId}\` not found.` };
         const rfq = comp.rfq as Record<string, unknown>;
@@ -1562,8 +1354,8 @@ export function buildZeroErpMcpTools(
           markdown: `### RFQ Comparison: ${String(rfq.rfq_number)} — ${String(rfq.title)}\n\n${sections.join("\n\n")}`,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "draft_rfq",
       description:
         "Creates a DRAFT Request for Quotation (RFQ) with requested line items and optionally invited vendors for human review and dispatch.",
@@ -1588,30 +1380,8 @@ export function buildZeroErpMcpTools(
           )
           .min(1),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const args = z
-          .object({
-            title: z.string().min(1).max(200),
-            issueDate: FiscalDateSchema,
-            dueDate: FiscalDateSchema.optional(),
-            currency: CurrencyCodeSchema,
-            notes: z.string().max(2000).optional(),
-            vendorIds: z.array(UuidSchema).optional(),
-            lines: z
-              .array(
-                z.object({
-                  requisitionLineId: UuidSchema.optional(),
-                  itemId: UuidSchema.optional(),
-                  description: z.string().min(1).max(500),
-                  qtyRequested: DecimalStringSchema,
-                  targetUnitPriceTx: DecimalStringSchema.optional(),
-                  budgetCategory: z.string().max(120).optional(),
-                }),
-              )
-              .min(1),
-          })
-          .parse(rawArgs);
         const created = await gateway.procurement.draftRfq({
           title: args.title,
           issueDate: args.issueDate,
@@ -1633,8 +1403,8 @@ export function buildZeroErpMcpTools(
           approvalUrl: `${baseUrl}/procurement/rfqs`,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "draft_rfq_quote",
       description:
         "Records a DRAFT vendor quotation against an open RFQ for human review and award decision.",
@@ -1657,28 +1427,8 @@ export function buildZeroErpMcpTools(
           )
           .min(1),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const args = z
-          .object({
-            rfqId: UuidSchema,
-            vendorId: UuidSchema,
-            quoteReference: z.string().optional(),
-            quoteDate: FiscalDateSchema,
-            currency: CurrencyCodeSchema,
-            notes: z.string().optional(),
-            lines: z
-              .array(
-                z.object({
-                  rfqLineId: UuidSchema,
-                  qtyOffered: DecimalStringSchema,
-                  unitPriceTx: DecimalStringSchema,
-                  leadTimeDays: z.number().int().min(0).optional(),
-                }),
-              )
-              .min(1),
-          })
-          .parse(rawArgs);
         const created = await gateway.procurement.draftRfqQuote({
           rfqId: args.rfqId,
           vendorId: args.vendorId,
@@ -1698,8 +1448,8 @@ export function buildZeroErpMcpTools(
           approvalUrl: `${baseUrl}/procurement/rfqs`,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "stage_matched_bill_draft",
       description:
         "Stages a Vendor Bill draft in Approval Inbox linked to Purchase Order line(s) and automatically runs 2-way/3-way variance evaluation.",
@@ -1718,24 +1468,8 @@ export function buildZeroErpMcpTools(
           )
           .min(1),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const args = z
-          .object({
-            poId: UuidSchema,
-            billDate: FiscalDateSchema,
-            lines: z
-              .array(
-                z.object({
-                  poLineId: UuidSchema,
-                  quantity: DecimalStringSchema,
-                  unitPriceTx: DecimalStringSchema,
-                  accountId: UuidSchema,
-                }),
-              )
-              .min(1),
-          })
-          .parse(rawArgs);
         const res = await gateway.procurement.stageMatchedBillDraft(args);
         const statusNote = res.hasVarianceHold
           ? "**VARIANCE HOLD** (admin/owner override required)"
@@ -1745,10 +1479,10 @@ export function buildZeroErpMcpTools(
           approvalUrl: `${baseUrl}/drafts/${res.draftId}`,
         };
       },
-    },
+    }),
 
     // ── Sales Quotations (Customer Quotes) ──────────────────────────────────
-    {
+    defineTool({
       name: "list_quotations",
       description: "Read-only list of customer Sales Quotations for the entity.",
       readOnly: true,
@@ -1759,17 +1493,8 @@ export function buildZeroErpMcpTools(
         customerId: UuidSchema.optional(),
         limit: z.number().int().min(1).max(100).optional(),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.quotations) return { markdown: "Quotations gateway unavailable." };
-        const args = z
-          .object({
-            status: z
-              .enum(["draft", "sent", "accepted", "declined", "expired", "converted", "cancelled"])
-              .optional(),
-            customerId: UuidSchema.optional(),
-            limit: z.number().int().min(1).max(100).optional(),
-          })
-          .parse(rawArgs ?? {});
         const rows = await gateway.quotations.listQuotations({
           ...(args.status ? { status: args.status } : {}),
           ...(args.customerId ? { customerId: args.customerId } : {}),
@@ -1791,17 +1516,17 @@ export function buildZeroErpMcpTools(
           ),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "get_quotation",
       description: "Read-only full detail of a customer Sales Quotation including line items.",
       readOnly: true,
       inputSchema: z.object({
         quotationId: UuidSchema,
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.quotations) return { markdown: "Quotations gateway unavailable." };
-        const { quotationId } = z.object({ quotationId: UuidSchema }).parse(rawArgs);
+        const { quotationId } = args;
         const detail = await gateway.quotations.getQuotation(quotationId);
         if (!detail) return { markdown: `Quotation \`${quotationId}\` not found.` };
         const header = detail.header as Record<string, unknown>;
@@ -1825,8 +1550,8 @@ export function buildZeroErpMcpTools(
           ].join("\n"),
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "draft_quotation",
       description:
         "Creates a DRAFT customer Sales Quotation visible in ZeroERP Quotations UI for human review, PDF/email dispatch, and optional conversion to an Invoice draft (never sends or posts to ledger).",
@@ -1855,34 +1580,8 @@ export function buildZeroErpMcpTools(
           )
           .min(1),
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.quotations) return { markdown: "Quotations gateway unavailable." };
-        const args = z
-          .object({
-            customerId: UuidSchema,
-            issueDate: FiscalDateSchema,
-            validUntil: FiscalDateSchema.optional(),
-            currency: CurrencyCodeSchema,
-            taxRate: DecimalStringSchema.optional(),
-            reference: z.string().max(120).optional(),
-            paymentTerms: z.string().max(120).optional(),
-            notes: z.string().max(2000).optional(),
-            termsAndConditions: z.string().max(4000).optional(),
-            lines: z
-              .array(
-                z.object({
-                  itemId: UuidSchema.optional(),
-                  accountId: UuidSchema.optional(),
-                  description: z.string().min(1).max(500),
-                  quantity: DecimalStringSchema,
-                  unitPriceTx: DecimalStringSchema,
-                  discountTx: DecimalStringSchema.optional(),
-                  taxPoint: TaxPointSchema.optional(),
-                }),
-              )
-              .min(1),
-          })
-          .parse(rawArgs);
         const created = await gateway.quotations.draftQuotation({
           customerId: args.customerId,
           issueDate: args.issueDate,
@@ -1908,20 +1607,19 @@ export function buildZeroErpMcpTools(
           approvalUrl: `${baseUrl}/quotations`,
         };
       },
-    },
+    }),
 
     // ── 2-Step Human Confirmation Handoff (Never approves/posts directly) ───
-    {
+    defineTool({
       name: "request_human_confirmation",
       description:
         "Creates a short-lived (15 min) 2-step confirmation link for a human to review and approve/confirm a staged Draft, Sales Quotation, or Purchase Order in ZeroERP (with SHA-256 integrity check, human acceptance audit log, and instant PDF download after confirmation). Never executes the approval itself.",
       readOnly: false,
       inputSchema: RequestHumanConfirmationSchema,
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.confirmations) {
           return { markdown: "Human confirmation handoff gateway unavailable." };
         }
-        const args = RequestHumanConfirmationSchema.parse(rawArgs);
         const challenge = await gateway.confirmations.requestConfirmation({
           targetKind: args.targetKind,
           targetId: args.targetId,
@@ -1949,8 +1647,8 @@ export function buildZeroErpMcpTools(
           approvalUrl: confirmUrl,
         };
       },
-    },
-    {
+    }),
+    defineTool({
       name: "get_confirmation_status",
       description:
         "Read-only status check for a 2-step human confirmation link created via `request_human_confirmation`.",
@@ -1958,11 +1656,11 @@ export function buildZeroErpMcpTools(
       inputSchema: z.object({
         challengeId: UuidSchema,
       }),
-      async execute(rawArgs) {
+      async execute(args) {
         if (!gateway.confirmations) {
           return { markdown: "Human confirmation handoff gateway unavailable." };
         }
-        const { challengeId } = z.object({ challengeId: UuidSchema }).parse(rawArgs);
+        const { challengeId } = args;
         const ch = await gateway.confirmations.getConfirmationStatus(challengeId);
         if (!ch) return { markdown: `Confirmation request \`${challengeId}\` not found.` };
         const confirmUrl = `${baseUrl}/approve/${ch.id}`;
@@ -1995,7 +1693,7 @@ export function buildZeroErpMcpTools(
         }
         return { markdown: lines.join("\n") };
       },
-    },
+    }),
   ];
 
   return [...coreTools, ...(opts.extraTools ?? [])];
