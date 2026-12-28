@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import type { DecimalString, FiscalDate } from "@zeroerp/contracts";
+import { type DecimalString, nextMonthDate } from "@zeroerp/contracts";
 import type {
   DocumentTemplateSpec,
   LocalizationPack,
@@ -42,21 +42,10 @@ const TEMPLATE_FILE_BY_KIND: Record<StatutoryDocKind, string> = {
   wht_50_tawi: "templates/wht-50-tawi.typ",
 };
 
-function nextMonthFilingDate(taxMonth: string, day: number): FiscalDate {
-  const [yStr, mStr] = taxMonth.split("-");
-  let year = Number.parseInt(yStr ?? "2026", 10);
-  let month = Number.parseInt(mStr ?? "1", 10) + 1;
-  if (month > 12) {
-    year += 1;
-    month = 1;
-  }
-  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}` as FiscalDate;
-}
-
 export function computeThaiTaxReminders(ctx: TaxReminderContext): TaxReminderItem[] {
   const reminders: TaxReminderItem[] = [];
-  const eFilingWhtPp36Due = nextMonthFilingDate(ctx.taxMonth, 15);
-  const eFilingPp30Due = nextMonthFilingDate(ctx.taxMonth, 23);
+  const eFilingWhtPp36Due = nextMonthDate(ctx.taxMonth, 15);
+  const eFilingPp30Due = nextMonthDate(ctx.taxMonth, 23);
 
   const activeRows = ctx.snapshots.filter((s) => s.taxDocumentStatus !== "cancelled");
 

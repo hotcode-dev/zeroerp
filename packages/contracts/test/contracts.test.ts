@@ -13,6 +13,7 @@ import {
   LedgerErrorCodeSchema,
   ModuleSlugSchema,
   newUuidV7,
+  nextMonthDate,
   OpsEventTypeSchema,
   SystemAccountRoleSchema,
 } from "../src/index.ts";
@@ -31,6 +32,27 @@ describe("@zeroerp/contracts root (browser-safe) schemas", () => {
 
     const id = newUuidV7();
     expect(id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  test("nextMonthDate returns the day-of for the following calendar month (zero-padded)", () => {
+    // Mid-year: month increments within the same year.
+    expect(nextMonthDate("2026-03", 15)).toBe("2026-04-15");
+    // December rolls over to January of the next year.
+    expect(nextMonthDate("2026-12", 20)).toBe("2027-01-20");
+    // Single-digit month and day are zero-padded.
+    expect(nextMonthDate("2026-01", 5)).toBe("2026-02-05");
+    // The exact due-date days used by the localization packs.
+    expect(nextMonthDate("2026-12", 20)).toBe("2027-01-20"); // pack-global sales tax
+    expect(nextMonthDate("2026-12", 15)).toBe("2027-01-15"); // pack-th PP 36 / WHT
+    expect(nextMonthDate("2026-12", 23)).toBe("2027-01-23"); // pack-th PP 30
+    // Every produced value satisfies the FiscalDate schema.
+    for (const [month, day] of [
+      ["2026-11", 1],
+      ["2026-12", 31],
+      ["2027-01", 28],
+    ] as const) {
+      expect(FiscalDateSchema.safeParse(nextMonthDate(month, day)).success).toBe(true);
+    }
   });
 
   test("enforces URL-safe single-segment ModuleSlug (rejects scoped npm slash)", () => {
