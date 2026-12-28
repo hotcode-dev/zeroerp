@@ -71,6 +71,7 @@ export * from "./email.service.ts";
 export * from "./email-templates.ts";
 export * from "./fx-resolver.service.ts";
 export * from "./integrity-watchdog.service.ts";
+export * from "./json-utils.ts";
 export * from "./mcp-gateway.ts";
 export * from "./module-i18n.ts";
 export * from "./module-registry.ts";

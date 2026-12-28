@@ -1,6 +1,6 @@
 import type { DocumentTemplateSpec, StatutoryDocKind } from "@zeroerp/contracts/server";
 import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
-import type { ZeroErpRuntime } from "@zeroerp/runtime";
+import { parseJsonObject, type ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
 
 const PND_FORM_LABELS: Record<string, string> = {
@@ -24,21 +24,6 @@ const TAX_BORNE_BY_LABELS: Record<string, string> = {
   payer_one_time: "ออกให้ครั้งเดียว",
   payer_recurring: "ออกให้ตลอดไป",
 };
-
-function parseJsonObject(raw: unknown): Record<string, unknown> {
-  if (!raw) return {};
-  if (typeof raw === "string") {
-    try {
-      const parsed = JSON.parse(raw);
-      return typeof parsed === "object" && parsed !== null
-        ? (parsed as Record<string, unknown>)
-        : {};
-    } catch {
-      return {};
-    }
-  }
-  return typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-}
 
 export interface LoadedTaxDocumentPdfSpec {
   taxDocumentId: string;

@@ -8,6 +8,7 @@ import {
   ApprovalChallengeError,
   buildChallengeSnapshotInTx,
   DraftConflictError,
+  parseJsonObject,
   type ZeroErpRuntime,
 } from "@zeroerp/runtime";
 import {
@@ -18,21 +19,6 @@ import {
   toHumanPostingActor,
 } from "../middleware/auth.ts";
 import { principalHasPermission } from "../services/auth.service.ts";
-
-function parseJsonObj(raw: unknown): Record<string, unknown> {
-  if (!raw) return {};
-  if (typeof raw === "string") {
-    try {
-      const parsed = JSON.parse(raw);
-      return typeof parsed === "object" && parsed !== null
-        ? (parsed as Record<string, unknown>)
-        : {};
-    } catch {
-      return {};
-    }
-  }
-  return typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-}
 
 function getClientIp(c: { req: { header: (name: string) => string | undefined } }): string | null {
   const xff = c.req.header("x-forwarded-for");
@@ -206,14 +192,14 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
         expectedVersion: ch.expected_version,
         hashMatches,
         canConfirm,
-        summary: parseJsonObj(ch.summary_jsonb),
+        summary: parseJsonObject(ch.summary_jsonb),
         requestedNote: ch.requested_note,
         initiatedByActor: ch.initiated_by_actor,
         initiatedByApiKeyId: ch.initiated_by_api_key_id,
         approvedByUserId: ch.approved_by_user_id,
         approvedByName: ch.approved_by_name,
         decisionNote: ch.decision_note,
-        result: ch.result_jsonb ? parseJsonObj(ch.result_jsonb) : null,
+        result: ch.result_jsonb ? parseJsonObject(ch.result_jsonb) : null,
         expiresAt: expiresAtDate.toISOString(),
         decidedAt: ch.decided_at
           ? ch.decided_at instanceof Date
