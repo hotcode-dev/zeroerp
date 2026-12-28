@@ -137,6 +137,32 @@ export interface ApproveDraftResult {
   paymentId?: UUIDv7;
 }
 
+/**
+ * Records the approve-draft idempotency row shared by all three approve branches
+ * (payment, journal, invoice/bill). No-op when no idempotency key is supplied;
+ * ON CONFLICT DO NOTHING keeps duplicate replays safe.
+ */
+export async function recordDraftApprovalIdempotency(
+  tx: DbTx,
+  input: { orgId: UUIDv7; draftId: UUIDv7; idempotencyKey?: string },
+  contentSha256: string,
+  result: ApproveDraftResult,
+): Promise<void> {
+  if (!input.idempotencyKey) return;
+  await tx
+    .insertInto("sys.idempotency_keys")
+    .values({
+      org_id: input.orgId,
+      scope: `draft.approve:${input.draftId}`,
+      key: input.idempotencyKey,
+      request_hash: contentSha256,
+      response_status: 200,
+      response_body_jsonb: JSON.stringify(result),
+    })
+    .onConflict((oc) => oc.columns(["org_id", "scope", "key"]).doNothing())
+    .execute();
+}
+
 export interface PostBankTransactionInput {
   orgId: UUIDv7;
   entityId: UUIDv7;
@@ -472,20 +498,7 @@ export class PostingOrchestrator {
           paymentId: settled.paymentId,
         };
 
-        if (input.idempotencyKey) {
-          await tx
-            .insertInto("sys.idempotency_keys")
-            .values({
-              org_id: input.orgId,
-              scope: `draft.approve:${input.draftId}`,
-              key: input.idempotencyKey,
-              request_hash: draft.content_sha256,
-              response_status: 200,
-              response_body_jsonb: JSON.stringify(paymentResult),
-            })
-            .onConflict((oc) => oc.columns(["org_id", "scope", "key"]).doNothing())
-            .execute();
-        }
+        await recordDraftApprovalIdempotency(tx, input, draft.content_sha256, paymentResult);
 
         return paymentResult;
       }
@@ -684,20 +697,7 @@ export class PostingOrchestrator {
           journalEntryId: entryId,
         };
 
-        if (input.idempotencyKey) {
-          await tx
-            .insertInto("sys.idempotency_keys")
-            .values({
-              org_id: input.orgId,
-              scope: `draft.approve:${input.draftId}`,
-              key: input.idempotencyKey,
-              request_hash: draft.content_sha256,
-              response_status: 200,
-              response_body_jsonb: JSON.stringify(journalResult),
-            })
-            .onConflict((oc) => oc.columns(["org_id", "scope", "key"]).doNothing())
-            .execute();
-        }
+        await recordDraftApprovalIdempotency(tx, input, draft.content_sha256, journalResult);
 
         return journalResult;
       }
@@ -1058,20 +1058,7 @@ export class PostingOrchestrator {
         );
       }
 
-      if (input.idempotencyKey) {
-        await tx
-          .insertInto("sys.idempotency_keys")
-          .values({
-            org_id: input.orgId,
-            scope: `draft.approve:${input.draftId}`,
-            key: input.idempotencyKey,
-            request_hash: draft.content_sha256,
-            response_status: 200,
-            response_body_jsonb: JSON.stringify(result),
-          })
-          .onConflict((oc) => oc.columns(["org_id", "scope", "key"]).doNothing())
-          .execute();
-      }
+      await recordDraftApprovalIdempotency(tx, input, draft.content_sha256, result);
 
       return result;
     });
