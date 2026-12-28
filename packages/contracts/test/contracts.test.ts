@@ -3,6 +3,7 @@ import { buildCsv, csvCell } from "../src/csv.ts";
 import * as rootContracts from "../src/index.ts";
 import {
   ActorTypeSchema,
+  addDaysToFiscalDate,
   CurrencyCodeSchema,
   DecimalStringSchema,
   DraftKindSchema,
@@ -52,6 +53,30 @@ describe("@zeroerp/contracts root (browser-safe) schemas", () => {
       ["2027-01", 28],
     ] as const) {
       expect(FiscalDateSchema.safeParse(nextMonthDate(month, day)).success).toBe(true);
+    }
+  });
+
+  test("addDaysToFiscalDate shifts a fiscal date by N days across month/year/leap boundaries", () => {
+    // Same-month shift — the net-30 due-date default used by the orchestrators.
+    expect(addDaysToFiscalDate("2026-03-15", 30)).toBe("2026-04-14");
+    // Zero days is identity.
+    expect(addDaysToFiscalDate("2026-03-15", 0)).toBe("2026-03-15");
+    // Month rollover: Jan 31 + 1 day = Feb 1.
+    expect(addDaysToFiscalDate("2026-01-31", 1)).toBe("2026-02-01");
+    // Year rollover: Dec 20 + 30 days = Jan 19 of the next year.
+    expect(addDaysToFiscalDate("2026-12-20", 30)).toBe("2027-01-19");
+    // Leap-year February: 2024-02-28 + 1 = 2024-02-29, then 2024-03-01.
+    expect(addDaysToFiscalDate("2024-02-28", 1)).toBe("2024-02-29");
+    expect(addDaysToFiscalDate("2024-02-29", 1)).toBe("2024-03-01");
+    // Non-leap year: 2026-02-28 + 1 = 2026-03-01.
+    expect(addDaysToFiscalDate("2026-02-28", 1)).toBe("2026-03-01");
+    // Every produced value satisfies the FiscalDate schema.
+    for (const [date, days] of [
+      ["2026-11-01", 30],
+      ["2026-12-31", 1],
+      ["2027-01-31", 30],
+    ] as const) {
+      expect(FiscalDateSchema.safeParse(addDaysToFiscalDate(date, days)).success).toBe(true);
     }
   });
 

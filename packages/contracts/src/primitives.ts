@@ -46,6 +46,17 @@ export function nextMonthDate(taxMonth: string, day: number): FiscalDate {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}` as FiscalDate;
 }
 
+/**
+ * Returns the `YYYY-MM-DD` fiscal date `days` days after `date`, rolling across
+ * month and year boundaries (UTC calendar arithmetic). Used for due-date
+ * defaults such as the net-30 term.
+ */
+export function addDaysToFiscalDate(date: FiscalDate, days: number): FiscalDate {
+  const [y, m, d] = date.split("-").map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d! + days));
+  return dt.toISOString().slice(0, 10) as FiscalDate;
+}
+
 export const UuidSchema = z.string().regex(UUID_RE, "Expected UUID").meta({ id: "UUIDv7" });
 export type UUIDv7 = z.infer<typeof UuidSchema>;
 

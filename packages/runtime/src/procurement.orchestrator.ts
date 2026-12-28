@@ -1,5 +1,6 @@
 import {
   type AwardRfqInput,
+  addDaysToFiscalDate,
   type BillPoLinkInput,
   type ConvertPrLinesToPoInput,
   type ConvertPrLinesToRfqInput,
@@ -26,12 +27,6 @@ import Decimal from "decimal.js";
 import type { DraftService } from "./drafts.service.ts";
 import type { FxResolverService } from "./fx-resolver.service.ts";
 import type { LocalizationPackRegistry } from "./pack-registry.ts";
-
-function addDaysToFiscalDate(date: FiscalDate, days: number): FiscalDate {
-  const [y, m, d] = date.split("-").map(Number);
-  const dt = new Date(Date.UTC(y!, m! - 1, d! + days)); // financial-math-ok
-  return dt.toISOString().slice(0, 10) as FiscalDate;
-}
 
 export class ProcurementOrchestrator {
   constructor(
