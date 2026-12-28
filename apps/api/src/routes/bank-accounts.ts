@@ -15,23 +15,14 @@ import {
 } from "../middleware/auth.ts";
 import { principalHasPermission } from "../services/auth.service.ts";
 
+// Derive from the canonical @zeroerp/core schema (Ponytail Rung 2) so the
+// OpenAPI request/response registration and the runtime .parse() validation
+// below cannot drift. The field schemas are reused verbatim via .shape; the
+// object wrapper is rebuilt with the API-side `z` because bun test loads a
+// separate zod instance for @zeroerp/core, and only the API-side instance is
+// guaranteed to carry the .openapi() extension.
 const CustomMapperOpenApiSchema = z
-  .object({
-    headerRowIndex: z.number().int().min(0).default(0),
-    dateColumn: z.string().min(1),
-    valueDateColumn: z.string().min(1).optional(),
-    dateFormat: z.enum(["ISO", "DMY", "MDY", "D_MMM_Y"]).default("ISO"),
-    yearOffset: z.number().int().optional(),
-    fallbackEncoding: z.enum(["utf-8", "windows-874", "windows-1252"]).default("utf-8"),
-    descriptionColumn: z.string().min(1),
-    referenceColumn: z.string().min(1).optional(),
-    amountMode: z.enum(["signed", "split_debit_credit"]).default("signed"),
-    amountColumn: z.string().min(1).optional(),
-    debitColumn: z.string().min(1).optional(),
-    creditColumn: z.string().min(1).optional(),
-    balanceColumn: z.string().min(1).optional(),
-    currencyColumn: z.string().min(1).optional(),
-  })
+  .object(StatementCustomMapperSchema.shape)
   .openapi("StatementCustomMapper");
 
 const BankAccountCreateBodySchema = z
