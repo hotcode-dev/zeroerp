@@ -18,6 +18,7 @@ import {
   resolvePrincipalRbacRole,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
+import { procurementDomainErrorResponse } from "../middleware/error-response.ts";
 import { principalHasPermission } from "../services/auth.service.ts";
 
 const OptionalUuid = z.union([z.string().uuid(), z.literal("")]).optional();
@@ -427,14 +428,7 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
         return c.json(err.conflict, 409);
       }
       if (err instanceof ProcurementDomainError) {
-        return c.json(
-          {
-            code: err.code,
-            message: err.message,
-            ...(err.details ? { details: err.details } : {}),
-          },
-          err.statusCode as 400 | 403 | 404 | 422,
-        );
+        return procurementDomainErrorResponse(err, c);
       }
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);

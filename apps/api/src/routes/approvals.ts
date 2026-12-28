@@ -17,6 +17,7 @@ import {
   resolvePrincipalRbacRole,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
+import { procurementDomainErrorResponse } from "../middleware/error-response.ts";
 import { principalHasPermission } from "../services/auth.service.ts";
 
 function getClientIp(c: { req: { header: (name: string) => string | undefined } }): string | null {
@@ -71,14 +72,7 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
       );
     }
     if (err instanceof ProcurementDomainError) {
-      return c.json(
-        {
-          code: err.code,
-          message: err.message,
-          ...(err.details ? { details: err.details } : {}),
-        },
-        err.statusCode as 400 | 403 | 404 | 422,
-      );
+      return procurementDomainErrorResponse(err, c);
     }
     if (err instanceof DraftConflictError) {
       return c.json(err.conflict, 409);
