@@ -9,6 +9,7 @@ import {
   requireEntity,
   requirePermission,
 } from "../middleware/auth.ts";
+import { findAttachmentRowBySha256 } from "../services/attachment-lookup.ts";
 
 export function createAttachmentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBoss) {
   const app = new OpenAPIHono<ApiEnv>();
@@ -78,12 +79,7 @@ export function createAttachmentRoutes(runtime: ZeroErpRuntime | null, boss?: Pg
     const sha256 = c.req.param("sha256");
 
     const row = await runInOrgTx(db, p.orgId, (tx) =>
-      tx
-        .selectFrom("ops.attachments")
-        .select(["blob_key", "mime_type", "original_filename"])
-        .where("entity_id", "=", entityId)
-        .where("sha256", "=", sha256)
-        .executeTakeFirst(),
+      findAttachmentRowBySha256(tx, entityId, sha256),
     );
     if (!row) {
       return c.json({ code: "ATTACHMENT_NOT_FOUND", message: "Attachment not found." }, 404);
