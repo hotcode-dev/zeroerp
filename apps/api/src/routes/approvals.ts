@@ -3,7 +3,6 @@ import { newUuidV7 } from "@zeroerp/contracts";
 import type { McpConfirmationAction, McpConfirmationTargetKind } from "@zeroerp/contracts/server";
 import { ProcurementDomainError, QuotationDomainError } from "@zeroerp/core";
 import { runInOrgTx } from "@zeroerp/db";
-import { LedgerDomainError } from "@zeroerp/ledger";
 import {
   ApprovalChallengeError,
   buildChallengeSnapshotInTx,
@@ -83,9 +82,6 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
     }
     if (err instanceof DraftConflictError) {
       return c.json(err.conflict, 409);
-    }
-    if (err instanceof LedgerDomainError) {
-      return c.json(err.structured, 422);
     }
     throw err;
   });

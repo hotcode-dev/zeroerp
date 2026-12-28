@@ -10,7 +10,7 @@ import {
   type TaxRegime,
 } from "@zeroerp/contracts";
 import { type PgBoss, runInOrgTx, toPgBossDb } from "@zeroerp/db";
-import { LedgerDomainError, LedgerQueryService } from "@zeroerp/ledger";
+import { LedgerQueryService } from "@zeroerp/ledger";
 import { EInvoiceServiceError, type ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
 import {
@@ -111,9 +111,6 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
       });
       return c.json(res);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
-      }
       throw err;
     }
   });
@@ -134,9 +131,6 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
       });
       return c.json(res);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
-      }
       throw err;
     }
   });
@@ -205,9 +199,6 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
       });
       return c.json(res, 201);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
-      }
       throw err;
     }
   });
@@ -476,9 +467,6 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
       });
       return c.json(res, 201);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
-      }
       throw err;
     }
   });
