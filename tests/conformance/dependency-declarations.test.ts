@@ -67,4 +67,17 @@ describe("dependency declarations match actual usage (zf-hdz-f9c57c59)", () => {
     ).toBeTruthy();
     expect(pkg.dependencies?.["@zeroerp/contracts"]).toBe("workspace:*");
   });
+
+  test("packages/connectors does not declare @zeroerp/module-sdk (zero usages in the package)", () => {
+    const pkg = readPkg("packages", "connectors");
+    expect(
+      pkg.dependencies?.["@zeroerp/module-sdk"],
+      "no file in packages/connectors imports @zeroerp/module-sdk; the published " +
+        "package's runtime deps must not carry it (core declares it itself)",
+    ).toBeUndefined();
+    // Adjacent declarations must survive: guards against an over-broad delete.
+    expect(pkg.dependencies?.["@zeroerp/contracts"]).toBe("workspace:*");
+    expect(pkg.dependencies?.["decimal.js"]).toBeTruthy();
+    expect(pkg.dependencies?.zod).toBeTruthy();
+  });
 });
