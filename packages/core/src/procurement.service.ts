@@ -20,6 +20,7 @@ import {
 } from "@zeroerp/contracts";
 import type { DbTx } from "@zeroerp/db";
 import Decimal from "decimal.js";
+import { toDec2, toDec6 } from "./decimal-utils.ts";
 import type { SequenceService } from "./sequences.service.ts";
 
 const APPROVAL_ROLE_RANK: Readonly<Record<ProcurementActorRole, number>> = {
@@ -88,14 +89,6 @@ export interface EvaluateBillMatchResult {
   }>;
   hasVarianceHold: boolean;
   warnings: DraftWarning[];
-}
-
-function toDec6(val: Decimal.Value): DecimalString {
-  return new Decimal(val).toDecimalPlaces(6, Decimal.ROUND_HALF_UP).toFixed(6);
-}
-
-function toDec2(val: Decimal.Value): DecimalString {
-  return new Decimal(val).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2);
 }
 
 function parsePriceTiers(raw: unknown): VendorPriceTier[] {
@@ -1129,34 +1122,12 @@ export class ProcurementService {
       .execute();
 
     for (const l of preparedLines) {
-      await tx
-        .insertInto("ops.purchase_order_lines")
-        .values({
-          id: l.id,
-          org_id: input.orgId,
-          entity_id: input.entityId,
-          purchase_order_id: poId,
-          line_no: l.lineNo,
-          item_id: l.itemId,
-          vendor_sku: l.vendorSku,
-          description: l.description,
-          account_id: l.accountId,
-          match_mode: l.matchMode,
-          qty_ordered: l.qtyOrdered,
-          qty_received_net: "0.000000",
-          qty_billed: "0.000000",
-          unit_price_tx: l.unitPriceTx,
-          line_amount_tx: l.lineAmountTx,
-          tax_point: l.taxPoint,
-          tax_deductibility: l.taxDeductibility,
-          is_reverse_charge: l.isReverseCharge,
-          explicit_tax_rate: l.explicitTaxRate,
-          wht_income_type: l.whtIncomeType,
-          budget_category: l.budgetCategory,
-          requisition_line_id: l.requisitionLineId,
-          rfq_quote_line_id: l.rfqQuoteLineId,
-        })
-        .execute();
+      await this.insertPurchaseOrderLine(tx, {
+        orgId: input.orgId,
+        entityId: input.entityId,
+        purchaseOrderId: poId,
+        line: l,
+      });
     }
 
     await tx
@@ -1362,34 +1333,12 @@ export class ProcurementService {
           .where("id", "=", l.id)
           .execute();
       } else {
-        await tx
-          .insertInto("ops.purchase_order_lines")
-          .values({
-            id: l.id,
-            org_id: input.orgId,
-            entity_id: input.entityId,
-            purchase_order_id: input.poId,
-            line_no: l.lineNo,
-            item_id: l.itemId,
-            vendor_sku: l.vendorSku,
-            description: l.description,
-            account_id: l.accountId,
-            match_mode: l.matchMode,
-            qty_ordered: l.qtyOrdered,
-            qty_received_net: "0.000000",
-            qty_billed: "0.000000",
-            unit_price_tx: l.unitPriceTx,
-            line_amount_tx: l.lineAmountTx,
-            tax_point: l.taxPoint,
-            tax_deductibility: l.taxDeductibility,
-            is_reverse_charge: l.isReverseCharge,
-            explicit_tax_rate: l.explicitTaxRate,
-            wht_income_type: l.whtIncomeType,
-            budget_category: l.budgetCategory,
-            requisition_line_id: l.requisitionLineId,
-            rfq_quote_line_id: l.rfqQuoteLineId,
-          })
-          .execute();
+        await this.insertPurchaseOrderLine(tx, {
+          orgId: input.orgId,
+          entityId: input.entityId,
+          purchaseOrderId: input.poId,
+          line: l,
+        });
       }
     }
 
@@ -2389,5 +2338,63 @@ export class ProcurementService {
     }
 
     return links.length;
+  }
+
+  private async insertPurchaseOrderLine(
+    tx: DbTx,
+    params: {
+      orgId: string;
+      entityId: string;
+      purchaseOrderId: string;
+      line: {
+        id: string;
+        lineNo: number;
+        itemId: string | null;
+        vendorSku: string | null;
+        description: string;
+        accountId: string | null;
+        matchMode: MatchMode;
+        qtyOrdered: DecimalString;
+        unitPriceTx: DecimalString;
+        lineAmountTx: DecimalString;
+        taxPoint: string;
+        taxDeductibility: string;
+        isReverseCharge: boolean;
+        explicitTaxRate: DecimalString | null;
+        whtIncomeType: string | null;
+        budgetCategory: string | null;
+        requisitionLineId: string | null;
+        rfqQuoteLineId: string | null;
+      };
+    },
+  ): Promise<void> {
+    await tx
+      .insertInto("ops.purchase_order_lines")
+      .values({
+        id: params.line.id,
+        org_id: params.orgId,
+        entity_id: params.entityId,
+        purchase_order_id: params.purchaseOrderId,
+        line_no: params.line.lineNo,
+        item_id: params.line.itemId,
+        vendor_sku: params.line.vendorSku,
+        description: params.line.description,
+        account_id: params.line.accountId,
+        match_mode: params.line.matchMode,
+        qty_ordered: params.line.qtyOrdered,
+        qty_received_net: "0.000000",
+        qty_billed: "0.000000",
+        unit_price_tx: params.line.unitPriceTx,
+        line_amount_tx: params.line.lineAmountTx,
+        tax_point: params.line.taxPoint,
+        tax_deductibility: params.line.taxDeductibility,
+        is_reverse_charge: params.line.isReverseCharge,
+        explicit_tax_rate: params.line.explicitTaxRate,
+        wht_income_type: params.line.whtIncomeType,
+        budget_category: params.line.budgetCategory,
+        requisition_line_id: params.line.requisitionLineId,
+        rfq_quote_line_id: params.line.rfqQuoteLineId,
+      })
+      .execute();
   }
 }

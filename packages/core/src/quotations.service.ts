@@ -9,6 +9,7 @@ import {
 } from "@zeroerp/contracts";
 import type { DbTx } from "@zeroerp/db";
 import Decimal from "decimal.js";
+import { toDec2, toDec6 } from "./decimal-utils.ts";
 import type { SequenceService } from "./sequences.service.ts";
 
 export class QuotationDomainError extends Error {
@@ -20,14 +21,6 @@ export class QuotationDomainError extends Error {
     super(message);
     this.name = "QuotationDomainError";
   }
-}
-
-function toDec2(v: Decimal): DecimalString {
-  return v.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2);
-}
-
-function toDec6(v: Decimal): DecimalString {
-  return v.toDecimalPlaces(6, Decimal.ROUND_HALF_UP).toFixed(6);
 }
 
 export interface PreparedQuotationLine {
