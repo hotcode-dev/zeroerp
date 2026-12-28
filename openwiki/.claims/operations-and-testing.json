@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:029f359a78cf21717eeb0d297dfee70e4dc8321375ad58a92e9d9415797c3ed9",
+  "pageVersion": "sha256:0ece4494091192eb0f877fb34457841463af20d1fa4a1bacb3e40ce2771434ae",
   "claims": [
     {
       "id": "claim_94280ea9e9e8460095cd35014e7bfdcc",
@@ -91,7 +91,7 @@
       "statement": "The production runbook (§4) documents backups with the shipped CLI: `zeroerp backup` captures PostgreSQL (pg_dump -Fc) and the attachment blobs in one command (sibling <dump>.blobs when ZEROERP_BLOB_LOCAL_DIR is set), and `zeroerp backup verify` mechanically proves a restore in an isolated scratch database (BYPASSRLS, row-count parity, per-entity Trial-Balance SHA-256 digests, IntegrityWatchdog, blobs when present), with a manual pg_dump/pg_restore fallback.",
       "evidence": [
         {
-          "resource": "repo://apps/cli/src/index.ts#L1142-L1179",
+          "resource": "repo://apps/cli/src/index.ts#L1106-L1143",
           "version": "repo-lines-v1:sha256:8b54bd1a3fb95d8ee01c8636221a742a01eecc1875ccc25e7b9948ca7bd5bd68:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlZWZiNzI1Njk4YzUyNjhjYjE2NDc0NzBlOTk3NjliMmUxNjlmZWQ1Nzk1ZjVmODhiNmQ0NWFkNmZjNTFiNzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5OTBlYjZjY2RiMGZlZmNjM2M5YTg4M2M4NzljOTg2NmJlMzM5MzFjYWFhYmYzNjYyZDdhYzRjNDEzZWM4YjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0N2FmNjU4ZjhmOGEzNTEyN2U5NWM4NjM1Nzc0MjdhODhkY2M4ZmUwZTVmMWNjMmMzM2FkMDAzN2IzYzZmMzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzODNhYzE5OThhZDg4Mjg4NDVjNzBlZGZmOWQyNWZjYzc4OTU3ZjU1MzBhNzk4MzhkNTE4NGExZTE3MGZlNDIifQ"
         },
         {
@@ -109,28 +109,34 @@
           "version": "repo-lines-v1:sha256:1c8618f475e3d1c6ea4f27e2579a3b35ef74adba85dac56873903c20f34871d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIzNDcxNTc0M2RhMjJkYzhiYWZiZWVjZDI2YjA2ZDI1ZjkwYTJlNjI4ZTFkZDE4NTNhOTQxYTkwMWYxNzc5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJkMTFjYWY0M2U5N2VmMzY5ZTZiZWVkMWEyNjhiZDA1ODM4ZjI5YjlkZDI1NGJmNjliYTY0ODg0MTQ3MjM0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzgxMGY4NjRiYmZkOWQ5ZTVkOTI2NjhiYmE2NzMyOGY2MWUwZjVjNWE0NWYwZjY1MzBmNjZhOTdlMmI0YmQwYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWRjY2MwZjY3ZDM0NWE3NzYwYmZhN2YxZTNiZTQwODY4ZWMyM2ZhOGFkMWM5OTRmYzk1MDllNTMyNzJlY2FkNyJ9"
         },
         {
-          "resource": "repo://packages/db/src/coa-seed.ts#L465-L478",
+          "resource": "repo://packages/db/src/coa-seed.ts#L23-L36",
           "version": "repo-lines-v1:sha256:e989b127ca49ccab0d9c4bdfac3855c2ff80960139503a2d68537facafab8454:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1YmVhMjlkMmM1YzA4MzQ3YjIwMDRkZGVlZTQ5OGE3NzRiMjg0YmViYzE0Mzg3NGYxOTQ5NWQxZGNiMDdlMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3NTgwNTYzZjQ2NzgwNTM0MWM5ODJiNmZkYTAwODg5NjdjNzlhN2ZmNGU4ZmNjNzg4MmU0ZWE1YjNlYjA1ZGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM3OTI5ZTkxZTBmOTljM2U4MjVkZTY5YjQzNWZiNjQ4NGQxYjBhMWRmMmY0NjU2MWFiZjFhMjlmMDQxODhiODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNmOThlYjAzYjA1NWJjY2JmZGE1OTU5ZmRlOThhZTAxODlkY2UyNGEwMzEwOGY4YTU5M2Y5ZWRlZWU2ZTQ0ODUifQ"
         }
       ]
     },
     {
       "id": "claim_dd4bd4b11f9b426ca51b8e6f93339695",
-      "statement": "tests/conformance additionally carries two regression guards: dependency-declarations.test.ts asserts package.json dependency declarations match actual source usage (no runtime zod in packages/runtime, module-sdk zod dev-only, no @tanstack/svelte-table in apps/app), and ota-dead-test-seam.test.ts asserts the removed __markFatalBootErrorForTest test seam stays removed from apps/app/src/lib/platform/ota.ts while the live __resetOtaStateForTest seam and the production boot-error flow survive.",
+      "statement": "tests/conformance additionally carries regression guards: dependency-declarations.test.ts asserts package.json dependency declarations match actual source usage (no runtime zod in packages/runtime, module-sdk zod dev-only, no @tanstack/svelte-table in apps/app, and no @zeroerp/module-sdk in packages/connectors — the last added when the unused declaration was removed from the published package), and ota-dead-test-seam.test.ts asserts the removed __markFatalBootErrorForTest test seam stays removed from apps/app/src/lib/platform/ota.ts while the live __resetOtaStateForTest seam and the production boot-error flow survive.",
       "evidence": [
         {
-          "resource": "repo://tests/conformance/dependency-declarations.test.ts#L1-L70",
-          "version": "repo-lines-v1:sha256:23cda8ffcedc5843320632aa3c1530c9bf806c42daa5ef2bf7fe040274b54364:eyJzZWxlY3RlZExpbmVDb3VudCI6NzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1NzFlYTkzMTc4YmU0NTUzYTljYzY5MzZiOWJmZTk5NmQwMzIwODJmZTZhZWJhNDk1MDIyZTkwNjg5YmMyMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
-        },
+          "resource": "repo://tests/conformance/dependency-declarations.test.ts#L71-L83",
+          "version": "repo-lines-v1:sha256:a0ef36bd1440568e693f79aeebe05d006e27ee7600fb488a854143a175a3b9ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExYTNhYmQwNGE4NTViOTEwOWY1MjdhMTIyOTA1YjNhNzQ1YjljZDY4Yzc2MzFkOWE4N2IyM2YyYWQxYWUxODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQxY2Q4NDczODNkNTA4NjQ0NTM1NDhjYzc0Y2Y3M2JiNDNkNWM4YTBlYTA5MGI4NTEzYWJlOTU5MjIxZDRkMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_db38e7dbcf8a4bf594fced8869bead39",
+      "statement": ".zerofactory/prestart.sh is a fast, token-free Zero Factory worktree bootstrap run by the dispatcher before agent work starts: it resolves bun (hard-blocking with exit 78 when absent, without auto-installing), hydrates gitignored deps via bun install --frozen-lockfile, seeds the gitignored .env from .env.example, and runs a no-write Biome baseline, staying git-clean; tests/conformance/zerofactory-prestart.test.ts self-tests the gate.",
+      "evidence": [
         {
-          "resource": "repo://tests/conformance/ota-dead-test-seam.test.ts#L1-L56",
-          "version": "repo-lines-v1:sha256:f0dd6abd6d4f779378a4bd735450fac4311865a8cfedccd2f6cd0d154e08c7aa:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1NzFlYTkzMTc4YmU0NTUzYTljYzY5MzZiOWJmZTk5NmQwMzIwODJmZTZhZWJhNDk1MDIyZTkwNjg5YmMyMzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://.zerofactory/prestart.sh#L1-L32",
+          "version": "repo-lines-v1:sha256:0fda48a9c2241be75fc76f12dffcb25b3d605bf113f1805dca859533660a0645:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5NzhlZGQxYTNjODNkNGU4YTY1NzdjYTRjMjE1NmQxNTRkOWQ5MWFiY2ViZGExNTJmYjg5MzAxZGYyZWE5YjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljNjZmMDJmN2E2YTZjMzFjMzJlZTVjOGE2MWJmM2Y3ODdmZjY2ODA0NDkxMjgwZjNkNjQ3MzRhNDE4OTYwZjYifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-27T22:22:44.651Z"
+    "at": "2026-12-28T23:02:17.561Z"
   }
 }
