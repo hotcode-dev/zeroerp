@@ -14,15 +14,13 @@ import {
 import type { DbTx } from "@zeroerp/db";
 import Decimal from "decimal.js";
 import { toDec2, toDec6 } from "./decimal-utils.ts";
-import { ProcurementDomainError, type ProcurementService } from "./procurement.service.ts";
+import {
+  APPROVAL_ROLE_RANK,
+  approvalRoleSatisfies,
+  ProcurementDomainError,
+  type ProcurementService,
+} from "./procurement.service.ts";
 import type { SequenceService } from "./sequences.service.ts";
-
-const APPROVAL_ROLE_RANK: Readonly<Record<ProcurementActorRole, number>> = {
-  member: 1,
-  accountant: 2,
-  admin: 3,
-  owner: 4,
-};
 
 export interface RfqComparisonLine {
   rfqLineId: string;
@@ -462,7 +460,7 @@ export class ProcurementSourcingService {
         pr.estimated_total_base,
       ));
 
-    if (APPROVAL_ROLE_RANK[input.approverRole] < APPROVAL_ROLE_RANK[requiredRole]) {
+    if (!approvalRoleSatisfies(input.approverRole, requiredRole)) {
       throw new ProcurementDomainError(
         "APPROVAL_ROLE_INSUFFICIENT",
         `Approving this Purchase Requisition requires role '${requiredRole}' or higher.`,
