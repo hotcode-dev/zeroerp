@@ -68,6 +68,7 @@ import { createSettlementRoutes } from "./routes/settlements.ts";
 import { createManagedSsoRoutes, createPublicSsoRoutes } from "./routes/sso.ts";
 import { createUserRoutes } from "./routes/users.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
+import { findAttachmentRowBySha256 } from "./services/attachment-lookup.ts";
 import { AuthService, getEffectivePermissions } from "./services/auth.service.ts";
 import { SsoService } from "./services/sso.service.ts";
 
@@ -678,12 +679,7 @@ export function createApiApp(deps: {
           },
           async download(sha256) {
             const row = await runInOrgTx(rt.db.db, p.orgId, (tx) =>
-              tx
-                .selectFrom("ops.attachments")
-                .select(["blob_key", "mime_type", "original_filename"])
-                .where("entity_id", "=", entityId)
-                .where("sha256", "=", sha256)
-                .executeTakeFirst(),
+              findAttachmentRowBySha256(tx, entityId, sha256),
             );
             if (!row) return null;
             const stream = await rt.blobStore.getStream(row.blob_key);
