@@ -16,6 +16,7 @@ import {
   bootstrapWorkspace,
   createBlobStoreFromEnv,
   createZeroErpDb,
+  type DbTx,
   DEMO_OWNER_EMAIL,
   DEMO_OWNER_PASSWORD,
   LocalFsBlobStore,
@@ -45,6 +46,34 @@ function emit(data: unknown, asJson: boolean) {
     console.log(data);
   }
 }
+
+/**
+ * Shared runtime-bootstrap skeleton for the `procurement` subcommands: opens a
+ * fresh DB handle + runtime, executes `call` inside an org-scoped transaction,
+ * emits the mapped output, and always closes the DB in `finally` — the
+ * connection lifecycle is one structural invariant instead of N copies.
+ */
+async function runProcurementCommand<T>(
+  args: { orgId: string; json?: boolean },
+  call: (tx: DbTx, runtime: ReturnType<typeof createZeroErpRuntime>) => Promise<T>,
+  toOutput: (result: T) => unknown = (result) => result,
+): Promise<void> {
+  const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
+  const runtime = createZeroErpRuntime({
+    db: zdb,
+    blobStore: createBlobStoreFromEnv(),
+    packs: [thaiLocalizationPack, globalLocalizationPack],
+  });
+  try {
+    const result = await runInOrgTx(zdb.db, String(args.orgId), (tx) => call(tx, runtime));
+    emit(toOutput(result), Boolean(args.json));
+  } finally {
+    await zdb.close();
+  }
+}
+
+/** Shared output mapper for list subcommands: `{ count, items }`. */
+const withCount = <T>(items: readonly T[]) => ({ count: items.length, items });
 
 function withDbName(connUrl: string, dbName: string): string {
   const u = new URL(connUrl);
@@ -961,20 +990,9 @@ const main = defineCommand({
             json: { type: "boolean", default: false },
           },
           async run({ args }) {
-            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
-            const runtime = createZeroErpRuntime({
-              db: zdb,
-              blobStore: createBlobStoreFromEnv(),
-              packs: [thaiLocalizationPack, globalLocalizationPack],
-            });
-            try {
-              const overview = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
-                runtime.procurement.getOverview(tx, String(args.entityId)),
-              );
-              emit(overview, Boolean(args.json));
-            } finally {
-              await zdb.close();
-            }
+            await runProcurementCommand(args, (tx, runtime) =>
+              runtime.procurement.getOverview(tx, String(args.entityId)),
+            );
           },
         }),
         po: defineCommand({
@@ -986,22 +1004,14 @@ const main = defineCommand({
             json: { type: "boolean", default: false },
           },
           async run({ args }) {
-            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
-            const runtime = createZeroErpRuntime({
-              db: zdb,
-              blobStore: createBlobStoreFromEnv(),
-              packs: [thaiLocalizationPack, globalLocalizationPack],
-            });
-            try {
-              const items = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
+            await runProcurementCommand(
+              args,
+              (tx, runtime) =>
                 runtime.procurement.listPurchaseOrders(tx, String(args.entityId), {
                   ...(typeof args.status === "string" ? { status: args.status as never } : {}),
                 }),
-              );
-              emit({ count: items.length, items }, Boolean(args.json));
-            } finally {
-              await zdb.close();
-            }
+              withCount,
+            );
           },
         }),
         pr: defineCommand({
@@ -1013,22 +1023,14 @@ const main = defineCommand({
             json: { type: "boolean", default: false },
           },
           async run({ args }) {
-            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
-            const runtime = createZeroErpRuntime({
-              db: zdb,
-              blobStore: createBlobStoreFromEnv(),
-              packs: [thaiLocalizationPack, globalLocalizationPack],
-            });
-            try {
-              const items = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
+            await runProcurementCommand(
+              args,
+              (tx, runtime) =>
                 runtime.procurementSourcing.listRequisitions(tx, String(args.entityId), {
                   ...(typeof args.status === "string" ? { status: args.status as never } : {}),
                 }),
-              );
-              emit({ count: items.length, items }, Boolean(args.json));
-            } finally {
-              await zdb.close();
-            }
+              withCount,
+            );
           },
         }),
         rfq: defineCommand({
@@ -1039,20 +1041,11 @@ const main = defineCommand({
             json: { type: "boolean", default: false },
           },
           async run({ args }) {
-            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
-            const runtime = createZeroErpRuntime({
-              db: zdb,
-              blobStore: createBlobStoreFromEnv(),
-              packs: [thaiLocalizationPack, globalLocalizationPack],
-            });
-            try {
-              const items = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
-                runtime.procurementSourcing.listRfqs(tx, String(args.entityId)),
-              );
-              emit({ count: items.length, items }, Boolean(args.json));
-            } finally {
-              await zdb.close();
-            }
+            await runProcurementCommand(
+              args,
+              (tx, runtime) => runtime.procurementSourcing.listRfqs(tx, String(args.entityId)),
+              withCount,
+            );
           },
         }),
         grn: defineCommand({
@@ -1063,20 +1056,11 @@ const main = defineCommand({
             json: { type: "boolean", default: false },
           },
           async run({ args }) {
-            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
-            const runtime = createZeroErpRuntime({
-              db: zdb,
-              blobStore: createBlobStoreFromEnv(),
-              packs: [thaiLocalizationPack, globalLocalizationPack],
-            });
-            try {
-              const items = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
-                runtime.procurement.listGoodsReceipts(tx, String(args.entityId)),
-              );
-              emit({ count: items.length, items }, Boolean(args.json));
-            } finally {
-              await zdb.close();
-            }
+            await runProcurementCommand(
+              args,
+              (tx, runtime) => runtime.procurement.listGoodsReceipts(tx, String(args.entityId)),
+              withCount,
+            );
           },
         }),
         catalog: defineCommand({
@@ -1087,20 +1071,11 @@ const main = defineCommand({
             json: { type: "boolean", default: false },
           },
           async run({ args }) {
-            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
-            const runtime = createZeroErpRuntime({
-              db: zdb,
-              blobStore: createBlobStoreFromEnv(),
-              packs: [thaiLocalizationPack, globalLocalizationPack],
-            });
-            try {
-              const items = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
-                runtime.procurement.listCatalogItems(tx, String(args.entityId)),
-              );
-              emit({ count: items.length, items }, Boolean(args.json));
-            } finally {
-              await zdb.close();
-            }
+            await runProcurementCommand(
+              args,
+              (tx, runtime) => runtime.procurement.listCatalogItems(tx, String(args.entityId)),
+              withCount,
+            );
           },
         }),
         "budget-check": defineCommand({
@@ -1114,26 +1089,15 @@ const main = defineCommand({
             json: { type: "boolean", default: false },
           },
           async run({ args }) {
-            const zdb = createZeroErpDb({ appUrl: process.env.DATABASE_URL! });
-            const runtime = createZeroErpRuntime({
-              db: zdb,
-              blobStore: createBlobStoreFromEnv(),
-              packs: [thaiLocalizationPack, globalLocalizationPack],
-            });
-            try {
-              const res = await runInOrgTx(zdb.db, String(args.orgId), (tx) =>
-                runtime.procurement.checkBudgetImpact(tx, {
-                  orgId: String(args.orgId),
-                  entityId: String(args.entityId),
-                  periodMonth: String(args.periodMonth),
-                  category: String(args.category),
-                  proposedAmountBase: String(args.amountBase),
-                }),
-              );
-              emit(res, Boolean(args.json));
-            } finally {
-              await zdb.close();
-            }
+            await runProcurementCommand(args, (tx, runtime) =>
+              runtime.procurement.checkBudgetImpact(tx, {
+                orgId: String(args.orgId),
+                entityId: String(args.entityId),
+                periodMonth: String(args.periodMonth),
+                category: String(args.category),
+                proposedAmountBase: String(args.amountBase),
+              }),
+            );
           },
         }),
       },
