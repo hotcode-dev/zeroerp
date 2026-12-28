@@ -23,14 +23,14 @@ import Decimal from "decimal.js";
 import { toDec2, toDec6 } from "./decimal-utils.ts";
 import type { SequenceService } from "./sequences.service.ts";
 
-const APPROVAL_ROLE_RANK: Readonly<Record<ProcurementActorRole, number>> = {
+export const APPROVAL_ROLE_RANK: Readonly<Record<ProcurementActorRole, number>> = {
   member: 1,
   accountant: 2,
   admin: 3,
   owner: 4,
 };
 
-function approvalRoleSatisfies(
+export function approvalRoleSatisfies(
   actualRole: ProcurementActorRole,
   requiredRole: ProcurementActorRole,
 ): boolean {
