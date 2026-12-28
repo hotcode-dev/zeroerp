@@ -35,6 +35,7 @@ import {
   requirePermission,
   resolvePrincipalRbacRole,
 } from "../middleware/auth.ts";
+import { procurementDomainErrorResponse } from "../middleware/error-response.ts";
 import { renderPurchaseOrderPdf, renderRfqPdf } from "../services/procurement-pdf.service.ts";
 
 export function createProcurementRoutes(
@@ -47,14 +48,7 @@ export function createProcurementRoutes(
 
   app.onError((err, c) => {
     if (err instanceof ProcurementDomainError) {
-      return c.json(
-        {
-          code: err.code,
-          message: err.message,
-          ...(err.details ? { details: err.details } : {}),
-        },
-        err.statusCode as 400 | 403 | 404 | 422,
-      );
+      return procurementDomainErrorResponse(err, c);
     }
     throw err;
   });
