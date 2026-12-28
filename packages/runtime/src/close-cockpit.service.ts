@@ -13,6 +13,7 @@ import {
   type FiscalPeriodService,
   LedgerDomainError,
   type LedgerIntegrityAuditor,
+  periodNotFoundError,
 } from "@zeroerp/ledger";
 import Decimal from "decimal.js";
 import type {
@@ -618,13 +619,7 @@ export class CloseCockpitService {
     );
 
     if (!periodInfo) {
-      throw new LedgerDomainError({
-        code: "LEDGER_PERIOD_NOT_FOUND",
-        userMessage: "Fiscal period not found.",
-        technicalDetail: `periodId=${input.periodId}`,
-        recoveryHint: "Select an existing fiscal period.",
-        fixTarget: "open_period_picker",
-      });
+      throw periodNotFoundError(input.periodId);
     }
 
     // Out-of-TX period-scoped blob readiness check for soft_closed and locked transitions
@@ -657,13 +652,7 @@ export class CloseCockpitService {
         .executeTakeFirst();
 
       if (!locked) {
-        throw new LedgerDomainError({
-          code: "LEDGER_PERIOD_NOT_FOUND",
-          userMessage: "Fiscal period not found.",
-          technicalDetail: `periodId=${input.periodId}`,
-          recoveryHint: "Select an existing fiscal period.",
-          fixTarget: "open_period_picker",
-        });
+        throw periodNotFoundError(input.periodId);
       }
 
       if (locked.status === "locked") {

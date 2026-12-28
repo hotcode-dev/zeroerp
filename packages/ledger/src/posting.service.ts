@@ -21,6 +21,16 @@ export class LedgerDomainError extends Error {
   }
 }
 
+export function periodNotFoundError(periodId: string): LedgerDomainError {
+  return new LedgerDomainError({
+    code: "LEDGER_PERIOD_NOT_FOUND",
+    userMessage: "Fiscal period not found.",
+    technicalDetail: `periodId=${periodId}`,
+    recoveryHint: "Select an existing fiscal period.",
+    fixTarget: "open_period_picker",
+  });
+}
+
 const PG_TAG_MAP: Record<
   string,
   {

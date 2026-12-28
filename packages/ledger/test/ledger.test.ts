@@ -285,3 +285,63 @@ describe("@zeroerp/ledger posting, rounding variance, control guards, and Trial 
     expect(tb.sha256Digest).toMatch(/^[a-f0-9]{64}$/);
   });
 });
+
+describe("periodNotFoundError factory", () => {
+  test("returns a LedgerDomainError instance", async () => {
+    const { periodNotFoundError, LedgerDomainError } = await import("../src/posting.service.ts");
+    const err = periodNotFoundError("test-period-123");
+    expect(err).toBeInstanceOf(LedgerDomainError);
+    expect(err).toBeInstanceOf(Error);
+  });
+
+  test("has correct structured error properties", async () => {
+    const { periodNotFoundError } = await import("../src/posting.service.ts");
+    const err = periodNotFoundError("period-abc");
+
+    expect(err.structured.code).toBe("LEDGER_PERIOD_NOT_FOUND");
+    expect(err.structured.userMessage).toBe("Fiscal period not found.");
+    expect(err.structured.technicalDetail).toBe("periodId=period-abc");
+    expect(err.structured.recoveryHint).toBe("Select an existing fiscal period.");
+    expect(err.structured.fixTarget).toBe("open_period_picker");
+  });
+
+  test("error message includes code and userMessage", async () => {
+    const { periodNotFoundError } = await import("../src/posting.service.ts");
+    const err = periodNotFoundError("period-xyz");
+
+    expect(err.message).toBe("LEDGER_PERIOD_NOT_FOUND: Fiscal period not found.");
+    expect(err.name).toBe("LedgerDomainError");
+  });
+
+  test("technicalDetail includes the periodId parameter", async () => {
+    const { periodNotFoundError } = await import("../src/posting.service.ts");
+
+    const err1 = periodNotFoundError("period-1");
+    expect(err1.structured.technicalDetail).toBe("periodId=period-1");
+
+    const err2 = periodNotFoundError("period-2");
+    expect(err2.structured.technicalDetail).toBe("periodId=period-2");
+
+    const err3 = periodNotFoundError("uuid-123e4567-e89b-12d3-a456-426614174000");
+    expect(err3.structured.technicalDetail).toBe(
+      "periodId=uuid-123e4567-e89b-12d3-a456-426614174000",
+    );
+  });
+
+  test("can be thrown and caught", async () => {
+    const { periodNotFoundError, LedgerDomainError } = await import("../src/posting.service.ts");
+
+    expect(() => {
+      throw periodNotFoundError("test-period");
+    }).toThrow(LedgerDomainError);
+
+    try {
+      throw periodNotFoundError("caught-period");
+    } catch (err) {
+      expect(err).toBeInstanceOf(LedgerDomainError);
+      const ledgerErr = err as InstanceType<typeof LedgerDomainError>;
+      expect(ledgerErr.structured.code).toBe("LEDGER_PERIOD_NOT_FOUND");
+      expect(ledgerErr.structured.technicalDetail).toBe("periodId=caught-period");
+    }
+  });
+});
