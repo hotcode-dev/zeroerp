@@ -1,6 +1,10 @@
 import { type FiscalDate, type FiscalPeriodStatus, newUuidV7 } from "@zeroerp/contracts";
 import { type DbTx, sql } from "@zeroerp/db";
-import { LedgerDomainError, mapPgErrorToStructured } from "./posting.service.ts";
+import {
+  LedgerDomainError,
+  mapPgErrorToStructured,
+  periodNotFoundError,
+} from "./posting.service.ts";
 
 export class FiscalPeriodService {
   async createPeriod(
@@ -73,13 +77,7 @@ export class FiscalPeriodService {
       .executeTakeFirst();
 
     if (!current) {
-      throw new LedgerDomainError({
-        code: "LEDGER_PERIOD_NOT_FOUND",
-        userMessage: "Fiscal period not found.",
-        technicalDetail: `periodId=${input.periodId}`,
-        recoveryHint: "Select an existing fiscal period.",
-        fixTarget: "open_period_picker",
-      });
+      throw periodNotFoundError(input.periodId);
     }
 
     const currentToken = await this.computePeriodSnapshotToken(
