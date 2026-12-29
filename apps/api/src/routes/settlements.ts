@@ -4,6 +4,7 @@ import {
   DecimalStringSchema,
   FiscalDateSchema,
   FxRateTypeSchema,
+  TaxBorneBySchema,
 } from "@zeroerp/contracts";
 import { type PgBoss, runInOrgTx } from "@zeroerp/db";
 import { LedgerDomainError } from "@zeroerp/ledger";
@@ -22,7 +23,7 @@ const SettlementAllocationRequestSchema = z.object({
   allocatedDocCcy: DecimalStringSchema,
   whtDeductedTx: DecimalStringSchema.optional(),
   whtIncomeType: z.string().min(1).max(64).optional(),
-  taxBorneBy: z.enum(["payee", "payer_one_time", "payer_recurring"]).optional(),
+  taxBorneBy: TaxBorneBySchema.optional(),
 });
 
 const PostSettlementBodySchema = z
@@ -35,7 +36,7 @@ const PostSettlementBodySchema = z
     bankFeeTx: DecimalStringSchema.default("0.00"),
     whtDeductedTx: DecimalStringSchema.default("0.00"),
     netCashTx: DecimalStringSchema,
-    taxBorneBy: z.enum(["payee", "payer_one_time", "payer_recurring"]).optional(),
+    taxBorneBy: TaxBorneBySchema.optional(),
     whtIncomeType: z.string().min(1).max(64).optional(),
     settlementFxRate: DecimalStringSchema.optional(),
     settlementFxType: FxRateTypeSchema.optional(),

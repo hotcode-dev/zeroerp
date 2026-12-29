@@ -1,5 +1,10 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { CurrencyCodeSchema, DecimalStringSchema, FiscalDateSchema } from "@zeroerp/contracts";
+import {
+  CurrencyCodeSchema,
+  DecimalStringSchema,
+  FiscalDateSchema,
+  TaxBorneBySchema,
+} from "@zeroerp/contracts";
 import { StatementCustomMapperSchema } from "@zeroerp/core";
 import { runInOrgTx } from "@zeroerp/db";
 import { LedgerDomainError } from "@zeroerp/ledger";
@@ -95,7 +100,7 @@ const SettleStatementLineBodySchema = z
     bankFeeTx: DecimalStringSchema.default("0.00"),
     whtDeductedTx: DecimalStringSchema.default("0.00"),
     netCashTx: DecimalStringSchema,
-    taxBorneBy: z.enum(["payee", "payer_one_time", "payer_recurring"]).optional(),
+    taxBorneBy: TaxBorneBySchema.optional(),
     whtIncomeType: z.string().min(1).max(64).optional(),
     settlementFxRate: DecimalStringSchema.optional(),
     allocations: z
@@ -105,7 +110,7 @@ const SettleStatementLineBodySchema = z
           allocatedDocCcy: DecimalStringSchema,
           whtDeductedTx: DecimalStringSchema.optional(),
           whtIncomeType: z.string().min(1).max(64).optional(),
-          taxBorneBy: z.enum(["payee", "payer_one_time", "payer_recurring"]).optional(),
+          taxBorneBy: TaxBorneBySchema.optional(),
         }),
       )
       .min(1),
