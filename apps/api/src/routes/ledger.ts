@@ -309,21 +309,16 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
     const rateType =
       pack.resolveDefaultFxRateType?.(side) ??
       (side === "ar" ? "central_bank_buy" : "central_bank_sell");
-
-    try {
-      const resolved = await runtime.fxResolver.resolveOrFetch({
-        orgId: p.orgId,
-        entityId,
-        baseCurrency: currency as CurrencyCode,
-        quoteCurrency: entity.functional_currency as CurrencyCode,
-        docDate: date as FiscalDate,
-        rateType,
-        packId: entity.active_pack_id,
-      });
-      return c.json(resolved, 200);
-    } catch (err) {
-      throw err;
-    }
+    const resolved = await runtime.fxResolver.resolveOrFetch({
+      orgId: p.orgId,
+      entityId,
+      baseCurrency: currency as CurrencyCode,
+      quoteCurrency: entity.functional_currency as CurrencyCode,
+      docDate: date as FiscalDate,
+      rateType,
+      packId: entity.active_pack_id,
+    });
+    return c.json(resolved, 200);
   });
 
   app.openapi(fxImportCsvRoute, async (c) => {
@@ -549,29 +544,24 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
           .min(2),
       })
       .parse(await c.req.json());
-
-    try {
-      const res = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
-        runtime.ledgerPosting.postEntry(tx, {
-          entryId: newUuidV7(),
-          orgId: p.orgId,
-          entityId,
-          entryDate: body.entryDate,
-          entryType: body.entryType,
-          sourceModule: "core.ledger",
-          sourceType: "ManualJournalPosted",
-          sourceEventId: newUuidV7(),
-          postedByActorType: "human",
-          postedByUserId: p.userId,
-          traceId: c.get("traceId"),
-          orchestratorAuthorized: false,
-          lines: body.lines,
-        }),
-      );
-      return c.json(res, 201);
-    } catch (err) {
-      throw err;
-    }
+    const res = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
+      runtime.ledgerPosting.postEntry(tx, {
+        entryId: newUuidV7(),
+        orgId: p.orgId,
+        entityId,
+        entryDate: body.entryDate,
+        entryType: body.entryType,
+        sourceModule: "core.ledger",
+        sourceType: "ManualJournalPosted",
+        sourceEventId: newUuidV7(),
+        postedByActorType: "human",
+        postedByUserId: p.userId,
+        traceId: c.get("traceId"),
+        orchestratorAuthorized: false,
+        lines: body.lines,
+      }),
+    );
+    return c.json(res, 201);
   });
 
   app.get("/periods", async (c) => {
