@@ -364,3 +364,27 @@ describe("Phase 2D.2 — ext.people & ext.reimbursements unit tests (zero-DB)", 
     });
   });
 });
+
+describe("shared reimbursement-claim fetch-or-404 guard (loadClaimOrNotFound)", () => {
+  test("returns 404 CLAIM_NOT_FOUND on /claims/:id approve and reject when the claim does not exist", async () => {
+    const harness = createModuleTestHarness(reimbursementsModule, {
+      permissions: ["ext.reimbursements:approve:all"],
+    });
+    const missingClaimId = newUuidV7();
+    const probes: ReadonlyArray<{ method: "POST"; path: string; body?: unknown }> = [
+      { method: "POST", path: `/claims/${missingClaimId}/approve` },
+      { method: "POST", path: `/claims/${missingClaimId}/reject`, body: {} },
+    ];
+
+    const failures: string[] = [];
+    for (const probe of probes) {
+      const res = await harness.request(probe.method, probe.path, { body: probe.body });
+      const body = await res.json();
+      const expected = { code: "CLAIM_NOT_FOUND", message: "Reimbursement claim not found." };
+      if (res.status !== 404 || JSON.stringify(body) !== JSON.stringify(expected)) {
+        failures.push(`${probe.method} ${probe.path} -> ${res.status} ${JSON.stringify(body)}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+});

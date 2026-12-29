@@ -6,6 +6,7 @@ import {
   type UUIDv7,
   UuidSchema,
 } from "@zeroerp/contracts";
+import type { ModuleRecord } from "@zeroerp/contracts/server";
 import {
   createModuleRouter,
   defineModule,
@@ -376,6 +377,19 @@ export const reimbursementsModule = defineModule({
     tier1Schemas: [myClaimsScreen, reimbursementQueueScreen],
   },
   registerRoutes(ctx) {
+    // Shared fetch-or-404 guard for every /claims/:id handler: returns the stored
+    // reimbursement claim record, or the 404 JSON response when it does not exist.
+    const loadClaimOrNotFound = async (id: string): Promise<ModuleRecord | Response> => {
+      const row = await ctx.storage.get(REIMBURSEMENT_CLAIM_RECORD_TYPE, id);
+      if (!row) {
+        return jsonResponse(
+          { code: "CLAIM_NOT_FOUND", message: "Reimbursement claim not found." },
+          404,
+        );
+      }
+      return row;
+    };
+
     return createModuleRouter(ctx, [
       {
         method: "POST",
@@ -637,13 +651,8 @@ export const reimbursementsModule = defineModule({
             );
           }
           const claimId = params.id ?? "";
-          const existingRow = await ctx.storage.get(REIMBURSEMENT_CLAIM_RECORD_TYPE, claimId);
-          if (!existingRow) {
-            return jsonResponse(
-              { code: "CLAIM_NOT_FOUND", message: "Reimbursement claim not found." },
-              404,
-            );
-          }
+          const existingRow = await loadClaimOrNotFound(claimId);
+          if (existingRow instanceof Response) return existingRow;
           const claim = ReimbursementClaimSchema.parse(existingRow.data);
 
           // Block self-approval unless caller holds wildcard owner permission "*".
@@ -721,14 +730,8 @@ export const reimbursementsModule = defineModule({
         path: "/claims/:id/reject",
         permission: "ext.reimbursements:approve:all",
         async handler({ params, request }) {
-          const claimId = params.id ?? "";
-          const existingRow = await ctx.storage.get(REIMBURSEMENT_CLAIM_RECORD_TYPE, claimId);
-          if (!existingRow) {
-            return jsonResponse(
-              { code: "CLAIM_NOT_FOUND", message: "Reimbursement claim not found." },
-              404,
-            );
-          }
+          const existingRow = await loadClaimOrNotFound(params.id ?? "");
+          if (existingRow instanceof Response) return existingRow;
           const claim = ReimbursementClaimSchema.parse(existingRow.data);
           if (claim.status !== "submitted") {
             return jsonResponse(
