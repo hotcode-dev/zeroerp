@@ -269,4 +269,58 @@ describe("Procurement Milestone 2 (PR -> RFQ -> Quote Comparison -> Split Award 
       expect(prAfter?.header.status).toBe("ordered");
     });
   });
+
+  test("updateRequisition enforces the same line validation as createRequisition", async () => {
+    // Regression: the update path used to skip the negative-price check, so a
+    // negative estimated unit price bypassed the domain error and crashed on
+    // the DB CHECK (estimated_unit_price_tx >= 0) as a raw constraint violation.
+    const pr = await runtime.procurementOrchestrator.createRequisition({
+      orgId,
+      entityId,
+      requestDate: "2026-12-20",
+      currency: "THB",
+      createdByActor: `user:${requesterUserId}`,
+      lines: [{ description: "Laser Printer", qtyRequested: "2", estimatedUnitPriceTx: "8000.00" }],
+    });
+
+    await runInOrgTx(runtime.db.db, orgId, async (tx) => {
+      await expect(
+        runtime.procurementSourcing.updateRequisition(tx, {
+          orgId,
+          entityId,
+          prId: pr.id,
+          functionalScale: 2,
+          lines: [
+            { description: "Laser Printer", qtyRequested: "2", estimatedUnitPriceTx: "-1.00" },
+          ],
+        }),
+      ).rejects.toThrow("INVALID_PR_PRICE");
+
+      // Qty validation applies on the update path too.
+      await expect(
+        runtime.procurementSourcing.updateRequisition(tx, {
+          orgId,
+          entityId,
+          prId: pr.id,
+          functionalScale: 2,
+          lines: [
+            { description: "Laser Printer", qtyRequested: "0", estimatedUnitPriceTx: "8000.00" },
+          ],
+        }),
+      ).rejects.toThrow("INVALID_PR_QTY");
+
+      // Happy path: a valid edit still succeeds and recomputes the total.
+      const res = await runtime.procurementSourcing.updateRequisition(tx, {
+        orgId,
+        entityId,
+        prId: pr.id,
+        functionalScale: 2,
+        lines: [
+          { description: "Laser Printer", qtyRequested: "3", estimatedUnitPriceTx: "8000.00" },
+        ],
+      });
+      expect(res.ok).toBe(true);
+      expect(res.estimatedTotalTx).toBe("24000.00");
+    });
+  });
 });
