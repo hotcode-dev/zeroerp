@@ -29,9 +29,13 @@ describe("no-op catch removal — documents/ledger routes carry no bare re-throw
   test("the mapped-error catches that legitimately re-throw are kept", () => {
     // WHY: out-of-scope guard — these catches perform real `err instanceof`
     // mapping before re-throwing; an over-broad delete must fail the suite.
+    // Count is 2 (not 3) since the einvoice xml/pdfa3 download handlers were
+    // deduped onto the shared sendEinvoiceFile helper (zf-hdz-138c186a), which
+    // carries one mapping for both routes; the POST /:id/einvoice route keeps
+    // its own.
     expect(
       (src("routes/documents.ts").match(/err instanceof EInvoiceServiceError/g) ?? []).length,
-    ).toBe(3);
+    ).toBe(2);
     expect((src("routes/ledger.ts").match(/err instanceof LedgerDomainError/g) ?? []).length).toBe(
       3,
     );

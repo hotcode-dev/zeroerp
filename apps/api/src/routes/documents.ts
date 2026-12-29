@@ -8,11 +8,13 @@ import {
   newUuidV7,
   type OpsDomainEvent,
   type TaxRegime,
+  type UUIDv7,
 } from "@zeroerp/contracts";
 import { type PgBoss, runInOrgTx, toPgBossDb } from "@zeroerp/db";
 import { LedgerQueryService } from "@zeroerp/ledger";
 import { EInvoiceServiceError, type ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
+import type { Context } from "hono";
 import {
   type ApiEnv,
   getEntityId,
@@ -21,6 +23,42 @@ import {
   requirePermission,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
+
+// File-local private helper (Ponytail Rung 2): the e-invoice XML and PDF/A-3
+// download handlers were byte-identical except for the Content-Type header and
+// the runtime method that fetches the bytes. Both routes delegate here so the
+// auth extraction, error mapping, and attachment Response construction live once.
+async function sendEinvoiceFile(
+  c: Context<ApiEnv>,
+  contentType: string,
+  fetchBytes: (
+    orgId: UUIDv7,
+    entityId: UUIDv7,
+    documentId: string,
+  ) => Promise<{ bytes: Uint8Array; filename: string }>,
+): Promise<Response> {
+  const p = getPrincipal(c);
+  const entityId = getEntityId(c);
+  // The registering routes are "/:id/einvoice/..." — the param is always present.
+  const documentId = c.req.param("id")!;
+  try {
+    const { bytes, filename } = await fetchBytes(p.orgId, entityId, documentId);
+    return new Response(Buffer.from(bytes), {
+      status: 200,
+      headers: {
+        "Content-Type": contentType,
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox",
+      },
+    });
+  } catch (err) {
+    if (err instanceof EInvoiceServiceError) {
+      return c.json({ code: err.code, message: err.message }, err.httpStatus);
+    }
+    throw err;
+  }
+}
 
 export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBoss) {
   const app = new OpenAPIHono<ApiEnv>();
@@ -495,55 +533,17 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
     return c.json(submission, 200);
   });
 
-  app.get("/:id/einvoice/xml", requirePermission("documents:read"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const documentId = c.req.param("id");
-    try {
-      const { bytes, filename } = await runtime.einvoice.getXmlBytes(p.orgId, entityId, documentId);
-      return new Response(Buffer.from(bytes), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/xml; charset=utf-8",
-          "Content-Disposition": `attachment; filename="${filename}"`,
-          "X-Content-Type-Options": "nosniff",
-          "Content-Security-Policy": "sandbox",
-        },
-      });
-    } catch (err) {
-      if (err instanceof EInvoiceServiceError) {
-        return c.json({ code: err.code, message: err.message }, err.httpStatus);
-      }
-      throw err;
-    }
-  });
+  app.get("/:id/einvoice/xml", requirePermission("documents:read"), (c) =>
+    sendEinvoiceFile(c, "application/xml; charset=utf-8", (orgId, entityId, documentId) =>
+      runtime.einvoice.getXmlBytes(orgId, entityId, documentId),
+    ),
+  );
 
-  app.get("/:id/einvoice/pdfa3", requirePermission("documents:read"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const documentId = c.req.param("id");
-    try {
-      const { bytes, filename } = await runtime.einvoice.getPdfA3Bytes(
-        p.orgId,
-        entityId,
-        documentId,
-      );
-      return new Response(Buffer.from(bytes), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/pdf",
-          "Content-Disposition": `attachment; filename="${filename}"`,
-          "X-Content-Type-Options": "nosniff",
-          "Content-Security-Policy": "sandbox",
-        },
-      });
-    } catch (err) {
-      if (err instanceof EInvoiceServiceError) {
-        return c.json({ code: err.code, message: err.message }, err.httpStatus);
-      }
-      throw err;
-    }
-  });
+  app.get("/:id/einvoice/pdfa3", requirePermission("documents:read"), (c) =>
+    sendEinvoiceFile(c, "application/pdf", (orgId, entityId, documentId) =>
+      runtime.einvoice.getPdfA3Bytes(orgId, entityId, documentId),
+    ),
+  );
 
   return app;
 }
