@@ -7,6 +7,7 @@ import {
   type UUIDv7,
   UuidSchema,
 } from "@zeroerp/contracts";
+import type { ModuleRecord } from "@zeroerp/contracts/server";
 import {
   createModuleRouter,
   defineModule,
@@ -721,6 +722,16 @@ export const payrollModule = defineModule({
     const countryCode = getCountryCode(ctx.config);
     const defaultCurrency = getDefaultCurrency(ctx.config);
 
+    // Shared fetch-or-404 guard for every /runs/:id handler: returns the stored
+    // payroll run record, or the 404 JSON response when it does not exist.
+    const loadRunOrNotFound = async (id: string): Promise<ModuleRecord | Response> => {
+      const row = await ctx.storage.get(PAYROLL_RUN_RECORD_TYPE, id);
+      if (!row) {
+        return jsonResponse({ code: "NOT_FOUND", message: "Payroll run not found." }, 404);
+      }
+      return row;
+    };
+
     return createModuleRouter(ctx, [
       // ---------------------------------------------------------------------
       // Compensation Profiles
@@ -909,10 +920,8 @@ export const payrollModule = defineModule({
         path: "/runs/:id",
         permission: "ext.payroll:read:all",
         async handler({ params }) {
-          const row = await ctx.storage.get(PAYROLL_RUN_RECORD_TYPE, params.id!);
-          if (!row) {
-            return jsonResponse({ code: "NOT_FOUND", message: "Payroll run not found." }, 404);
-          }
+          const row = await loadRunOrNotFound(params.id!);
+          if (row instanceof Response) return row;
           const parsed = PayrollRunSchema.parse(row.data);
           return jsonResponse({
             id: row.id,
@@ -984,10 +993,8 @@ export const payrollModule = defineModule({
         path: "/runs/:id/calculate",
         permission: "ext.payroll:manage:all",
         async handler({ request, params }) {
-          const row = await ctx.storage.get(PAYROLL_RUN_RECORD_TYPE, params.id!);
-          if (!row) {
-            return jsonResponse({ code: "NOT_FOUND", message: "Payroll run not found." }, 404);
-          }
+          const row = await loadRunOrNotFound(params.id!);
+          if (row instanceof Response) return row;
           const run = PayrollRunSchema.parse(row.data);
           if (run.status === "staged") {
             return jsonResponse(
@@ -1131,10 +1138,8 @@ export const payrollModule = defineModule({
         path: "/runs/:id/reopen",
         permission: "ext.payroll:manage:all",
         async handler({ params }) {
-          const row = await ctx.storage.get(PAYROLL_RUN_RECORD_TYPE, params.id!);
-          if (!row) {
-            return jsonResponse({ code: "NOT_FOUND", message: "Payroll run not found." }, 404);
-          }
+          const row = await loadRunOrNotFound(params.id!);
+          if (row instanceof Response) return row;
           const run = PayrollRunSchema.parse(row.data);
           if (run.status !== "staged" || !run.draftId) {
             return jsonResponse(
@@ -1199,10 +1204,8 @@ export const payrollModule = defineModule({
               503,
             );
           }
-          const row = await ctx.storage.get(PAYROLL_RUN_RECORD_TYPE, params.id!);
-          if (!row) {
-            return jsonResponse({ code: "NOT_FOUND", message: "Payroll run not found." }, 404);
-          }
+          const row = await loadRunOrNotFound(params.id!);
+          if (row instanceof Response) return row;
           const run = PayrollRunSchema.parse(row.data);
           if (run.status !== "calculated") {
             return jsonResponse(
@@ -1383,10 +1386,8 @@ export const payrollModule = defineModule({
         path: "/runs/:id/export/pnd1-rdprep",
         permission: "ext.payroll:read:all",
         async handler({ params }) {
-          const row = await ctx.storage.get(PAYROLL_RUN_RECORD_TYPE, params.id!);
-          if (!row) {
-            return jsonResponse({ code: "NOT_FOUND", message: "Payroll run not found." }, 404);
-          }
+          const row = await loadRunOrNotFound(params.id!);
+          if (row instanceof Response) return row;
           const run = PayrollRunSchema.parse(row.data);
           if (run.status === "draft") {
             return jsonResponse(
@@ -1409,10 +1410,8 @@ export const payrollModule = defineModule({
         path: "/runs/:id/export/sso-110",
         permission: "ext.payroll:read:all",
         async handler({ params }) {
-          const row = await ctx.storage.get(PAYROLL_RUN_RECORD_TYPE, params.id!);
-          if (!row) {
-            return jsonResponse({ code: "NOT_FOUND", message: "Payroll run not found." }, 404);
-          }
+          const row = await loadRunOrNotFound(params.id!);
+          if (row instanceof Response) return row;
           const run = PayrollRunSchema.parse(row.data);
           if (run.status === "draft") {
             return jsonResponse(
