@@ -2848,8 +2848,7 @@ export interface components {
             bankFeeTx?: components["schemas"]["DecimalString"];
             whtDeductedTx?: components["schemas"]["DecimalString"];
             netCashTx: components["schemas"]["DecimalString"];
-            /** @enum {string} */
-            taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
+            taxBorneBy?: components["schemas"]["TaxBorneBy"];
             whtIncomeType?: string;
             settlementFxRate?: components["schemas"]["DecimalString"];
             settlementFxType?: components["schemas"]["FxRateType"];
@@ -2864,12 +2863,13 @@ export interface components {
                 allocatedDocCcy: components["schemas"]["DecimalString"];
                 whtDeductedTx?: components["schemas"]["DecimalString"];
                 whtIncomeType?: string;
-                /** @enum {string} */
-                taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
+                taxBorneBy?: components["schemas"]["TaxBorneBy"];
             }[];
         };
         FiscalDate: string;
         CurrencyCode: string;
+        /** @enum {string} */
+        TaxBorneBy: "payee" | "payer_one_time" | "payer_recurring";
         /** @enum {string} */
         FxRateType: "identity" | "central_bank_buy" | "central_bank_sell" | "mid" | "execution";
         ReverseSettlementResponse: {
@@ -3095,8 +3095,7 @@ export interface components {
             bankFeeTx?: components["schemas"]["DecimalString"];
             whtDeductedTx?: components["schemas"]["DecimalString"];
             netCashTx: components["schemas"]["DecimalString"];
-            /** @enum {string} */
-            taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
+            taxBorneBy?: components["schemas"]["TaxBorneBy"];
             whtIncomeType?: string;
             settlementFxRate?: components["schemas"]["DecimalString"];
             allocations: {
@@ -3105,8 +3104,7 @@ export interface components {
                 allocatedDocCcy: components["schemas"]["DecimalString"];
                 whtDeductedTx?: components["schemas"]["DecimalString"];
                 whtIncomeType?: string;
-                /** @enum {string} */
-                taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
+                taxBorneBy?: components["schemas"]["TaxBorneBy"];
             }[];
         };
         ReconciliationBankTransactionRequest: {
