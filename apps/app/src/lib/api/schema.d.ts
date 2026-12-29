@@ -797,6 +797,8 @@ export interface paths {
                     entityIds: string;
                     fromDate?: string;
                     toDate?: string;
+                    /** @description Optional 3-letter ISO 4217 reporting currency. Entities whose functional currency differs are translated at their period-end FX rate; omit for same-currency consolidation (Increment 1 behavior). */
+                    reportingCurrency?: string;
                 };
                 header?: never;
                 path?: never;
@@ -813,7 +815,7 @@ export interface paths {
                         "application/json": components["schemas"]["ConsolidatedTrialBalance"];
                     };
                 };
-                /** @description Missing/invalid entityIds (each segment must be a UUID) */
+                /** @description Missing/invalid entityIds (each segment must be a UUID), or invalid reportingCurrency (must be a 3-letter ISO 4217 code) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -838,6 +840,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ConsolidationScopeMismatchError"];
+                    };
+                };
+                /** @description CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationFxRateMissingError"];
                     };
                 };
                 /** @description Runtime unavailable */
@@ -871,6 +882,8 @@ export interface paths {
                     entityIds: string;
                     fromDate?: string;
                     toDate?: string;
+                    /** @description Optional 3-letter ISO 4217 reporting currency. Entities whose functional currency differs are translated at their period-end FX rate; omit for same-currency consolidation (Increment 1 behavior). */
+                    reportingCurrency?: string;
                 };
                 header?: never;
                 path?: never;
@@ -887,7 +900,7 @@ export interface paths {
                         "application/json": components["schemas"]["ConsolidatedProfitAndLoss"];
                     };
                 };
-                /** @description Missing/invalid entityIds (each segment must be a UUID) */
+                /** @description Missing/invalid entityIds (each segment must be a UUID), or invalid reportingCurrency (must be a 3-letter ISO 4217 code) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -912,6 +925,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ConsolidationScopeMismatchError"];
+                    };
+                };
+                /** @description CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationFxRateMissingError"];
                     };
                 };
                 /** @description Runtime unavailable */
@@ -944,6 +966,8 @@ export interface paths {
                     /** @description Comma-separated entity UUIDs (deduplicated; each must be a UUID). */
                     entityIds: string;
                     asOfDate?: string;
+                    /** @description Optional 3-letter ISO 4217 reporting currency. Entities whose functional currency differs are translated at their period-end FX rate; omit for same-currency consolidation (Increment 1 behavior). */
+                    reportingCurrency?: string;
                 };
                 header?: never;
                 path?: never;
@@ -960,7 +984,7 @@ export interface paths {
                         "application/json": components["schemas"]["ConsolidatedBalanceSheet"];
                     };
                 };
-                /** @description Missing/invalid entityIds (each segment must be a UUID) */
+                /** @description Missing/invalid entityIds (each segment must be a UUID), or invalid reportingCurrency (must be a 3-letter ISO 4217 code) */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -985,6 +1009,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ConsolidationScopeMismatchError"];
+                    };
+                };
+                /** @description CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsolidationFxRateMissingError"];
                     };
                 };
                 /** @description Runtime unavailable */
@@ -2852,6 +2885,7 @@ export interface components {
             fromDate: string;
             toDate: string;
             functionalCurrency: string;
+            reportingCurrency?: string;
             activePackId: string;
             entities: components["schemas"]["ConsolidationScopeEntity"][];
             rows: components["schemas"]["ConsolidatedTrialBalanceRow"][];
@@ -2887,6 +2921,12 @@ export interface components {
             periodCredit: string;
             closingDebit: string;
             closingCredit: string;
+            fx?: {
+                rate: string;
+                rateDate: string;
+                source: string;
+                rateType: string;
+            };
         };
         ConsolidationApiError: {
             code: string;
@@ -2895,6 +2935,17 @@ export interface components {
         ConsolidationScopeMismatchError: {
             /** @enum {string} */
             code: "CONSOLIDATION_SCOPE_MISMATCH";
+            userMessage: string;
+            technicalDetail: string;
+            recoveryHint: string;
+            fixTarget: string;
+            context?: {
+                [key: string]: unknown;
+            };
+        };
+        ConsolidationFxRateMissingError: {
+            /** @enum {string} */
+            code: "CONSOLIDATION_FX_RATE_MISSING";
             userMessage: string;
             technicalDetail: string;
             recoveryHint: string;
