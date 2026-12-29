@@ -6,6 +6,14 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * Pure membership toggle: returns a new array with `item` removed if present,
+ * otherwise appended. Never mutates the input list.
+ */
+export function toggleInList<T>(list: readonly T[], item: T): T[] {
+  return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
+}
+
+/**
  * Pure string-based monetary display formatter (inserts thousands separators without float math).
  */
 export function formatMoneyDisplay(value: string): string {
