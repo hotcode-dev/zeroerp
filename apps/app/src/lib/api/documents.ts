@@ -1,4 +1,4 @@
-import type { DraftEnvelope } from "@zeroerp/contracts";
+import type { CounterpartyLegalType, DraftEnvelope, TaxPoint } from "@zeroerp/contracts";
 import { apiFetch } from "./client.ts";
 
 export interface ContactOption {
@@ -33,7 +33,7 @@ export interface NewDocumentSubmitInput {
     fxRate?: string;
     amount: string;
     description: string;
-    taxPoint?: "cash" | "accrual";
+    taxPoint?: TaxPoint;
     taxDeductibility?: "deductible" | "non_deductible" | "exempt";
     isReverseCharge?: boolean;
     taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
@@ -59,7 +59,7 @@ export async function loadDocumentFormRefs(): Promise<{
 export async function quickCreateContact(input: {
   name: string;
   contactType: "vendor" | "customer";
-  legalType: "corporate" | "individual" | "foreign_corporate";
+  legalType: CounterpartyLegalType;
 }): Promise<ContactOption> {
   const created = await apiFetch<{ id: string }>("/api/v1/contacts", {
     method: "POST",
