@@ -1,7 +1,7 @@
 import Decimal from "decimal.js";
 import type { JournalEntryPlan, JournalLinePlan, OpsDomainEvent } from "./events.ts";
 import type { LockedFxMap, SystemAccountMap } from "./localization.ts";
-import { newUuidV7 } from "./primitives.ts";
+import { type FxRateType, newUuidV7 } from "./primitives.ts";
 
 function r2(d: Decimal, scale: number): string {
   return d.toDecimalPlaces(scale, Decimal.ROUND_HALF_UP).toFixed(scale);
@@ -82,44 +82,74 @@ export function buildPostingPlanEngine(
     isFunctionalAdjustment: false,
   });
 
+  /**
+   * Transaction-currency companion to `funcLine`: a one-sided line whose base
+   * amount is the tx amount re-rated at the payload's fx rate. Only for lines
+   * whose fxRate/fxRateType/fxRateSource/fxRateDate come straight from the
+   * event payload; lines with computed or non-payload rates (Settlement
+   * "booking" rates, clearing lots, FX revaluation) stay hand-written.
+   * `amount` is rounded unconditionally — no `gt(0)` guard — so zero/negative
+   * payload amounts keep producing the exact strings the inline literals did.
+   */
+  const txLine = (
+    accountId: string,
+    currency: string,
+    side: "debit" | "credit",
+    amount: Decimal,
+    fxRate: string,
+    fxRateType: FxRateType,
+    fxRateSource: string,
+    fxRateDate: string,
+  ): JournalLinePlan => {
+    const rate = new Decimal(fxRate);
+    const tx = r2(amount, scale);
+    const base = r2(amount.mul(rate), scale);
+    return {
+      accountId,
+      txCurrency: currency,
+      txDebit: side === "debit" ? tx : "0",
+      txCredit: side === "credit" ? tx : "0",
+      fxRate,
+      fxRateType,
+      fxRateSource,
+      fxRateDate,
+      baseDebit: side === "debit" ? base : "0",
+      baseCredit: side === "credit" ? base : "0",
+      isFunctionalAdjustment: false,
+    };
+  };
+
   switch (event.eventType) {
     case "SalesInvoicePosted": {
       const p = event.payload;
-      const rate = new Decimal(p.fxRate);
       const grandTx = new Decimal(p.grandTotalTx);
-      const grandBase = grandTx.mul(rate);
       const lines: JournalLinePlan[] = [
-        {
-          accountId: accounts.AR_CONTROL,
-          txCurrency: p.currency,
-          txDebit: r2(grandTx, scale),
-          txCredit: "0",
-          fxRate: p.fxRate,
-          fxRateType: p.fxRateType,
-          fxRateSource: p.fxRateSource,
-          fxRateDate: p.fxRateDate,
-          baseDebit: r2(grandBase, scale),
-          baseCredit: "0",
-          isFunctionalAdjustment: false,
-        },
+        txLine(
+          accounts.AR_CONTROL,
+          p.currency,
+          "debit",
+          grandTx,
+          p.fxRate,
+          p.fxRateType,
+          p.fxRateSource,
+          p.fxRateDate,
+        ),
       ];
 
       for (const l of p.lines) {
         const amtTx = new Decimal(l.lineAmountTx);
-        const amtBase = amtTx.mul(rate);
-        lines.push({
-          accountId: l.accountId,
-          txCurrency: p.currency,
-          txDebit: "0",
-          txCredit: r2(amtTx, scale),
-          fxRate: p.fxRate,
-          fxRateType: p.fxRateType,
-          fxRateSource: p.fxRateSource,
-          fxRateDate: p.fxRateDate,
-          baseDebit: "0",
-          baseCredit: r2(amtBase, scale),
-          isFunctionalAdjustment: false,
-        });
+        lines.push(
+          txLine(
+            l.accountId,
+            p.currency,
+            "credit",
+            amtTx,
+            p.fxRate,
+            p.fxRateType,
+            p.fxRateSource,
+            p.fxRateDate,
+          ),
+        );
       }
 
       const taxTx = new Decimal(p.taxTotalTx);
@@ -129,19 +159,18 @@ export function buildPostingPlanEngine(
           ? p.taxRegime === "vat_registered" && hasCashLine
           : hasCashLine;
         const taxAcct = useDeferred ? accounts.VAT_OUTPUT_DEFERRED : accounts.VAT_OUTPUT;
-        lines.push({
-          accountId: taxAcct,
-          txCurrency: p.currency,
-          txDebit: "0",
-          txCredit: r2(taxTx, scale),
-          fxRate: p.fxRate,
-          fxRateType: p.fxRateType,
-          fxRateSource: p.fxRateSource,
-          fxRateDate: p.fxRateDate,
-          baseDebit: "0",
-          baseCredit: r2(taxTx.mul(rate), scale),
-          isFunctionalAdjustment: false,
-        });
+        lines.push(
+          txLine(
+            taxAcct,
+            p.currency,
+            "credit",
+            taxTx,
+            p.fxRate,
+            p.fxRateType,
+            p.fxRateSource,
+            p.fxRateDate,
+          ),
+        );
       }
 
       return { ...baseHeader, entryType: "standard", lines };
@@ -149,9 +178,7 @@ export function buildPostingPlanEngine(
 
     case "PurchaseBillPosted": {
       const p = event.payload;
-      const rate = new Decimal(p.fxRate);
       const grandTx = new Decimal(p.grandTotalTx);
-      const grandBase = grandTx.mul(rate);
       const taxTx = new Decimal(p.taxTotalTx);
       const lines: JournalLinePlan[] = [];
 
@@ -162,59 +189,55 @@ export function buildPostingPlanEngine(
       for (const l of p.lines) {
         const amtTx = new Decimal(l.lineAmountTx);
         const linePlusNonDed = nonDeductibleAll && p.lines.length === 1 ? amtTx.plus(taxTx) : amtTx;
-        lines.push({
-          accountId: l.accountId,
-          txCurrency: p.currency,
-          txDebit: r2(linePlusNonDed, scale),
-          txCredit: "0",
-          fxRate: p.fxRate,
-          fxRateType: p.fxRateType,
-          fxRateSource: p.fxRateSource,
-          fxRateDate: p.fxRateDate,
-          baseDebit: r2(linePlusNonDed.mul(rate), scale),
-          baseCredit: "0",
-          isFunctionalAdjustment: false,
-        });
+        lines.push(
+          txLine(
+            l.accountId,
+            p.currency,
+            "debit",
+            linePlusNonDed,
+            p.fxRate,
+            p.fxRateType,
+            p.fxRateSource,
+            p.fxRateDate,
+          ),
+        );
       }
 
       if (taxTx.gt(0) && !nonDeductibleAll) {
         const isDeferred = p.lines.some((l) => l.taxPoint === "cash");
         const vatAcct = isDeferred ? accounts.VAT_INPUT_DEFERRED : accounts.VAT_INPUT;
-        lines.push({
-          accountId: vatAcct,
-          txCurrency: p.currency,
-          txDebit: r2(taxTx, scale),
-          txCredit: "0",
-          fxRate: p.fxRate,
-          fxRateType: p.fxRateType,
-          fxRateSource: p.fxRateSource,
-          fxRateDate: p.fxRateDate,
-          baseDebit: r2(taxTx.mul(rate), scale),
-          baseCredit: "0",
-          isFunctionalAdjustment: false,
-        });
+        lines.push(
+          txLine(
+            vatAcct,
+            p.currency,
+            "debit",
+            taxTx,
+            p.fxRate,
+            p.fxRateType,
+            p.fxRateSource,
+            p.fxRateDate,
+          ),
+        );
       }
 
-      lines.push({
-        accountId: accounts.AP_CONTROL,
-        txCurrency: p.currency,
-        txDebit: "0",
-        txCredit: r2(grandTx, scale),
-        fxRate: p.fxRate,
-        fxRateType: p.fxRateType,
-        fxRateSource: p.fxRateSource,
-        fxRateDate: p.fxRateDate,
-        baseDebit: "0",
-        baseCredit: r2(grandBase, scale),
-        isFunctionalAdjustment: false,
-      });
+      lines.push(
+        txLine(
+          accounts.AP_CONTROL,
+          p.currency,
+          "credit",
+          grandTx,
+          p.fxRate,
+          p.fxRateType,
+          p.fxRateSource,
+          p.fxRateDate,
+        ),
+      );
 
       return { ...baseHeader, entryType: "standard", lines };
     }
 
     case "SettlementPosted": {
       const p = event.payload;
-      const settleFx = new Decimal(p.settlementFxRate);
       const netCashTx = new Decimal(p.netCashTx);
       const bankFeeTx = new Decimal(p.bankFeeTx);
       const whtTx = new Decimal(p.whtDeductedTx);
@@ -253,49 +276,46 @@ export function buildPostingPlanEngine(
 
       if (p.direction === "inbound") {
         if (netCashTx.gt(0)) {
-          lines.push({
-            accountId: p.cashAccountId,
-            txCurrency: p.currency,
-            txDebit: r2(netCashTx, scale),
-            txCredit: "0",
-            fxRate: p.settlementFxRate,
-            fxRateType: p.settlementFxType,
-            fxRateSource: p.settlementFxSource,
-            fxRateDate: p.settlementFxDate,
-            baseDebit: r2(netCashTx.mul(settleFx), scale),
-            baseCredit: "0",
-            isFunctionalAdjustment: false,
-          });
+          lines.push(
+            txLine(
+              p.cashAccountId,
+              p.currency,
+              "debit",
+              netCashTx,
+              p.settlementFxRate,
+              p.settlementFxType,
+              p.settlementFxSource,
+              p.settlementFxDate,
+            ),
+          );
         }
         if (bankFeeTx.gt(0)) {
-          lines.push({
-            accountId: accounts.BANK_FEES_EXPENSE,
-            txCurrency: p.currency,
-            txDebit: r2(bankFeeTx, scale),
-            txCredit: "0",
-            fxRate: p.settlementFxRate,
-            fxRateType: p.settlementFxType,
-            fxRateSource: p.settlementFxSource,
-            fxRateDate: p.settlementFxDate,
-            baseDebit: r2(bankFeeTx.mul(settleFx), scale),
-            baseCredit: "0",
-            isFunctionalAdjustment: false,
-          });
+          lines.push(
+            txLine(
+              accounts.BANK_FEES_EXPENSE,
+              p.currency,
+              "debit",
+              bankFeeTx,
+              p.settlementFxRate,
+              p.settlementFxType,
+              p.settlementFxSource,
+              p.settlementFxDate,
+            ),
+          );
         }
         if (whtTx.gt(0)) {
-          lines.push({
-            accountId: accounts.WHT_RECEIVABLE,
-            txCurrency: p.currency,
-            txDebit: r2(whtTx, scale),
-            txCredit: "0",
-            fxRate: p.settlementFxRate,
-            fxRateType: p.settlementFxType,
-            fxRateSource: p.settlementFxSource,
-            fxRateDate: p.settlementFxDate,
-            baseDebit: r2(whtTx.mul(settleFx), scale),
-            baseCredit: "0",
-            isFunctionalAdjustment: false,
-          });
+          lines.push(
+            txLine(
+              accounts.WHT_RECEIVABLE,
+              p.currency,
+              "debit",
+              whtTx,
+              p.settlementFxRate,
+              p.settlementFxType,
+              p.settlementFxSource,
+              p.settlementFxDate,
+            ),
+          );
         }
 
         // Credit AR at booked functional value.
@@ -331,49 +351,46 @@ export function buildPostingPlanEngine(
           lines.push(funcLine(accounts.WHT_ABSORBED_EXPENSE, whtAbsorbedBase, new Decimal(0)));
         }
         if (bankFeeTx.gt(0)) {
-          lines.push({
-            accountId: accounts.BANK_FEES_EXPENSE,
-            txCurrency: p.currency,
-            txDebit: r2(bankFeeTx, scale),
-            txCredit: "0",
-            fxRate: p.settlementFxRate,
-            fxRateType: p.settlementFxType,
-            fxRateSource: p.settlementFxSource,
-            fxRateDate: p.settlementFxDate,
-            baseDebit: r2(bankFeeTx.mul(settleFx), scale),
-            baseCredit: "0",
-            isFunctionalAdjustment: false,
-          });
+          lines.push(
+            txLine(
+              accounts.BANK_FEES_EXPENSE,
+              p.currency,
+              "debit",
+              bankFeeTx,
+              p.settlementFxRate,
+              p.settlementFxType,
+              p.settlementFxSource,
+              p.settlementFxDate,
+            ),
+          );
         }
         if (whtTx.gt(0)) {
-          lines.push({
-            accountId: accounts.WHT_PAYABLE,
-            txCurrency: p.currency,
-            txDebit: "0",
-            txCredit: r2(whtTx, scale),
-            fxRate: p.settlementFxRate,
-            fxRateType: p.settlementFxType,
-            fxRateSource: p.settlementFxSource,
-            fxRateDate: p.settlementFxDate,
-            baseDebit: "0",
-            baseCredit: r2(whtTx.mul(settleFx), scale),
-            isFunctionalAdjustment: false,
-          });
+          lines.push(
+            txLine(
+              accounts.WHT_PAYABLE,
+              p.currency,
+              "credit",
+              whtTx,
+              p.settlementFxRate,
+              p.settlementFxType,
+              p.settlementFxSource,
+              p.settlementFxDate,
+            ),
+          );
         }
         if (netCashTx.gt(0)) {
-          lines.push({
-            accountId: p.cashAccountId,
-            txCurrency: p.currency,
-            txDebit: "0",
-            txCredit: r2(netCashTx, scale),
-            fxRate: p.settlementFxRate,
-            fxRateType: p.settlementFxType,
-            fxRateSource: p.settlementFxSource,
-            fxRateDate: p.settlementFxDate,
-            baseDebit: "0",
-            baseCredit: r2(netCashTx.mul(settleFx), scale),
-            isFunctionalAdjustment: false,
-          });
+          lines.push(
+            txLine(
+              p.cashAccountId,
+              p.currency,
+              "credit",
+              netCashTx,
+              p.settlementFxRate,
+              p.settlementFxType,
+              p.settlementFxSource,
+              p.settlementFxDate,
+            ),
+          );
         }
       }
 
@@ -405,19 +422,17 @@ export function buildPostingPlanEngine(
       const feeBase = bankFeeTx.gt(0)
         ? new Decimal(r2(bankFeeTx.mul(rate), scale))
         : new Decimal(0);
-      const bankFeeLine = (): JournalLinePlan => ({
-        accountId: accounts.BANK_FEES_EXPENSE,
-        txCurrency: p.currency,
-        txDebit: r2(bankFeeTx, scale),
-        txCredit: "0",
-        fxRate: p.fxRate,
-        fxRateType: p.fxRateType,
-        fxRateSource: p.fxRateSource,
-        fxRateDate: p.fxRateDate,
-        baseDebit: r2(feeBase, scale),
-        baseCredit: "0",
-        isFunctionalAdjustment: false,
-      });
+      const bankFeeLine = (): JournalLinePlan =>
+        txLine(
+          accounts.BANK_FEES_EXPENSE,
+          p.currency,
+          "debit",
+          bankFeeTx,
+          p.fxRate,
+          p.fxRateType,
+          p.fxRateSource,
+          p.fxRateDate,
+        );
       const lines: JournalLinePlan[] = [];
 
       const isClearingLot = Boolean(
@@ -429,19 +444,18 @@ export function buildPostingPlanEngine(
 
       if (p.direction === "inbound") {
         // DR Bank GL for net cash received on statement.
-        lines.push({
-          accountId: p.glAccountId,
-          txCurrency: p.currency,
-          txDebit: r2(amountTx, scale),
-          txCredit: "0",
-          fxRate: p.fxRate,
-          fxRateType: p.fxRateType,
-          fxRateSource: p.fxRateSource,
-          fxRateDate: p.fxRateDate,
-          baseDebit: r2(amountBase, scale),
-          baseCredit: "0",
-          isFunctionalAdjustment: false,
-        });
+        lines.push(
+          txLine(
+            p.glAccountId,
+            p.currency,
+            "debit",
+            amountTx,
+            p.fxRate,
+            p.fxRateType,
+            p.fxRateSource,
+            p.fxRateDate,
+          ),
+        );
 
         if (bankFeeTx.gt(0)) lines.push(bankFeeLine());
 
@@ -536,19 +550,18 @@ export function buildPostingPlanEngine(
           });
         }
 
-        lines.push({
-          accountId: p.glAccountId,
-          txCurrency: p.currency,
-          txDebit: "0",
-          txCredit: r2(amountTx, scale),
-          fxRate: p.fxRate,
-          fxRateType: p.fxRateType,
-          fxRateSource: p.fxRateSource,
-          fxRateDate: p.fxRateDate,
-          baseDebit: "0",
-          baseCredit: r2(amountBase, scale),
-          isFunctionalAdjustment: false,
-        });
+        lines.push(
+          txLine(
+            p.glAccountId,
+            p.currency,
+            "credit",
+            amountTx,
+            p.fxRate,
+            p.fxRateType,
+            p.fxRateSource,
+            p.fxRateDate,
+          ),
+        );
       }
 
       return { ...baseHeader, entryType: "standard", lines };
@@ -556,107 +569,90 @@ export function buildPostingPlanEngine(
 
     case "AdvanceReceived": {
       const p = event.payload;
-      const fxRate = new Decimal(p.fxRate);
       const netAdvTx = new Decimal(p.netAdvanceTx);
       const vatTx = new Decimal(p.vatAmountTx);
       const whtTx = new Decimal(p.whtDeductedTx);
       const cashTx = netAdvTx.plus(vatTx).minus(whtTx);
       const lines: JournalLinePlan[] = [
-        {
-          accountId: p.cashAccountId,
-          txCurrency: p.currency,
-          txDebit: r2(cashTx, scale),
-          txCredit: "0",
-          fxRate: p.fxRate,
-          fxRateType: p.currency === funcCcy ? "identity" : "execution",
-          fxRateSource: "advance",
-          fxRateDate: p.receiptDate,
-          baseDebit: r2(cashTx.mul(fxRate), scale),
-          baseCredit: "0",
-          isFunctionalAdjustment: false,
-        },
-        {
-          accountId: accounts.ADVANCE_DEPOSIT_LIABILITY,
-          txCurrency: p.currency,
-          txDebit: "0",
-          txCredit: r2(netAdvTx, scale),
-          fxRate: p.fxRate,
-          fxRateType: p.currency === funcCcy ? "identity" : "execution",
-          fxRateSource: "advance",
-          fxRateDate: p.receiptDate,
-          baseDebit: "0",
-          baseCredit: r2(netAdvTx.mul(fxRate), scale),
-          isFunctionalAdjustment: false,
-        },
+        txLine(
+          p.cashAccountId,
+          p.currency,
+          "debit",
+          cashTx,
+          p.fxRate,
+          p.currency === funcCcy ? "identity" : "execution",
+          "advance",
+          p.receiptDate,
+        ),
+        txLine(
+          accounts.ADVANCE_DEPOSIT_LIABILITY,
+          p.currency,
+          "credit",
+          netAdvTx,
+          p.fxRate,
+          p.currency === funcCcy ? "identity" : "execution",
+          "advance",
+          p.receiptDate,
+        ),
       ];
       if (whtTx.gt(0)) {
-        lines.push({
-          accountId: accounts.WHT_RECEIVABLE,
-          txCurrency: p.currency,
-          txDebit: r2(whtTx, scale),
-          txCredit: "0",
-          fxRate: p.fxRate,
-          fxRateType: p.currency === funcCcy ? "identity" : "execution",
-          fxRateSource: "advance",
-          fxRateDate: p.receiptDate,
-          baseDebit: r2(whtTx.mul(fxRate), scale),
-          baseCredit: "0",
-          isFunctionalAdjustment: false,
-        });
+        lines.push(
+          txLine(
+            accounts.WHT_RECEIVABLE,
+            p.currency,
+            "debit",
+            whtTx,
+            p.fxRate,
+            p.currency === funcCcy ? "identity" : "execution",
+            "advance",
+            p.receiptDate,
+          ),
+        );
       }
       if (vatTx.gt(0)) {
-        lines.push({
-          accountId: accounts.VAT_OUTPUT,
-          txCurrency: p.currency,
-          txDebit: "0",
-          txCredit: r2(vatTx, scale),
-          fxRate: p.fxRate,
-          fxRateType: p.currency === funcCcy ? "identity" : "execution",
-          fxRateSource: "advance",
-          fxRateDate: p.receiptDate,
-          baseDebit: "0",
-          baseCredit: r2(vatTx.mul(fxRate), scale),
-          isFunctionalAdjustment: false,
-        });
+        lines.push(
+          txLine(
+            accounts.VAT_OUTPUT,
+            p.currency,
+            "credit",
+            vatTx,
+            p.fxRate,
+            p.currency === funcCcy ? "identity" : "execution",
+            "advance",
+            p.receiptDate,
+          ),
+        );
       }
       return { ...baseHeader, entryType: "standard", lines };
     }
 
     case "AdvanceApplied": {
       const p = event.payload;
-      const rate = new Decimal(p.bookingFxRate);
       const amtTx = new Decimal(p.appliedAmountTx);
-      const amtBase = amtTx.mul(rate);
       return {
         ...baseHeader,
         entryType: "standard",
         lines: [
-          {
-            accountId: accounts.ADVANCE_DEPOSIT_LIABILITY,
-            txCurrency: p.currency,
-            txDebit: r2(amtTx, scale),
-            txCredit: "0",
-            fxRate: p.bookingFxRate,
-            fxRateType: p.currency === funcCcy ? "identity" : "central_bank_buy",
-            fxRateSource: "advance_applied",
-            fxRateDate: p.appliedDate,
-            baseDebit: r2(amtBase, scale),
-            baseCredit: "0",
-            isFunctionalAdjustment: false,
-          },
-          {
-            accountId: accounts.AR_CONTROL,
-            txCurrency: p.currency,
-            txDebit: "0",
-            txCredit: r2(amtTx, scale),
-            fxRate: p.bookingFxRate,
-            fxRateType: p.currency === funcCcy ? "identity" : "central_bank_buy",
-            fxRateSource: "advance_applied",
-            fxRateDate: p.appliedDate,
-            baseDebit: "0",
-            baseCredit: r2(amtBase, scale),
-            isFunctionalAdjustment: false,
-          },
+          txLine(
+            accounts.ADVANCE_DEPOSIT_LIABILITY,
+            p.currency,
+            "debit",
+            amtTx,
+            p.bookingFxRate,
+            p.currency === funcCcy ? "identity" : "central_bank_buy",
+            "advance_applied",
+            p.appliedDate,
+          ),
+          txLine(
+            accounts.AR_CONTROL,
+            p.currency,
+            "credit",
+            amtTx,
+            p.bookingFxRate,
+            p.currency === funcCcy ? "identity" : "central_bank_buy",
+            "advance_applied",
+            p.appliedDate,
+          ),
         ],
       };
     }
@@ -665,24 +661,22 @@ export function buildPostingPlanEngine(
       const p = event.payload;
       const rate = new Decimal(p.fxRate);
       const grandTx = new Decimal(p.grandTotalTx);
-      const grandBase = grandTx.mul(rate);
       const lines: JournalLinePlan[] = [];
 
       for (const l of p.lines) {
         const amtTx = new Decimal(l.lineAmountTx);
-        lines.push({
-          accountId: l.accountId,
-          txCurrency: p.currency,
-          txDebit: r2(amtTx, scale),
-          txCredit: "0",
-          fxRate: p.fxRate,
-          fxRateType: p.fxRateType,
-          fxRateSource: p.fxRateSource,
-          fxRateDate: p.fxRateDate,
-          baseDebit: r2(amtTx.mul(rate), scale),
-          baseCredit: "0",
-          isFunctionalAdjustment: false,
-        });
+        lines.push(
+          txLine(
+            l.accountId,
+            p.currency,
+            "debit",
+            amtTx,
+            p.fxRate,
+            p.fxRateType,
+            p.fxRateSource,
+            p.fxRateDate,
+          ),
+        );
       }
 
       // Split VAT reduction between unpaid Deferred/Undue VAT vs paid Output VAT.
@@ -711,19 +705,18 @@ export function buildPostingPlanEngine(
         }
       }
 
-      lines.push({
-        accountId: accounts.AR_CONTROL,
-        txCurrency: p.currency,
-        txDebit: "0",
-        txCredit: r2(grandTx, scale),
-        fxRate: p.fxRate,
-        fxRateType: p.fxRateType,
-        fxRateSource: p.fxRateSource,
-        fxRateDate: p.fxRateDate,
-        baseDebit: "0",
-        baseCredit: r2(grandBase, scale),
-        isFunctionalAdjustment: false,
-      });
+      lines.push(
+        txLine(
+          accounts.AR_CONTROL,
+          p.currency,
+          "credit",
+          grandTx,
+          p.fxRate,
+          p.fxRateType,
+          p.fxRateSource,
+          p.fxRateDate,
+        ),
+      );
 
       return { ...baseHeader, entryType: "standard", lines };
     }
@@ -733,35 +726,31 @@ export function buildPostingPlanEngine(
       const rate = new Decimal(p.fxRate);
       const grandTx = new Decimal(p.grandTotalTx);
       const lines: JournalLinePlan[] = [
-        {
-          accountId: accounts.AR_CONTROL,
-          txCurrency: p.currency,
-          txDebit: r2(grandTx, scale),
-          txCredit: "0",
-          fxRate: p.fxRate,
-          fxRateType: p.fxRateType,
-          fxRateSource: p.fxRateSource,
-          fxRateDate: p.fxRateDate,
-          baseDebit: r2(grandTx.mul(rate), scale),
-          baseCredit: "0",
-          isFunctionalAdjustment: false,
-        },
+        txLine(
+          accounts.AR_CONTROL,
+          p.currency,
+          "debit",
+          grandTx,
+          p.fxRate,
+          p.fxRateType,
+          p.fxRateSource,
+          p.fxRateDate,
+        ),
       ];
       for (const l of p.lines) {
         const amtTx = new Decimal(l.lineAmountTx);
-        lines.push({
-          accountId: l.accountId,
-          txCurrency: p.currency,
-          txDebit: "0",
-          txCredit: r2(amtTx, scale),
-          fxRate: p.fxRate,
-          fxRateType: p.fxRateType,
-          fxRateSource: p.fxRateSource,
-          fxRateDate: p.fxRateDate,
-          baseDebit: "0",
-          baseCredit: r2(amtTx.mul(rate), scale),
-          isFunctionalAdjustment: false,
-        });
+        lines.push(
+          txLine(
+            l.accountId,
+            p.currency,
+            "credit",
+            amtTx,
+            p.fxRate,
+            p.fxRateType,
+            p.fxRateSource,
+            p.fxRateDate,
+          ),
+        );
       }
       const taxTx = new Decimal(p.taxTotalTx);
       if (taxTx.gt(0)) {
