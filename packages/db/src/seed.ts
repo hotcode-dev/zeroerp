@@ -1,19 +1,12 @@
 import { newUuidV7 } from "@zeroerp/contracts";
 import pg from "pg";
+import { enableBuiltinModules } from "./builtin-modules.ts";
 import { seedDefaultCoa } from "./coa-seed.ts";
 import { seedDefaultOrgRoles } from "./rbac.ts";
 
 export const DEMO_ORG_SLUG = "hotcode-demo";
 export const DEMO_OWNER_EMAIL = "founder@zeroerp.local";
 export const DEMO_OWNER_PASSWORD = "zeroerp-demo-password";
-
-const BUILTIN_MODULES = [
-  "core.ledger",
-  "core.parties",
-  "core.invoicing",
-  "core.expenses",
-  "core.settlements",
-] as const;
 
 /**
  * Idempotently seeds a demo pre-incorporation Non-VAT workspace using `zeroerp_migrator`
@@ -78,14 +71,7 @@ export async function seedDemoWorkspace(migratorUrl: string): Promise<{
       [newUuidV7(), orgId, membershipId, roleIds.owner],
     );
 
-    for (const moduleId of BUILTIN_MODULES) {
-      await client.query(
-        `INSERT INTO sys.org_modules (org_id, module_id, builtin, enabled, enabled_at)
-         VALUES ($1, $2, true, true, now())
-         ON CONFLICT (org_id, module_id) DO NOTHING`,
-        [orgId, moduleId],
-      );
-    }
+    await enableBuiltinModules(client, orgId);
     await client.query(
       `INSERT INTO sys.org_modules (org_id, module_id, builtin, enabled, enabled_at)
        VALUES ($1, 'pack.th', false, true, now())
