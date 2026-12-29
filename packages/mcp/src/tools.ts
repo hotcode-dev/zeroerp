@@ -69,6 +69,44 @@ function toMarkdownTable(headers: string[], rows: string[][]): string {
   return `${head}\n${sep}${body ? `\n${body}` : ""}`;
 }
 
+/**
+ * Shared execute body for the two byte-identical commercial draft-staging
+ * tools (`stage_invoice_draft` / `stage_expense_draft`): stages the draft via
+ * the gateway, builds the approval URL, and renders the review markdown.
+ * The tools differ only in moduleId/kind — and in their schema-level currency
+ * default (USD vs THB), which stays on each inputSchema.
+ */
+async function stageCommercialDraft(
+  gateway: McpGatewayPort,
+  baseUrl: string,
+  moduleId: string,
+  kind: string,
+  args: {
+    currency: string;
+    amount: string;
+    idempotencyKey?: string | undefined;
+    [k: string]: unknown;
+  },
+): Promise<{ markdown: string; approvalUrl: string }> {
+  const { idempotencyKey, ...payload } = args;
+  const draft = await gateway.stageDraft({
+    moduleId,
+    kind,
+    payload,
+    ...(idempotencyKey ? { idempotencyKey } : {}),
+  });
+  const approvalUrl = `${baseUrl}/drafts/${draft.id}`;
+  const md = [
+    toMarkdownTable(
+      ["Draft ID", "Kind", "Amount", "Status", "Risk Tier"],
+      [[draft.id, draft.kind, `${args.currency} ${args.amount}`, draft.status, draft.riskTier]],
+    ),
+    "",
+    `Review and approve in ZeroERP: ${approvalUrl}`,
+  ].join("\n");
+  return { markdown: md, approvalUrl };
+}
+
 export interface CoreMcpToolsOptions {
   publicOrigin: string;
   extraTools?: readonly McpToolDefinition[];
@@ -574,31 +612,7 @@ export function buildZeroErpMcpTools(
         idempotencyKey: z.string().min(1).optional(),
       }),
       async execute(args) {
-        const { idempotencyKey, ...payload } = args;
-        const draft = await gateway.stageDraft({
-          moduleId: "core.invoicing",
-          kind: "core.invoice",
-          payload,
-          ...(idempotencyKey ? { idempotencyKey } : {}),
-        });
-        const approvalUrl = `${baseUrl}/drafts/${draft.id}`;
-        const md = [
-          toMarkdownTable(
-            ["Draft ID", "Kind", "Amount", "Status", "Risk Tier"],
-            [
-              [
-                draft.id,
-                draft.kind,
-                `${args.currency} ${args.amount}`,
-                draft.status,
-                draft.riskTier,
-              ],
-            ],
-          ),
-          "",
-          `Review and approve in ZeroERP: ${approvalUrl}`,
-        ].join("\n");
-        return { markdown: md, approvalUrl };
+        return stageCommercialDraft(gateway, baseUrl, "core.invoicing", "core.invoice", args);
       },
     }),
     defineTool({
@@ -615,31 +629,7 @@ export function buildZeroErpMcpTools(
         idempotencyKey: z.string().min(1).optional(),
       }),
       async execute(args) {
-        const { idempotencyKey, ...payload } = args;
-        const draft = await gateway.stageDraft({
-          moduleId: "core.expenses",
-          kind: "core.expense",
-          payload,
-          ...(idempotencyKey ? { idempotencyKey } : {}),
-        });
-        const approvalUrl = `${baseUrl}/drafts/${draft.id}`;
-        const md = [
-          toMarkdownTable(
-            ["Draft ID", "Kind", "Amount", "Status", "Risk Tier"],
-            [
-              [
-                draft.id,
-                draft.kind,
-                `${args.currency} ${args.amount}`,
-                draft.status,
-                draft.riskTier,
-              ],
-            ],
-          ),
-          "",
-          `Review and approve in ZeroERP: ${approvalUrl}`,
-        ].join("\n");
-        return { markdown: md, approvalUrl };
+        return stageCommercialDraft(gateway, baseUrl, "core.expenses", "core.expense", args);
       },
     }),
     defineTool({
