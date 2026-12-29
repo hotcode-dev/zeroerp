@@ -220,6 +220,29 @@
   }
 </script>
 
+{#snippet navItem(item, showBadge = false)}
+  {@const Icon = item.icon}
+  {@const slug = item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}
+  <Sidebar.MenuItem>
+    <Sidebar.MenuButton isActive={item.active} tooltipContent={item.label}>
+      {#snippet child({ props })}
+        <a
+          id={`nav-link-${slug}`}
+          data-testid={`nav-link-${slug}`}
+          href={item.href}
+          {...props}
+        >
+          <Icon />
+          <span>{item.label}</span>
+        </a>
+      {/snippet}
+    </Sidebar.MenuButton>
+    {#if showBadge && item.badge !== null && item.badge > 0}
+      <Sidebar.MenuBadge class="font-numeric">{item.badge}</Sidebar.MenuBadge>
+    {/if}
+  </Sidebar.MenuItem>
+{/snippet}
+
 <Sidebar.Root collapsible="icon" variant="inset" class="no-print">
   <Sidebar.Header>
     <Sidebar.Menu>
@@ -369,25 +392,7 @@
       <Sidebar.GroupContent>
         <Sidebar.Menu>
           {#each workspaceNav as item (item.href)}
-            {@const Icon = item.icon}
-            <Sidebar.MenuItem>
-              <Sidebar.MenuButton isActive={item.active} tooltipContent={item.label}>
-                {#snippet child({ props })}
-                  <a
-                    id={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                    data-testid={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                    href={item.href}
-                    {...props}
-                  >
-                    <Icon />
-                    <span>{item.label}</span>
-                  </a>
-                {/snippet}
-              </Sidebar.MenuButton>
-              {#if item.badge !== null && item.badge > 0}
-                <Sidebar.MenuBadge class="font-numeric">{item.badge}</Sidebar.MenuBadge>
-              {/if}
-            </Sidebar.MenuItem>
+            {@render navItem(item, true)}
           {/each}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
@@ -423,22 +428,7 @@
       <Sidebar.GroupContent>
         <Sidebar.Menu>
           {#each directoryNav as item (item.href)}
-            {@const Icon = item.icon}
-            <Sidebar.MenuItem>
-              <Sidebar.MenuButton isActive={item.active} tooltipContent={item.label}>
-                {#snippet child({ props })}
-                  <a
-                    id={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                    data-testid={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                    href={item.href}
-                    {...props}
-                  >
-                    <Icon />
-                    <span>{item.label}</span>
-                  </a>
-                {/snippet}
-              </Sidebar.MenuButton>
-            </Sidebar.MenuItem>
+            {@render navItem(item)}
           {/each}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
@@ -451,22 +441,7 @@
       <Sidebar.GroupContent>
         <Sidebar.Menu>
           {#each accountingNav as item (item.href)}
-            {@const Icon = item.icon}
-            <Sidebar.MenuItem>
-              <Sidebar.MenuButton isActive={item.active} tooltipContent={item.label}>
-                {#snippet child({ props })}
-                  <a
-                    id={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                    data-testid={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                    href={item.href}
-                    {...props}
-                  >
-                    <Icon />
-                    <span>{item.label}</span>
-                  </a>
-                {/snippet}
-              </Sidebar.MenuButton>
-            </Sidebar.MenuItem>
+            {@render navItem(item)}
           {/each}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
@@ -527,22 +502,7 @@
       <Sidebar.GroupContent>
         <Sidebar.Menu>
           {#each systemNav as item (item.href)}
-            {@const Icon = item.icon}
-            <Sidebar.MenuItem>
-              <Sidebar.MenuButton isActive={item.active} tooltipContent={item.label}>
-                {#snippet child({ props })}
-                  <a
-                    id={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                    data-testid={`nav-link-${item.href === "/" ? "dashboard" : item.href.replace(/^\//, "").replace(/\//g, "-")}`}
-                    href={item.href}
-                    {...props}
-                  >
-                    <Icon />
-                    <span>{item.label}</span>
-                  </a>
-                {/snippet}
-              </Sidebar.MenuButton>
-            </Sidebar.MenuItem>
+            {@render navItem(item)}
           {/each}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
