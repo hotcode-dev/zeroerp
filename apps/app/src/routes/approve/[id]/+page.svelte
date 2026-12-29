@@ -181,6 +181,39 @@
   <title>Confirm Action · {workspace.t.appName}</title>
 </svelte:head>
 
+{#snippet linesTable(lines: Array<Record<string, unknown>>, qtyField: "quantity" | "qty_ordered")}
+  {#if lines.length > 0}
+    <Table.Root>
+      <Table.Header>
+        <Table.Row>
+          <Table.Head>#</Table.Head>
+          <Table.Head>Description</Table.Head>
+          <Table.Head class="text-right">Qty</Table.Head>
+          <Table.Head class="text-right">Unit Price</Table.Head>
+          <Table.Head class="text-right">Amount</Table.Head>
+        </Table.Row>
+      </Table.Header>
+      <Table.Body>
+        {#each lines as l (l.id ?? l.line_no)}
+          <Table.Row>
+            <Table.Cell class="tabular-nums">{String(l.line_no ?? "")}</Table.Cell>
+            <Table.Cell>{String(l.description ?? "")}</Table.Cell>
+            <Table.Cell class="text-right font-mono tabular-nums">
+              {Number.parseFloat(String(l[qtyField] ?? "0")).toFixed(2)}
+            </Table.Cell>
+            <Table.Cell class="text-right font-mono tabular-nums">
+              {formatMoneyDisplay(String(l.unit_price_tx ?? "0.00"))}
+            </Table.Cell>
+            <Table.Cell class="text-right font-mono tabular-nums">
+              {formatMoneyDisplay(String(l.line_amount_tx ?? "0.00"))}
+            </Table.Cell>
+          </Table.Row>
+        {/each}
+      </Table.Body>
+    </Table.Root>
+  {/if}
+{/snippet}
+
 <div class="mx-auto max-w-3xl space-y-6 py-4">
   <div class="space-y-1">
     <div class="flex items-center gap-2">
@@ -364,36 +397,7 @@
             </div>
           </div>
 
-          {#if lines.length > 0}
-            <Table.Root>
-              <Table.Header>
-                <Table.Row>
-                  <Table.Head>#</Table.Head>
-                  <Table.Head>Description</Table.Head>
-                  <Table.Head class="text-right">Qty</Table.Head>
-                  <Table.Head class="text-right">Unit Price</Table.Head>
-                  <Table.Head class="text-right">Amount</Table.Head>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {#each lines as l (l.id ?? l.line_no)}
-                  <Table.Row>
-                    <Table.Cell class="tabular-nums">{String(l.line_no ?? "")}</Table.Cell>
-                    <Table.Cell>{String(l.description ?? "")}</Table.Cell>
-                    <Table.Cell class="text-right font-mono tabular-nums">
-                      {Number.parseFloat(String(l.quantity ?? "0")).toFixed(2)}
-                    </Table.Cell>
-                    <Table.Cell class="text-right font-mono tabular-nums">
-                      {formatMoneyDisplay(String(l.unit_price_tx ?? "0.00"))}
-                    </Table.Cell>
-                    <Table.Cell class="text-right font-mono tabular-nums">
-                      {formatMoneyDisplay(String(l.line_amount_tx ?? "0.00"))}
-                    </Table.Cell>
-                  </Table.Row>
-                {/each}
-              </Table.Body>
-            </Table.Root>
-          {/if}
+          {@render linesTable(lines, "quantity")}
 
           <!-- Purchase Order Detail Preview -->
         {:else if ch.targetKind === "purchase_order" && target?.header}
@@ -416,36 +420,7 @@
             </div>
           </div>
 
-          {#if lines.length > 0}
-            <Table.Root>
-              <Table.Header>
-                <Table.Row>
-                  <Table.Head>#</Table.Head>
-                  <Table.Head>Description</Table.Head>
-                  <Table.Head class="text-right">Qty</Table.Head>
-                  <Table.Head class="text-right">Unit Price</Table.Head>
-                  <Table.Head class="text-right">Amount</Table.Head>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {#each lines as l (l.id ?? l.line_no)}
-                  <Table.Row>
-                    <Table.Cell class="tabular-nums">{String(l.line_no ?? "")}</Table.Cell>
-                    <Table.Cell>{String(l.description ?? "")}</Table.Cell>
-                    <Table.Cell class="text-right font-mono tabular-nums">
-                      {Number.parseFloat(String(l.qty_ordered ?? "0")).toFixed(2)}
-                    </Table.Cell>
-                    <Table.Cell class="text-right font-mono tabular-nums">
-                      {formatMoneyDisplay(String(l.unit_price_tx ?? "0.00"))}
-                    </Table.Cell>
-                    <Table.Cell class="text-right font-mono tabular-nums">
-                      {formatMoneyDisplay(String(l.line_amount_tx ?? "0.00"))}
-                    </Table.Cell>
-                  </Table.Row>
-                {/each}
-              </Table.Body>
-            </Table.Root>
-          {/if}
+          {@render linesTable(lines, "qty_ordered")}
 
           <!-- Approval Inbox Draft Preview -->
         {:else if ch.targetKind === "draft" && target}
