@@ -139,10 +139,22 @@ function computeLineFingerprint(
     .digest("hex");
 }
 
-export function parseOfxStatement(
-  rawInput: Uint8Array | string,
-  config: { bankAccountId: string; expectedCurrency: CurrencyCode; todayIso?: FiscalDate },
-): ParsedStatementResult {
+/** Shared pre-parse row input; `valueDate` is only populated by formats that carry one (camt.053). */
+type ParsedStatementItem = {
+  txnDate: FiscalDate;
+  valueDate?: FiscalDate | null;
+  description: string;
+  reference: string | null;
+  signedAmountDec: Decimal;
+  rawRow: Record<string, string>;
+};
+
+function decodeStatementInput(rawInput: Uint8Array | string): {
+  bytes: Uint8Array;
+  text: string;
+  encodingUsed: "utf-8" | "windows-1252";
+  fileSha256: string;
+} {
   const bytes = typeof rawInput === "string" ? new TextEncoder().encode(rawInput) : rawInput;
   if (bytes.byteLength > MAX_STATEMENT_BYTES) {
     throw new StatementParseError(
@@ -153,6 +165,50 @@ export function parseOfxStatement(
   const fileSha256 = createHash("sha256").update(bytes).digest("hex");
   const { text, encodingUsed } = decodeXmlOrOfxBytes(bytes);
   assertNoXxe(text);
+  return { bytes, text, encodingUsed, fileSha256 };
+}
+
+function buildStatementRows(
+  parsedItems: ParsedStatementItem[],
+  config: { bankAccountId: string; expectedCurrency: CurrencyCode; todayIso?: FiscalDate },
+  valueDateFromItem: boolean,
+): ParsedStatementRow[] {
+  const occurrenceCounters = new Map<string, number>();
+  const rows: ParsedStatementRow[] = [];
+  for (let i = 0; i < parsedItems.length; i++) {
+    const item = parsedItems[i]!;
+    const refOrDesc = item.reference ?? item.description;
+    const key = `${item.txnDate}|${item.signedAmountDec.toFixed(2)}|${refOrDesc}`;
+    const occ = occurrenceCounters.get(key) ?? 0;
+    occurrenceCounters.set(key, occ + 1); // financial-math-ok
+
+    rows.push({
+      rowNo: i + 1, // financial-math-ok
+      txnDate: item.txnDate,
+      valueDate: valueDateFromItem ? (item.valueDate ?? null) : null,
+      description: item.description,
+      reference: item.reference,
+      signedAmountTx: item.signedAmountDec.toFixed(2) as DecimalString,
+      runningBalanceTx: null,
+      currency: config.expectedCurrency,
+      lineFingerprint: computeLineFingerprint(
+        config.bankAccountId,
+        item.txnDate,
+        item.signedAmountDec,
+        refOrDesc,
+        occ,
+      ),
+      rawRow: item.rawRow,
+    });
+  }
+  return rows;
+}
+
+export function parseOfxStatement(
+  rawInput: Uint8Array | string,
+  config: { bankAccountId: string; expectedCurrency: CurrencyCode; todayIso?: FiscalDate },
+): ParsedStatementResult {
+  const { text, encodingUsed, fileSha256 } = decodeStatementInput(rawInput);
 
   const xmlText = normalizeOfxSgmlToXml(text);
   const parser = buildXmlParser();
@@ -192,13 +248,7 @@ export function parseOfxStatement(
     );
   }
 
-  const parsedItems: Array<{
-    txnDate: FiscalDate;
-    description: string;
-    reference: string | null;
-    signedAmountDec: Decimal;
-    rawRow: Record<string, string>;
-  }> = [];
+  const parsedItems: ParsedStatementItem[] = [];
 
   for (const t of rawTxns) {
     const txnDate = parseOfxDate(t.DTPOSTED);
@@ -226,34 +276,7 @@ export function parseOfxStatement(
 
   parsedItems.sort((a, b) => (a.txnDate < b.txnDate ? -1 : a.txnDate > b.txnDate ? 1 : 0));
 
-  const occurrenceCounters = new Map<string, number>();
-  const rows: ParsedStatementRow[] = [];
-  for (let i = 0; i < parsedItems.length; i++) {
-    const item = parsedItems[i]!;
-    const refOrDesc = item.reference ?? item.description;
-    const key = `${item.txnDate}|${item.signedAmountDec.toFixed(2)}|${refOrDesc}`;
-    const occ = occurrenceCounters.get(key) ?? 0;
-    occurrenceCounters.set(key, occ + 1); // financial-math-ok
-
-    rows.push({
-      rowNo: i + 1, // financial-math-ok
-      txnDate: item.txnDate,
-      valueDate: null,
-      description: item.description,
-      reference: item.reference,
-      signedAmountTx: item.signedAmountDec.toFixed(2) as DecimalString,
-      runningBalanceTx: null,
-      currency: config.expectedCurrency,
-      lineFingerprint: computeLineFingerprint(
-        config.bankAccountId,
-        item.txnDate,
-        item.signedAmountDec,
-        refOrDesc,
-        occ,
-      ),
-      rawRow: item.rawRow,
-    });
-  }
+  const rows = buildStatementRows(parsedItems, config, false);
 
   const ledgerBal = stmtRs.LEDGERBAL as Record<string, unknown> | undefined;
   const balAmtStr = textValue(ledgerBal?.BALAMT);
@@ -288,16 +311,7 @@ export function parseCamt053Statement(
   rawInput: Uint8Array | string,
   config: { bankAccountId: string; expectedCurrency: CurrencyCode; todayIso?: FiscalDate },
 ): ParsedStatementResult {
-  const bytes = typeof rawInput === "string" ? new TextEncoder().encode(rawInput) : rawInput;
-  if (bytes.byteLength > MAX_STATEMENT_BYTES) {
-    throw new StatementParseError(
-      "STATEMENT_TOO_LARGE",
-      `Statement exceeds maximum allowed size of ${MAX_STATEMENT_BYTES} bytes.`,
-    );
-  }
-  const fileSha256 = createHash("sha256").update(bytes).digest("hex");
-  const { text, encodingUsed } = decodeXmlOrOfxBytes(bytes);
-  assertNoXxe(text);
+  const { text, encodingUsed, fileSha256 } = decodeStatementInput(rawInput);
 
   const parser = buildXmlParser();
   const parsed = parser.parse(text) as Record<string, unknown>;
@@ -311,14 +325,7 @@ export function parseCamt053Statement(
   }
 
   const warnings: string[] = [];
-  const parsedItems: Array<{
-    txnDate: FiscalDate;
-    valueDate: FiscalDate | null;
-    description: string;
-    reference: string | null;
-    signedAmountDec: Decimal;
-    rawRow: Record<string, string>;
-  }> = [];
+  const parsedItems: ParsedStatementItem[] = [];
 
   let detectedClosingBalanceTx: DecimalString | null = null;
   let skippedNonBooked = 0;
@@ -419,34 +426,7 @@ export function parseCamt053Statement(
 
   parsedItems.sort((a, b) => (a.txnDate < b.txnDate ? -1 : a.txnDate > b.txnDate ? 1 : 0));
 
-  const occurrenceCounters = new Map<string, number>();
-  const rows: ParsedStatementRow[] = [];
-  for (let i = 0; i < parsedItems.length; i++) {
-    const item = parsedItems[i]!;
-    const refOrDesc = item.reference ?? item.description;
-    const key = `${item.txnDate}|${item.signedAmountDec.toFixed(2)}|${refOrDesc}`;
-    const occ = occurrenceCounters.get(key) ?? 0;
-    occurrenceCounters.set(key, occ + 1); // financial-math-ok
-
-    rows.push({
-      rowNo: i + 1, // financial-math-ok
-      txnDate: item.txnDate,
-      valueDate: item.valueDate,
-      description: item.description,
-      reference: item.reference,
-      signedAmountTx: item.signedAmountDec.toFixed(2) as DecimalString,
-      runningBalanceTx: null,
-      currency: config.expectedCurrency,
-      lineFingerprint: computeLineFingerprint(
-        config.bankAccountId,
-        item.txnDate,
-        item.signedAmountDec,
-        refOrDesc,
-        occ,
-      ),
-      rawRow: item.rawRow,
-    });
-  }
+  const rows = buildStatementRows(parsedItems, config, true);
 
   return {
     fileSha256,
