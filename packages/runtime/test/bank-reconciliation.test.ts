@@ -1381,4 +1381,79 @@ describe("Milestone 2.1 Bank Reconciliation, Clearing Lots & Bounded Reversals",
     expect(crossMonthLink.linkIds.length).toBe(1);
     expect(marPeriodId).toBeDefined();
   });
+
+  // Regression guard for the shared fetch-or-404 bank-account helper: every
+  // statement/reconciliation entry point must throw the identical 404
+  // (code + message + status) when the bank account does not exist.
+  test("shared bank-account fetch-or-404 guard: missing account throws STATEMENT_IMPORT_NOT_FOUND 404 from all five entry points", async () => {
+    const missing = newUuidV7();
+    const expectNotFound = async (fn: () => Promise<unknown>) => {
+      try {
+        await fn();
+      } catch (err) {
+        expect(err).toBeInstanceOf(StatementValidationError);
+        const e = err as StatementValidationError;
+        expect(e.code).toBe("STATEMENT_IMPORT_NOT_FOUND");
+        expect(e.message).toBe(`Bank account ${missing} not found`);
+        expect(e.httpStatus).toBe(404);
+        return;
+      }
+      throw new Error("expected StatementValidationError(404) but no error was thrown");
+    };
+
+    await expectNotFound(() =>
+      runtime.bankReconciliation.previewStatementImport({
+        orgId,
+        entityId,
+        bankAccountId: missing,
+        bytes: new Uint8Array(0),
+        format: "auto",
+      }),
+    );
+    await expectNotFound(() =>
+      runtime.bankReconciliation.commitStatementImport({
+        orgId,
+        entityId,
+        bankAccountId: missing,
+        bytes: new Uint8Array(0),
+        format: "auto",
+        originalFilename: "missing.csv",
+        importedByUserId: userId,
+      }),
+    );
+    await expectNotFound(() =>
+      runtime.bankReconciliation.getReconciliationView(orgId, entityId, missing),
+    );
+    await expectNotFound(() =>
+      runtime.bankReconciliation.settleAndLinkStatementLine({
+        orgId,
+        entityId,
+        bankAccountId: missing,
+        statementLineId: newUuidV7(),
+        direction: "inbound",
+        contactId: newUuidV7(),
+        paymentDate: "2026-01-15",
+        grossAmountTx: "100.00",
+        netCashTx: "100.00",
+        allocations: [],
+        actor,
+        correlationId: "guard-test",
+      }),
+    );
+    await expectNotFound(() =>
+      runtime.bankReconciliation.bookBankTransactionAndLink({
+        orgId,
+        entityId,
+        bankAccountId: missing,
+        statementLineId: newUuidV7(),
+        txnDate: "2026-01-15",
+        direction: "outbound",
+        amountTx: "50.00",
+        counterAccountId: newUuidV7(),
+        memo: "guard test",
+        actor,
+        correlationId: "guard-test",
+      }),
+    );
+  });
 });

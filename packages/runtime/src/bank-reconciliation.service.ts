@@ -606,6 +606,37 @@ export class BankReconciliationService {
     }
   }
 
+  // Shared fetch-or-404 guard for bank-account lookups (dedupe of the five
+  // byte-identical throw sites below): returns the row or throws the same 404
+  // ("Bank account <id> not found") the statement-import flows already used.
+  private async requireBankAccountInTx(
+    tx: DbTx,
+    entityId: string,
+    bankAccountId: string,
+  ): Promise<BankAccountRow> {
+    const bankAccount = await this.bankAccounts.getBankAccount(tx, entityId, bankAccountId);
+    if (!bankAccount) {
+      throw new StatementValidationError(
+        "STATEMENT_IMPORT_NOT_FOUND",
+        `Bank account ${bankAccountId} not found`,
+        404,
+      );
+    }
+    return bankAccount;
+  }
+
+  // Pre-tx variant for settleAndLinkStatementLine/bookBankTransactionAndLink,
+  // which resolve the account in their own short transaction before the posting tx.
+  private requireBankAccountPreTx(
+    orgId: UUIDv7,
+    entityId: string,
+    bankAccountId: string,
+  ): Promise<BankAccountRow> {
+    return runInOrgTx(this.db, orgId, (tx) =>
+      this.requireBankAccountInTx(tx, entityId, bankAccountId),
+    );
+  }
+
   async previewStatementImport(input: {
     orgId: UUIDv7;
     entityId: UUIDv7;
@@ -629,18 +660,11 @@ export class BankReconciliationService {
     detectedClosingBalanceTx: DecimalString | null;
   }> {
     return runInOrgTx(this.db, input.orgId, async (tx) => {
-      const bankAccount = await this.bankAccounts.getBankAccount(
+      const bankAccount = await this.requireBankAccountInTx(
         tx,
         input.entityId,
         input.bankAccountId,
       );
-      if (!bankAccount) {
-        throw new StatementValidationError(
-          "STATEMENT_IMPORT_NOT_FOUND",
-          `Bank account ${input.bankAccountId} not found`,
-          404,
-        );
-      }
       const entity = await tx
         .selectFrom("sys.entities")
         .select(["active_pack_id"])
@@ -728,18 +752,11 @@ export class BankReconciliationService {
     periodEnd: FiscalDate | null;
   }> {
     return runInOrgTx(this.db, input.orgId, async (tx) => {
-      const bankAccount = await this.bankAccounts.getBankAccount(
+      const bankAccount = await this.requireBankAccountInTx(
         tx,
         input.entityId,
         input.bankAccountId,
       );
-      if (!bankAccount) {
-        throw new StatementValidationError(
-          "STATEMENT_IMPORT_NOT_FOUND",
-          `Bank account ${input.bankAccountId} not found`,
-          404,
-        );
-      }
 
       const entity = await tx
         .selectFrom("sys.entities")
@@ -1099,14 +1116,7 @@ export class BankReconciliationService {
     proposals: ReconciliationProposal[];
   }> {
     return runInOrgTx(this.db, orgId, async (tx) => {
-      const bankAccount = await this.bankAccounts.getBankAccount(tx, entityId, bankAccountId);
-      if (!bankAccount) {
-        throw new StatementValidationError(
-          "STATEMENT_IMPORT_NOT_FOUND",
-          `Bank account ${bankAccountId} not found`,
-          404,
-        );
-      }
+      const bankAccount = await this.requireBankAccountInTx(tx, entityId, bankAccountId);
 
       const effectiveAsOf = (asOfDate ?? new Date().toISOString().slice(0, 10)) as FiscalDate;
       const summary = await this.computeBankSummaryInTx(tx, entityId, bankAccount, effectiveAsOf);
@@ -1474,16 +1484,11 @@ export class BankReconciliationService {
     actor: HumanPostingActor;
     correlationId: string;
   }): Promise<{ linkId: UUIDv7; paymentId: UUIDv7; journalEntryId: UUIDv7 }> {
-    const bankAccount = await runInOrgTx(this.db, input.orgId, (tx) =>
-      this.bankAccounts.getBankAccount(tx, input.entityId, input.bankAccountId),
+    const bankAccount = await this.requireBankAccountPreTx(
+      input.orgId,
+      input.entityId,
+      input.bankAccountId,
     );
-    if (!bankAccount) {
-      throw new StatementValidationError(
-        "STATEMENT_IMPORT_NOT_FOUND",
-        `Bank account ${input.bankAccountId} not found`,
-        404,
-      );
-    }
 
     const resolved = await this.orchestrator.resolveEntityAndFxPreTx({
       orgId: input.orgId,
@@ -1582,16 +1587,11 @@ export class BankReconciliationService {
     actor: HumanPostingActor;
     correlationId: string;
   }): Promise<{ linkId: UUIDv7; journalEntryId: UUIDv7; clearingLotLinkId?: UUIDv7 }> {
-    const bankAccount = await runInOrgTx(this.db, input.orgId, (tx) =>
-      this.bankAccounts.getBankAccount(tx, input.entityId, input.bankAccountId),
+    const bankAccount = await this.requireBankAccountPreTx(
+      input.orgId,
+      input.entityId,
+      input.bankAccountId,
     );
-    if (!bankAccount) {
-      throw new StatementValidationError(
-        "STATEMENT_IMPORT_NOT_FOUND",
-        `Bank account ${input.bankAccountId} not found`,
-        404,
-      );
-    }
 
     const resolved = await this.orchestrator.resolveEntityAndFxPreTx({
       orgId: input.orgId,
