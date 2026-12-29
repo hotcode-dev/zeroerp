@@ -10,6 +10,7 @@ import {
   parseJsonObject,
   type ZeroErpRuntime,
 } from "@zeroerp/runtime";
+import type { Context } from "hono";
 import {
   type ApiEnv,
   getPrincipal,
@@ -28,6 +29,27 @@ function getClientIp(c: { req: { header: (name: string) => string | undefined } 
   }
   const realIp = c.req.header("x-real-ip")?.trim();
   return realIp ? realIp.slice(0, 128) : null;
+}
+
+/**
+ * Parses the `:id` path param of the approval-challenge routes. The
+ * INVALID_CHALLENGE_ID 400 contract is defined once here; every handler
+ * short-circuits with `response` when the id is not a UUID.
+ */
+function parseChallengeId(
+  c: Context<ApiEnv>,
+): { ok: true; id: string } | { ok: false; response: Response } {
+  const parsed = z.string().uuid().safeParse(c.req.param("id"));
+  if (!parsed.success) {
+    return {
+      ok: false,
+      response: c.json(
+        { code: "INVALID_CHALLENGE_ID", message: "Invalid approval challenge ID." },
+        400,
+      ),
+    };
+  }
+  return { ok: true, id: parsed.data };
 }
 
 function requiredPermissionsForConfirm(
@@ -85,13 +107,9 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
 
   app.get("/:id", async (c) => {
     const p = getPrincipal(c);
-    const challengeId = c.req.param("id");
-    if (!z.string().uuid().safeParse(challengeId).success) {
-      return c.json(
-        { code: "INVALID_CHALLENGE_ID", message: "Invalid approval challenge ID." },
-        400,
-      );
-    }
+    const parsedId = parseChallengeId(c);
+    if (!parsedId.ok) return parsedId.response;
+    const challengeId = parsedId.id;
 
     const loaded = await runInOrgTx(db, p.orgId, async (tx) => {
       const ch = await tx
@@ -206,13 +224,9 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
 
   app.post("/:id/confirm", async (c) => {
     const p = getPrincipal(c);
-    const challengeId = c.req.param("id");
-    if (!z.string().uuid().safeParse(challengeId).success) {
-      return c.json(
-        { code: "INVALID_CHALLENGE_ID", message: "Invalid approval challenge ID." },
-        400,
-      );
-    }
+    const parsedId = parseChallengeId(c);
+    if (!parsedId.ok) return parsedId.response;
+    const challengeId = parsedId.id;
 
     const raw = await c.req.json().catch(() => ({}));
     const body = ConfirmBodySchema.parse(raw);
@@ -569,13 +583,9 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
 
   app.post("/:id/reject", async (c) => {
     const p = getPrincipal(c);
-    const challengeId = c.req.param("id");
-    if (!z.string().uuid().safeParse(challengeId).success) {
-      return c.json(
-        { code: "INVALID_CHALLENGE_ID", message: "Invalid approval challenge ID." },
-        400,
-      );
-    }
+    const parsedId = parseChallengeId(c);
+    if (!parsedId.ok) return parsedId.response;
+    const challengeId = parsedId.id;
 
     const raw = await c.req.json().catch(() => ({}));
     const body = RejectBodySchema.parse(raw);

@@ -445,4 +445,45 @@ describe("2-Step MCP Approval Handoff (Option A: 1-Click Confirmation + Audit Lo
     });
     expect(retryConfirm.status).toBe(409);
   });
+
+  test("Shared INVALID_CHALLENGE_ID guard: non-UUID ids fail closed 400 on GET/confirm/reject; unknown UUIDs pass through to 404", async () => {
+    // The guard is shared by all three challenge routes — the 400 contract
+    // (code + message + status) must hold identically on each.
+    const badId = "not-a-uuid";
+    const invalidCases = [
+      { method: "GET", url: `/api/v1/approvals/${badId}` },
+      { method: "POST", url: `/api/v1/approvals/${badId}/confirm` },
+      { method: "POST", url: `/api/v1/approvals/${badId}/reject` },
+    ] as const;
+    for (const tc of invalidCases) {
+      const res = await app.request(tc.url, {
+        method: tc.method,
+        headers: authedHeaders({ "Content-Type": "application/json" }),
+        body: tc.method === "GET" ? undefined : JSON.stringify({}),
+      });
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as { code: string; message: string };
+      expect(body.code).toBe("INVALID_CHALLENGE_ID");
+      expect(body.message).toBe("Invalid approval challenge ID.");
+    }
+
+    // Well-formed but nonexistent UUIDs must pass the guard and reach the
+    // not-found contract (proves the helper does not over-reject).
+    const ghostId = newUuidV7();
+    const ghostCases = [
+      { method: "GET", url: `/api/v1/approvals/${ghostId}` },
+      { method: "POST", url: `/api/v1/approvals/${ghostId}/confirm` },
+      { method: "POST", url: `/api/v1/approvals/${ghostId}/reject` },
+    ] as const;
+    for (const tc of ghostCases) {
+      const res = await app.request(tc.url, {
+        method: tc.method,
+        headers: authedHeaders({ "Content-Type": "application/json" }),
+        body: tc.method === "GET" ? undefined : JSON.stringify({}),
+      });
+      expect(res.status).toBe(404);
+      const body = (await res.json()) as { code: string };
+      expect(body.code).toBe("APPROVAL_CHALLENGE_NOT_FOUND");
+    }
+  });
 });
