@@ -21,7 +21,7 @@
   import SaveIcon from "@lucide/svelte/icons/save";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import XIcon from "@lucide/svelte/icons/x";
-  import type { DraftConflictDiff, DraftEnvelope, StructuredLedgerError } from "@zeroerp/contracts";
+  import type { DraftConflictDiff, DraftEnvelope, MatchMode, StructuredLedgerError } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -66,7 +66,7 @@
     po_number: string;
     po_line_no: number;
     po_line_description: string;
-    match_mode: "two_way" | "three_way";
+    match_mode: MatchMode;
     matched_qty: string;
     billed_unit_price_tx: string;
     po_unit_price_tx: string;
@@ -93,7 +93,7 @@
     id: string;
     line_no: number;
     description: string;
-    match_mode: "two_way" | "three_way";
+    match_mode: MatchMode;
     qty_ordered: string;
     qty_received_net: string;
     qty_billed: string;

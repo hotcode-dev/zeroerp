@@ -24,6 +24,11 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import FilePlus2Icon from "@lucide/svelte/icons/file-plus-2";
   import UserPlusIcon from "@lucide/svelte/icons/user-plus";
+  import {
+    type CounterpartyLegalType,
+    CounterpartyLegalTypeSchema,
+    type TaxPoint,
+  } from "@zeroerp/contracts";
 
   interface Props {
     open: boolean;
@@ -36,7 +41,7 @@
     onCreateContact?: (input: {
       name: string;
       contactType: "vendor" | "customer";
-      legalType: "corporate" | "individual" | "foreign_corporate";
+      legalType: CounterpartyLegalType;
     }) => Promise<string | null>;
     onSubmit: (input: NewDocumentSubmitInput) => void | Promise<void>;
   }
@@ -62,7 +67,7 @@
   let fxRate = $state("");
   let amount = $state("");
   let description = $state("");
-  let taxPoint = $state<"cash" | "accrual">("accrual");
+  let taxPoint = $state<TaxPoint>("accrual");
   let taxDeductibility = $state<"deductible" | "non_deductible" | "exempt">("deductible");
   let isReverseCharge = $state(false);
   let taxBorneBy = $state<"payee" | "payer_one_time" | "payer_recurring">("payee");
@@ -81,7 +86,7 @@
 
   let addingContact = $state(false);
   let newContactName = $state("");
-  let newContactLegalType = $state<"corporate" | "individual" | "foreign_corporate">("corporate");
+  let newContactLegalType = $state<CounterpartyLegalType>("corporate");
   let creatingContact = $state(false);
   let submitMode = $state<"draft" | "post">("post");
   let fxQuote = $state<FxQuoteResult | null>(null);
@@ -366,7 +371,7 @@
                   type="single"
                   value={newContactLegalType}
                   onValueChange={(v) => {
-                    if (v === "corporate" || v === "individual" || v === "foreign_corporate") {
+                    if (CounterpartyLegalTypeSchema.safeParse(v).success) {
                       newContactLegalType = v;
                     }
                   }}

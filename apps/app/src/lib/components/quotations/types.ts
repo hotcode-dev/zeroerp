@@ -1,3 +1,4 @@
+import type { TaxPoint } from "@zeroerp/contracts";
 import type { BadgeVariant } from "$lib/components/ui/badge";
 
 export interface QuotationListRow {
@@ -43,7 +44,7 @@ export interface QuotationDetail {
     unit_price_tx: string;
     discount_tx: string;
     line_amount_tx: string;
-    tax_point: "cash" | "accrual";
+    tax_point: TaxPoint;
   }>;
 }
 
@@ -61,7 +62,7 @@ export interface QuotationItemOption {
   sku: string | null;
   name: string;
   default_account_id: string | null;
-  default_tax_point: "cash" | "accrual";
+  default_tax_point: TaxPoint;
   unit_price: string | null;
 }
 
@@ -90,7 +91,7 @@ export interface QuotationSavePayload {
     quantity: string;
     unitPriceTx: string;
     discountTx: string;
-    taxPoint: "cash" | "accrual";
+    taxPoint: TaxPoint;
   }>;
 }
 

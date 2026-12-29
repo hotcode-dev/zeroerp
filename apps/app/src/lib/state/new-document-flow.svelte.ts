@@ -1,3 +1,4 @@
+import type { CounterpartyLegalType } from "@zeroerp/contracts";
 import { toast } from "svelte-sonner";
 import {
   type ContactOption,
@@ -10,7 +11,7 @@ import { workspace } from "./workspace.svelte.ts";
 interface QuickContactInput {
   name: string;
   contactType: "vendor" | "customer";
-  legalType: "corporate" | "individual" | "foreign_corporate";
+  legalType: CounterpartyLegalType;
 }
 
 class NewDocumentFlowState {

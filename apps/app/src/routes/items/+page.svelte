@@ -23,6 +23,7 @@
   import PlusIcon from "@lucide/svelte/icons/plus";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import SearchIcon from "@lucide/svelte/icons/search";
+  import type { ItemType, TaxPoint } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -31,8 +32,8 @@
     sku: string | null;
     name: string;
     name_local: string | null;
-    item_type: "goods" | "service";
-    default_tax_point: "accrual" | "cash";
+    item_type: ItemType;
+    default_tax_point: TaxPoint;
     default_account_id: string | null;
     unit_price: string | null;
     currency: string | null;
@@ -61,8 +62,8 @@
   let sku = $state("");
   let name = $state("");
   let nameLocal = $state("");
-  let itemType = $state<"goods" | "service">("goods");
-  let defaultTaxPoint = $state<"accrual" | "cash">("cash");
+  let itemType = $state<ItemType>("goods");
+  let defaultTaxPoint = $state<TaxPoint>("cash");
   let defaultAccountId = $state("");
   let unitPrice = $state("");
   let currency = $state("THB");

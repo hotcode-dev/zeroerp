@@ -30,6 +30,7 @@
   import ShoppingCartIcon from "@lucide/svelte/icons/shopping-cart";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import XCircleIcon from "@lucide/svelte/icons/x-circle";
+  import type { ItemType, MatchMode } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -63,7 +64,7 @@
       vendor_sku: string | null;
       description: string;
       account_id: string | null;
-      match_mode: "two_way" | "three_way";
+      match_mode: MatchMode;
       qty_ordered: string;
       qty_received_net: string;
       qty_billed: string;
@@ -104,7 +105,7 @@
     id: string;
     sku: string | null;
     name: string;
-    item_type?: "goods" | "service";
+    item_type?: ItemType;
     default_account_id: string | null;
     unit_price: string | null;
   }
@@ -123,7 +124,7 @@
     vendorSku: string;
     description: string;
     accountId: string;
-    matchMode: "two_way" | "three_way";
+    matchMode: MatchMode;
     qtyOrdered: string;
     unitPriceTx: string;
     budgetCategory: string;

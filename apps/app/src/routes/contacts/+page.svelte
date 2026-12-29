@@ -23,13 +23,14 @@
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import SearchIcon from "@lucide/svelte/icons/search";
   import UsersIcon from "@lucide/svelte/icons/users";
+  import { type CounterpartyLegalType, CounterpartyLegalTypeSchema } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
   interface ContactRow {
     id: string;
     contact_type: "customer" | "vendor" | "both";
-    legal_type: "individual" | "corporate" | "foreign_corporate";
+    legal_type: CounterpartyLegalType;
     name: string;
     name_local: string | null;
     tax_id: string | null;
@@ -54,7 +55,7 @@
   let name = $state("");
   let nameLocal = $state("");
   let contactType = $state<"customer" | "vendor" | "both">("vendor");
-  let legalType = $state<"individual" | "corporate" | "foreign_corporate">("corporate");
+  let legalType = $state<CounterpartyLegalType>("corporate");
   let taxId = $state("");
   let subUnitCode = $state("00000");
   let bankCode = $state("");
@@ -439,7 +440,7 @@
                   type="single"
                   value={legalType}
                   onValueChange={(v) => {
-                    if (v === "corporate" || v === "individual" || v === "foreign_corporate") {
+                    if (CounterpartyLegalTypeSchema.safeParse(v).success) {
                       legalType = v;
                     }
                   }}

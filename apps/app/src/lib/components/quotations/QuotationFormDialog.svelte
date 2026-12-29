@@ -19,6 +19,7 @@
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
+  import type { TaxPoint } from "@zeroerp/contracts";
 
   interface DraftLine {
     itemId: string;
@@ -27,7 +28,7 @@
     quantity: string;
     unitPriceTx: string;
     discountTx: string;
-    taxPoint: "cash" | "accrual";
+    taxPoint: TaxPoint;
   }
 
   interface Props {
