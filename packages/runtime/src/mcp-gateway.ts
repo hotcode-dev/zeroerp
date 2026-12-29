@@ -24,6 +24,7 @@ import {
   insertQuotationLines,
   ProcurementService,
   ProcurementSourcingService,
+  resolvePaymentTerms,
   SalesQuotationService,
   SequenceService,
 } from "@zeroerp/core";
@@ -655,14 +656,7 @@ export class DbMcpGateway implements McpGatewayPort {
 
           const quotationId = newUuidV7();
           const quotationNumber = `QT-AI-${quotationId.slice(-8).toUpperCase()}`;
-          const defaultPaymentTerms =
-            input.paymentTerms ??
-            customer.payment_terms_label ??
-            (customer.payment_terms_days !== null
-              ? customer.payment_terms_days === 0
-                ? "Due on Receipt"
-                : `Net ${customer.payment_terms_days} days`
-              : null);
+          const defaultPaymentTerms = resolvePaymentTerms(input.paymentTerms, customer);
 
           await tx
             .insertInto("ops.sales_quotations")
