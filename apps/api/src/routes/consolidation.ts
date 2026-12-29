@@ -3,8 +3,9 @@ import { type CurrencyCode, CurrencyCodeSchema, type UUIDv7, UuidSchema } from "
 import { runInOrgTx } from "@zeroerp/db";
 import { ConsolidationService, LedgerDomainError } from "@zeroerp/ledger";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
+import type { Context } from "hono";
 import { type ApiEnv, getPrincipal, requireHuman } from "../middleware/auth.ts";
-import { principalHasPermission } from "../services/auth.service.ts";
+import { type AuthenticatedPrincipal, principalHasPermission } from "../services/auth.service.ts";
 
 /** Upper bound on selected entities per consolidation request (bounds the per-entity TB fan-out). */
 const MAX_CONSOLIDATION_ENTITIES = 100;
@@ -126,6 +127,33 @@ const ConsolidationErrorSchema = z
   .object({ code: z.string(), message: z.string() })
   .openapi("ConsolidationApiError");
 
+/**
+ * The 400/403/409/422/503 response descriptors shared verbatim by all three
+ * consolidation routes — hoisted so the OpenAPI error contract lives in one
+ * place (the per-route 200 success descriptor stays inline).
+ */
+const CONSOLIDATION_ERROR_RESPONSES = {
+  400: {
+    description:
+      "Missing/invalid entityIds (each segment must be a UUID), or invalid reportingCurrency (must be a 3-letter ISO 4217 code)",
+    content: { "application/json": { schema: ConsolidationErrorSchema } },
+  },
+  403: {
+    description: "Caller lacks ledger:read on any selected entity, or is not a human actor",
+    content: { "application/json": { schema: ConsolidationErrorSchema } },
+  },
+  409: {
+    description: "CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch",
+    content: { "application/json": { schema: ConsolidationScopeErrorSchema } },
+  },
+  422: {
+    description:
+      "CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date",
+    content: { "application/json": { schema: ConsolidationFxRateMissingErrorSchema } },
+  },
+  503: { description: "Runtime unavailable" },
+};
+
 const TbQuerySchema = z.object({
   entityIds: z.string().openapi({
     example: "01950000-0000-7000-8000-000000000001,01950000-0000-7000-8000-000000000002",
@@ -167,25 +195,7 @@ const consolidatedTrialBalanceRoute = createRoute({
       description: "Consolidated trial balance across same-currency/same-pack entities",
       content: { "application/json": { schema: ConsolidatedTrialBalanceResponseSchema } },
     },
-    400: {
-      description:
-        "Missing/invalid entityIds (each segment must be a UUID), or invalid reportingCurrency (must be a 3-letter ISO 4217 code)",
-      content: { "application/json": { schema: ConsolidationErrorSchema } },
-    },
-    403: {
-      description: "Caller lacks ledger:read on any selected entity, or is not a human actor",
-      content: { "application/json": { schema: ConsolidationErrorSchema } },
-    },
-    409: {
-      description: "CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch",
-      content: { "application/json": { schema: ConsolidationScopeErrorSchema } },
-    },
-    422: {
-      description:
-        "CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date",
-      content: { "application/json": { schema: ConsolidationFxRateMissingErrorSchema } },
-    },
-    503: { description: "Runtime unavailable" },
+    ...CONSOLIDATION_ERROR_RESPONSES,
   },
 });
 
@@ -199,25 +209,7 @@ const consolidatedPnlRoute = createRoute({
       description: "Consolidated profit & loss derived from the consolidated trial balance",
       content: { "application/json": { schema: ConsolidatedPnlResponseSchema } },
     },
-    400: {
-      description:
-        "Missing/invalid entityIds (each segment must be a UUID), or invalid reportingCurrency (must be a 3-letter ISO 4217 code)",
-      content: { "application/json": { schema: ConsolidationErrorSchema } },
-    },
-    403: {
-      description: "Caller lacks ledger:read on any selected entity, or is not a human actor",
-      content: { "application/json": { schema: ConsolidationErrorSchema } },
-    },
-    409: {
-      description: "CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch",
-      content: { "application/json": { schema: ConsolidationScopeErrorSchema } },
-    },
-    422: {
-      description:
-        "CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date",
-      content: { "application/json": { schema: ConsolidationFxRateMissingErrorSchema } },
-    },
-    503: { description: "Runtime unavailable" },
+    ...CONSOLIDATION_ERROR_RESPONSES,
   },
 });
 
@@ -231,25 +223,7 @@ const consolidatedBalanceSheetRoute = createRoute({
       description: "Consolidated balance sheet derived from the consolidated trial balance",
       content: { "application/json": { schema: ConsolidatedBalanceSheetResponseSchema } },
     },
-    400: {
-      description:
-        "Missing/invalid entityIds (each segment must be a UUID), or invalid reportingCurrency (must be a 3-letter ISO 4217 code)",
-      content: { "application/json": { schema: ConsolidationErrorSchema } },
-    },
-    403: {
-      description: "Caller lacks ledger:read on any selected entity, or is not a human actor",
-      content: { "application/json": { schema: ConsolidationErrorSchema } },
-    },
-    409: {
-      description: "CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch",
-      content: { "application/json": { schema: ConsolidationScopeErrorSchema } },
-    },
-    422: {
-      description:
-        "CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date",
-      content: { "application/json": { schema: ConsolidationFxRateMissingErrorSchema } },
-    },
-    503: { description: "Runtime unavailable" },
+    ...CONSOLIDATION_ERROR_RESPONSES,
   },
 });
 
@@ -312,6 +286,87 @@ function parseReportingCurrency(
 }
 
 /**
+ * Shared preamble guard for the three consolidation read handlers: runtime
+ * availability (503), authenticated principal, entityIds parsing (400),
+ * reportingCurrency parsing (400), and the per-entity `ledger:read` permission
+ * loop (403). Returns a discriminated union so each handler stays a few lines:
+ * `{ ok: false }` carries the pre-built error response to return verbatim;
+ * `{ ok: true }` narrows `runtime` (for runInOrgTx), the principal, the parsed
+ * entity ids, and the reporting currency. Same checks, same order, same
+ * response bodies/statuses as the former inline preamble.
+ */
+function guardConsolidationRequest(
+  c: Context<ApiEnv>,
+  runtime: ZeroErpRuntime | null,
+  query: { entityIds: string; reportingCurrency?: string | undefined },
+):
+  | {
+      ok: true;
+      runtime: ZeroErpRuntime;
+      p: AuthenticatedPrincipal;
+      entityIds: UUIDv7[];
+      reportingCurrency: CurrencyCode | undefined;
+    }
+  | { ok: false; response: Response } {
+  if (!runtime) {
+    return {
+      ok: false,
+      response: c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503),
+    };
+  }
+  const p = getPrincipal(c);
+  const parsed = parseConsolidationEntityIds(query.entityIds);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      response: c.json({ code: "INVALID_ENTITY_IDS", message: parsed.message }, 400),
+    };
+  }
+  const reporting = parseReportingCurrency(query.reportingCurrency);
+  if (!reporting.ok) {
+    return {
+      ok: false,
+      response: c.json({ code: "INVALID_REPORTING_CURRENCY", message: reporting.message }, 400),
+    };
+  }
+  for (const entityId of parsed.entityIds) {
+    if (!principalHasPermission(p, "ledger:read", entityId)) {
+      return {
+        ok: false,
+        response: c.json(
+          {
+            code: "FORBIDDEN_PERMISSION",
+            message: `Permission 'ledger:read' is required for entity ${entityId}.`,
+          },
+          403,
+        ),
+      };
+    }
+  }
+  return {
+    ok: true,
+    runtime,
+    p,
+    entityIds: parsed.entityIds,
+    reportingCurrency: reporting.currency,
+  };
+}
+
+/**
+ * Maps a ConsolidationService-thrown LedgerDomainError to its HTTP response:
+ * CONSOLIDATION_SCOPE_MISMATCH → 409, any other structured ledger error (e.g.
+ * CONSOLIDATION_FX_RATE_MISSING) → 422. Non-domain errors are re-thrown for
+ * the app-level onError handler, matching the former inline catch blocks.
+ */
+function mapConsolidationError(c: Context<ApiEnv>, err: unknown): Response {
+  if (err instanceof LedgerDomainError) {
+    const status = err.structured.code === "CONSOLIDATION_SCOPE_MISMATCH" ? 409 : 422;
+    return c.json(err.structured, status);
+  }
+  throw err;
+}
+
+/**
  * Read-only multi-entity consolidation: consolidated trial balance, P&L, and
  * balance sheet across entities of one org. Same-currency/same-pack by default
  * (Increment 1); with the optional `reportingCurrency` param, entities in
@@ -331,132 +386,63 @@ export function createConsolidationRoutes(runtime: ZeroErpRuntime | null) {
   app.use("*", requireHuman());
 
   app.openapi(consolidatedTrialBalanceRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
-    const p = getPrincipal(c);
-    const parsed = parseConsolidationEntityIds(c.req.valid("query").entityIds);
-    if (!parsed.ok) {
-      return c.json({ code: "INVALID_ENTITY_IDS", message: parsed.message }, 400);
-    }
-    const reporting = parseReportingCurrency(c.req.valid("query").reportingCurrency);
-    if (!reporting.ok) {
-      return c.json({ code: "INVALID_REPORTING_CURRENCY", message: reporting.message }, 400);
-    }
-    for (const entityId of parsed.entityIds) {
-      if (!principalHasPermission(p, "ledger:read", entityId)) {
-        return c.json(
-          {
-            code: "FORBIDDEN_PERMISSION",
-            message: `Permission 'ledger:read' is required for entity ${entityId}.`,
-          },
-          403,
-        );
-      }
-    }
+    const guard = guardConsolidationRequest(c, runtime, c.req.valid("query"));
+    if (!guard.ok) return guard.response;
 
     const fromDate = c.req.valid("query").fromDate ?? `${new Date().getUTCFullYear()}-01-01`;
     const toDate = c.req.valid("query").toDate ?? `${new Date().getUTCFullYear()}-12-31`;
     try {
-      const result = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
+      const result = await runInOrgTx(guard.runtime.db.db, guard.p.orgId, (tx) =>
         new ConsolidationService(tx).getConsolidatedTrialBalance(
-          parsed.entityIds,
+          guard.entityIds,
           fromDate,
           toDate,
-          reporting.currency,
+          guard.reportingCurrency,
         ),
       );
       return c.json(result, 200);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        const status = err.structured.code === "CONSOLIDATION_SCOPE_MISMATCH" ? 409 : 422;
-        return c.json(err.structured, status);
-      }
-      throw err;
+      return mapConsolidationError(c, err);
     }
   });
 
   app.openapi(consolidatedPnlRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
-    const p = getPrincipal(c);
-    const parsed = parseConsolidationEntityIds(c.req.valid("query").entityIds);
-    if (!parsed.ok) {
-      return c.json({ code: "INVALID_ENTITY_IDS", message: parsed.message }, 400);
-    }
-    const reporting = parseReportingCurrency(c.req.valid("query").reportingCurrency);
-    if (!reporting.ok) {
-      return c.json({ code: "INVALID_REPORTING_CURRENCY", message: reporting.message }, 400);
-    }
-    for (const entityId of parsed.entityIds) {
-      if (!principalHasPermission(p, "ledger:read", entityId)) {
-        return c.json(
-          {
-            code: "FORBIDDEN_PERMISSION",
-            message: `Permission 'ledger:read' is required for entity ${entityId}.`,
-          },
-          403,
-        );
-      }
-    }
+    const guard = guardConsolidationRequest(c, runtime, c.req.valid("query"));
+    if (!guard.ok) return guard.response;
 
     const fromDate = c.req.valid("query").fromDate ?? `${new Date().getUTCFullYear()}-01-01`;
     const toDate = c.req.valid("query").toDate ?? `${new Date().getUTCFullYear()}-12-31`;
     try {
-      const result = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
+      const result = await runInOrgTx(guard.runtime.db.db, guard.p.orgId, (tx) =>
         new ConsolidationService(tx).getConsolidatedProfitAndLoss(
-          parsed.entityIds,
+          guard.entityIds,
           fromDate,
           toDate,
-          reporting.currency,
+          guard.reportingCurrency,
         ),
       );
       return c.json(result, 200);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        const status = err.structured.code === "CONSOLIDATION_SCOPE_MISMATCH" ? 409 : 422;
-        return c.json(err.structured, status);
-      }
-      throw err;
+      return mapConsolidationError(c, err);
     }
   });
 
   app.openapi(consolidatedBalanceSheetRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
-    const p = getPrincipal(c);
-    const parsed = parseConsolidationEntityIds(c.req.valid("query").entityIds);
-    if (!parsed.ok) {
-      return c.json({ code: "INVALID_ENTITY_IDS", message: parsed.message }, 400);
-    }
-    const reporting = parseReportingCurrency(c.req.valid("query").reportingCurrency);
-    if (!reporting.ok) {
-      return c.json({ code: "INVALID_REPORTING_CURRENCY", message: reporting.message }, 400);
-    }
-    for (const entityId of parsed.entityIds) {
-      if (!principalHasPermission(p, "ledger:read", entityId)) {
-        return c.json(
-          {
-            code: "FORBIDDEN_PERMISSION",
-            message: `Permission 'ledger:read' is required for entity ${entityId}.`,
-          },
-          403,
-        );
-      }
-    }
+    const guard = guardConsolidationRequest(c, runtime, c.req.valid("query"));
+    if (!guard.ok) return guard.response;
 
     const asOfDate = c.req.valid("query").asOfDate ?? new Date().toISOString().slice(0, 10);
     try {
-      const result = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
+      const result = await runInOrgTx(guard.runtime.db.db, guard.p.orgId, (tx) =>
         new ConsolidationService(tx).getConsolidatedBalanceSheet(
-          parsed.entityIds,
+          guard.entityIds,
           asOfDate,
-          reporting.currency,
+          guard.reportingCurrency,
         ),
       );
       return c.json(result, 200);
     } catch (err) {
-      if (err instanceof LedgerDomainError) {
-        const status = err.structured.code === "CONSOLIDATION_SCOPE_MISMATCH" ? 409 : 422;
-        return c.json(err.structured, status);
-      }
-      throw err;
+      return mapConsolidationError(c, err);
     }
   });
 
