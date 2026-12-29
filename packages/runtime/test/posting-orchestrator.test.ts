@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newUuidV7 } from "@zeroerp/contracts";
-import type { LocalizationPack } from "@zeroerp/contracts/server";
+import { buildPostingPlanEngine, type LocalizationPack } from "@zeroerp/contracts/server";
 import {
   createZeroErpDb,
   LocalFsBlobStore,
@@ -12,6 +12,7 @@ import {
   sql,
   type ZeroErpDb,
 } from "@zeroerp/db";
+import { LedgerDomainError } from "@zeroerp/ledger";
 import Decimal from "decimal.js";
 import { DraftConflictError } from "../src/drafts.service.ts";
 import { createZeroErpRuntime, insertDomainEvent, matchPreVatWhtAmount } from "../src/index.ts";
@@ -435,6 +436,11 @@ const stubPack: LocalizationPack = {
         });
       }
       return { ...baseHeader, lines };
+    }
+
+    if (event.eventType === "BankTransactionPosted") {
+      // Delegate to the shared contracts engine (fee split / clearing lot / FX logic).
+      return buildPostingPlanEngine(event, accounts, fx, { sourceModule: "pack.stub" });
     }
 
     throw new Error(`Unexpected event ${event.eventType}`);
@@ -1141,5 +1147,317 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
     expect(row.correlation_id).toBe("corr-domain-event-shape");
     expect(row.idempotency_key).toBe(`domain-event-shape:${eventId}`);
     expect(row.payload_jsonb).toEqual(payload);
+  });
+
+  test("editAndCorrectDocument moves a soft_closed-period correction into the earliest open period as prior_period_amendment", async () => {
+    const rt = createZeroErpRuntime({
+      db: zdb,
+      blobStore: new LocalFsBlobStore(blobDir),
+      packs: [stubPack],
+    });
+    const actor = { type: "human" as const, userId, authSurface: "web_cookie" as const };
+
+    // Open Jan 2027 so the soft_closed Dec correction has a landing period.
+    await runInOrgTx(zdb.db, orgId, (tx) =>
+      rt.periods.createPeriod(tx, {
+        orgId,
+        entityId,
+        name: "2027-01",
+        startDate: "2027-01-01",
+        endDate: "2027-01-31",
+      }),
+    );
+
+    // Post a December bill while the Dec period is still open.
+    const draft = await rt.drafts.createDraft(zdb.db, {
+      orgId,
+      entityId,
+      moduleId: "core.expenses",
+      kind: "core.expense",
+      payload: {
+        contactId: vendorId,
+        accountId: expAcctId,
+        docDate: "2026-12-15",
+        currency: "THB",
+        amount: "400.00",
+        description: "Soft-closed correction bill",
+      },
+      sourceActor: "human",
+      actorId: userId,
+      sourceChannel: "web",
+    });
+    const posted = await rt.orchestrator.approveAndPostDraft({
+      orgId,
+      entityId,
+      draftId: draft.id,
+      expectedVersion: draft.version,
+      contentSha256OrPrefix: draft.contentSha256,
+      actor,
+      correlationId: "corr-softcorr-pre",
+    });
+
+    // Soft-close December: Edit & Correct must still move to the earliest open period
+    // (its predicate is `!== "open"`, unlike the reversal flows' `=== "locked"`).
+    const pDecId = await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const row = await tx
+        .selectFrom("ledger.fiscal_periods")
+        .select("id")
+        .where("entity_id", "=", entityId)
+        .where("start_date", "=", "2026-12-01")
+        .executeTakeFirstOrThrow();
+      return row.id;
+    });
+    await runInOrgTx(zdb.db, orgId, (tx) =>
+      rt.periods.transitionStatus(tx, {
+        entityId,
+        periodId: pDecId,
+        nextStatus: "soft_closed",
+        actorUserId: userId,
+      }),
+    );
+
+    const corrected = await rt.orchestrator.editAndCorrectDocument({
+      orgId,
+      entityId,
+      originalDocumentId: posted.documentId!,
+      correctedAmountTx: "400.00",
+      reason: "soft_closed must move the correction like locked",
+      actor,
+      correlationId: "corr-softcorr",
+    });
+    expect(corrected.effectiveDate).toBe("2027-01-01");
+    expect(corrected.taxReportingAction).toBe("prior_period_amendment");
+  });
+
+  test("all four reversal/correction flows throw NO_OPEN_FISCAL_PERIOD with their per-site messages when no open period exists on/after the original date", async () => {
+    const org3 = newUuidV7();
+    const ent3 = newUuidV7();
+    const rt = createZeroErpRuntime({
+      db: zdb,
+      blobStore: new LocalFsBlobStore(blobDir),
+      packs: [stubPack],
+    });
+    const actor = { type: "human" as const, userId, authSurface: "web_cookie" as const };
+
+    await sql`INSERT INTO sys.orgs (id, slug, name) VALUES (${org3}, ${`rt3-${org3.slice(-12)}`}, 'Runtime Org 3')`.execute(
+      migratorDb.db,
+    );
+    await sql`
+      INSERT INTO sys.entities (id, org_id, legal_name, legal_type, timezone, functional_currency, functional_currency_scale, active_pack_id)
+      VALUES (${ent3}, ${org3}, 'Runtime Entity 3', 'sole_proprietor', 'Asia/Bangkok', 'THB', 2, 'pack.stub')
+    `.execute(migratorDb.db);
+
+    let expAcct3 = "";
+    let vendor3 = "";
+    let pFebId = "";
+    await runInOrgTx(zdb.db, org3, async (tx) => {
+      const seeded = await rt.accounts.seedCoa(tx, {
+        orgId: org3,
+        entityId: ent3,
+        plan: stubPack.coaTemplate(),
+        isVatRegistered: false,
+      });
+      expAcct3 = seeded["5210"]!;
+      const pFeb = await rt.periods.createPeriod(tx, {
+        orgId: org3,
+        entityId: ent3,
+        name: "2027-02",
+        startDate: "2027-02-01",
+        endDate: "2027-02-28",
+      });
+      pFebId = pFeb.id;
+      vendor3 = (
+        await rt.contacts.createContact(tx, {
+          orgId: org3,
+          entityId: ent3,
+          contactType: "vendor",
+          legalType: "corporate",
+          name: "No-Open Period Vendor",
+          taxId: "0105560000019",
+        })
+      ).id;
+    });
+    expect(pFebId).toBeTruthy();
+
+    // Bank account first: its GL account hosts the payment's cash leg and the bank transfer.
+    // Zero opening balance keeps createBankAccount off the opening-balance entry path
+    // (the stub CoA has no OPENING_BALANCE_EQUITY role).
+    const kbank3 = await rt.bankReconciliation.createBankAccount({
+      orgId: org3,
+      entityId: ent3,
+      name: "No-Open KBank THB",
+      institutionCode: "KBANK",
+      currency: "THB",
+      openingBalanceTx: "0.00",
+      openingBalanceDate: "2027-02-01",
+      actor,
+      correlationId: "corr-noopen-bank",
+    });
+
+    // Post a bill, settle it with a payment, and post a bank transfer while Feb 2027 is open.
+    const billDraft = await rt.drafts.createDraft(zdb.db, {
+      orgId: org3,
+      entityId: ent3,
+      moduleId: "core.expenses",
+      kind: "core.expense",
+      payload: {
+        contactId: vendor3,
+        accountId: expAcct3,
+        docDate: "2027-02-15",
+        currency: "THB",
+        amount: "900.00",
+        description: "No-open-period bill",
+      },
+      sourceActor: "human",
+      actorId: userId,
+      sourceChannel: "web",
+    });
+    const postedBill = await rt.orchestrator.approveAndPostDraft({
+      orgId: org3,
+      entityId: ent3,
+      draftId: billDraft.id,
+      expectedVersion: billDraft.version,
+      contentSha256OrPrefix: billDraft.contentSha256,
+      actor,
+      correlationId: "corr-noopen-bill",
+    });
+
+    const payDraft = await rt.drafts.createDraft(zdb.db, {
+      orgId: org3,
+      entityId: ent3,
+      moduleId: "core.settlements",
+      kind: "core.payment",
+      payload: {
+        direction: "outbound",
+        contactId: vendor3,
+        paymentDate: "2027-02-20",
+        docDate: "2027-02-20",
+        currency: "THB",
+        grossAmountTx: "900.00",
+        bankFeeTx: "0.00",
+        whtDeductedTx: "0.00",
+        netCashTx: "900.00",
+        cashAccountId: kbank3.glAccountId,
+        allocations: [{ documentId: postedBill.documentId!, allocatedDocCcy: "900.00" }],
+      },
+      sourceActor: "human",
+      actorId: userId,
+      sourceChannel: "web",
+    });
+    const approvedPay = await rt.orchestrator.approveAndPostDraft({
+      orgId: org3,
+      entityId: ent3,
+      draftId: payDraft.id,
+      expectedVersion: payDraft.version,
+      contentSha256OrPrefix: payDraft.contentSha256,
+      actor,
+      correlationId: "corr-noopen-pay",
+    });
+    expect(approvedPay.paymentId).toBeDefined();
+
+    const bankTx = await rt.orchestrator.postBankTransaction({
+      orgId: org3,
+      entityId: ent3,
+      bankAccountId: kbank3.id,
+      txnDate: "2027-02-22",
+      direction: "outbound",
+      amountTx: "500.00",
+      counterAccountId: expAcct3,
+      memo: "No-open-period bank transfer",
+      actor,
+      correlationId: "corr-noopen-txn",
+    });
+
+    // Lock Feb 2027: the entity now has no open period on/after any original date.
+    await runInOrgTx(zdb.db, org3, (tx) =>
+      rt.periods.transitionStatus(tx, {
+        entityId: ent3,
+        periodId: pFebId,
+        nextStatus: "locked",
+        actorUserId: userId,
+      }),
+    );
+
+    const expectNoOpen = async (
+      fn: () => Promise<unknown>,
+      userMessage: string,
+      technicalDetail: string,
+      recoveryHint: string,
+    ) => {
+      let err: unknown;
+      try {
+        await fn();
+      } catch (caught) {
+        err = caught;
+      }
+      expect(err).toBeInstanceOf(LedgerDomainError);
+      const structured = (err as LedgerDomainError).structured;
+      expect(structured.code).toBe("NO_OPEN_FISCAL_PERIOD");
+      expect(structured.userMessage).toBe(userMessage);
+      expect(structured.technicalDetail).toBe(technicalDetail);
+      expect(structured.recoveryHint).toBe(recoveryHint);
+      expect(structured.fixTarget).toBe("open_period_picker");
+    };
+
+    await expectNoOpen(
+      () =>
+        rt.orchestrator.editAndCorrectDocument({
+          orgId: org3,
+          entityId: ent3,
+          originalDocumentId: postedBill.documentId!,
+          correctedAmountTx: "900.00",
+          reason: "No open period for correction",
+          actor,
+          correlationId: "corr-noopen-correct",
+        }),
+      "No open fiscal period is available to post this correction.",
+      "Original date 2027-02-15 is locked and no subsequent open period exists",
+      "Create an open fiscal period before running Edit & Correct.",
+    );
+
+    await expectNoOpen(
+      () =>
+        rt.orchestrator.voidDocument({
+          orgId: org3,
+          entityId: ent3,
+          documentId: postedBill.documentId!,
+          reason: "No open period for void",
+          actor,
+          correlationId: "corr-noopen-void",
+        }),
+      "No open fiscal period is available to void this document.",
+      "Original date 2027-02-15 is locked and no subsequent open period exists",
+      "Create an open fiscal period before voiding.",
+    );
+
+    await expectNoOpen(
+      () =>
+        rt.orchestrator.reversePayment({
+          orgId: org3,
+          entityId: ent3,
+          paymentId: approvedPay.paymentId!,
+          reason: "No open period for payment reversal",
+          actor,
+          correlationId: "corr-noopen-revpay",
+        }),
+      "No open fiscal period is available to reverse this payment.",
+      "origEntryDate=2027-02-20",
+      "Create an open fiscal period before reversing.",
+    );
+
+    await expectNoOpen(
+      () =>
+        rt.orchestrator.reverseBankTransaction({
+          orgId: org3,
+          entityId: ent3,
+          journalEntryId: bankTx.journalEntryId,
+          reason: "No open period for bank reversal",
+          actor,
+          correlationId: "corr-noopen-revbank",
+        }),
+      "No open fiscal period is available to reverse this bank transaction.",
+      "origEntryDate=2027-02-22",
+      "Create an open fiscal period before reversing.",
+    );
   });
 });
