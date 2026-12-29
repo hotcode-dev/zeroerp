@@ -17,6 +17,7 @@ import {
   type UUIDv7,
 } from "@zeroerp/contracts";
 import {
+  buildItemAccountMap,
   type DocumentService,
   ProcurementDomainError,
   type ProcurementService,
@@ -967,18 +968,7 @@ export class ProcurementOrchestrator {
       const itemIds = [
         ...new Set(rfq.lines.map((l) => l.item_id).filter((x): x is string => Boolean(x))),
       ];
-      const itemAccountMap = new Map<string, string>();
-      if (itemIds.length > 0) {
-        const itemRows = await tx
-          .selectFrom("ops.items")
-          .select(["id", "default_account_id"])
-          .where("entity_id", "=", input.entityId)
-          .where("id", "in", itemIds)
-          .execute();
-        for (const it of itemRows) {
-          if (it.default_account_id) itemAccountMap.set(it.id, it.default_account_id);
-        }
-      }
+      const itemAccountMap = await buildItemAccountMap(tx, input.entityId, itemIds);
 
       return {
         entity,

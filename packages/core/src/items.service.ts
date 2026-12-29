@@ -7,6 +7,34 @@ import {
 } from "@zeroerp/contracts";
 import type { DbTx } from "@zeroerp/db";
 
+/**
+ * Builds a map of item id -> default account id for the given item ids.
+ *
+ * Shared by the quotation invoice-draft resolver and the RFQ award
+ * orchestrator: both need the catalog's default revenue accounts for lines
+ * that do not carry an explicit account. Items without a default account are
+ * omitted from the map (callers fall back to their own resolution order).
+ */
+export async function buildItemAccountMap(
+  tx: DbTx,
+  entityId: string,
+  itemIds: string[],
+): Promise<Map<string, string>> {
+  const itemAccountMap = new Map<string, string>();
+  if (itemIds.length > 0) {
+    const itemRows = await tx
+      .selectFrom("ops.items")
+      .select(["id", "default_account_id"])
+      .where("entity_id", "=", entityId)
+      .where("id", "in", itemIds)
+      .execute();
+    for (const row of itemRows) {
+      if (row.default_account_id) itemAccountMap.set(row.id, row.default_account_id);
+    }
+  }
+  return itemAccountMap;
+}
+
 export class ItemService {
   async createItem(
     tx: DbTx,

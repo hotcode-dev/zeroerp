@@ -10,6 +10,7 @@ import {
 import type { DbTx } from "@zeroerp/db";
 import Decimal from "decimal.js";
 import { toDec2, toDec6 } from "./decimal-utils.ts";
+import { buildItemAccountMap } from "./items.service.ts";
 import type { SequenceService } from "./sequences.service.ts";
 
 export class QuotationDomainError extends Error {
@@ -681,18 +682,7 @@ export class SalesQuotationService {
     const itemIds = [
       ...new Set(lines.map((l) => l.item_id).filter((id): id is string => Boolean(id))),
     ];
-    const itemAccountMap = new Map<string, string>();
-    if (itemIds.length > 0) {
-      const itemRows = await tx
-        .selectFrom("ops.items")
-        .select(["id", "default_account_id"])
-        .where("entity_id", "=", input.entityId)
-        .where("id", "in", itemIds)
-        .execute();
-      for (const r of itemRows) {
-        if (r.default_account_id) itemAccountMap.set(r.id, r.default_account_id);
-      }
-    }
+    const itemAccountMap = await buildItemAccountMap(tx, input.entityId, itemIds);
 
     const draftLines = lines.map((l) => {
       const accountId =
