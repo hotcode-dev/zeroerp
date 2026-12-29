@@ -44,6 +44,7 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
 
   const accountIdsA: Record<string, string> = {};
   const accountIdsB: Record<string, string> = {};
+  const accountIdsD: Record<string, string> = {};
 
   const coaPlan = {
     accounts: [
@@ -80,10 +81,22 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
     ],
   };
 
-  function thbLine(accountId: string, debit: string, credit: string, date: string) {
+  /**
+   * Journal line helper. `currency` defaults to THB; entityD (USD functional)
+   * posts native USD lines — the LEDGER_FUNCTIONAL_IDENTITY_MISMATCH trigger
+   * (0003_ledger_schema.sql) requires fx_rate = 1 when tx_currency = the
+   * entity's functional currency, so the same shape works for both.
+   */
+  function glLine(
+    accountId: string,
+    debit: string,
+    credit: string,
+    date: string,
+    currency: "THB" | "USD" = "THB",
+  ) {
     return {
       accountId,
-      txCurrency: "THB" as const,
+      txCurrency: currency,
       txDebit: debit,
       txCredit: credit,
       fxRate: "1",
@@ -99,7 +112,7 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
   function entry(
     entityId: string,
     entryDate: string,
-    lines: ReturnType<typeof thbLine>[],
+    lines: ReturnType<typeof glLine>[],
   ): JournalEntryPlan {
     return {
       entryId: newUuidV7(),
@@ -174,33 +187,80 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
       await posting.postEntry(
         tx,
         entry(entityA, "2026-12-05", [
-          thbLine(accountIdsA["1110"]!, "1000.00", "0", "2026-12-05"),
-          thbLine(accountIdsA["4100"]!, "0", "1000.00", "2026-12-05"),
+          glLine(accountIdsA["1110"]!, "1000.00", "0", "2026-12-05"),
+          glLine(accountIdsA["4100"]!, "0", "1000.00", "2026-12-05"),
         ]),
       );
       await posting.postEntry(
         tx,
         entry(entityA, "2026-12-06", [
-          thbLine(accountIdsA["1110"]!, "500.00", "0", "2026-12-06"),
-          thbLine(accountIdsA["2100"]!, "0", "300.00", "2026-12-06"),
-          thbLine(accountIdsA["3100"]!, "0", "200.00", "2026-12-06"),
+          glLine(accountIdsA["1110"]!, "500.00", "0", "2026-12-06"),
+          glLine(accountIdsA["2100"]!, "0", "300.00", "2026-12-06"),
+          glLine(accountIdsA["3100"]!, "0", "200.00", "2026-12-06"),
         ]),
       );
       // Entity B: cash 2500.50 revenue; expense 120.25 paid from cash
       await posting.postEntry(
         tx,
         entry(entityB, "2026-12-07", [
-          thbLine(accountIdsB["1110"]!, "2500.50", "0", "2026-12-07"),
-          thbLine(accountIdsB["4100"]!, "0", "2500.50", "2026-12-07"),
+          glLine(accountIdsB["1110"]!, "2500.50", "0", "2026-12-07"),
+          glLine(accountIdsB["4100"]!, "0", "2500.50", "2026-12-07"),
         ]),
       );
       await posting.postEntry(
         tx,
         entry(entityB, "2026-12-08", [
-          thbLine(accountIdsB["5110"]!, "120.25", "0", "2026-12-08"),
-          thbLine(accountIdsB["1110"]!, "0", "120.25", "2026-12-08"),
+          glLine(accountIdsB["5110"]!, "120.25", "0", "2026-12-08"),
+          glLine(accountIdsB["1110"]!, "0", "120.25", "2026-12-08"),
         ]),
       );
+
+      // Entity D (USD functional): COA + fiscal period + native USD entries so the
+      // mixed-currency translation tests translate real rows (review Major 2:
+      // without these, entityD's TB is empty and AC1/AC5 become vacuous). Lines
+      // use txCurrency USD + fxRate 1 per the LEDGER_FUNCTIONAL_IDENTITY_MISMATCH
+      // trigger (0003_ledger_schema.sql:258-263).
+      Object.assign(
+        accountIdsD,
+        await accounts.seedCoa(tx, {
+          orgId,
+          entityId: entityD,
+          isVatRegistered: false,
+          plan: coaPlan,
+        }),
+      );
+      await periods.createPeriod(tx, {
+        orgId,
+        entityId: entityD,
+        name: "2026-12",
+        startDate: FROM,
+        endDate: TO,
+      });
+      // Entity D: cash 100 revenue; expense 40 paid from cash (native USD)
+      await posting.postEntry(
+        tx,
+        entry(entityD, "2026-12-09", [
+          glLine(accountIdsD["1110"]!, "100.00", "0", "2026-12-09", "USD"),
+          glLine(accountIdsD["4100"]!, "0", "100.00", "2026-12-09", "USD"),
+        ]),
+      );
+      await posting.postEntry(
+        tx,
+        entry(entityD, "2026-12-10", [
+          glLine(accountIdsD["5110"]!, "40.00", "0", "2026-12-10", "USD"),
+          glLine(accountIdsD["1110"]!, "0", "40.00", "2026-12-10", "USD"),
+        ]),
+      );
+      // Period-end USD→THB rate for entityD. Pair direction mirrors the posting
+      // flow: base_currency = entity functional (USD), quote_currency = reporting
+      // (THB); rate = units of quote per 1 unit of base, so translation is × rate.
+      // Only this directional row exists — an inverted (THB→USD) lookup would find
+      // nothing and fail closed with CONSOLIDATION_FX_RATE_MISSING (review nit:
+      // the directional test errors on inversion, it does not yield 1/35).
+      await sql`
+        INSERT INTO ledger.fx_rates (id, org_id, entity_id, base_currency, quote_currency, rate_date, rate_type, rate, source)
+        VALUES (${newUuidV7()}, ${orgId}, ${entityD}, 'USD', 'THB', ${TO}, 'mid', '35.0000000000', 'period-end-test')
+      `.execute(tx);
     });
   });
 
@@ -435,5 +495,163 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
     expect(new Decimal(cons.totalLiabilities).plus(cons.totalEquity).equals(cons.totalAssets)).toBe(
       true,
     );
+  });
+
+  test("Increment 2: mixed-currency translation — USD entity × period-end rate into THB with full fx disclosure (AC1/AC4/AC5)", async () => {
+    const res = await runInOrgTx(zdb.db, orgId, (tx) =>
+      new ConsolidationService(tx).getConsolidatedTrialBalance(
+        [entityA, entityB, entityD],
+        FROM,
+        TO,
+        "THB",
+      ),
+    );
+
+    expect(res.reportingCurrency).toBe("THB");
+    // functionalCurrency stays the reference entity's currency (TB echo decision).
+    expect(res.functionalCurrency).toBe("THB");
+
+    // Directional math: entityD USD 100.00 cash × 35 = 3500.00 THB; USD 40.00
+    // expense × 35 = 1400.00 THB. Only the base=USD/quote=THB row exists, so an
+    // inverted (base=THB/quote=USD) lookup would find nothing and fail closed —
+    // it cannot silently yield 1/35.
+    const cash = res.rows.find((r) => r.code === "1110")!;
+    expect(cash.periodDebit).toBe("7500.50"); // A 1500.00 + B 2500.50 + D 3500.00
+    expect(cash.periodCredit).toBe("1520.25"); // B 120.25 + D 1400.00
+    expect(cash.closingDebit).toBe("5980.25"); // A 1500.00 + B 2380.25 + D 2100.00
+    expect(cash.closingCredit).toBe("0.00");
+
+    const revenue = res.rows.find((r) => r.code === "4100")!;
+    expect(revenue.periodCredit).toBe("7000.50"); // 1000.00 + 2500.50 + 3500.00
+
+    // Row total equals the sum of the displayed contributions exactly (each
+    // contribution is rounded to 2 decimals before accumulation).
+    const sumPeriodDebit = cash.contributions
+      .map((x) => new Decimal(x.periodDebit))
+      .reduce((acc, v) => acc.plus(v), new Decimal(0));
+    expect(sumPeriodDebit.toFixed(2)).toBe(cash.periodDebit);
+
+    // fx disclosure: translated contribution carries rate/rateDate/source/rateType;
+    // same-currency contributions carry none.
+    const contribD = cash.contributions.find((x) => x.entityId === entityD)!;
+    expect(contribD.fx).toEqual({
+      rate: "35.0000000000",
+      rateDate: TO,
+      source: "period-end-test",
+      rateType: "mid",
+    });
+    const contribA = cash.contributions.find((x) => x.entityId === entityA)!;
+    expect(contribA.fx).toBeUndefined();
+
+    // P&L and BS forwarders translate the same rows (exact decimal values).
+    const pnl = await runInOrgTx(zdb.db, orgId, (tx) =>
+      new ConsolidationService(tx).getConsolidatedProfitAndLoss(
+        [entityA, entityB, entityD],
+        FROM,
+        TO,
+        "THB",
+      ),
+    );
+    expect(pnl.totalRevenue).toBe("7000.50");
+    expect(pnl.totalExpenses).toBe("1520.25");
+    expect(pnl.netIncome).toBe("5480.25");
+
+    const bs = await runInOrgTx(zdb.db, orgId, (tx) =>
+      new ConsolidationService(tx).getConsolidatedBalanceSheet(
+        [entityA, entityB, entityD],
+        TO,
+        "THB",
+      ),
+    );
+    expect(bs.totalAssets).toBe("5980.25");
+    expect(bs.totalLiabilities).toBe("300.00");
+    expect(bs.totalEquity).toBe("5680.25");
+    expect(bs.currentEarnings).toBe("5480.25");
+    expect(new Decimal(bs.totalLiabilities).plus(bs.totalEquity).equals(bs.totalAssets)).toBe(true);
+  });
+
+  test("Increment 2: rate selection is deterministic — latest rate_date ≤ as-of wins; same-date ties break by rate_type precedence (mid > execution > buy > sell)", async () => {
+    // Competing rows for entityD's USD→THB pair: two on 2026-12-29 (mid 33,
+    // central_bank_buy 34); the beforeAll row sits on 2026-12-31 (mid 35).
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      await sql`
+        INSERT INTO ledger.fx_rates (id, org_id, entity_id, base_currency, quote_currency, rate_date, rate_type, rate, source)
+        VALUES
+          (${newUuidV7()}, ${orgId}, ${entityD}, 'USD', 'THB', '2026-12-29', 'mid', '33.0000000000', 'tiebreak-test'),
+          (${newUuidV7()}, ${orgId}, ${entityD}, 'USD', 'THB', '2026-12-29', 'central_bank_buy', '34.0000000000', 'tiebreak-test')
+      `.execute(tx);
+    });
+
+    // as-of 2026-12-29 excludes the 12-31 row (rate_date ≤ as-of boundary);
+    // among the two 12-29 rows, mid (precedence first) beats central_bank_buy.
+    const res = await runInOrgTx(zdb.db, orgId, (tx) =>
+      new ConsolidationService(tx).getConsolidatedTrialBalance(
+        [entityD],
+        "2026-12-01",
+        "2026-12-29",
+        "THB",
+      ),
+    );
+    const cash = res.rows.find((r) => r.code === "1110")!;
+    const contrib = cash.contributions[0]!;
+    expect(contrib.fx?.rate).toBe("33.0000000000");
+    expect(contrib.fx?.rateType).toBe("mid");
+    expect(contrib.fx?.rateDate).toBe("2026-12-29");
+    expect(cash.periodDebit).toBe("3300.00"); // USD 100.00 × 33
+  });
+
+  test("Increment 2: missing period-end rate fails closed with CONSOLIDATION_FX_RATE_MISSING naming entity/pair/date (AC3)", async () => {
+    // USD→EUR pair has no fx_rates row on/before TO → structured 4xx, never a
+    // partial or silently untranslated result.
+    const err = await runInOrgTx(zdb.db, orgId, (tx) =>
+      new ConsolidationService(tx).getConsolidatedTrialBalance([entityD], FROM, TO, "EUR"),
+    ).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LedgerDomainError);
+    const structured = (err as LedgerDomainError).structured;
+    expect(structured.code).toBe("CONSOLIDATION_FX_RATE_MISSING");
+    expect(structured.fixTarget).toBe("fx_rate_input");
+    expect(structured.context?.missingRates).toEqual([
+      {
+        entityId: entityD,
+        legalName: "Consol Entity D USD",
+        baseCurrency: "USD",
+        quoteCurrency: "EUR",
+        asOfDate: TO,
+      },
+    ]);
+    expect(structured.context?.asOfDate).toBe(TO);
+  });
+
+  test("Increment 2: reportingCurrency disables the CURRENCY_MISMATCH branch — a reporting-currency entity is included even when the reference entity differs (review Major 1)", async () => {
+    // scope = [entityD(USD), entityA(THB)] with reportingCurrency=THB: the
+    // reference is entityD (USD ≠ THB), but entityA is in the reporting currency
+    // and must be included untranslated — the currency branch is disabled
+    // entirely in translation mode (scope validation = NOT_IN_ORG + PACK only).
+    const res = await runInOrgTx(zdb.db, orgId, (tx) =>
+      new ConsolidationService(tx).getConsolidatedTrialBalance([entityD, entityA], FROM, TO, "THB"),
+    );
+    expect(res.entities.map((e) => e.entityId)).toEqual([entityD, entityA]);
+    const cash = res.rows.find((r) => r.code === "1110")!;
+    expect(cash.periodDebit).toBe("5000.00"); // D 3500.00 + A 1500.00
+    expect(cash.contributions.find((x) => x.entityId === entityD)!.fx?.rate).toBe("35.0000000000");
+    expect(cash.contributions.find((x) => x.entityId === entityA)!.fx).toBeUndefined();
+  });
+
+  test("Increment 2: reportingCurrency matching every entity's currency translates nothing — rows byte-identical to the no-param run", async () => {
+    const withParam = await runInOrgTx(zdb.db, orgId, (tx) =>
+      new ConsolidationService(tx).getConsolidatedTrialBalance([entityA, entityB], FROM, TO, "THB"),
+    );
+    const withoutParam = await runInOrgTx(zdb.db, orgId, (tx) =>
+      new ConsolidationService(tx).getConsolidatedTrialBalance([entityA, entityB], FROM, TO),
+    );
+
+    expect(withParam.reportingCurrency).toBe("THB");
+    expect(withParam.rows).toEqual(withoutParam.rows);
+    expect(withParam.sha256Digest).toBe(withoutParam.sha256Digest);
+    for (const row of withParam.rows) {
+      for (const contrib of row.contributions) {
+        expect(contrib.fx).toBeUndefined();
+      }
+    }
   });
 });

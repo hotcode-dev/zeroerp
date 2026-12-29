@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { type UUIDv7, UuidSchema } from "@zeroerp/contracts";
+import { type CurrencyCode, CurrencyCodeSchema, type UUIDv7, UuidSchema } from "@zeroerp/contracts";
 import { runInOrgTx } from "@zeroerp/db";
 import { ConsolidationService, LedgerDomainError } from "@zeroerp/ledger";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
@@ -20,6 +20,16 @@ const ConsolidatedContributionSchema = z
     periodCredit: z.string(),
     closingDebit: z.string(),
     closingCredit: z.string(),
+    // Increment 2: applied FX translation disclosure — present only for
+    // contributions translated into the reporting currency.
+    fx: z
+      .object({
+        rate: z.string(),
+        rateDate: z.string(),
+        source: z.string(),
+        rateType: z.string(),
+      })
+      .optional(),
   })
   .openapi("ConsolidatedAccountContribution");
 
@@ -54,6 +64,8 @@ const ConsolidatedTrialBalanceResponseSchema = z
     fromDate: z.string(),
     toDate: z.string(),
     functionalCurrency: z.string(),
+    // Echo of the reportingCurrency param; absent when omitted (Increment 1 shape).
+    reportingCurrency: z.string().optional(),
     activePackId: z.string(),
     entities: z.array(ConsolidatedScopeEntitySchema),
     rows: z.array(ConsolidatedTbRowSchema),
@@ -95,6 +107,21 @@ const ConsolidationScopeErrorSchema = z
   })
   .openapi("ConsolidationScopeMismatchError");
 
+// 422 body for Increment 2: the full StructuredLedgerError shape the handler
+// returns for CONSOLIDATION_FX_RATE_MISSING (code/userMessage/technicalDetail/
+// recoveryHint/fixTarget/context) — context.missingRates names each entity,
+// currency pair, and as-of date without a usable rate.
+const ConsolidationFxRateMissingErrorSchema = z
+  .object({
+    code: z.literal("CONSOLIDATION_FX_RATE_MISSING"),
+    userMessage: z.string(),
+    technicalDetail: z.string(),
+    recoveryHint: z.string(),
+    fixTarget: z.string(),
+    context: z.record(z.string(), z.unknown()).optional(),
+  })
+  .openapi("ConsolidationFxRateMissingError");
+
 const ConsolidationErrorSchema = z
   .object({ code: z.string(), message: z.string() })
   .openapi("ConsolidationApiError");
@@ -106,6 +133,15 @@ const TbQuerySchema = z.object({
   }),
   fromDate: z.string().optional().openapi({ example: "2026-01-01" }),
   toDate: z.string().optional().openapi({ example: "2026-12-31" }),
+  // Kept loose (z.string()) on purpose: validated manually in the handler with
+  // CurrencyCodeSchema so the 400 body stays { code: "INVALID_REPORTING_CURRENCY",
+  // message } under handler control (parseConsolidationEntityIds precedent — a
+  // schema-level failure would render as VALIDATION_ERROR from the global handler).
+  reportingCurrency: z.string().optional().openapi({
+    example: "THB",
+    description:
+      "Optional 3-letter ISO 4217 reporting currency. Entities whose functional currency differs are translated at their period-end FX rate; omit for same-currency consolidation (Increment 1 behavior).",
+  }),
 });
 
 const BsQuerySchema = z.object({
@@ -114,6 +150,11 @@ const BsQuerySchema = z.object({
     description: "Comma-separated entity UUIDs (deduplicated; each must be a UUID).",
   }),
   asOfDate: z.string().optional().openapi({ example: "2026-12-31" }),
+  reportingCurrency: z.string().optional().openapi({
+    example: "THB",
+    description:
+      "Optional 3-letter ISO 4217 reporting currency. Entities whose functional currency differs are translated at their period-end FX rate; omit for same-currency consolidation (Increment 1 behavior).",
+  }),
 });
 
 const consolidatedTrialBalanceRoute = createRoute({
@@ -127,7 +168,8 @@ const consolidatedTrialBalanceRoute = createRoute({
       content: { "application/json": { schema: ConsolidatedTrialBalanceResponseSchema } },
     },
     400: {
-      description: "Missing/invalid entityIds (each segment must be a UUID)",
+      description:
+        "Missing/invalid entityIds (each segment must be a UUID), or invalid reportingCurrency (must be a 3-letter ISO 4217 code)",
       content: { "application/json": { schema: ConsolidationErrorSchema } },
     },
     403: {
@@ -137,6 +179,11 @@ const consolidatedTrialBalanceRoute = createRoute({
     409: {
       description: "CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch",
       content: { "application/json": { schema: ConsolidationScopeErrorSchema } },
+    },
+    422: {
+      description:
+        "CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date",
+      content: { "application/json": { schema: ConsolidationFxRateMissingErrorSchema } },
     },
     503: { description: "Runtime unavailable" },
   },
@@ -153,7 +200,8 @@ const consolidatedPnlRoute = createRoute({
       content: { "application/json": { schema: ConsolidatedPnlResponseSchema } },
     },
     400: {
-      description: "Missing/invalid entityIds (each segment must be a UUID)",
+      description:
+        "Missing/invalid entityIds (each segment must be a UUID), or invalid reportingCurrency (must be a 3-letter ISO 4217 code)",
       content: { "application/json": { schema: ConsolidationErrorSchema } },
     },
     403: {
@@ -163,6 +211,11 @@ const consolidatedPnlRoute = createRoute({
     409: {
       description: "CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch",
       content: { "application/json": { schema: ConsolidationScopeErrorSchema } },
+    },
+    422: {
+      description:
+        "CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date",
+      content: { "application/json": { schema: ConsolidationFxRateMissingErrorSchema } },
     },
     503: { description: "Runtime unavailable" },
   },
@@ -179,7 +232,8 @@ const consolidatedBalanceSheetRoute = createRoute({
       content: { "application/json": { schema: ConsolidatedBalanceSheetResponseSchema } },
     },
     400: {
-      description: "Missing/invalid entityIds (each segment must be a UUID)",
+      description:
+        "Missing/invalid entityIds (each segment must be a UUID), or invalid reportingCurrency (must be a 3-letter ISO 4217 code)",
       content: { "application/json": { schema: ConsolidationErrorSchema } },
     },
     403: {
@@ -189,6 +243,11 @@ const consolidatedBalanceSheetRoute = createRoute({
     409: {
       description: "CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch",
       content: { "application/json": { schema: ConsolidationScopeErrorSchema } },
+    },
+    422: {
+      description:
+        "CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date",
+      content: { "application/json": { schema: ConsolidationFxRateMissingErrorSchema } },
     },
     503: { description: "Runtime unavailable" },
   },
@@ -231,8 +290,34 @@ function parseConsolidationEntityIds(
 }
 
 /**
- * Read-only multi-entity consolidation (Increment 1): consolidated trial balance,
- * P&L, and balance sheet across same-currency/same-pack entities of one org.
+ * Validates the optional `reportingCurrency` query param (Increment 2). The query
+ * schema keeps it a loose `z.string().optional()` so this handler-level check
+ * controls the 400 body ({ code: "INVALID_REPORTING_CURRENCY", message }) — a
+ * schema-level validation failure would instead render as VALIDATION_ERROR from
+ * the global error handler. `!== undefined` (not truthiness) so a present-but-empty
+ * `?reportingCurrency=` is rejected too.
+ */
+function parseReportingCurrency(
+  raw: string | undefined,
+): { ok: true; currency?: CurrencyCode } | { ok: false; message: string } {
+  if (raw === undefined) return { ok: true };
+  const parsed = CurrencyCodeSchema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: `Invalid reportingCurrency '${raw}': expected a 3-letter ISO 4217 currency code.`,
+    };
+  }
+  return { ok: true, currency: parsed.data };
+}
+
+/**
+ * Read-only multi-entity consolidation: consolidated trial balance, P&L, and
+ * balance sheet across entities of one org. Same-currency/same-pack by default
+ * (Increment 1); with the optional `reportingCurrency` param, entities in
+ * differing functional currencies are translated at period-end FX rates
+ * (Increment 2 — every translated contribution discloses rate/rateDate/source/
+ * rateType; a missing rate fails closed with 422 CONSOLIDATION_FX_RATE_MISSING).
  *
  * Mounted at `/api/v1/ledger/consolidation` — MUST be registered on the parent app
  * BEFORE `/api/v1/ledger` (see app.ts): Hono merges sub-app routes (including the
@@ -251,6 +336,10 @@ export function createConsolidationRoutes(runtime: ZeroErpRuntime | null) {
     const parsed = parseConsolidationEntityIds(c.req.valid("query").entityIds);
     if (!parsed.ok) {
       return c.json({ code: "INVALID_ENTITY_IDS", message: parsed.message }, 400);
+    }
+    const reporting = parseReportingCurrency(c.req.valid("query").reportingCurrency);
+    if (!reporting.ok) {
+      return c.json({ code: "INVALID_REPORTING_CURRENCY", message: reporting.message }, 400);
     }
     for (const entityId of parsed.entityIds) {
       if (!principalHasPermission(p, "ledger:read", entityId)) {
@@ -272,6 +361,7 @@ export function createConsolidationRoutes(runtime: ZeroErpRuntime | null) {
           parsed.entityIds,
           fromDate,
           toDate,
+          reporting.currency,
         ),
       );
       return c.json(result, 200);
@@ -290,6 +380,10 @@ export function createConsolidationRoutes(runtime: ZeroErpRuntime | null) {
     const parsed = parseConsolidationEntityIds(c.req.valid("query").entityIds);
     if (!parsed.ok) {
       return c.json({ code: "INVALID_ENTITY_IDS", message: parsed.message }, 400);
+    }
+    const reporting = parseReportingCurrency(c.req.valid("query").reportingCurrency);
+    if (!reporting.ok) {
+      return c.json({ code: "INVALID_REPORTING_CURRENCY", message: reporting.message }, 400);
     }
     for (const entityId of parsed.entityIds) {
       if (!principalHasPermission(p, "ledger:read", entityId)) {
@@ -311,6 +405,7 @@ export function createConsolidationRoutes(runtime: ZeroErpRuntime | null) {
           parsed.entityIds,
           fromDate,
           toDate,
+          reporting.currency,
         ),
       );
       return c.json(result, 200);
@@ -330,6 +425,10 @@ export function createConsolidationRoutes(runtime: ZeroErpRuntime | null) {
     if (!parsed.ok) {
       return c.json({ code: "INVALID_ENTITY_IDS", message: parsed.message }, 400);
     }
+    const reporting = parseReportingCurrency(c.req.valid("query").reportingCurrency);
+    if (!reporting.ok) {
+      return c.json({ code: "INVALID_REPORTING_CURRENCY", message: reporting.message }, 400);
+    }
     for (const entityId of parsed.entityIds) {
       if (!principalHasPermission(p, "ledger:read", entityId)) {
         return c.json(
@@ -345,7 +444,11 @@ export function createConsolidationRoutes(runtime: ZeroErpRuntime | null) {
     const asOfDate = c.req.valid("query").asOfDate ?? new Date().toISOString().slice(0, 10);
     try {
       const result = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
-        new ConsolidationService(tx).getConsolidatedBalanceSheet(parsed.entityIds, asOfDate),
+        new ConsolidationService(tx).getConsolidatedBalanceSheet(
+          parsed.entityIds,
+          asOfDate,
+          reporting.currency,
+        ),
       );
       return c.json(result, 200);
     } catch (err) {
