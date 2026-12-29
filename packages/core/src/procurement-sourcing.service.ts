@@ -22,6 +22,64 @@ import {
 } from "./procurement.service.ts";
 import type { SequenceService } from "./sequences.service.ts";
 
+/** One prepared PR line, ready for insert into `ops.purchase_requisition_lines`. */
+type PreparedPrLine = {
+  id: string;
+  lineNo: number;
+  itemId: string | null;
+  preferredVendorId: string | null;
+  accountId: string | null;
+  description: string;
+  qtyRequested: DecimalString;
+  estimatedUnitPriceTx: DecimalString;
+  estimatedLineAmountTx: DecimalString;
+  budgetCategory: string | null;
+  neededByDate: FiscalDate | null;
+};
+
+/**
+ * Parse, validate and accumulate PR lines — shared by createRequisition and
+ * updateRequisition so both paths enforce identical constraints, including
+ * the mirror of the DB CHECK (estimated_unit_price_tx >= 0): a negative
+ * estimated price must surface as a clean 422, not a raw constraint violation.
+ */
+function preparePrLines(lines: readonly PurchaseRequisitionLineInput[]): {
+  prepared: PreparedPrLine[];
+  totalTx: Decimal;
+} {
+  let totalTx = new Decimal(0);
+  const prepared = lines.map((l, idx) => {
+    const qty = new Decimal(l.qtyRequested);
+    const price = new Decimal(l.estimatedUnitPriceTx ?? "0");
+    if (qty.lte(0)) {
+      throw new ProcurementDomainError("INVALID_PR_QTY", "PR line quantity must be > 0.", 422);
+    }
+    if (price.lt(0)) {
+      throw new ProcurementDomainError(
+        "INVALID_PR_PRICE",
+        "PR estimated unit price must be >= 0.",
+        422,
+      );
+    }
+    const amt = qty.mul(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+    totalTx = totalTx.plus(amt);
+    return {
+      id: newUuidV7(),
+      lineNo: idx + 1, // financial-math-ok
+      itemId: l.itemId ?? null,
+      preferredVendorId: l.preferredVendorId ?? null,
+      accountId: l.accountId ?? null,
+      description: l.description,
+      qtyRequested: toDec6(qty),
+      estimatedUnitPriceTx: toDec6(price),
+      estimatedLineAmountTx: toDec2(amt),
+      budgetCategory: l.budgetCategory ?? null,
+      neededByDate: l.neededByDate ?? null,
+    };
+  });
+  return { prepared, totalTx };
+}
+
 export interface RfqComparisonLine {
   rfqLineId: string;
   lineNo: number;
@@ -139,36 +197,7 @@ export class ProcurementSourcingService {
       lines: readonly PurchaseRequisitionLineInput[];
     },
   ): Promise<{ id: string; prNumber: string; estimatedTotalTx: DecimalString }> {
-    let totalTx = new Decimal(0);
-    const prepared = input.lines.map((l, idx) => {
-      const qty = new Decimal(l.qtyRequested);
-      const price = new Decimal(l.estimatedUnitPriceTx ?? "0");
-      if (qty.lte(0)) {
-        throw new ProcurementDomainError("INVALID_PR_QTY", "PR line quantity must be > 0.", 422);
-      }
-      if (price.lt(0)) {
-        throw new ProcurementDomainError(
-          "INVALID_PR_PRICE",
-          "PR estimated unit price must be >= 0.",
-          422,
-        );
-      }
-      const amt = qty.mul(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-      totalTx = totalTx.plus(amt);
-      return {
-        id: newUuidV7(),
-        lineNo: idx + 1, // financial-math-ok
-        itemId: l.itemId ?? null,
-        preferredVendorId: l.preferredVendorId ?? null,
-        accountId: l.accountId ?? null,
-        description: l.description,
-        qtyRequested: toDec6(qty),
-        estimatedUnitPriceTx: toDec6(price),
-        estimatedLineAmountTx: toDec2(amt),
-        budgetCategory: l.budgetCategory ?? null,
-        neededByDate: l.neededByDate ?? null,
-      };
-    });
+    const { prepared, totalTx } = preparePrLines(input.lines);
 
     const totalBase = totalTx
       .mul(input.fxRate)
@@ -298,29 +327,7 @@ export class ProcurementSourcingService {
       );
     }
 
-    let totalTx = new Decimal(0);
-    const prepared = input.lines.map((l, idx) => {
-      const qty = new Decimal(l.qtyRequested);
-      const price = new Decimal(l.estimatedUnitPriceTx ?? "0");
-      if (qty.lte(0)) {
-        throw new ProcurementDomainError("INVALID_PR_QTY", "PR line quantity must be > 0.", 422);
-      }
-      const amt = qty.mul(price).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-      totalTx = totalTx.plus(amt);
-      return {
-        id: newUuidV7(),
-        lineNo: idx + 1, // financial-math-ok
-        itemId: l.itemId ?? null,
-        preferredVendorId: l.preferredVendorId ?? null,
-        accountId: l.accountId ?? null,
-        description: l.description,
-        qtyRequested: toDec6(qty),
-        estimatedUnitPriceTx: toDec6(price),
-        estimatedLineAmountTx: toDec2(amt),
-        budgetCategory: l.budgetCategory ?? null,
-        neededByDate: l.neededByDate ?? null,
-      };
-    });
+    const { prepared, totalTx } = preparePrLines(input.lines);
 
     await tx
       .deleteFrom("ops.purchase_requisition_lines")
