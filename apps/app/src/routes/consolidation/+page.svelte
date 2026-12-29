@@ -21,6 +21,11 @@
 
   interface ConsolContribution {
     entityId: string;
+    // Increment 3: source localization pack + source account code (before
+    // mapping onto the shared consolidation tree) — rendered as the per-entity
+    // pack badge in the TB table.
+    sourcePackId: string;
+    mappedFromCode: string;
     openingDebit: string;
     openingCredit: string;
     periodDebit: string;
@@ -81,7 +86,7 @@
   interface ScopeExclusion {
     entityId: string;
     legalName?: string;
-    reason: "NOT_IN_ORG" | "CURRENCY_MISMATCH" | "PACK_MISMATCH";
+    reason: "NOT_IN_ORG" | "CURRENCY_MISMATCH";
   }
 
   const currentYear = new Date().getUTCFullYear();
@@ -97,19 +102,17 @@
   let copiedDigest = $state(false);
 
   // Eligibility reference: the active entity (fallback: first accessible entity).
-  // Increment 1 consolidates only same-currency / same-pack entities.
+  // The page consolidates without reportingCurrency, so eligibility = one
+  // functional currency; localization packs are mapped onto the shared
+  // consolidation tree server-side (Increment 3) and no longer restrict scope.
   const referenceEntity = $derived(
     workspace.entities.find((e) => e.id === workspace.selectedEntityId) ??
       workspace.entities[0] ??
       null,
   );
 
-  function isEligible(e: { functionalCurrency: string; activePackId: string }): boolean {
-    return (
-      referenceEntity !== null &&
-      e.functionalCurrency === referenceEntity.functionalCurrency &&
-      e.activePackId === referenceEntity.activePackId
-    );
+  function isEligible(e: { functionalCurrency: string }): boolean {
+    return referenceEntity !== null && e.functionalCurrency === referenceEntity.functionalCurrency;
   }
 
   const eligibleEntities = $derived(workspace.entities.filter(isEligible));
@@ -121,10 +124,7 @@
       .map((e) => ({
         entityId: e.id,
         legalName: e.legalName,
-        reason:
-          e.functionalCurrency !== referenceEntity.functionalCurrency
-            ? ("CURRENCY_MISMATCH" as const)
-            : ("PACK_MISMATCH" as const),
+        reason: "CURRENCY_MISMATCH" as const,
       }));
   });
 
@@ -135,7 +135,6 @@
 
   function reasonLabel(reason: ScopeExclusion["reason"]): string {
     if (reason === "CURRENCY_MISMATCH") return workspace.t.consolidation.reasonCurrency;
-    if (reason === "PACK_MISMATCH") return workspace.t.consolidation.reasonPack;
     return workspace.t.consolidation.reasonNotInOrg;
   }
 
@@ -349,8 +348,10 @@
             </div>
           </Card.Header>
           <Card.Description>
-            {workspace.t.reports.closingRangePrefix} {fromDate} – {toDate} ·
-            {tb.functionalCurrency} · {tb.activePackId}
+            <!-- Increment 3: no pack suffix — the top-level activePackId is only
+                 the reference entity's pack; per-entity/contribution badges
+                 carry the cross-pack disclosure. -->
+            {workspace.t.reports.closingRangePrefix} {fromDate} – {toDate} · {tb.functionalCurrency}
           </Card.Description>
 
           <Card.Content>
@@ -414,6 +415,18 @@
                           {@const contrib = contributionFor(r, ent.entityId)}
                           <Table.Cell class="font-numeric text-right">
                             {contrib ? formatMoneyDisplay(contrib.closingDebit) : "—"}
+                            {#if contrib}
+                              <!-- Source-pack badge pinned to the DR cell only
+                                   (once per entity per row), title = the
+                                   sourcePackTitle i18n string (en/th). -->
+                              <Badge
+                                variant="outline"
+                                class="ml-1 font-numeric text-[10px]"
+                                title={workspace.t.consolidation.sourcePackTitle}
+                              >
+                                {contrib.sourcePackId}
+                              </Badge>
+                            {/if}
                           </Table.Cell>
                           <Table.Cell class="font-numeric text-right">
                             {contrib ? formatMoneyDisplay(contrib.closingCredit) : "—"}

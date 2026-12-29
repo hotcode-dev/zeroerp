@@ -6,6 +6,7 @@ import ConsolidationPage from "../src/routes/consolidation/+page.svelte";
 const ENTITY_A = "01950000-0000-7000-8000-0000000000a1";
 const ENTITY_B = "01950000-0000-7000-8000-0000000000b1";
 const ENTITY_D = "01950000-0000-7000-8000-0000000000d1";
+const ENTITY_G = "01950000-0000-7000-8000-0000000000e1"; // THB, pack.global (cross-pack eligible, Increment 3)
 
 const TB_PAYLOAD = {
   fromDate: "2026-01-01",
@@ -25,12 +26,18 @@ const TB_PAYLOAD = {
       functionalCurrency: "THB",
       activePackId: "pack.th",
     },
+    {
+      entityId: ENTITY_G,
+      legalName: "Entity G Co.",
+      functionalCurrency: "THB",
+      activePackId: "pack.global",
+    },
   ],
   rows: [
     {
       accountId: "01950000-0000-7000-8000-0000000000c1",
-      code: "1110",
-      nameEn: "Cash",
+      code: "1010",
+      nameEn: "Cash & Bank (Default)",
       accountType: "asset",
       openingDebit: "0.00",
       openingCredit: "0.00",
@@ -41,6 +48,8 @@ const TB_PAYLOAD = {
       contributions: [
         {
           entityId: ENTITY_A,
+          sourcePackId: "pack.th",
+          mappedFromCode: "1110",
           openingDebit: "0.00",
           openingCredit: "0.00",
           periodDebit: "1500.00",
@@ -50,11 +59,24 @@ const TB_PAYLOAD = {
         },
         {
           entityId: ENTITY_B,
+          sourcePackId: "pack.th",
+          mappedFromCode: "1110",
           openingDebit: "0.00",
           openingCredit: "0.00",
           periodDebit: "2500.50",
           periodCredit: "120.25",
           closingDebit: "2380.25",
+          closingCredit: "0.00",
+        },
+        {
+          entityId: ENTITY_G,
+          sourcePackId: "pack.global",
+          mappedFromCode: "1010",
+          openingDebit: "0.00",
+          openingCredit: "0.00",
+          periodDebit: "1000.00",
+          periodCredit: "0.00",
+          closingDebit: "1000.00",
           closingCredit: "0.00",
         },
       ],
@@ -180,6 +202,12 @@ describe("Group Reports (/consolidation)", () => {
         functionalCurrency: "USD",
         activePackId: "pack.th",
       },
+      {
+        id: ENTITY_G,
+        legalName: "Entity G Co.",
+        functionalCurrency: "THB",
+        activePackId: "pack.global",
+      },
     ];
     workspace.selectedEntityId = ENTITY_A;
   });
@@ -190,16 +218,20 @@ describe("Group Reports (/consolidation)", () => {
     workspace.reset();
   });
 
-  it("lists eligible entities, excludes currency-mismatched entities with a reason, and renders consolidated rows with per-entity columns", async () => {
+  it("lists eligible entities (incl. cross-pack), excludes currency-mismatched entities with a reason — no pack-mismatch exclusion — and renders consolidated rows with per-entity columns + source-pack badges", async () => {
     mockConsolidatedEndpoints();
     render(ConsolidationPage);
 
-    // Eligible multi-select + exclusion list (never silently dropped)
+    // Eligible multi-select + exclusion list (never silently dropped).
+    // Increment 3: a different localization pack no longer excludes — only the
+    // functional currency does (the page consolidates without reportingCurrency).
     await waitFor(() => {
       expect(screen.getByLabelText("Entity A Co.")).toBeTruthy();
       expect(screen.getByLabelText("Entity B Co.")).toBeTruthy();
+      expect(screen.getByLabelText("Entity G Co.")).toBeTruthy();
       expect(screen.getByText("Entity D Co.")).toBeTruthy();
       expect(screen.getByText("Different functional currency")).toBeTruthy();
+      expect(screen.queryByText("Different localization pack")).toBeNull();
     });
 
     // Load consolidated statements (reference entity preselected on mount)
@@ -214,6 +246,11 @@ describe("Group Reports (/consolidation)", () => {
       expect(screen.getAllByText("2,380.25").length).toBeGreaterThan(0);
       // Integrity digest of the consolidated TB
       expect(screen.getByText(TB_PAYLOAD.sha256Digest)).toBeTruthy();
+      // Increment 3: per-contribution source-pack badges (DR cell only — once
+      // per entity per row), title = the sourcePackTitle i18n string (en).
+      expect(screen.getAllByText("pack.th").length).toBe(2);
+      expect(screen.getByText("pack.global")).toBeTruthy();
+      expect(screen.getAllByTitle("Source pack").length).toBe(3);
     });
 
     // P&L tab renders the consolidated net income

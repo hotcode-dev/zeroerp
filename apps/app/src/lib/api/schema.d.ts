@@ -806,7 +806,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Consolidated trial balance across same-currency/same-pack entities */
+                /** @description Consolidated trial balance across selected entities — cross-pack accounts mapped onto the shared consolidation tree (Increment 3) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -833,7 +833,7 @@ export interface paths {
                         "application/json": components["schemas"]["ConsolidationApiError"];
                     };
                 };
-                /** @description CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch */
+                /** @description CONSOLIDATION_SCOPE_MISMATCH — entity outside the org, or functional-currency mismatch without reportingCurrency (localization packs are mapped onto the shared consolidation tree, Increment 3) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -842,13 +842,13 @@ export interface paths {
                         "application/json": components["schemas"]["ConsolidationScopeMismatchError"];
                     };
                 };
-                /** @description CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date */
+                /** @description CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date. OR CONSOLIDATION_ACCOUNT_UNMAPPED — an account code (or the entity's whole pack) has no mapping onto the shared consolidation tree; context.unmappedAccounts names entity, pack, and code */
                 422: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ConsolidationFxRateMissingError"];
+                        "application/json": components["schemas"]["ConsolidationFxRateMissingError"] | components["schemas"]["ConsolidationAccountUnmappedError"];
                     };
                 };
                 /** @description Runtime unavailable */
@@ -918,7 +918,7 @@ export interface paths {
                         "application/json": components["schemas"]["ConsolidationApiError"];
                     };
                 };
-                /** @description CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch */
+                /** @description CONSOLIDATION_SCOPE_MISMATCH — entity outside the org, or functional-currency mismatch without reportingCurrency (localization packs are mapped onto the shared consolidation tree, Increment 3) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -927,13 +927,13 @@ export interface paths {
                         "application/json": components["schemas"]["ConsolidationScopeMismatchError"];
                     };
                 };
-                /** @description CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date */
+                /** @description CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date. OR CONSOLIDATION_ACCOUNT_UNMAPPED — an account code (or the entity's whole pack) has no mapping onto the shared consolidation tree; context.unmappedAccounts names entity, pack, and code */
                 422: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ConsolidationFxRateMissingError"];
+                        "application/json": components["schemas"]["ConsolidationFxRateMissingError"] | components["schemas"]["ConsolidationAccountUnmappedError"];
                     };
                 };
                 /** @description Runtime unavailable */
@@ -1002,7 +1002,7 @@ export interface paths {
                         "application/json": components["schemas"]["ConsolidationApiError"];
                     };
                 };
-                /** @description CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch */
+                /** @description CONSOLIDATION_SCOPE_MISMATCH — entity outside the org, or functional-currency mismatch without reportingCurrency (localization packs are mapped onto the shared consolidation tree, Increment 3) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1011,13 +1011,13 @@ export interface paths {
                         "application/json": components["schemas"]["ConsolidationScopeMismatchError"];
                     };
                 };
-                /** @description CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date */
+                /** @description CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date. OR CONSOLIDATION_ACCOUNT_UNMAPPED — an account code (or the entity's whole pack) has no mapping onto the shared consolidation tree; context.unmappedAccounts names entity, pack, and code */
                 422: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ConsolidationFxRateMissingError"];
+                        "application/json": components["schemas"]["ConsolidationFxRateMissingError"] | components["schemas"]["ConsolidationAccountUnmappedError"];
                     };
                 };
                 /** @description Runtime unavailable */
@@ -2887,6 +2887,7 @@ export interface components {
             functionalCurrency: string;
             reportingCurrency?: string;
             activePackId: string;
+            accountTreeId: string;
             entities: components["schemas"]["ConsolidationScopeEntity"][];
             rows: components["schemas"]["ConsolidatedTrialBalanceRow"][];
             sha256Digest: string;
@@ -2902,7 +2903,6 @@ export interface components {
             /** @example 1110 */
             code: string;
             nameEn: string;
-            nameLocal?: string;
             /** @enum {string} */
             accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
             openingDebit: string;
@@ -2915,6 +2915,8 @@ export interface components {
         };
         ConsolidatedAccountContribution: {
             entityId: string;
+            sourcePackId: string;
+            mappedFromCode: string;
             openingDebit: string;
             openingCredit: string;
             periodDebit: string;
@@ -2946,6 +2948,17 @@ export interface components {
         ConsolidationFxRateMissingError: {
             /** @enum {string} */
             code: "CONSOLIDATION_FX_RATE_MISSING";
+            userMessage: string;
+            technicalDetail: string;
+            recoveryHint: string;
+            fixTarget: string;
+            context?: {
+                [key: string]: unknown;
+            };
+        };
+        ConsolidationAccountUnmappedError: {
+            /** @enum {string} */
+            code: "CONSOLIDATION_ACCOUNT_UNMAPPED";
             userMessage: string;
             technicalDetail: string;
             recoveryHint: string;

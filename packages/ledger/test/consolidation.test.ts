@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { type JournalEntryPlan, newUuidV7 } from "@zeroerp/contracts";
+import {
+  CONSOLIDATION_ACCOUNT_TREE,
+  CONSOLIDATION_PACK_ACCOUNT_MAP,
+  CONSOLIDATION_TREE_ID,
+} from "@zeroerp/contracts/server";
 import { createZeroErpDb, runInOrgTx, runMigrations, sql, type ZeroErpDb } from "@zeroerp/db";
 import Decimal from "decimal.js";
 import { AccountService } from "../src/accounts.service.ts";
@@ -26,7 +31,7 @@ function canonicalDigest(rows: Array<Record<string, string>>): string {
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency/same-pack)", () => {
+describe("@zeroerp/ledger multi-entity consolidation (Increments 1-3: currency translation + cross-pack tree mapping)", () => {
   let zdb: ZeroErpDb;
   let migratorDb: ZeroErpDb;
   const posting = new LedgerPostingService();
@@ -39,12 +44,16 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
   const entityB = newUuidV7();
   const entityC = newUuidV7(); // other org (NOT_IN_ORG)
   const entityD = newUuidV7(); // org1, USD (CURRENCY_MISMATCH)
-  const entityE = newUuidV7(); // org1, pack-global (PACK_MISMATCH)
+  const entityE = newUuidV7(); // org1, pack.global (cross-pack happy path, Increment 3)
+  const entityF = newUuidV7(); // org1, pack.th with an unmapped custom code 9999 (dedicated fail-closed fixture — review nit 1)
+  const entityG = newUuidV7(); // org1, unknown pack (fail-closed A10)
   const userId = newUuidV7();
 
   const accountIdsA: Record<string, string> = {};
   const accountIdsB: Record<string, string> = {};
   const accountIdsD: Record<string, string> = {};
+  const accountIdsE: Record<string, string> = {};
+  const accountIdsF: Record<string, string> = {};
 
   const coaPlan = {
     accounts: [
@@ -55,7 +64,7 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
         normalBalance: "debit" as const,
       },
       {
-        code: "2100",
+        code: "2110",
         nameEn: "Accounts Payable",
         accountType: "liability" as const,
         normalBalance: "credit" as const,
@@ -73,8 +82,48 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
         normalBalance: "credit" as const,
       },
       {
-        code: "5110",
+        code: "5100",
         nameEn: "Expense",
+        accountType: "expense" as const,
+        normalBalance: "debit" as const,
+      },
+    ],
+  };
+
+  /**
+   * Global-template code subset for entityE (pack.global): every code maps
+   * onto the shared tree (1010/2000/3000 via role anchors, 4000/5000 via
+   * identity), so 1010 merges with entityA's 1110 (both CASH_DEFAULT anchors).
+   */
+  const globalCoaPlan = {
+    accounts: [
+      {
+        code: "1010",
+        nameEn: "Cash (Global)",
+        accountType: "asset" as const,
+        normalBalance: "debit" as const,
+      },
+      {
+        code: "2000",
+        nameEn: "Accounts Payable (Global)",
+        accountType: "liability" as const,
+        normalBalance: "credit" as const,
+      },
+      {
+        code: "3000",
+        nameEn: "Owner Equity (Global)",
+        accountType: "equity" as const,
+        normalBalance: "credit" as const,
+      },
+      {
+        code: "4000",
+        nameEn: "Revenue (Global)",
+        accountType: "revenue" as const,
+        normalBalance: "credit" as const,
+      },
+      {
+        code: "5000",
+        nameEn: "Expense (Global)",
         accountType: "expense" as const,
         normalBalance: "debit" as const,
       },
@@ -148,7 +197,9 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
         (${entityA}, ${orgId}, 'Consol Entity A', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.th'),
         (${entityB}, ${orgId}, 'Consol Entity B', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.th'),
         (${entityD}, ${orgId}, 'Consol Entity D USD', 'thai_co_ltd', 'Asia/Bangkok', 'USD', 2, 'pack.th'),
-        (${entityE}, ${orgId}, 'Consol Entity E Global', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack-global'),
+        (${entityE}, ${orgId}, 'Consol Entity E Global', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.global'),
+        (${entityF}, ${orgId}, 'Consol Entity F Unmapped', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.th'),
+        (${entityG}, ${orgId}, 'Consol Entity G Unknown Pack', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.unknown'),
         (${entityC}, ${otherOrgId}, 'Consol Entity C Foreign', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.th')
     `.execute(migratorDb.db);
 
@@ -195,7 +246,7 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
         tx,
         entry(entityA, "2026-12-06", [
           glLine(accountIdsA["1110"]!, "500.00", "0", "2026-12-06"),
-          glLine(accountIdsA["2100"]!, "0", "300.00", "2026-12-06"),
+          glLine(accountIdsA["2110"]!, "0", "300.00", "2026-12-06"),
           glLine(accountIdsA["3100"]!, "0", "200.00", "2026-12-06"),
         ]),
       );
@@ -210,7 +261,7 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
       await posting.postEntry(
         tx,
         entry(entityB, "2026-12-08", [
-          glLine(accountIdsB["5110"]!, "120.25", "0", "2026-12-08"),
+          glLine(accountIdsB["5100"]!, "120.25", "0", "2026-12-08"),
           glLine(accountIdsB["1110"]!, "0", "120.25", "2026-12-08"),
         ]),
       );
@@ -247,7 +298,7 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
       await posting.postEntry(
         tx,
         entry(entityD, "2026-12-10", [
-          glLine(accountIdsD["5110"]!, "40.00", "0", "2026-12-10", "USD"),
+          glLine(accountIdsD["5100"]!, "40.00", "0", "2026-12-10", "USD"),
           glLine(accountIdsD["1110"]!, "0", "40.00", "2026-12-10", "USD"),
         ]),
       );
@@ -261,6 +312,94 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
         INSERT INTO ledger.fx_rates (id, org_id, entity_id, base_currency, quote_currency, rate_date, rate_type, rate, source)
         VALUES (${newUuidV7()}, ${orgId}, ${entityD}, 'USD', 'THB', ${TO}, 'mid', '35.0000000000', 'period-end-test')
       `.execute(tx);
+
+      // Entity E (pack.global): Global-template COA + period + entries so the
+      // cross-pack happy path (Increment 3) merges real rows onto tree nodes.
+      Object.assign(
+        accountIdsE,
+        await accounts.seedCoa(tx, {
+          orgId,
+          entityId: entityE,
+          isVatRegistered: false,
+          plan: globalCoaPlan,
+        }),
+      );
+      await periods.createPeriod(tx, {
+        orgId,
+        entityId: entityE,
+        name: "2026-12",
+        startDate: FROM,
+        endDate: TO,
+      });
+      // Entity E: cash 600 revenue (THB — same currency as entityA, no FX needed)
+      await posting.postEntry(
+        tx,
+        entry(entityE, "2026-12-11", [
+          glLine(accountIdsE["1010"]!, "600.00", "0", "2026-12-11"),
+          glLine(accountIdsE["4000"]!, "0", "600.00", "2026-12-11"),
+        ]),
+      );
+
+      // Entity F: dedicated fail-closed fixture (review nit 1) — COA with a
+      // custom code 9999 that has no mapping onto the consolidation tree, plus
+      // a posted entry so the unmapped code is real ledger data, not just COA
+      // metadata. Kept orthogonal: no happy-path test reads entityF's TB.
+      Object.assign(
+        accountIdsF,
+        await accounts.seedCoa(tx, {
+          orgId,
+          entityId: entityF,
+          isVatRegistered: false,
+          plan: {
+            accounts: [
+              {
+                code: "1110",
+                nameEn: "Cash",
+                accountType: "asset" as const,
+                normalBalance: "debit" as const,
+              },
+              {
+                code: "9999",
+                nameEn: "Unmapped Suspense",
+                accountType: "asset" as const,
+                normalBalance: "debit" as const,
+              },
+            ],
+          },
+        }),
+      );
+      await periods.createPeriod(tx, {
+        orgId,
+        entityId: entityF,
+        name: "2026-12",
+        startDate: FROM,
+        endDate: TO,
+      });
+      await posting.postEntry(
+        tx,
+        entry(entityF, "2026-12-12", [
+          glLine(accountIdsF["9999"]!, "50.00", "0", "2026-12-12"),
+          glLine(accountIdsF["1110"]!, "0", "50.00", "2026-12-12"),
+        ]),
+      );
+
+      // Entity G: unknown active_pack_id — the mapping pre-pass has no pack map
+      // for it, so every COA code fails closed (A10).
+      await accounts.seedCoa(tx, {
+        orgId,
+        entityId: entityG,
+        isVatRegistered: false,
+        plan: {
+          accounts: [
+            {
+              code: "1110",
+              nameEn: "Cash",
+              accountType: "asset" as const,
+              normalBalance: "debit" as const,
+            },
+          ],
+        },
+      });
     });
   });
 
@@ -283,18 +422,22 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
 
     expect(res.functionalCurrency).toBe("THB");
     expect(res.activePackId).toBe("pack.th");
+    expect(res.accountTreeId).toBe(CONSOLIDATION_TREE_ID);
     expect(res.entities.map((e) => e.entityId)).toEqual([entityA, entityB]);
 
-    // Same code set across all three views (both entities share the seeded COA)
+    // Increment 3: consolidated rows are keyed on shared tree nodes, so the
+    // code set equals each entity's own COA codes mapped through the pack map.
+    const packMap = CONSOLIDATION_PACK_ACCOUNT_MAP["pack.th"]!;
     const codesA = tbA.rows.map((r) => r.code).sort();
     const codesB = tbB.rows.map((r) => r.code).sort();
+    const mappedCodesA = tbA.rows.map((r) => packMap[r.code]!).sort();
     const codesCons = res.rows.map((r) => r.code).sort();
-    expect(codesCons).toEqual(codesA);
+    expect(codesCons).toEqual(mappedCodesA);
     expect(codesA).toEqual(codesB);
 
     for (const consRow of res.rows) {
-      const rowA = tbA.rows.find((r) => r.code === consRow.code)!;
-      const rowB = tbB.rows.find((r) => r.code === consRow.code)!;
+      const rowA = tbA.rows.find((r) => packMap[r.code] === consRow.code)!;
+      const rowB = tbB.rows.find((r) => packMap[r.code] === consRow.code)!;
       for (const field of [
         "openingDebit",
         "openingCredit",
@@ -316,27 +459,34 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
       expect(contribB.periodCredit).toBe(rowB.periodCredit);
     }
 
-    // Spot-check the merged cash account (A: 1500.00 DR / 0 CR; B: 2500.50 DR / 120.25 CR)
-    const cash = res.rows.find((r) => r.code === "1110")!;
+    // Spot-check the merged cash account (tree node 1010 — both entities' 1110
+    // CASH_DEFAULT anchor; A: 1500.00 DR / 0 CR; B: 2500.50 DR / 120.25 CR)
+    const cash = res.rows.find((r) => r.code === "1010")!;
+    expect(cash.nameEn).toBe("Cash & Bank (Default)");
     expect(cash.periodDebit).toBe("4000.50");
     expect(cash.periodCredit).toBe("120.25");
     expect(cash.closingDebit).toBe("3880.25");
   });
 
-  test("single-entity consolidation reproduces the entity's own TB rows and digest", async () => {
+  test("single-entity consolidation maps the entity's COA onto tree nodes; amounts, source identity, and the canonical digest pattern hold (Increment 3)", async () => {
     const solo = await runInOrgTx(zdb.db, orgId, (tx) =>
       new ConsolidationService(tx).getConsolidatedTrialBalance([entityA], FROM, TO),
     );
     const own = await runInOrgTx(zdb.db, orgId, (tx) =>
       new LedgerQueryService(tx).getTrialBalance(entityA, FROM, TO),
     );
+    const packMap = CONSOLIDATION_PACK_ACCOUNT_MAP["pack.th"]!;
 
+    // The fixture COA maps injectively, so the solo view keeps one row per own row.
     expect(solo.rows).toHaveLength(own.rows.length);
     for (const ownRow of own.rows) {
-      const soloRow = solo.rows.find((r) => r.code === ownRow.code)!;
+      const soloRow = solo.rows.find((r) => r.code === packMap[ownRow.code]!)!;
+      // Row metadata is the canonical tree node (Global code space), not the
+      // source row's; the source account UUID rides along (first occurrence).
+      const node = CONSOLIDATION_ACCOUNT_TREE.find((n) => n.code === soloRow.code)!;
       expect(soloRow.accountId).toBe(ownRow.accountId);
-      expect(soloRow.nameEn).toBe(ownRow.nameEn);
-      expect(soloRow.accountType).toBe(ownRow.accountType);
+      expect(soloRow.nameEn).toBe(node.nameEn);
+      expect(soloRow.accountType).toBe(node.accountType);
       for (const field of [
         "openingDebit",
         "openingCredit",
@@ -348,8 +498,20 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
         expect(soloRow[field]).toBe(ownRow[field]);
       }
     }
-    // Same canonical rows => same integrity digest (existing TB digest pattern reused)
-    expect(solo.sha256Digest).toBe(own.sha256Digest);
+    // Canonical rows-only digest over the MAPPED rows (existing TB digest pattern reused)
+    expect(solo.sha256Digest).toBe(
+      canonicalDigest(
+        solo.rows.map((r) => ({
+          code: r.code,
+          openingDebit: r.openingDebit,
+          openingCredit: r.openingCredit,
+          periodDebit: r.periodDebit,
+          periodCredit: r.periodCredit,
+          closingDebit: r.closingDebit,
+          closingCredit: r.closingCredit,
+        })),
+      ),
+    );
   });
 
   test("consolidated digest is deterministic and follows the canonical rows-only pattern (AC5)", async () => {
@@ -373,7 +535,7 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
         })),
       ),
     );
-    // Rows are code-ASC like the per-entity TB
+    // Rows are tree-code-ASC (the shared consolidation tree's canonical order)
     const codes = res.rows.map((r) => r.code);
     expect(codes).toEqual([...codes].sort());
   });
@@ -430,21 +592,83 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
     ]);
   });
 
-  test("localization-pack mismatch raises CONSOLIDATION_SCOPE_MISMATCH (PACK_MISMATCH)", async () => {
-    const err = await runInOrgTx(zdb.db, orgId, (tx) =>
+  test("Increment 3: cross-pack consolidation — Thai + Global entities merge onto shared tree nodes with per-contribution pack/code disclosure (AC1/AC2)", async () => {
+    // entityE (pack.global) carries Global-template codes: its 1010 (the
+    // CASH_DEFAULT role anchor) merges with entityA's 1110 (also CASH_DEFAULT)
+    // onto tree node 1010 — the code-first anchor rule would have misfiled
+    // Thai 3100/5100 (see the contracts conformance guard).
+    const res = await runInOrgTx(zdb.db, orgId, (tx) =>
       new ConsolidationService(tx).getConsolidatedTrialBalance([entityA, entityE], FROM, TO),
+    );
+
+    expect(res.accountTreeId).toBe(CONSOLIDATION_TREE_ID);
+    expect(res.entities.map((e) => e.activePackId)).toEqual(["pack.th", "pack.global"]);
+
+    const cash = res.rows.find((r) => r.code === "1010")!;
+    expect(cash.nameEn).toBe("Cash & Bank (Default)");
+    // A: cash DR 1500.00 (1000+500); E: cash DR 600.00 → one merged row.
+    expect(cash.periodDebit).toBe("2100.00");
+
+    // Every contribution discloses its source pack + source code (AC2 traceability).
+    const contribA = cash.contributions.find((x) => x.entityId === entityA)!;
+    const contribE = cash.contributions.find((x) => x.entityId === entityE)!;
+    expect(contribA.sourcePackId).toBe("pack.th");
+    expect(contribA.mappedFromCode).toBe("1110");
+    expect(contribE.sourcePackId).toBe("pack.global");
+    expect(contribE.mappedFromCode).toBe("1010");
+
+    // Row total equals the sum of the displayed contributions exactly.
+    const sumPeriodDebit = cash.contributions
+      .map((x) => new Decimal(x.periodDebit))
+      .reduce((acc, v) => acc.plus(v), new Decimal(0));
+    expect(sumPeriodDebit.toFixed(2)).toBe(cash.periodDebit);
+  });
+
+  test("Increment 3: an unmapped account code fails closed with CONSOLIDATION_ACCOUNT_UNMAPPED naming entity/pack/code (AC3)", async () => {
+    // Dedicated fixture entityF (review nit 1): custom code 9999 with no tree
+    // mapping. The pre-pass runs BEFORE any merging — no partial result.
+    const err = await runInOrgTx(zdb.db, orgId, (tx) =>
+      new ConsolidationService(tx).getConsolidatedTrialBalance([entityA, entityF], FROM, TO),
     ).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LedgerDomainError);
     const structured = (err as LedgerDomainError).structured;
-    expect(structured.code).toBe("CONSOLIDATION_SCOPE_MISMATCH");
-    const exclusions = structured.context?.exclusions as Array<{
-      entityId: string;
-      legalName?: string;
-      reason: string;
-    }>;
-    expect(exclusions).toEqual([
-      { entityId: entityE, legalName: "Consol Entity E Global", reason: "PACK_MISMATCH" },
+    expect(structured.code).toBe("CONSOLIDATION_ACCOUNT_UNMAPPED");
+    expect(structured.fixTarget).toBe("account_mapper");
+    expect(structured.context?.unmappedAccounts).toEqual([
+      {
+        entityId: entityF,
+        legalName: "Consol Entity F Unmapped",
+        packId: "pack.th",
+        code: "9999",
+      },
     ]);
+  });
+
+  test("Increment 3 + review Major 1: the mapping pre-pass runs BEFORE the FX pre-pass — an entity with both an unmapped code and a missing rate reports CONSOLIDATION_ACCOUNT_UNMAPPED", async () => {
+    // entityF (THB) with reportingCurrency=EUR would fail the FX pre-pass too
+    // (no USD/EUR-style rate), but the mapping pre-pass applies to every
+    // request and throws first — deterministic error selection.
+    const err = await runInOrgTx(zdb.db, orgId, (tx) =>
+      new ConsolidationService(tx).getConsolidatedTrialBalance([entityF], FROM, TO, "EUR"),
+    ).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LedgerDomainError);
+    expect((err as LedgerDomainError).structured.code).toBe("CONSOLIDATION_ACCOUNT_UNMAPPED");
+  });
+
+  test("Increment 3: an unknown active_pack_id fails closed (A10) — every COA code is reported unmapped", async () => {
+    const err = await runInOrgTx(zdb.db, orgId, (tx) =>
+      new ConsolidationService(tx).getConsolidatedTrialBalance([entityG], FROM, TO),
+    ).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LedgerDomainError);
+    const structured = (err as LedgerDomainError).structured;
+    expect(structured.code).toBe("CONSOLIDATION_ACCOUNT_UNMAPPED");
+    const unmapped = structured.context?.unmappedAccounts as Array<{
+      entityId: string;
+      packId: string;
+      code: string;
+    }>;
+    expect(unmapped.length).toBeGreaterThan(0);
+    expect(unmapped.every((m) => m.entityId === entityG && m.packId === "pack.unknown")).toBe(true);
   });
 
   test("empty entity selection is rejected as a scope error (defensive guard)", async () => {
@@ -515,13 +739,13 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
     // expense × 35 = 1400.00 THB. Only the base=USD/quote=THB row exists, so an
     // inverted (base=THB/quote=USD) lookup would find nothing and fail closed —
     // it cannot silently yield 1/35.
-    const cash = res.rows.find((r) => r.code === "1110")!;
+    const cash = res.rows.find((r) => r.code === "1010")!;
     expect(cash.periodDebit).toBe("7500.50"); // A 1500.00 + B 2500.50 + D 3500.00
     expect(cash.periodCredit).toBe("1520.25"); // B 120.25 + D 1400.00
     expect(cash.closingDebit).toBe("5980.25"); // A 1500.00 + B 2380.25 + D 2100.00
     expect(cash.closingCredit).toBe("0.00");
 
-    const revenue = res.rows.find((r) => r.code === "4100")!;
+    const revenue = res.rows.find((r) => r.code === "4000")!;
     expect(revenue.periodCredit).toBe("7000.50"); // 1000.00 + 2500.50 + 3500.00
 
     // Row total equals the sum of the displayed contributions exactly (each
@@ -592,7 +816,7 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
         "THB",
       ),
     );
-    const cash = res.rows.find((r) => r.code === "1110")!;
+    const cash = res.rows.find((r) => r.code === "1010")!;
     const contrib = cash.contributions[0]!;
     expect(contrib.fx?.rate).toBe("33.0000000000");
     expect(contrib.fx?.rateType).toBe("mid");
@@ -631,7 +855,7 @@ describe("@zeroerp/ledger multi-entity consolidation (Increment 1: same-currency
       new ConsolidationService(tx).getConsolidatedTrialBalance([entityD, entityA], FROM, TO, "THB"),
     );
     expect(res.entities.map((e) => e.entityId)).toEqual([entityD, entityA]);
-    const cash = res.rows.find((r) => r.code === "1110")!;
+    const cash = res.rows.find((r) => r.code === "1010")!;
     expect(cash.periodDebit).toBe("5000.00"); // D 3500.00 + A 1500.00
     expect(cash.contributions.find((x) => x.entityId === entityD)!.fx?.rate).toBe("35.0000000000");
     expect(cash.contributions.find((x) => x.entityId === entityA)!.fx).toBeUndefined();

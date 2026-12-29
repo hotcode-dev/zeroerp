@@ -5,7 +5,13 @@ import type {
   FxRateType,
   UUIDv7,
 } from "@zeroerp/contracts";
-import type { TrialBalanceRow } from "@zeroerp/contracts/server";
+import {
+  CONSOLIDATION_ACCOUNT_TREE,
+  CONSOLIDATION_PACK_ACCOUNT_MAP,
+  CONSOLIDATION_TREE_ID,
+  type ConsolidationAccountNode,
+  type TrialBalanceRow,
+} from "@zeroerp/contracts/server";
 import type { DbTx, ZeroErpKysely } from "@zeroerp/db";
 import Decimal from "decimal.js";
 import { LedgerDomainError } from "./posting.service.ts";
@@ -33,6 +39,14 @@ export interface ConsolidationEntityScope {
 /** One entity's contribution to a consolidated account code (only entities whose COA contains the code). */
 export interface ConsolidatedAccountContribution {
   entityId: UUIDv7;
+  /**
+   * Source localization pack (the entity's `active_pack_id`) and the source
+   * account code inside that pack, before mapping onto the shared consolidation
+   * tree (Increment 3). Together they make every consolidated amount traceable
+   * to its source account across packs.
+   */
+  sourcePackId: string;
+  mappedFromCode: string;
   openingDebit: DecimalString;
   openingCredit: DecimalString;
   periodDebit: DecimalString;
@@ -86,13 +100,15 @@ export interface ConsolidatedTrialBalance {
   /** Echo of the `reportingCurrency` request param; absent when omitted (Increment 1 behavior). */
   reportingCurrency?: CurrencyCode;
   activePackId: string;
+  /** Id of the shared consolidation account tree the rows are keyed on (Increment 3). */
+  accountTreeId: string;
   /** Deduplicated, scope-resolved entities in first-occurrence input order. */
   entities: ConsolidationEntityScope[];
   rows: ConsolidatedTrialBalanceRow[];
   sha256Digest: string;
 }
 
-export type ConsolidationExclusionReason = "NOT_IN_ORG" | "CURRENCY_MISMATCH" | "PACK_MISMATCH";
+export type ConsolidationExclusionReason = "NOT_IN_ORG" | "CURRENCY_MISMATCH";
 
 export interface ConsolidationExclusion {
   entityId: UUIDv7;
@@ -104,10 +120,10 @@ export type ConsolidatedProfitAndLoss = ProfitAndLossDerivation<ConsolidatedTria
 export type ConsolidatedBalanceSheet = BalanceSheetDerivation<ConsolidatedTrialBalanceRow>;
 
 interface MergedAccount {
+  /** First-occurrence source account UUID; per-row traceability rides on contributions[].mappedFromCode/sourcePackId (not a stable identity for a many-to-one tree node). */
   accountId: string;
   code: string;
   nameEn: string;
-  nameLocal?: string;
   accountType: TrialBalanceRow["accountType"];
   openingDebit: Decimal;
   openingCredit: Decimal;
@@ -125,10 +141,10 @@ function consolidationScopeError(
   return new LedgerDomainError({
     code: "CONSOLIDATION_SCOPE_MISMATCH",
     userMessage:
-      "Every selected entity must belong to your organization and share one functional currency and localization pack.",
+      "Every selected entity must belong to your organization; without reportingCurrency they must also share one functional currency.",
     technicalDetail,
     recoveryHint:
-      "Deselect the excluded entities. FX translation and cross-pack account mapping are planned follow-up increments.",
+      "Deselect the excluded entities, or pass reportingCurrency to translate differing functional currencies. Accounts on different localization packs are mapped onto the shared consolidation tree automatically.",
     fixTarget: "none",
     context,
   });
@@ -170,22 +186,64 @@ function consolidationFxRateMissingError(
   });
 }
 
+/** One account code with no mapping onto the shared consolidation tree. */
+interface UnmappedAccountEntry {
+  entityId: UUIDv7;
+  legalName: string;
+  packId: string;
+  code: string;
+}
+
+/**
+ * Fail-closed error for Increment 3 cross-pack mapping: every unmapped code is
+ * named (entity, pack, code) in deterministic first-occurrence scope order.
+ * Thrown BEFORE the FX pre-pass and any merging, so a response can never
+ * contain partially mapped amounts — and an entity whose `active_pack_id` has
+ * no mapping at all (unknown pack) fails closed the same way.
+ */
+function consolidationAccountUnmappedError(unmapped: UnmappedAccountEntry[]): LedgerDomainError {
+  return new LedgerDomainError({
+    code: "CONSOLIDATION_ACCOUNT_UNMAPPED",
+    userMessage:
+      "Every selected entity's accounts must map onto the shared consolidation account tree.",
+    technicalDetail: unmapped
+      .map(
+        (m) =>
+          `${m.legalName} (${m.entityId}): pack ${m.packId} account ${m.code} has no mapping onto consolidation tree ${CONSOLIDATION_TREE_ID}`,
+      )
+      .join("; "),
+    recoveryHint:
+      "Extend the consolidation account mapping for the listed pack, or deselect the entity — unmapped codes are never merged silently.",
+    fixTarget: "account_mapper",
+    context: { unmappedAccounts: unmapped },
+  });
+}
+
+// Tree-node lookup by code (the tree is code-ASC; a Map keeps the merge O(1)).
+const consolidationNodeByCode = new Map<string, ConsolidationAccountNode>(
+  CONSOLIDATION_ACCOUNT_TREE.map((node) => [node.code, node]),
+);
+
 /**
  * Strictly read-only multi-entity consolidation: aggregates per-entity trial
  * balances into group-level P&L and balance-sheet statements. Never posts to the
  * ledger; scope violations raise a typed `CONSOLIDATION_SCOPE_MISMATCH` (HTTP
  * 409) instead of silently aggregating a subset.
  *
- * Increment 1 (no `reportingCurrency`): same-currency / same-pack entities only.
+ * Increment 1 (no `reportingCurrency`): same-currency entities only.
  * Increment 2 (`reportingCurrency` set): entities whose functional currency
  * differs are translated into the reporting currency at their period-end rate
  * (lookup pair = base functional / quote reporting — the posting-flow
- * convention; translation = amount × rate). The CURRENCY_MISMATCH exclusion is
- * disabled entirely in this mode: the translation set already covers every
- * entity whose currency differs, so scope validation reduces to NOT_IN_ORG +
- * PACK_MISMATCH. A pair with no usable rate fails closed with
- * `CONSOLIDATION_FX_RATE_MISSING` (HTTP 422) before any merging — never a
- * partial result.
+ * convention; translation = amount × rate). A pair with no usable rate fails
+ * closed with `CONSOLIDATION_FX_RATE_MISSING` (HTTP 422) before any merging —
+ * never a partial result.
+ * Increment 3 (every request): entities on different localization packs are
+ * allowed — a fail-closed pre-pass resolves every entity's COA codes (per its
+ * `active_pack_id`) onto the shared consolidation account tree BEFORE the FX
+ * pre-pass and any merging; unmapped codes (or unknown packs) raise
+ * `CONSOLIDATION_ACCOUNT_UNMAPPED` (HTTP 422) naming entity/pack/code in
+ * deterministic scope order. The merge is keyed on tree-node codes, and every
+ * contribution discloses `sourcePackId` + `mappedFromCode`.
  *
  * The caller must run this inside `runInOrgTx` so `sys.entities` RLS hides
  * other-organization entities (reported as `NOT_IN_ORG` exclusions). Per-entity
@@ -277,21 +335,16 @@ export class ConsolidationService {
     const reference = scope[0]!;
     const exclusions: ConsolidationExclusion[] = [];
     for (const entity of scope.slice(1)) {
-      // With reportingCurrency set the currency branch is disabled entirely: the
-      // translation set below already covers every entity whose functional
-      // currency differs (even when it differs from the reference entity's),
-      // so scope validation reduces to NOT_IN_ORG + PACK_MISMATCH.
+      // Increment 3: the pack branch is gone — cross-pack entities are mapped
+      // onto the shared consolidation tree by the fail-closed pre-pass below.
+      // Without reportingCurrency only the currency branch remains (with
+      // reportingCurrency set the translation set covers every entity whose
+      // functional currency differs, so this branch is disabled entirely).
       if (!reportingCurrency && entity.functional_currency !== reference.functional_currency) {
         exclusions.push({
           entityId: entity.id,
           legalName: entity.legal_name,
           reason: "CURRENCY_MISMATCH",
-        });
-      } else if (entity.active_pack_id !== reference.active_pack_id) {
-        exclusions.push({
-          entityId: entity.id,
-          legalName: entity.legal_name,
-          reason: "PACK_MISMATCH",
         });
       }
     }
@@ -308,6 +361,51 @@ export class ConsolidationService {
           .map((e) => `${e.entityId} (${e.reason})`)
           .join(", ")}.`,
       );
+    }
+
+    // Increment 3 mapping pre-pass (fail-closed): resolve every entity's COA
+    // codes — per its `active_pack_id` — onto shared consolidation tree nodes
+    // BEFORE the FX pre-pass and any merging. Runs on EVERY request (the FX
+    // pre-pass only runs with reportingCurrency set), so a request that could
+    // fail both always reports CONSOLIDATION_ACCOUNT_UNMAPPED first. Unknown
+    // packs and unmapped codes fail closed; a partial result is never returned.
+    const accountRows = await this.db
+      .selectFrom("ledger.accounts")
+      .select(["entity_id", "code"])
+      .where("entity_id", "in", uniqueIds)
+      .orderBy("code", "asc")
+      .execute();
+    const codesByEntity = new Map<UUIDv7, string[]>();
+    for (const row of accountRows) {
+      const codes = codesByEntity.get(row.entity_id) ?? [];
+      codes.push(row.code);
+      codesByEntity.set(row.entity_id, codes);
+    }
+    const unmappedAccounts: UnmappedAccountEntry[] = [];
+    // entityId → (source code → tree node): total for every in-scope entity/code
+    // after the fail-closed check below; the merge loop consumes it directly.
+    const resolvedCodes = new Map<UUIDv7, Map<string, ConsolidationAccountNode>>();
+    for (const entity of scope) {
+      const packMap = CONSOLIDATION_PACK_ACCOUNT_MAP[entity.active_pack_id];
+      const resolved = new Map<string, ConsolidationAccountNode>();
+      for (const code of codesByEntity.get(entity.id) ?? []) {
+        const target = packMap?.[code];
+        const node = target ? consolidationNodeByCode.get(target) : undefined;
+        if (node) {
+          resolved.set(code, node);
+        } else {
+          unmappedAccounts.push({
+            entityId: entity.id,
+            legalName: entity.legal_name,
+            packId: entity.active_pack_id,
+            code,
+          });
+        }
+      }
+      resolvedCodes.set(entity.id, resolved);
+    }
+    if (unmappedAccounts.length > 0) {
+      throw consolidationAccountUnmappedError(unmappedAccounts);
     }
 
     // Increment 2 translation pre-pass (fail-closed): resolve the period-end rate
@@ -344,26 +442,31 @@ export class ConsolidationService {
       }
     }
 
-    // Per-entity trial balances merged by account code with exact Decimal math.
+    // Per-entity trial balances merged by shared tree-node code with exact
+    // Decimal math (Increment 3: cross-pack rows for the same canonical account
+    // merge into one row; every contribution discloses its source pack/code).
     const query = new LedgerQueryService(this.db);
     const merged = new Map<string, MergedAccount>();
     for (const entity of scope) {
       const tb = await query.getTrialBalance(entity.id, fromDate, toDate);
       const fx = rates.get(entity.id);
+      const resolved = resolvedCodes.get(entity.id)!;
       // Translated amounts: amount × rate (rate = quote per 1 base), rounded to
       // 2 decimals per contribution so row totals equal the sum of the displayed
       // contributions by construction. Untranslated entities keep raw amounts.
       const translate = (amount: string): string =>
         fx ? new Decimal(amount).times(fx.rate).toFixed(2) : amount;
       for (const row of tb.rows) {
-        let account = merged.get(row.code);
+        // Total by construction: the mapping pre-pass resolved every code of
+        // every in-scope entity's COA (TB rows come from ledger.accounts).
+        const node = resolved.get(row.code)!;
+        let account = merged.get(node.code);
         if (!account) {
           account = {
             accountId: row.accountId,
-            code: row.code,
-            nameEn: row.nameEn,
-            ...(row.nameLocal ? { nameLocal: row.nameLocal } : {}),
-            accountType: row.accountType,
+            code: node.code,
+            nameEn: node.nameEn,
+            accountType: node.accountType,
             openingDebit: new Decimal(0),
             openingCredit: new Decimal(0),
             periodDebit: new Decimal(0),
@@ -372,7 +475,7 @@ export class ConsolidationService {
             closingCredit: new Decimal(0),
             contributions: [],
           };
-          merged.set(row.code, account);
+          merged.set(node.code, account);
         }
         const openingDebit = translate(row.openingDebit);
         const openingCredit = translate(row.openingCredit);
@@ -388,6 +491,8 @@ export class ConsolidationService {
         account.closingCredit = account.closingCredit.plus(new Decimal(closingCredit));
         account.contributions.push({
           entityId: entity.id,
+          sourcePackId: entity.active_pack_id,
+          mappedFromCode: row.code,
           openingDebit,
           openingCredit,
           periodDebit,
@@ -405,7 +510,6 @@ export class ConsolidationService {
         accountId: account.accountId,
         code: account.code,
         nameEn: account.nameEn,
-        ...(account.nameLocal ? { nameLocal: account.nameLocal } : {}),
         accountType: account.accountType,
         openingDebit: account.openingDebit.toFixed(2),
         openingCredit: account.openingCredit.toFixed(2),
@@ -425,6 +529,9 @@ export class ConsolidationService {
       // Increment 1 — their rows carry per-contribution fx disclosure instead.
       ...(reportingCurrency ? { reportingCurrency } : {}),
       activePackId: reference.active_pack_id,
+      // Increment 3: disclose the shared consolidation tree the rows are keyed
+      // on (versioned static mapping — see @zeroerp/contracts consolidation-tree).
+      accountTreeId: CONSOLIDATION_TREE_ID,
       entities: scope.map((entity) => ({
         entityId: entity.id,
         legalName: entity.legal_name,
