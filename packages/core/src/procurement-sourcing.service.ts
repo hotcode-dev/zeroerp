@@ -901,7 +901,9 @@ export class ProcurementSourcingService {
     return { id: rfqId, rfqNumber: seq.formatted };
   }
 
-  async markRfqSent(tx: DbTx, input: { entityId: string; rfqId: string }) {
+  // Shared fetch-or-404 guard for the RFQ status-transition methods below: locks
+  // the RFQ row (FOR UPDATE) and throws RFQ_NOT_FOUND when no such RFQ exists.
+  private async fetchRfqForUpdate(tx: DbTx, input: { entityId: string; rfqId: string }) {
     const rfq = await tx
       .selectFrom("ops.rfqs")
       .select(["id", "status"])
@@ -909,8 +911,12 @@ export class ProcurementSourcingService {
       .where("id", "=", input.rfqId)
       .forUpdate()
       .executeTakeFirst();
-
     if (!rfq) throw new ProcurementDomainError("RFQ_NOT_FOUND", "RFQ not found.", 404);
+    return rfq;
+  }
+
+  async markRfqSent(tx: DbTx, input: { entityId: string; rfqId: string }) {
+    const rfq = await this.fetchRfqForUpdate(tx, input);
     if (rfq.status !== "draft") {
       throw new ProcurementDomainError(
         "RFQ_INVALID_TRANSITION",
@@ -957,15 +963,7 @@ export class ProcurementSourcingService {
       lines: readonly RfqQuoteLineInput[];
     },
   ): Promise<{ id: string; totalTx: DecimalString }> {
-    const rfq = await tx
-      .selectFrom("ops.rfqs")
-      .select(["id", "status"])
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.rfqId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!rfq) throw new ProcurementDomainError("RFQ_NOT_FOUND", "RFQ not found.", 404);
+    const rfq = await this.fetchRfqForUpdate(tx, input);
     if (rfq.status === "closed" || rfq.status === "cancelled") {
       throw new ProcurementDomainError(
         "RFQ_NOT_ACCEPTING_QUOTES",
@@ -1162,15 +1160,7 @@ export class ProcurementSourcingService {
     tx: DbTx,
     input: { entityId: string; rfqId: string; status: "closed" | "cancelled" },
   ) {
-    const rfq = await tx
-      .selectFrom("ops.rfqs")
-      .select(["id", "status"])
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.rfqId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!rfq) throw new ProcurementDomainError("RFQ_NOT_FOUND", "RFQ not found.", 404);
+    await this.fetchRfqForUpdate(tx, input);
     await tx
       .updateTable("ops.rfqs")
       .set({ status: input.status, updated_at: new Date() })
