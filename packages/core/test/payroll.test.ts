@@ -9,6 +9,7 @@ import {
   formatPnd1RdPrepTxt,
   formatSso110Csv,
   PayrollCalculationError,
+  PayrollCompensationSchema,
   payrollModule,
   THAI_PAYROLL_TAX_TABLES,
 } from "../src/index.ts";
@@ -480,5 +481,73 @@ describe("shared payroll-run fetch-or-404 guard (loadRunOrNotFound)", () => {
     });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ code: "NOT_FOUND", message: "Payslip not found." });
+  });
+});
+
+describe("Thai tax-ID field schema (ThaiTaxId13FieldSchema) dedupe guard", () => {
+  // The 3x inline taxId13 definitions were deduped onto one file-local constant.
+  // These tests pin the shared validation contract so a future divergence in any
+  // of the three schemas (message, trim, required/optional) fails the suite.
+  const SHARED_MESSAGE = "Invalid 13-digit Thai Tax ID / National ID (Mod-11 checksum failed)";
+  const INVALID_TAX_ID = "1100700000002"; // fails Mod-11 checksum
+
+  it("PayrollCompensationSchema.taxId13 is required, trims, and reports the exact Mod-11 message", () => {
+    const field = PayrollCompensationSchema.shape.taxId13;
+
+    expect(field.safeParse(VALID_TAX_ID_ALICE).success).toBe(true);
+    // .trim() runs before the checksum: padded input is normalized, not rejected
+    expect(field.safeParse(`  ${VALID_TAX_ID_ALICE}  `).success).toBe(true);
+
+    const missing = field.safeParse(undefined);
+    expect(missing.success).toBe(false);
+
+    const bad = field.safeParse(INVALID_TAX_ID);
+    expect(bad.success).toBe(false);
+    expect(bad.error?.issues[0]?.message).toBe(SHARED_MESSAGE);
+  });
+
+  it("POST /compensation rejects an invalid taxId13 with 400 and the exact shared message", async () => {
+    const harness = createModuleTestHarness(payrollModule, {
+      config: { countryCode: "TH" },
+    });
+    const res = await harness.request("POST", "/compensation", {
+      body: { userId: newUuidV7(), baseSalaryMonthly: "45000.00", taxId13: INVALID_TAX_ID },
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code: string; issues: Array<{ message: string }> };
+    expect(body.code).toBe("VALIDATION_ERROR");
+    expect(body.issues[0]?.message).toBe(SHARED_MESSAGE);
+  });
+
+  it("PATCH /compensation/:id keeps taxId13 optional but validates it with the shared message when present", async () => {
+    const harness = createModuleTestHarness(payrollModule, {
+      config: { countryCode: "TH" },
+    });
+    const created = await harness.request("POST", "/compensation", {
+      body: { userId: newUuidV7(), baseSalaryMonthly: "45000.00", taxId13: VALID_TAX_ID_ALICE },
+    });
+    expect(created.status).toBe(201);
+    const comp = (await created.json()) as { id: string };
+
+    // Omitting taxId13 stays valid (optional patch field).
+    const okPatch = await harness.request("PATCH", `/compensation/${comp.id}`, {
+      body: { baseSalaryMonthly: "50000.00" },
+    });
+    expect(okPatch.status).toBe(200);
+
+    // An invalid taxId13 is rejected with the exact shared message.
+    const badPatch = await harness.request("PATCH", `/compensation/${comp.id}`, {
+      body: { taxId13: INVALID_TAX_ID },
+    });
+    expect(badPatch.status).toBe(400);
+    const badBody = (await badPatch.json()) as { code: string; issues: Array<{ message: string }> };
+    expect(badBody.code).toBe("VALIDATION_ERROR");
+    expect(badBody.issues[0]?.message).toBe(SHARED_MESSAGE);
+
+    // A valid replacement taxId13 (padded, exercising .trim()) is accepted.
+    const goodPatch = await harness.request("PATCH", `/compensation/${comp.id}`, {
+      body: { taxId13: ` ${VALID_TAX_ID_BOB} ` },
+    });
+    expect(goodPatch.status).toBe(200);
   });
 });

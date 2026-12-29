@@ -43,6 +43,11 @@ const NonNegativeDecimalSchema = DecimalStringSchema.refine(
   "Amount must be non-negative",
 );
 
+const ThaiTaxId13FieldSchema = z
+  .string()
+  .trim()
+  .refine(isValidThaiTaxId, "Invalid 13-digit Thai Tax ID / National ID (Mod-11 checksum failed)");
+
 export const PayrollConfigSchema = z.object({
   salaryExpenseAccountCode: z.string().trim().min(1).default("5240"),
   employerSsoExpenseAccountCode: z.string().trim().min(1).default("5245"),
@@ -75,13 +80,7 @@ export const PayrollCompensationSchema = z.object({
   userId: UuidSchema,
   baseSalaryMonthly: NonNegativeDecimalSchema,
   currency: CurrencyCodeSchema.default("THB"),
-  taxId13: z
-    .string()
-    .trim()
-    .refine(
-      isValidThaiTaxId,
-      "Invalid 13-digit Thai Tax ID / National ID (Mod-11 checksum failed)",
-    ),
+  taxId13: ThaiTaxId13FieldSchema,
   ssoEnrolled: z.boolean().default(true),
   ssoSection: z.enum(["33", "none"]).default("33"),
   pvdEmployeeRate: RateDecimalSchema.default("0.00"),
@@ -140,13 +139,7 @@ const CreateCompensationInputSchema = z.object({
   userId: UuidSchema,
   baseSalaryMonthly: NonNegativeDecimalSchema,
   currency: CurrencyCodeSchema.default("THB"),
-  taxId13: z
-    .string()
-    .trim()
-    .refine(
-      isValidThaiTaxId,
-      "Invalid 13-digit Thai Tax ID / National ID (Mod-11 checksum failed)",
-    ),
+  taxId13: ThaiTaxId13FieldSchema,
   ssoEnrolled: z.boolean().default(true),
   ssoSection: z.enum(["33", "none"]).default("33"),
   pvdEmployeeRate: RateDecimalSchema.default("0.00"),
@@ -158,11 +151,7 @@ const CreateCompensationInputSchema = z.object({
 const PatchCompensationInputSchema = z.object({
   baseSalaryMonthly: NonNegativeDecimalSchema.optional(),
   currency: CurrencyCodeSchema.optional(),
-  taxId13: z
-    .string()
-    .trim()
-    .refine(isValidThaiTaxId, "Invalid 13-digit Thai Tax ID / National ID (Mod-11 checksum failed)")
-    .optional(),
+  taxId13: ThaiTaxId13FieldSchema.optional(),
   ssoEnrolled: z.boolean().optional(),
   ssoSection: z.enum(["33", "none"]).optional(),
   pvdEmployeeRate: RateDecimalSchema.optional(),
