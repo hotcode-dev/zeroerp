@@ -12,6 +12,7 @@ import type { StatementImportPreset } from "@zeroerp/contracts/server";
 import {
   type BankAccountRow,
   type BankAccountsService,
+  type BankStatementImportRow,
   BUILTIN_STATEMENT_PRESETS,
   detectStatementFormat,
   type ParsedStatementResult,
@@ -637,6 +638,53 @@ export class BankReconciliationService {
     );
   }
 
+  // Shared statement-import preamble (dedupe of the near-identical blocks in
+  // previewStatementImport/commitStatementImport): bank-account 404 guard,
+  // entity active-pack select, parseBytes, and the sha256 duplicate-file
+  // lookup. Callers keep only their divergent behavior (preview warning vs
+  // commit 422/409 throws).
+  private async prepareStatementImportContext(
+    tx: DbTx,
+    input: {
+      entityId: UUIDv7;
+      bankAccountId: UUIDv7;
+      bytes: Uint8Array;
+      format: "auto" | StatementFileFormat;
+      presetId?: string;
+      customMapper?: StatementCustomMapper;
+      todayIso?: FiscalDate;
+    },
+  ): Promise<{
+    bankAccount: BankAccountRow;
+    resolvedFormat: StatementFileFormat;
+    presetUsed: string;
+    parsed: ParsedStatementResult;
+    existingFile: BankStatementImportRow | undefined;
+  }> {
+    const bankAccount = await this.requireBankAccountInTx(tx, input.entityId, input.bankAccountId);
+    const entity = await tx
+      .selectFrom("sys.entities")
+      .select(["active_pack_id"])
+      .where("id", "=", input.entityId)
+      .executeTakeFirstOrThrow();
+    const { resolvedFormat, presetUsed, parsed } = this.parseBytes({
+      bytes: input.bytes,
+      format: input.format,
+      bankAccount,
+      activePackId: entity.active_pack_id,
+      ...(input.presetId ? { presetId: input.presetId } : {}),
+      ...(input.customMapper ? { customMapper: input.customMapper } : {}),
+      ...(input.todayIso ? { todayIso: input.todayIso } : {}),
+    });
+    const existingFile = await this.bankAccounts.findActiveImportBySha256(
+      tx,
+      input.entityId,
+      bankAccount.id,
+      parsed.fileSha256,
+    );
+    return { bankAccount, resolvedFormat, presetUsed, parsed, existingFile };
+  }
+
   async previewStatementImport(input: {
     orgId: UUIDv7;
     entityId: UUIDv7;
@@ -660,26 +708,8 @@ export class BankReconciliationService {
     detectedClosingBalanceTx: DecimalString | null;
   }> {
     return runInOrgTx(this.db, input.orgId, async (tx) => {
-      const bankAccount = await this.requireBankAccountInTx(
-        tx,
-        input.entityId,
-        input.bankAccountId,
-      );
-      const entity = await tx
-        .selectFrom("sys.entities")
-        .select(["active_pack_id"])
-        .where("id", "=", input.entityId)
-        .executeTakeFirstOrThrow();
-
-      const { presetUsed, parsed } = this.parseBytes({
-        bytes: input.bytes,
-        format: input.format,
-        bankAccount,
-        activePackId: entity.active_pack_id,
-        ...(input.presetId ? { presetId: input.presetId } : {}),
-        ...(input.customMapper ? { customMapper: input.customMapper } : {}),
-        ...(input.todayIso ? { todayIso: input.todayIso } : {}),
-      });
+      const { bankAccount, presetUsed, parsed, existingFile } =
+        await this.prepareStatementImportContext(tx, input);
 
       const existingFps = await this.bankAccounts.findExistingFingerprints(
         tx,
@@ -696,12 +726,6 @@ export class BankReconciliationService {
       });
 
       const warnings = [...parsed.warnings];
-      const existingFile = await this.bankAccounts.findActiveImportBySha256(
-        tx,
-        input.entityId,
-        bankAccount.id,
-        parsed.fileSha256,
-      );
       if (existingFile) {
         warnings.push("This exact file (SHA-256) was already imported for this bank account.");
       }
@@ -752,27 +776,8 @@ export class BankReconciliationService {
     periodEnd: FiscalDate | null;
   }> {
     return runInOrgTx(this.db, input.orgId, async (tx) => {
-      const bankAccount = await this.requireBankAccountInTx(
-        tx,
-        input.entityId,
-        input.bankAccountId,
-      );
-
-      const entity = await tx
-        .selectFrom("sys.entities")
-        .select(["active_pack_id"])
-        .where("id", "=", input.entityId)
-        .executeTakeFirstOrThrow();
-
-      const { resolvedFormat, presetUsed, parsed } = this.parseBytes({
-        bytes: input.bytes,
-        format: input.format,
-        bankAccount,
-        activePackId: entity.active_pack_id,
-        ...(input.presetId ? { presetId: input.presetId } : {}),
-        ...(input.customMapper ? { customMapper: input.customMapper } : {}),
-        ...(input.todayIso ? { todayIso: input.todayIso } : {}),
-      });
+      const { bankAccount, resolvedFormat, presetUsed, parsed, existingFile } =
+        await this.prepareStatementImportContext(tx, input);
 
       if (parsed.errors.length > 0) {
         throw new StatementValidationError(
@@ -783,12 +788,6 @@ export class BankReconciliationService {
         );
       }
 
-      const existingFile = await this.bankAccounts.findActiveImportBySha256(
-        tx,
-        input.entityId,
-        bankAccount.id,
-        parsed.fileSha256,
-      );
       if (existingFile) {
         throw new StatementValidationError(
           "STATEMENT_IMPORT_DUPLICATE_FILE",

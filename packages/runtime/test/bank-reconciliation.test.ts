@@ -1456,4 +1456,83 @@ describe("Milestone 2.1 Bank Reconciliation, Clearing Lots & Bounded Reversals",
       }),
     );
   });
+
+  // Regression guard for the shared statement-import preamble helper
+  // (prepareStatementImportContext): the sha256 duplicate-file lookup moved
+  // onto the helper, so the preview "already imported" warning and the commit
+  // 409 throw must keep firing from their two divergent call sites.
+  test("statement-import dedupe preamble: re-importing the same file 409s on commit and warns on preview", async () => {
+    const acct = await runtime.bankReconciliation.createBankAccount({
+      orgId,
+      entityId,
+      name: "Dedupe Guard USD",
+      institutionCode: "DEDUPE",
+      currency: "USD",
+      presetId: "wise_csv",
+      openingBalanceTx: "0.00",
+      openingBalanceDate: "2026-01-01",
+      actor,
+      correlationId: "trace-dedupe-1",
+    });
+    const csv = new TextEncoder().encode(
+      `Date,Amount,Currency,Description,Payment Reference,Running Balance\n15-03-2026,10.00,USD,Dedupe Line,DED-1,10.00`,
+    );
+    const importInput = {
+      orgId,
+      entityId,
+      bankAccountId: acct.id,
+      bytes: csv,
+      format: "csv" as const,
+      originalFilename: "dedupe.csv",
+      importedByUserId: userId,
+    };
+
+    // First commit of the file succeeds through the shared preamble.
+    const first = await runtime.bankReconciliation.commitStatementImport(importInput);
+    expect(first.importedCount).toBe(1);
+
+    // Byte-identical re-commit -> 409 STATEMENT_IMPORT_DUPLICATE_FILE
+    // (helper's sha256 lookup + commit's divergent throw).
+    let dupErr: unknown;
+    try {
+      await runtime.bankReconciliation.commitStatementImport(importInput);
+    } catch (err) {
+      dupErr = err;
+    }
+    expect(dupErr).toBeInstanceOf(StatementValidationError);
+    const dup = dupErr as StatementValidationError;
+    expect(dup.code).toBe("STATEMENT_IMPORT_DUPLICATE_FILE");
+    expect(dup.httpStatus).toBe(409);
+    expect(dup.details).toEqual({ existingImportId: first.importId });
+
+    // Preview of the already-imported file -> "already imported" warning plus
+    // the row-level fingerprint duplicate skip.
+    const preview = await runtime.bankReconciliation.previewStatementImport({
+      orgId,
+      entityId,
+      bankAccountId: acct.id,
+      bytes: csv,
+      format: "csv",
+    });
+    expect(preview.warnings).toContain(
+      "This exact file (SHA-256) was already imported for this bank account.",
+    );
+    expect(preview.skippedDuplicates).toBe(1);
+
+    // A different file on the same account -> no false warning (the guard did
+    // not over-fire for a non-matching sha256).
+    const otherCsv = new TextEncoder().encode(
+      `Date,Amount,Currency,Description,Payment Reference,Running Balance\n16-03-2026,11.00,USD,Dedupe Line 2,DED-2,11.00`,
+    );
+    const previewOther = await runtime.bankReconciliation.previewStatementImport({
+      orgId,
+      entityId,
+      bankAccountId: acct.id,
+      bytes: otherCsv,
+      format: "csv",
+    });
+    expect(previewOther.warnings).not.toContain(
+      "This exact file (SHA-256) was already imported for this bank account.",
+    );
+  });
 });
