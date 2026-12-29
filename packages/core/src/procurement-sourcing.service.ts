@@ -19,6 +19,7 @@ import {
   approvalRoleSatisfies,
   ProcurementDomainError,
   type ProcurementService,
+  setApprovalStatus,
 } from "./procurement.service.ts";
 import type { SequenceService } from "./sequences.service.ts";
 
@@ -249,31 +250,17 @@ export class ProcurementSourcingService {
       totalBase.toFixed(input.functionalScale),
     );
 
-    const periodMonth = input.requestDate.slice(0, 7);
-    const amountByCategory = new Map<string, Decimal>();
-    for (const l of prepared) {
-      if (!l.budgetCategory) continue;
-      const cat = l.budgetCategory.trim();
-      if (!cat) continue;
-      const prev = amountByCategory.get(cat) ?? new Decimal(0);
-      amountByCategory.set(cat, prev.plus(new Decimal(l.estimatedLineAmountTx).mul(input.fxRate)));
-    }
-    const budgetWarnings: Array<Record<string, unknown>> = [];
-    for (const [cat, amtBase] of amountByCategory.entries()) {
-      const check = await this.procurement.checkBudgetImpact(tx, {
-        orgId: input.orgId,
-        entityId: input.entityId,
-        periodMonth,
-        category: cat,
-        proposedAmountBase: toDec2(amtBase),
-      });
-      if (check.exceeded) {
-        budgetWarnings.push(check);
-        if (check.overrunPolicy === "escalate") {
-          requiredRole = this.procurement.escalateApprovalRole(requiredRole);
-        }
-      }
-    }
+    const budgetImpact = await this.procurement.applyBudgetImpact(tx, {
+      orgId: input.orgId,
+      entityId: input.entityId,
+      periodMonth: input.requestDate.slice(0, 7),
+      lines: prepared,
+      lineAmountTx: (l) => l.estimatedLineAmountTx,
+      fxRate: input.fxRate,
+      requiredRole,
+    });
+    requiredRole = budgetImpact.requiredRole;
+    const budgetWarnings = budgetImpact.budgetWarnings;
 
     const seq = await this.sequences.nextNumber(tx, {
       orgId: input.orgId,
@@ -424,16 +411,10 @@ export class ProcurementSourcingService {
         ? existingRole
         : bracketRole;
 
-    await tx
-      .updateTable("ops.purchase_requisitions")
-      .set({
-        status: "pending_approval",
-        required_approval_role: requiredRole,
-        updated_at: new Date(),
-      })
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.prId)
-      .execute();
+    await setApprovalStatus(tx, "ops.purchase_requisitions", input.entityId, input.prId, {
+      status: "pending_approval",
+      requiredRole,
+    });
 
     return { status: "pending_approval" as const, requiredApprovalRole: requiredRole };
   }
@@ -490,20 +471,8 @@ export class ProcurementSourcingService {
     ) {
       let soloOwner = false;
       if (input.approverRole === "owner") {
-        const approverRows = await tx
-          .selectFrom("sys.org_memberships as om")
-          .innerJoin("sys.org_membership_roles as omr", (join) =>
-            join.onRef("omr.membership_id", "=", "om.id").onRef("omr.org_id", "=", "om.org_id"),
-          )
-          .innerJoin("sys.roles as r", (join) =>
-            join.onRef("r.id", "=", "omr.role_id").onRef("r.org_id", "=", "omr.org_id"),
-          )
-          .select(["om.user_id"])
-          .where("om.org_id", "=", input.orgId)
-          .where("om.is_active", "=", true)
-          .where("r.slug", "in", ["owner", "admin", "accountant"])
-          .execute();
-        soloOwner = new Set(approverRows.map((r) => r.user_id)).size <= 1;
+        const approverCount = await this.procurement.countActiveApproverUsers(tx, input.orgId);
+        soloOwner = approverCount <= 1;
       }
       if (!soloOwner) {
         throw new ProcurementDomainError(
@@ -514,18 +483,11 @@ export class ProcurementSourcingService {
       }
     }
 
-    await tx
-      .updateTable("ops.purchase_requisitions")
-      .set({
-        status: "approved",
-        required_approval_role: requiredRole,
-        approved_by_user_id: input.approverUserId,
-        approved_at: new Date(),
-        updated_at: new Date(),
-      })
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.prId)
-      .execute();
+    await setApprovalStatus(tx, "ops.purchase_requisitions", input.entityId, input.prId, {
+      status: "approved",
+      requiredRole,
+      approverUserId: input.approverUserId,
+    });
 
     return { status: "approved" as const };
   }

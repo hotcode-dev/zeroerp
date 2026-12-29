@@ -37,6 +37,38 @@ export function approvalRoleSatisfies(
   return APPROVAL_ROLE_RANK[actualRole] >= APPROVAL_ROLE_RANK[requiredRole];
 }
 
+/**
+ * Shared PO/PR approval-status write: status + required-role stamp (plus
+ * approver/timestamp when `approverUserId` is set). Only the table and row
+ * id differ across the four workflow call sites (Ponytail Rung 2).
+ */
+export async function setApprovalStatus(
+  tx: DbTx,
+  table: "ops.purchase_orders" | "ops.purchase_requisitions",
+  entityId: string,
+  id: string,
+  patch: {
+    status: "pending_approval" | "approved";
+    requiredRole: ApprovalRequiredRole;
+    approverUserId?: string;
+  },
+): Promise<void> {
+  const now = new Date();
+  await tx
+    .updateTable(table)
+    .set({
+      status: patch.status,
+      required_approval_role: patch.requiredRole,
+      updated_at: now,
+      ...(patch.approverUserId
+        ? { approved_by_user_id: patch.approverUserId, approved_at: now }
+        : {}),
+    })
+    .where("entity_id", "=", entityId)
+    .where("id", "=", id)
+    .execute();
+}
+
 export class ProcurementDomainError extends Error {
   readonly code: string;
   readonly statusCode: number;
@@ -455,6 +487,54 @@ export class ProcurementService {
     return "owner";
   }
 
+  /**
+   * Budget-category aggregation + check/escalate loop against `ext.budgets`,
+   * shared by createPurchaseOrder/createRequisition; `lineAmountTx` selects
+   * the per-flow amount field. Returns the (escalated) required role + warnings.
+   */
+  async applyBudgetImpact<TLine extends { budgetCategory: string | null }>(
+    tx: DbTx,
+    input: {
+      orgId: string;
+      entityId: string;
+      periodMonth: string;
+      lines: readonly TLine[];
+      lineAmountTx: (line: TLine) => DecimalString;
+      fxRate: DecimalString;
+      requiredRole: ApprovalRequiredRole;
+    },
+  ): Promise<{
+    budgetWarnings: Array<Record<string, unknown>>;
+    requiredRole: ApprovalRequiredRole;
+  }> {
+    const amountByCategory = new Map<string, Decimal>();
+    for (const l of input.lines) {
+      if (!l.budgetCategory) continue;
+      const cat = l.budgetCategory.trim();
+      if (!cat) continue;
+      const prev = amountByCategory.get(cat) ?? new Decimal(0);
+      amountByCategory.set(cat, prev.plus(new Decimal(input.lineAmountTx(l)).mul(input.fxRate)));
+    }
+    const budgetWarnings: Array<Record<string, unknown>> = [];
+    let requiredRole = input.requiredRole;
+    for (const [cat, amtBase] of amountByCategory.entries()) {
+      const check = await this.checkBudgetImpact(tx, {
+        orgId: input.orgId,
+        entityId: input.entityId,
+        periodMonth: input.periodMonth,
+        category: cat,
+        proposedAmountBase: toDec2(amtBase),
+      });
+      if (check.exceeded) {
+        budgetWarnings.push(check);
+        if (check.overrunPolicy === "escalate") {
+          requiredRole = this.escalateApprovalRole(requiredRole);
+        }
+      }
+    }
+    return { budgetWarnings, requiredRole };
+  }
+
   async getOverview(tx: DbTx, entityId: string) {
     const [pos, prs, rfqs, holds] = await Promise.all([
       tx
@@ -544,6 +624,27 @@ export class ProcurementService {
     };
   }
 
+  /**
+   * Distinct active users holding owner/admin/accountant roles in the org —
+   * powers the SoD solo-owner fallback (self-approval allowed when <= 1).
+   */
+  async countActiveApproverUsers(tx: DbTx, orgId: string): Promise<number> {
+    const rows = await tx
+      .selectFrom("sys.org_memberships as om")
+      .innerJoin("sys.org_membership_roles as omr", (join) =>
+        join.onRef("omr.membership_id", "=", "om.id").onRef("omr.org_id", "=", "om.org_id"),
+      )
+      .innerJoin("sys.roles as r", (join) =>
+        join.onRef("r.id", "=", "omr.role_id").onRef("r.org_id", "=", "omr.org_id"),
+      )
+      .select(["om.user_id"])
+      .where("om.org_id", "=", orgId)
+      .where("om.is_active", "=", true)
+      .where("r.slug", "in", ["owner", "admin", "accountant"])
+      .execute();
+    return new Set(rows.map((row) => row.user_id)).size;
+  }
+
   private async enforceSodOrSoloOwner(
     tx: DbTx,
     orgId: string,
@@ -557,21 +658,8 @@ export class ProcurementService {
     }
     if (approverRole === "owner") {
       // Solo-owner fallback: allow self-approval only when the org has <= 1 active user with approver roles.
-      const approverRows = await tx
-        .selectFrom("sys.org_memberships as om")
-        .innerJoin("sys.org_membership_roles as omr", (join) =>
-          join.onRef("omr.membership_id", "=", "om.id").onRef("omr.org_id", "=", "om.org_id"),
-        )
-        .innerJoin("sys.roles as r", (join) =>
-          join.onRef("r.id", "=", "omr.role_id").onRef("r.org_id", "=", "omr.org_id"),
-        )
-        .select(["om.user_id", "r.slug"])
-        .where("om.org_id", "=", orgId)
-        .where("om.is_active", "=", true)
-        .where("r.slug", "in", ["owner", "admin", "accountant"])
-        .execute();
-      const distinctApprovers = new Set(approverRows.map((row) => row.user_id));
-      if (distinctApprovers.size <= 1) {
+      const approverCount = await this.countActiveApproverUsers(tx, orgId);
+      if (approverCount <= 1) {
         return;
       }
     }
@@ -1048,31 +1136,17 @@ export class ProcurementService {
     );
 
     // Optional soft-link budget check against ext.budgets when lines carry budgetCategory
-    const periodMonth = input.orderDate.slice(0, 7);
-    const amountByCategory = new Map<string, Decimal>();
-    for (const l of preparedLines) {
-      if (!l.budgetCategory) continue;
-      const cat = l.budgetCategory.trim();
-      if (!cat) continue;
-      const prev = amountByCategory.get(cat) ?? new Decimal(0);
-      amountByCategory.set(cat, prev.plus(new Decimal(l.lineAmountTx).mul(input.fxRate)));
-    }
-    const budgetWarnings: Array<Record<string, unknown>> = [];
-    for (const [cat, amtBase] of amountByCategory.entries()) {
-      const check = await this.checkBudgetImpact(tx, {
-        orgId: input.orgId,
-        entityId: input.entityId,
-        periodMonth,
-        category: cat,
-        proposedAmountBase: toDec2(amtBase),
-      });
-      if (check.exceeded) {
-        budgetWarnings.push(check);
-        if (check.overrunPolicy === "escalate") {
-          requiredRole = this.escalateApprovalRole(requiredRole);
-        }
-      }
-    }
+    const budgetImpact = await this.applyBudgetImpact(tx, {
+      orgId: input.orgId,
+      entityId: input.entityId,
+      periodMonth: input.orderDate.slice(0, 7),
+      lines: preparedLines,
+      lineAmountTx: (l) => l.lineAmountTx,
+      fxRate: input.fxRate,
+      requiredRole,
+    });
+    requiredRole = budgetImpact.requiredRole;
+    const budgetWarnings = budgetImpact.budgetWarnings;
 
     const seq = await this.sequences.nextNumber(tx, {
       orgId: input.orgId,
@@ -1470,16 +1544,10 @@ export class ProcurementService {
         ? existingRole
         : bracketRole;
 
-    await tx
-      .updateTable("ops.purchase_orders")
-      .set({
-        status: "pending_approval",
-        required_approval_role: requiredRole,
-        updated_at: new Date(),
-      })
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.poId)
-      .execute();
+    await setApprovalStatus(tx, "ops.purchase_orders", input.entityId, input.poId, {
+      status: "pending_approval",
+      requiredRole,
+    });
 
     return { status: "pending_approval" as const, requiredApprovalRole: requiredRole };
   }
@@ -1538,18 +1606,11 @@ export class ProcurementService {
       input.approverRole,
     );
 
-    await tx
-      .updateTable("ops.purchase_orders")
-      .set({
-        status: "approved",
-        required_approval_role: requiredRole,
-        approved_by_user_id: input.approverUserId,
-        approved_at: new Date(),
-        updated_at: new Date(),
-      })
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.poId)
-      .execute();
+    await setApprovalStatus(tx, "ops.purchase_orders", input.entityId, input.poId, {
+      status: "approved",
+      requiredRole,
+      approverUserId: input.approverUserId,
+    });
 
     return { status: "approved" as const };
   }
