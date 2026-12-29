@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { OpenAPIHono } from "@hono/zod-openapi";
 import { newUuidV7 } from "@zeroerp/contracts";
 import {
   createZeroErpDb,
@@ -17,6 +18,9 @@ import { thaiLocalizationPack } from "@zeroerp/pack-th";
 import { createZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
 import { createApiApp } from "../src/app.ts";
+import type { ApiEnv } from "../src/middleware/auth.ts";
+import { createConsolidationRoutes } from "../src/routes/consolidation.ts";
+import type { AuthenticatedPrincipal } from "../src/services/auth.service.ts";
 
 const APP_DB_URL = process.env.DATABASE_URL ?? "postgres://zeroerp_app:***@localhost:5432/zeroerp";
 const MIGRATOR_DB_URL =
@@ -692,6 +696,76 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
     }
   });
 
+  test("dedup regression: the shared guard + error-mapping helpers behave identically on ALL three routes (400/403/409/422)", async () => {
+    const ownerCookie = await loginCookie(app, ownerEmail, ownerPassword);
+    const readerCookie = await loginCookie(app, readerEmail, readerPassword);
+
+    // The preamble guard and the LedgerDomainError mapping are file-local
+    // shared code (Ponytail Rung 2 dedup), so every branch must hold on
+    // every route — not just the trial-balance one.
+    const routes = [
+      {
+        path: "trial-balance",
+        mismatch: `entityIds=${entityA},${entityD}`,
+        fx: `entityIds=${entityD}&fromDate=${FROM}&toDate=${TO}&reportingCurrency=EUR`,
+        forbidden: `entityIds=${entityA},${entityB}`,
+      },
+      {
+        path: "pnl",
+        mismatch: `entityIds=${entityA},${entityD}`,
+        fx: `entityIds=${entityD}&fromDate=${FROM}&toDate=${TO}&reportingCurrency=EUR`,
+        forbidden: `entityIds=${entityA},${entityB}`,
+      },
+      {
+        path: "balance-sheet",
+        mismatch: `entityIds=${entityA},${entityD}`,
+        fx: `entityIds=${entityD}&asOfDate=${TO}&reportingCurrency=EUR`,
+        forbidden: `entityIds=${entityA},${entityB}`,
+      },
+    ] as const;
+
+    for (const route of routes) {
+      const base = `/api/v1/ledger/consolidation/${route.path}`;
+
+      // Guard branch: invalid entityIds → 400 INVALID_ENTITY_IDS.
+      const badIdsRes = await app.request(`${base}?entityIds=not-a-uuid`, {
+        headers: { cookie: ownerCookie },
+      });
+      expect(badIdsRes.status, route.path).toBe(400);
+      expect(((await badIdsRes.json()) as { code: string }).code, route.path).toBe(
+        "INVALID_ENTITY_IDS",
+      );
+
+      // Guard branch: entity-scoped reader lacking ledger:read on B → 403
+      // FORBIDDEN_PERMISSION (never partial rows), on every route.
+      const forbiddenRes = await app.request(`${base}?${route.forbidden}`, {
+        headers: { cookie: readerCookie },
+      });
+      expect(forbiddenRes.status, route.path).toBe(403);
+      expect(((await forbiddenRes.json()) as { code: string }).code, route.path).toBe(
+        "FORBIDDEN_PERMISSION",
+      );
+
+      // Error mapping: currency mismatch → 409 CONSOLIDATION_SCOPE_MISMATCH.
+      const mismatchRes = await app.request(`${base}?${route.mismatch}`, {
+        headers: { cookie: ownerCookie },
+      });
+      expect(mismatchRes.status, route.path).toBe(409);
+      expect(((await mismatchRes.json()) as { code: string }).code, route.path).toBe(
+        "CONSOLIDATION_SCOPE_MISMATCH",
+      );
+
+      // Error mapping: missing period-end rate → 422 CONSOLIDATION_FX_RATE_MISSING.
+      const fxRes = await app.request(`${base}?${route.fx}`, {
+        headers: { cookie: ownerCookie },
+      });
+      expect(fxRes.status, route.path).toBe(422);
+      expect(((await fxRes.json()) as { code: string }).code, route.path).toBe(
+        "CONSOLIDATION_FX_RATE_MISSING",
+      );
+    }
+  });
+
   test("AC2 no-regression + review Major 1: reportingCurrency=THB includes a reporting-currency entity even when the reference entity is USD; same-currency rows stay byte-identical", async () => {
     const ownerCookie = await loginCookie(app, ownerEmail, ownerPassword);
 
@@ -740,5 +814,34 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
     };
     expect(withParam.rows).toEqual(withoutParam.rows);
     expect(withParam.sha256Digest).toBe(withoutParam.sha256Digest);
+  });
+});
+
+describe("Consolidation API — null-runtime guard branch (503 UNAVAILABLE)", () => {
+  test("all three routes return 503 UNAVAILABLE when the runtime is unavailable, even for an authenticated human principal", async () => {
+    // Hermetic: the guard's 503 branch only needs a principal to satisfy
+    // requireHuman — no DB. Mirrors the production mount (app.ts routes the
+    // consolidation sub-app on an OpenAPIHono<ApiEnv> parent).
+    const parent = new OpenAPIHono<ApiEnv>();
+    const principal: AuthenticatedPrincipal = {
+      actorType: "human",
+      authSurface: "web_cookie",
+      orgId: newUuidV7(),
+      userId: newUuidV7(),
+      roleAssignments: [],
+    };
+    parent.use("*", async (c, next) => {
+      c.set("principal", principal);
+      await next();
+    });
+    parent.route("/", createConsolidationRoutes(null));
+
+    for (const path of ["trial-balance", "pnl", "balance-sheet"]) {
+      const res = await parent.request(`/${path}?entityIds=${newUuidV7()}`);
+      expect(res.status, path).toBe(503);
+      const body = (await res.json()) as { code: string; message: string };
+      expect(body.code, path).toBe("UNAVAILABLE");
+      expect(body.message, path).toBe("Runtime unavailable.");
+    }
   });
 });
