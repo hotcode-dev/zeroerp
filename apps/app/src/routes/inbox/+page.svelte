@@ -2,14 +2,7 @@
   import { goto } from "$app/navigation";
   import { DraftConflictApiError, StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
   import { captureReceiptPhoto, isNativePlatform } from "#lib/platform/bridge.ts";
-  import {
-    type ContactOption,
-    type DocumentAccountOption,
-    type NewDocumentSubmitInput,
-    createDocumentDraft,
-    loadDocumentFormRefs,
-    quickCreateContact,
-  } from "#lib/api/documents.ts";
+  import { type NewDocumentSubmitInput, createDocumentDraft } from "#lib/api/documents.ts";
   import BulkApprovalTable from "$lib/components/BulkApprovalTable.svelte";
   import DraftCard from "$lib/components/DraftCard.svelte";
   import NewDocumentDialog from "$lib/components/NewDocumentDialog.svelte";
@@ -25,6 +18,7 @@
   import { Skeleton } from "$lib/components/ui/skeleton";
   import { Spinner } from "$lib/components/ui/spinner";
   import { Switch } from "$lib/components/ui/switch";
+  import { newDocumentFlow } from "$lib/state/new-document-flow.svelte.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
   import PlusIcon from "@lucide/svelte/icons/plus";
@@ -47,12 +41,6 @@
   let conflict = $state<DraftConflictDiff | null>(null);
   let statusBanner = $state("");
   let focusedIndex = $state(-1);
-  let newDocOpen = $state(false);
-  let submittingNewDoc = $state(false);
-  let newDocError = $state("");
-  let contacts = $state<ContactOption[]>([]);
-  let accounts = $state<DocumentAccountOption[]>([]);
-  let refsLoaded = $state(false);
 
   // Upload Receipt (OCR) dialog
   let uploadOpen = $state(false);
@@ -86,6 +74,7 @@
   }
 
   onMount(() => {
+    newDocumentFlow.reset();
     void refresh();
   });
 
@@ -221,44 +210,12 @@
     }
   }
 
-  async function openNewDocument() {
-    newDocError = "";
-    newDocOpen = true;
-    if (!refsLoaded) {
-      try {
-        const refs = await loadDocumentFormRefs();
-        contacts = refs.contacts;
-        accounts = refs.accounts;
-        refsLoaded = true;
-      } catch (err) {
-        newDocError = err instanceof Error ? err.message : "Failed to load contacts and accounts.";
-      }
-    }
-  }
-
-  async function handleQuickCreateContact(input: {
-    name: string;
-    contactType: "vendor" | "customer";
-    legalType: "corporate" | "individual" | "foreign_corporate";
-  }): Promise<string | null> {
-    newDocError = "";
-    try {
-      const created = await quickCreateContact(input);
-      contacts = [...contacts, created];
-      toast.success(`${workspace.t.toasts.contactAddedPrefix} ${created.name}`);
-      return created.id;
-    } catch (err) {
-      newDocError = err instanceof Error ? err.message : "Failed to create contact.";
-      return null;
-    }
-  }
-
   async function submitNewDocument(input: NewDocumentSubmitInput) {
-    newDocError = "";
-    submittingNewDoc = true;
+    newDocumentFlow.error = "";
+    newDocumentFlow.submitting = true;
     try {
       const res = await createDocumentDraft(input);
-      newDocOpen = false;
+      newDocumentFlow.open = false;
       if (res.docNumber) {
         statusBanner = `${workspace.t.toasts.postedPrefix} ${res.docNumber}`;
         toast.success(`${workspace.t.toasts.postedPrefix} ${res.docNumber}`);
@@ -268,17 +225,17 @@
       await refresh();
     } catch (err) {
       if (err instanceof StructuredLedgerApiError) {
-        newDocError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
+        newDocumentFlow.error = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
       } else {
-        newDocError = err instanceof Error ? err.message : "Failed to create draft.";
+        newDocumentFlow.error = err instanceof Error ? err.message : "Failed to create draft.";
       }
     } finally {
-      submittingNewDoc = false;
+      newDocumentFlow.submitting = false;
     }
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (newDocOpen || uploadOpen) return;
+    if (newDocumentFlow.open || uploadOpen) return;
     const target = e.target as HTMLElement | null;
     if (
       target &&
@@ -377,7 +334,7 @@
         id="inbox-new-document-btn"
         data-testid="inbox-new-document-btn"
         size="sm"
-        onclick={openNewDocument}
+        onclick={newDocumentFlow.openDialog}
       >
         <PlusIcon data-icon="inline-start" />
         {workspace.t.inbox.newDocument}
@@ -602,14 +559,14 @@
   </Dialog.Root>
 
   <NewDocumentDialog
-    open={newDocOpen}
-    {contacts}
-    {accounts}
+    open={newDocumentFlow.open}
+    contacts={newDocumentFlow.contacts}
+    accounts={newDocumentFlow.accounts}
     defaultCurrency={workspace.activeEntity?.functionalCurrency ?? "THB"}
-    submitting={submittingNewDoc}
-    error={newDocError}
-    onClose={() => (newDocOpen = false)}
-    onCreateContact={handleQuickCreateContact}
+    submitting={newDocumentFlow.submitting}
+    error={newDocumentFlow.error}
+    onClose={newDocumentFlow.closeDialog}
+    onCreateContact={newDocumentFlow.createContact}
     onSubmit={submitNewDocument}
   />
 </div>
