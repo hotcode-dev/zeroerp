@@ -405,6 +405,19 @@ export function buildPostingPlanEngine(
       const feeBase = bankFeeTx.gt(0)
         ? new Decimal(r2(bankFeeTx.mul(rate), scale))
         : new Decimal(0);
+      const bankFeeLine = (): JournalLinePlan => ({
+        accountId: accounts.BANK_FEES_EXPENSE,
+        txCurrency: p.currency,
+        txDebit: r2(bankFeeTx, scale),
+        txCredit: "0",
+        fxRate: p.fxRate,
+        fxRateType: p.fxRateType,
+        fxRateSource: p.fxRateSource,
+        fxRateDate: p.fxRateDate,
+        baseDebit: r2(feeBase, scale),
+        baseCredit: "0",
+        isFunctionalAdjustment: false,
+      });
       const lines: JournalLinePlan[] = [];
 
       const isClearingLot = Boolean(
@@ -430,21 +443,7 @@ export function buildPostingPlanEngine(
           isFunctionalAdjustment: false,
         });
 
-        if (bankFeeTx.gt(0)) {
-          lines.push({
-            accountId: accounts.BANK_FEES_EXPENSE,
-            txCurrency: p.currency,
-            txDebit: r2(bankFeeTx, scale),
-            txCredit: "0",
-            fxRate: p.fxRate,
-            fxRateType: p.fxRateType,
-            fxRateSource: p.fxRateSource,
-            fxRateDate: p.fxRateDate,
-            baseDebit: r2(feeBase, scale),
-            baseCredit: "0",
-            isFunctionalAdjustment: false,
-          });
-        }
+        if (bankFeeTx.gt(0)) lines.push(bankFeeLine());
 
         if (isClearingLot) {
           const clearedCcy = p.clearedOriginalCurrency!;
@@ -491,21 +490,7 @@ export function buildPostingPlanEngine(
         }
       } else {
         // Outbound: CR Bank GL for total cash withdrawn on statement.
-        if (bankFeeTx.gt(0)) {
-          lines.push({
-            accountId: accounts.BANK_FEES_EXPENSE,
-            txCurrency: p.currency,
-            txDebit: r2(bankFeeTx, scale),
-            txCredit: "0",
-            fxRate: p.fxRate,
-            fxRateType: p.fxRateType,
-            fxRateSource: p.fxRateSource,
-            fxRateDate: p.fxRateDate,
-            baseDebit: r2(feeBase, scale),
-            baseCredit: "0",
-            isFunctionalAdjustment: false,
-          });
-        }
+        if (bankFeeTx.gt(0)) lines.push(bankFeeLine());
 
         if (isClearingLot) {
           const clearedCcy = p.clearedOriginalCurrency!;
