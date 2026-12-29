@@ -79,6 +79,21 @@ const RejectBodySchema = z.object({
 });
 
 /**
+ * The narrow row shape of `sys.mcp_approval_challenges` consumed by the
+ * decision-recording helpers below. Structural, so any full Kysely row
+ * (the FOR UPDATE-locked `locked` row or the preflight `ch` row) satisfies it.
+ */
+type ApprovalChallengeRow = {
+  id: string;
+  entity_id: string;
+  target_id: string;
+  action: string;
+  initiated_by_actor: string;
+  initiated_by_api_key_id: string | null;
+  content_sha256: string;
+};
+
+/**
  * Writes a `sys.audit_log` row for MCP approval decisions (confirm/reject).
  * Shared by the two confirm branches and the reject route to keep the
  * audit metadata shape in one place.
@@ -91,15 +106,7 @@ async function writeApprovalAuditLog(
     action: "mcp_approval.accepted" | "mcp_approval.rejected";
     targetKind: string;
     traceId: string;
-    challenge: {
-      id: string;
-      entity_id: string;
-      target_id: string;
-      action: string;
-      initiated_by_actor: string;
-      initiated_by_api_key_id: string | null;
-      content_sha256: string;
-    };
+    challenge: ApprovalChallengeRow;
     approvedByName: string;
     decisionNote: string | null;
     decisionIp: string | null;
@@ -135,6 +142,75 @@ async function writeApprovalAuditLog(
     })
     .execute();
   return auditId;
+}
+
+/**
+ * Records an approval-challenge decision: updates the challenge row and writes
+ * the paired `sys.audit_log` row via writeApprovalAuditLog. Shared by the two
+ * confirm branches and the reject route so the decision/audit pair cannot drift
+ * (a new decision field must land in both the UPDATE and the audit metadata).
+ *
+ * `requirePendingGuard` adds a DB-level `status = 'pending'` WHERE condition —
+ * ONLY the multi-step confirm branch passes true (it does not hold a row lock;
+ * the action ran in a prior transaction). The single-step confirm and reject
+ * branches hold a FOR UPDATE row lock and check status in-memory, so they must
+ * NOT gain the DB guard — preserving their exact concurrency semantics.
+ *
+ * Returns the ISO `decidedAt` and the `auditId`; each call site keeps its own
+ * return-shape assembly ({ decidedAt, auditId, result } / { decidedAt, auditId }
+ * / { decidedAt, approverName, auditId }).
+ */
+async function recordChallengeDecision(
+  tx: DbTx,
+  params: {
+    orgId: string;
+    actorId: string;
+    status: "approved" | "rejected";
+    requirePendingGuard: boolean;
+    targetKind: string;
+    traceId: string;
+    challenge: ApprovalChallengeRow;
+    approvedByName: string;
+    decisionNote: string | null;
+    decisionIp: string | null;
+    decisionUserAgent: string | null;
+    result?: Record<string, unknown>;
+  },
+): Promise<{ decidedAt: string; auditId: string }> {
+  const decidedAt = new Date();
+  let update = tx
+    .updateTable("sys.mcp_approval_challenges")
+    .set({
+      status: params.status,
+      approved_by_user_id: params.actorId,
+      approved_by_name: params.approvedByName,
+      decision_note: params.decisionNote,
+      decision_ip: params.decisionIp,
+      decision_user_agent: params.decisionUserAgent,
+      ...(params.result !== undefined ? { result_jsonb: JSON.stringify(params.result) } : {}),
+      decided_at: decidedAt,
+    })
+    .where("id", "=", params.challenge.id);
+  if (params.requirePendingGuard) {
+    update = update.where("status", "=", "pending");
+  }
+  await update.execute();
+
+  const auditId = await writeApprovalAuditLog(tx, {
+    orgId: params.orgId,
+    actorId: params.actorId,
+    action: params.status === "approved" ? "mcp_approval.accepted" : "mcp_approval.rejected",
+    targetKind: params.targetKind,
+    traceId: params.traceId,
+    challenge: params.challenge,
+    approvedByName: params.approvedByName,
+    decisionNote: params.decisionNote,
+    decisionIp: params.decisionIp,
+    decisionUserAgent: params.decisionUserAgent,
+    ...(params.result !== undefined ? { result: params.result } : {}),
+  });
+
+  return { decidedAt: decidedAt.toISOString(), auditId };
 }
 
 export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
@@ -439,26 +515,11 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
           };
         }
 
-        const decidedAt = new Date();
-        await tx
-          .updateTable("sys.mcp_approval_challenges")
-          .set({
-            status: "approved",
-            approved_by_user_id: p.userId,
-            approved_by_name: approverName,
-            decision_note: body.decisionNote?.trim() || null,
-            decision_ip: decisionIp,
-            decision_user_agent: decisionUserAgent,
-            result_jsonb: JSON.stringify(result),
-            decided_at: decidedAt,
-          })
-          .where("id", "=", locked.id)
-          .execute();
-
-        const auditId = await writeApprovalAuditLog(tx, {
+        const { decidedAt, auditId } = await recordChallengeDecision(tx, {
           orgId: p.orgId,
           actorId: p.userId,
-          action: "mcp_approval.accepted",
+          status: "approved",
+          requirePendingGuard: false,
           targetKind,
           traceId,
           challenge: locked,
@@ -469,7 +530,7 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
           result,
         });
 
-        return { decidedAt: decidedAt.toISOString(), auditId, result };
+        return { decidedAt, auditId, result };
       });
 
       return c.json({
@@ -567,27 +628,11 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
     }
 
     const recorded = await runInOrgTx(db, p.orgId, async (tx) => {
-      const decidedAt = new Date();
-      await tx
-        .updateTable("sys.mcp_approval_challenges")
-        .set({
-          status: "approved",
-          approved_by_user_id: p.userId,
-          approved_by_name: approverName,
-          decision_note: body.decisionNote?.trim() || null,
-          decision_ip: decisionIp,
-          decision_user_agent: decisionUserAgent,
-          result_jsonb: JSON.stringify(result),
-          decided_at: decidedAt,
-        })
-        .where("id", "=", ch.id)
-        .where("status", "=", "pending")
-        .execute();
-
-      const auditId = await writeApprovalAuditLog(tx, {
+      const { decidedAt, auditId } = await recordChallengeDecision(tx, {
         orgId: p.orgId,
         actorId: p.userId,
-        action: "mcp_approval.accepted",
+        status: "approved",
+        requirePendingGuard: true,
         targetKind,
         traceId,
         challenge: ch,
@@ -598,7 +643,7 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
         result,
       });
 
-      return { decidedAt: decidedAt.toISOString(), auditId };
+      return { decidedAt, auditId };
     });
 
     return c.json({
@@ -657,26 +702,12 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
         .where("id", "=", p.userId)
         .executeTakeFirst();
       const approverName = userRow?.display_name || userRow?.email || p.userId;
-      const decidedAt = new Date();
 
-      await tx
-        .updateTable("sys.mcp_approval_challenges")
-        .set({
-          status: "rejected",
-          approved_by_user_id: p.userId,
-          approved_by_name: approverName,
-          decision_note: body.decisionNote?.trim() || null,
-          decision_ip: decisionIp,
-          decision_user_agent: decisionUserAgent,
-          decided_at: decidedAt,
-        })
-        .where("id", "=", ch.id)
-        .execute();
-
-      const auditId = await writeApprovalAuditLog(tx, {
+      const { decidedAt, auditId } = await recordChallengeDecision(tx, {
         orgId: p.orgId,
         actorId: p.userId,
-        action: "mcp_approval.rejected",
+        status: "rejected",
+        requirePendingGuard: false,
         targetKind,
         traceId,
         challenge: ch,
@@ -686,7 +717,7 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
         decisionUserAgent,
       });
 
-      return { decidedAt: decidedAt.toISOString(), approverName, auditId };
+      return { decidedAt, approverName, auditId };
     });
 
     if (!outcome) {
