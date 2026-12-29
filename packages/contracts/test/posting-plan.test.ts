@@ -559,4 +559,54 @@ describe("shared posting-plan engine (policy parameterization)", () => {
       ),
     ).toThrow("BankTransactionPosted bankFeeTx must be less than amountTx for outbound");
   });
+
+  test("BankTransactionPosted posts the bank-fee expense line in both directions, gated on bankFeeTx > 0", () => {
+    const accounts = makeAccounts();
+    const base = {
+      bankAccountId: newUuidV7(),
+      glAccountId: newUuidV7(),
+      txnDate: "2026-12-01",
+      amountTx: "500.00",
+      bankFeeTx: "20.00",
+      currency: "USD",
+      counterAccountId: newUuidV7(),
+      fxRate: "1",
+      fxRateType: "identity" as const,
+      fxRateDate: "2026-12-01",
+      fxRateSource: "system",
+      memo: "bank fee",
+    };
+
+    for (const direction of ["inbound", "outbound"] as const) {
+      const plan = buildPostingPlanEngine(
+        makeEvent("BankTransactionPosted", { ...base, direction }),
+        accounts,
+        FX,
+        THAI_POLICY,
+      );
+      const fee = taxLineFor(plan, accounts.BANK_FEES_EXPENSE);
+      expect(fee).toBeDefined();
+      expect(fee!.txCurrency).toBe("USD");
+      expect(fee!.txDebit).toBe("20.00");
+      expect(fee!.txCredit).toBe("0");
+      expect(fee!.fxRate).toBe("1");
+      expect(fee!.fxRateType).toBe("identity");
+      expect(fee!.fxRateSource).toBe("system");
+      expect(fee!.fxRateDate).toBe("2026-12-01");
+      expect(fee!.baseDebit).toBe("20.00");
+      expect(fee!.baseCredit).toBe("0");
+      expect(fee!.isFunctionalAdjustment).toBe(false);
+      assertBalanced(plan);
+
+      // Zero fee -> no fee line under the gt(0) guard, entries still balance.
+      const noFee = buildPostingPlanEngine(
+        makeEvent("BankTransactionPosted", { ...base, direction, bankFeeTx: "0" }),
+        accounts,
+        FX,
+        THAI_POLICY,
+      );
+      expect(taxLineFor(noFee, accounts.BANK_FEES_EXPENSE)).toBeUndefined();
+      assertBalanced(noFee);
+    }
+  });
 });
