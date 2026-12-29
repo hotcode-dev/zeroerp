@@ -5,6 +5,9 @@ import {
   DraftKindSchema,
   FiscalDateSchema,
   ModuleSlugSchema,
+  TaxBorneBySchema,
+  TaxDeductibilitySchema,
+  TaxPointSchema,
 } from "@zeroerp/contracts";
 import { ProcurementDomainError } from "@zeroerp/core";
 import { LedgerDomainError } from "@zeroerp/ledger";
@@ -36,10 +39,10 @@ const DocumentDraftPartialPayloadSchema = z
     currency: CurrencyCodeSchema.optional(),
     fxRate: OptionalDecimal,
     description: z.string().max(1000).optional(),
-    taxPoint: z.enum(["accrual", "cash"]).optional(),
-    taxDeductibility: z.enum(["deductible", "non_deductible", "exempt"]).optional(),
+    taxPoint: TaxPointSchema.optional(),
+    taxDeductibility: TaxDeductibilitySchema.optional(),
     isReverseCharge: z.boolean().optional(),
-    taxBorneBy: z.enum(["payee", "payer_one_time", "payer_recurring"]).optional(),
+    taxBorneBy: TaxBorneBySchema.optional(),
     isContinuousContract: z.boolean().optional(),
     whtIncomeType: z.string().max(64).optional(),
     lines: z
@@ -76,7 +79,7 @@ const PaymentDraftPartialPayloadSchema = z
     fxRate: OptionalDecimal,
     settlementFxRate: OptionalDecimal,
     description: z.string().max(1000).optional(),
-    taxBorneBy: z.enum(["payee", "payer_one_time", "payer_recurring"]).optional(),
+    taxBorneBy: TaxBorneBySchema.optional(),
     whtIncomeType: z.string().max(64).optional(),
     allocations: z
       .array(
@@ -86,7 +89,7 @@ const PaymentDraftPartialPayloadSchema = z
             allocatedDocCcy: DecimalStringSchema,
             whtDeductedTx: OptionalDecimal,
             whtIncomeType: z.string().max(64).optional(),
-            taxBorneBy: z.enum(["payee", "payer_one_time", "payer_recurring"]).optional(),
+            taxBorneBy: TaxBorneBySchema.optional(),
           })
           .passthrough(),
       )
