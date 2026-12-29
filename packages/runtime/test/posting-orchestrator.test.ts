@@ -14,7 +14,7 @@ import {
 } from "@zeroerp/db";
 import Decimal from "decimal.js";
 import { DraftConflictError } from "../src/drafts.service.ts";
-import { createZeroErpRuntime, matchPreVatWhtAmount } from "../src/index.ts";
+import { createZeroErpRuntime, insertDomainEvent, matchPreVatWhtAmount } from "../src/index.ts";
 
 const migratorUrl = process.env.DATABASE_MIGRATOR_URL!;
 const appUrl = process.env.DATABASE_URL!;
@@ -1100,5 +1100,46 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
         correlationId: "corr-void-2",
       }),
     ).rejects.toThrow(/DOCUMENT_ALREADY_VOIDED/);
+  });
+
+  test("insertDomainEvent persists the full ops.domain_events row shape (single-source domain-event insert)", async () => {
+    const actor = { type: "human" as const, userId, authSurface: "web_cookie" as const };
+    const eventId = newUuidV7();
+    const payload = {
+      reversesEntryId: newUuidV7(),
+      reason: "unit-test payload",
+      orchestratorAuthorized: true,
+    };
+
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      await insertDomainEvent(tx, {
+        id: eventId,
+        orgId,
+        entityId,
+        eventType: "EntryReversed",
+        accountingDate: "2026-12-29",
+        actor,
+        correlationId: "corr-domain-event-shape",
+        idempotencyKey: `domain-event-shape:${eventId}`,
+        payload,
+      });
+    });
+
+    const row = await runInOrgTx(zdb.db, orgId, async (tx) =>
+      tx
+        .selectFrom("ops.domain_events")
+        .selectAll()
+        .where("id", "=", eventId)
+        .executeTakeFirstOrThrow(),
+    );
+    expect(row.org_id).toBe(orgId);
+    expect(row.entity_id).toBe(entityId);
+    expect(row.event_type).toBe("EntryReversed");
+    expect(row.schema_version).toBe(1);
+    expect(row.accounting_date).toBe("2026-12-29");
+    expect(row.actor_jsonb).toEqual(actor);
+    expect(row.correlation_id).toBe("corr-domain-event-shape");
+    expect(row.idempotency_key).toBe(`domain-event-shape:${eventId}`);
+    expect(row.payload_jsonb).toEqual(payload);
   });
 });

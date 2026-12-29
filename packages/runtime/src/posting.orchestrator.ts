@@ -163,6 +163,43 @@ export async function recordDraftApprovalIdempotency(
     .execute();
 }
 
+/**
+ * Writes an immutable `ops.domain_events` row. Shared by every posting and
+ * reversal path so the domain-event insert shape lives in one place. The
+ * caller generates `id`: some paths embed it in the OpsDomainEvent envelope
+ * before the insert, or reuse it as `sourceEventId` afterwards.
+ */
+export async function insertDomainEvent(
+  tx: DbTx,
+  params: {
+    id: UUIDv7;
+    orgId: UUIDv7;
+    entityId: UUIDv7;
+    eventType: string;
+    accountingDate: FiscalDate;
+    actor: HumanPostingActor;
+    correlationId: string;
+    idempotencyKey: string;
+    payload: Record<string, unknown>;
+  },
+): Promise<void> {
+  await tx
+    .insertInto("ops.domain_events")
+    .values({
+      id: params.id,
+      org_id: params.orgId,
+      entity_id: params.entityId,
+      event_type: params.eventType,
+      schema_version: 1,
+      accounting_date: params.accountingDate,
+      actor_jsonb: JSON.stringify(params.actor),
+      correlation_id: params.correlationId,
+      idempotency_key: params.idempotencyKey,
+      payload_jsonb: JSON.stringify(params.payload),
+    })
+    .execute();
+}
+
 export interface PostBankTransactionInput {
   orgId: UUIDv7;
   entityId: UUIDv7;
@@ -639,25 +676,21 @@ export class PostingOrchestrator {
         const eventIdempotencyKey =
           input.idempotencyKey ?? `draft:${draft.id}:v${draft.version}:journal`;
 
-        await tx
-          .insertInto("ops.domain_events")
-          .values({
-            id: eventId,
-            org_id: input.orgId,
-            entity_id: input.entityId,
-            event_type: "ManualJournalPosted",
-            schema_version: 1,
-            accounting_date: entryDate,
-            actor_jsonb: JSON.stringify(input.actor),
-            correlation_id: input.correlationId,
-            idempotency_key: eventIdempotencyKey,
-            payload_jsonb: JSON.stringify({
-              entryType,
-              memo,
-              lines: journalLines,
-            }),
-          })
-          .execute();
+        await insertDomainEvent(tx, {
+          id: eventId,
+          orgId: input.orgId,
+          entityId: input.entityId,
+          eventType: "ManualJournalPosted",
+          accountingDate: entryDate,
+          actor: input.actor,
+          correlationId: input.correlationId,
+          idempotencyKey: eventIdempotencyKey,
+          payload: {
+            entryType,
+            memo,
+            lines: journalLines,
+          },
+        });
 
         try {
           await this.ledgerPosting.postEntry(tx, {
@@ -958,21 +991,17 @@ export class PostingOrchestrator {
           .execute();
       }
 
-      await tx
-        .insertInto("ops.domain_events")
-        .values({
-          id: eventId,
-          org_id: input.orgId,
-          entity_id: input.entityId,
-          event_type: event.eventType,
-          schema_version: 1,
-          accounting_date: taxDate,
-          actor_jsonb: JSON.stringify(input.actor),
-          correlation_id: input.correlationId,
-          idempotency_key: event.idempotencyKey,
-          payload_jsonb: JSON.stringify(event.payload),
-        })
-        .execute();
+      await insertDomainEvent(tx, {
+        id: eventId,
+        orgId: input.orgId,
+        entityId: input.entityId,
+        eventType: event.eventType,
+        accountingDate: taxDate,
+        actor: input.actor,
+        correlationId: input.correlationId,
+        idempotencyKey: event.idempotencyKey,
+        payload: event.payload,
+      });
 
       // Post to immutable double-entry ledger via zeroerp_ledger_writer.
       try {
@@ -1933,21 +1962,17 @@ export class PostingOrchestrator {
     });
 
     // 2. Persist immutable ops.domain_events row for SettlementPosted.
-    await tx
-      .insertInto("ops.domain_events")
-      .values({
-        id: eventId,
-        org_id: input.orgId,
-        entity_id: input.entityId,
-        event_type: event.eventType,
-        schema_version: 1,
-        accounting_date: input.paymentDate,
-        actor_jsonb: JSON.stringify(input.actor),
-        correlation_id: input.correlationId,
-        idempotency_key: event.idempotencyKey,
-        payload_jsonb: JSON.stringify(event.payload),
-      })
-      .execute();
+    await insertDomainEvent(tx, {
+      id: eventId,
+      orgId: input.orgId,
+      entityId: input.entityId,
+      eventType: event.eventType,
+      accountingDate: input.paymentDate,
+      actor: input.actor,
+      correlationId: input.correlationId,
+      idempotencyKey: event.idempotencyKey,
+      payload: event.payload,
+    });
 
     // 3. Issue payment-time statutory Tax Invoices & link back to ops.payment_allocations.
     const issuedTaxDocIds: UUIDv7[] = [];
@@ -2464,21 +2489,17 @@ export class PostingOrchestrator {
       rates: {},
     });
 
-    await tx
-      .insertInto("ops.domain_events")
-      .values({
-        id: eventId,
-        org_id: input.orgId,
-        entity_id: input.entityId,
-        event_type: event.eventType,
-        schema_version: 1,
-        accounting_date: input.txnDate,
-        actor_jsonb: JSON.stringify(input.actor),
-        correlation_id: input.correlationId,
-        idempotency_key: event.idempotencyKey,
-        payload_jsonb: JSON.stringify(event.payload),
-      })
-      .execute();
+    await insertDomainEvent(tx, {
+      id: eventId,
+      orgId: input.orgId,
+      entityId: input.entityId,
+      eventType: event.eventType,
+      accountingDate: input.txnDate,
+      actor: input.actor,
+      correlationId: input.correlationId,
+      idempotencyKey: event.idempotencyKey,
+      payload: event.payload,
+    });
 
     const posted = await this.ledgerPosting.postEntry(tx, plan);
     const cashJournalLineId = posted.lineIdsByAccount[bankAccount.gl_account_id]?.[0];
@@ -2628,25 +2649,21 @@ export class PostingOrchestrator {
       const reversalEntryId = newUuidV7();
       const reversalEventId = newUuidV7();
 
-      await tx
-        .insertInto("ops.domain_events")
-        .values({
-          id: reversalEventId,
-          org_id: input.orgId,
-          entity_id: input.entityId,
-          event_type: "EntryReversed",
-          schema_version: 1,
-          accounting_date: effectiveDate,
-          actor_jsonb: JSON.stringify(input.actor),
-          correlation_id: input.correlationId,
-          idempotency_key: `payment-reverse:${payment.id}`,
-          payload_jsonb: JSON.stringify({
-            reversesEntryId: payment.journal_entry_id,
-            reason: input.reason,
-            orchestratorAuthorized: true,
-          }),
-        })
-        .execute();
+      await insertDomainEvent(tx, {
+        id: reversalEventId,
+        orgId: input.orgId,
+        entityId: input.entityId,
+        eventType: "EntryReversed",
+        accountingDate: effectiveDate,
+        actor: input.actor,
+        correlationId: input.correlationId,
+        idempotencyKey: `payment-reverse:${payment.id}`,
+        payload: {
+          reversesEntryId: payment.journal_entry_id,
+          reason: input.reason,
+          orchestratorAuthorized: true,
+        },
+      });
 
       await this.ledgerPosting.postEntry(tx, {
         entryId: reversalEntryId,
@@ -2889,25 +2906,21 @@ export class PostingOrchestrator {
       const reversalEntryId = newUuidV7();
       const reversalEventId = newUuidV7();
 
-      await tx
-        .insertInto("ops.domain_events")
-        .values({
-          id: reversalEventId,
-          org_id: input.orgId,
-          entity_id: input.entityId,
-          event_type: "EntryReversed",
-          schema_version: 1,
-          accounting_date: effectiveDate,
-          actor_jsonb: JSON.stringify(input.actor),
-          correlation_id: input.correlationId,
-          idempotency_key: `bank-txn-reverse:${origEntry.id}`,
-          payload_jsonb: JSON.stringify({
-            reversesEntryId: origEntry.id,
-            reason: input.reason,
-            orchestratorAuthorized: true,
-          }),
-        })
-        .execute();
+      await insertDomainEvent(tx, {
+        id: reversalEventId,
+        orgId: input.orgId,
+        entityId: input.entityId,
+        eventType: "EntryReversed",
+        accountingDate: effectiveDate,
+        actor: input.actor,
+        correlationId: input.correlationId,
+        idempotencyKey: `bank-txn-reverse:${origEntry.id}`,
+        payload: {
+          reversesEntryId: origEntry.id,
+          reason: input.reason,
+          orchestratorAuthorized: true,
+        },
+      });
 
       await this.ledgerPosting.postEntry(tx, {
         entryId: reversalEntryId,
