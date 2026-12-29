@@ -2,6 +2,7 @@ export { sql } from "kysely";
 export type { PgBoss } from "pg-boss";
 export * from "./blob-store.ts";
 export * from "./bootstrap.ts";
+export * from "./builtin-modules.ts";
 export * from "./client.ts";
 export * from "./coa-seed.ts";
 export type * from "./generated/db.d.ts";

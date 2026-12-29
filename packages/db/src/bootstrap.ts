@@ -1,16 +1,9 @@
 import { newUuidV7 } from "@zeroerp/contracts";
 import pg from "pg";
+import { enableBuiltinModules } from "./builtin-modules.ts";
 import { seedDefaultCoa } from "./coa-seed.ts";
 import { seedDefaultOrgRoles } from "./rbac.ts";
 import { DEMO_OWNER_PASSWORD } from "./seed.ts";
-
-const BUILTIN_MODULES = [
-  "core.ledger",
-  "core.parties",
-  "core.invoicing",
-  "core.expenses",
-  "core.settlements",
-] as const;
 
 export type BootstrapPackId = "pack.th" | "pack.global";
 export type BootstrapLegalType = "sole_proprietor" | "thai_co_ltd" | "other_corporate";
@@ -222,14 +215,7 @@ export async function bootstrapWorkspace(
       [newUuidV7(), orgId, membershipId, roleIds.owner],
     );
 
-    for (const moduleId of BUILTIN_MODULES) {
-      await client.query(
-        `INSERT INTO sys.org_modules (org_id, module_id, builtin, enabled, enabled_at)
-         VALUES ($1, $2, true, true, now())
-         ON CONFLICT (org_id, module_id) DO NOTHING`,
-        [orgId, moduleId],
-      );
-    }
+    await enableBuiltinModules(client, orgId);
 
     await client.query(
       `INSERT INTO sys.org_modules (org_id, module_id, builtin, enabled, enabled_at)
