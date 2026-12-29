@@ -23,7 +23,7 @@ import {
   type ProcurementService,
   type ProcurementSourcingService,
 } from "@zeroerp/core";
-import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
+import { type DbTx, runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import Decimal from "decimal.js";
 import type { DraftService } from "./drafts.service.ts";
 import type { FxResolverService } from "./fx-resolver.service.ts";
@@ -115,6 +115,38 @@ export class ProcurementOrchestrator {
     return computed.taxTotalTx;
   }
 
+  private async getEntityOrThrow(tx: DbTx, entityId: UUIDv7) {
+    return tx
+      .selectFrom("sys.entities")
+      .selectAll()
+      .where("id", "=", entityId)
+      .executeTakeFirstOrThrow();
+  }
+
+  private async loadPoPreconditions(
+    tx: DbTx,
+    input: { entityId: UUIDv7; vendorId: UUIDv7; orderDate: FiscalDate },
+  ) {
+    const entity = await this.getEntityOrThrow(tx, input.entityId);
+    const vendor = await tx
+      .selectFrom("ops.contacts")
+      .select(["id", "legal_type"])
+      .where("entity_id", "=", input.entityId)
+      .where("id", "=", input.vendorId)
+      .executeTakeFirst();
+    if (!vendor) {
+      throw new ProcurementDomainError("VENDOR_NOT_FOUND", "Vendor contact not found.", 404);
+    }
+    const pack = this.packs.get(entity.active_pack_id);
+    const regime = await this.documents.resolveDocumentTaxRegime(tx, {
+      entityId: input.entityId,
+      taxDate: input.orderDate,
+      fallbackPackId: pack.id,
+      fallbackPackVersion: pack.version,
+    });
+    return { entity, vendor, regime, pack };
+  }
+
   async createPurchaseOrder(input: {
     orgId: UUIDv7;
     entityId: UUIDv7;
@@ -131,30 +163,13 @@ export class ProcurementOrchestrator {
     createdByActor: string;
     lines: readonly PurchaseOrderLineInput[];
   }) {
-    const pre = await runInOrgTx(this.db, input.orgId, async (tx) => {
-      const entity = await tx
-        .selectFrom("sys.entities")
-        .selectAll()
-        .where("id", "=", input.entityId)
-        .executeTakeFirstOrThrow();
-      const vendor = await tx
-        .selectFrom("ops.contacts")
-        .select(["id", "legal_type"])
-        .where("entity_id", "=", input.entityId)
-        .where("id", "=", input.vendorId)
-        .executeTakeFirst();
-      if (!vendor) {
-        throw new ProcurementDomainError("VENDOR_NOT_FOUND", "Vendor contact not found.", 404);
-      }
-      const pack = this.packs.get(entity.active_pack_id);
-      const regime = await this.documents.resolveDocumentTaxRegime(tx, {
+    const pre = await runInOrgTx(this.db, input.orgId, (tx) =>
+      this.loadPoPreconditions(tx, {
         entityId: input.entityId,
-        taxDate: input.orderDate,
-        fallbackPackId: pack.id,
-        fallbackPackVersion: pack.version,
-      });
-      return { entity, vendor, regime, pack };
-    });
+        vendorId: input.vendorId,
+        orderDate: input.orderDate,
+      }),
+    );
 
     const fx = await this.resolveFxForPo({
       orgId: input.orgId,
@@ -221,11 +236,7 @@ export class ProcurementOrchestrator {
     lines: readonly (PurchaseOrderLineInput & { id?: string | undefined })[];
   }) {
     return runInOrgTx(this.db, input.orgId, async (tx) => {
-      const entity = await tx
-        .selectFrom("sys.entities")
-        .selectAll()
-        .where("id", "=", input.entityId)
-        .executeTakeFirstOrThrow();
+      const entity = await this.getEntityOrThrow(tx, input.entityId);
       const po = await this.procurement.getPurchaseOrder(tx, input.entityId, input.poId);
       if (!po) {
         throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
@@ -651,11 +662,7 @@ export class ProcurementOrchestrator {
     lines: readonly PurchaseRequisitionLineInput[];
   }) {
     const entity = await runInOrgTx(this.db, input.orgId, (tx) =>
-      tx
-        .selectFrom("sys.entities")
-        .selectAll()
-        .where("id", "=", input.entityId)
-        .executeTakeFirstOrThrow(),
+      this.getEntityOrThrow(tx, input.entityId),
     );
 
     const fx = await this.resolveFxForPo({
@@ -785,26 +792,10 @@ export class ProcurementOrchestrator {
     payload: ConvertPrLinesToPoInput;
   }) {
     const pre = await runInOrgTx(this.db, input.orgId, async (tx) => {
-      const entity = await tx
-        .selectFrom("sys.entities")
-        .selectAll()
-        .where("id", "=", input.entityId)
-        .executeTakeFirstOrThrow();
-      const vendor = await tx
-        .selectFrom("ops.contacts")
-        .select(["id", "legal_type"])
-        .where("entity_id", "=", input.entityId)
-        .where("id", "=", input.payload.vendorId)
-        .executeTakeFirst();
-      if (!vendor) {
-        throw new ProcurementDomainError("VENDOR_NOT_FOUND", "Vendor contact not found.", 404);
-      }
-      const pack = this.packs.get(entity.active_pack_id);
-      const regime = await this.documents.resolveDocumentTaxRegime(tx, {
+      const loaded = await this.loadPoPreconditions(tx, {
         entityId: input.entityId,
-        taxDate: input.payload.orderDate,
-        fallbackPackId: pack.id,
-        fallbackPackVersion: pack.version,
+        vendorId: input.payload.vendorId,
+        orderDate: input.payload.orderDate,
       });
 
       const prLineIds = [...new Set(input.payload.lines.map((l) => l.requisitionLineId))];
@@ -815,7 +806,7 @@ export class ProcurementOrchestrator {
         .where("id", "in", prLineIds)
         .execute();
 
-      return { entity, vendor, pack, regime, prLines };
+      return { ...loaded, prLines };
     });
 
     const prLineMap = new Map(pre.prLines.map((l) => [l.id, l]));
@@ -911,11 +902,7 @@ export class ProcurementOrchestrator {
     purchaseOrders: Array<{ id: string; poNumber: string; vendorId: string; grandTotalTx: string }>;
   }> {
     const pre = await runInOrgTx(this.db, input.orgId, async (tx) => {
-      const entity = await tx
-        .selectFrom("sys.entities")
-        .selectAll()
-        .where("id", "=", input.entityId)
-        .executeTakeFirstOrThrow();
+      const entity = await this.getEntityOrThrow(tx, input.entityId);
       const rfq = await this.sourcing.getRfq(tx, input.entityId, input.rfqId);
       if (!rfq) {
         throw new ProcurementDomainError("RFQ_NOT_FOUND", "RFQ not found.", 404);
