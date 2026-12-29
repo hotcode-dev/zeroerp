@@ -1554,7 +1554,9 @@ export class ProcurementService {
     return { status: "approved" as const };
   }
 
-  async markPurchaseOrderSent(tx: DbTx, input: { entityId: string; poId: string }) {
+  // Shared fetch-or-404 guard for the PO status-transition methods below: locks
+  // the PO row (FOR UPDATE) and throws PO_NOT_FOUND when no such PO exists.
+  private async fetchPoForUpdate(tx: DbTx, input: { entityId: string; poId: string }) {
     const po = await tx
       .selectFrom("ops.purchase_orders")
       .select(["id", "status"])
@@ -1562,8 +1564,12 @@ export class ProcurementService {
       .where("id", "=", input.poId)
       .forUpdate()
       .executeTakeFirst();
-
     if (!po) throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
+    return po;
+  }
+
+  async markPurchaseOrderSent(tx: DbTx, input: { entityId: string; poId: string }) {
+    const po = await this.fetchPoForUpdate(tx, input);
     if (po.status !== "approved") {
       throw new ProcurementDomainError(
         "PO_INVALID_TRANSITION",
@@ -1583,15 +1589,7 @@ export class ProcurementService {
   }
 
   async closePurchaseOrder(tx: DbTx, input: { entityId: string; poId: string; reason?: string }) {
-    const po = await tx
-      .selectFrom("ops.purchase_orders")
-      .select(["id", "status"])
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.poId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!po) throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
+    const po = await this.fetchPoForUpdate(tx, input);
     const closable = new Set(["approved", "sent", "partially_received", "received"]);
     if (!closable.has(po.status)) {
       throw new ProcurementDomainError(
@@ -1617,15 +1615,7 @@ export class ProcurementService {
   }
 
   async cancelPurchaseOrder(tx: DbTx, input: { entityId: string; poId: string; reason?: string }) {
-    const po = await tx
-      .selectFrom("ops.purchase_orders")
-      .select(["id", "status"])
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.poId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!po) throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
+    const po = await this.fetchPoForUpdate(tx, input);
     if (po.status === "cancelled" || po.status === "closed") {
       throw new ProcurementDomainError(
         "PO_INVALID_TRANSITION",

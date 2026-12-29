@@ -487,4 +487,91 @@ describe("@zeroerp/core Procurement Milestone 1 (Catalog, PO, Revisions, GRN/RTV
     );
     expect(otherOrgPos.length).toBe(0);
   });
+
+  test("shared PO fetch-or-404 guard (fetchPoForUpdate): missing and foreign-entity POs throw PO_NOT_FOUND on all three transitions; close/cancel happy paths intact", async () => {
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const poInput: Parameters<typeof procSvc.createPurchaseOrder>[1] = {
+        orgId,
+        entityId,
+        vendorId,
+        orderDate: "2026-12-21",
+        currency: "THB",
+        fxRate: "1",
+        fxRateDate: "2026-12-21",
+        fxRateSource: "system",
+        taxRegime: "vat_registered",
+        packId: "pack.th",
+        packVersion: "0.1.0",
+        estimatedTaxTx: "0.00",
+        functionalScale: 2,
+        createdByUserId: creatorUserId,
+        createdByActor: `user:${creatorUserId}`,
+        lines: [
+          {
+            itemId: goodsItemId,
+            description: "A4 Copy Paper Box",
+            accountId: expAcctId,
+            qtyOrdered: "2",
+            unitPriceTx: "500.00",
+          },
+        ],
+      };
+
+      // Approved PO closes (approved is in the closable set).
+      const po1 = await procSvc.createPurchaseOrder(tx, poInput);
+      await procSvc.submitPurchaseOrder(tx, { entityId, poId: po1.id });
+      await procSvc.approvePurchaseOrder(tx, {
+        orgId,
+        entityId,
+        poId: po1.id,
+        approverUserId,
+        approverRole: "admin",
+      });
+      const closed = await procSvc.closePurchaseOrder(tx, {
+        entityId,
+        poId: po1.id,
+        reason: "Duplicate order",
+      });
+      expect(closed.status).toBe("closed");
+
+      // Approved PO with no receipts/bills yet cancels.
+      const po2 = await procSvc.createPurchaseOrder(tx, poInput);
+      await procSvc.submitPurchaseOrder(tx, { entityId, poId: po2.id });
+      await procSvc.approvePurchaseOrder(tx, {
+        orgId,
+        entityId,
+        poId: po2.id,
+        approverUserId,
+        approverRole: "admin",
+      });
+      const cancelled = await procSvc.cancelPurchaseOrder(tx, {
+        entityId,
+        poId: po2.id,
+        reason: "Ordered in error",
+      });
+      expect(cancelled.status).toBe("cancelled");
+
+      // The deduped guard: a missing PO, or a real PO id under a foreign entity,
+      // must throw PO_NOT_FOUND (404) on every transition method.
+      const missingPoId = newUuidV7();
+      const probes = [
+        () => procSvc.markPurchaseOrderSent(tx, { entityId, poId: missingPoId }),
+        () => procSvc.closePurchaseOrder(tx, { entityId, poId: missingPoId }),
+        () => procSvc.cancelPurchaseOrder(tx, { entityId, poId: missingPoId }),
+        () => procSvc.markPurchaseOrderSent(tx, { entityId: newUuidV7(), poId: po2.id }),
+      ];
+      for (const probe of probes) {
+        let err: unknown;
+        try {
+          await probe();
+        } catch (e) {
+          err = e;
+        }
+        expect(err).toBeInstanceOf(ProcurementDomainError);
+        const domainErr = err as ProcurementDomainError;
+        expect(domainErr.code).toBe("PO_NOT_FOUND");
+        expect(domainErr.statusCode).toBe(404);
+      }
+    });
+  });
 });
