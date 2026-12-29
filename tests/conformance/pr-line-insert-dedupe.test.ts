@@ -44,7 +44,12 @@ describe("PR-line insert single source of truth (zf-hdz-3a96c473)", () => {
     expect(countLiteral(src, "async function insertPrLines(")).toBe(1);
     // Both createRequisition and updateRequisition invoke it.
     expect(countLiteral(src, "await insertPrLines(tx, {")).toBe(2);
-    expect(countLiteral(src, "lines: prepared,")).toBe(2);
+    // Each call site binds its own requisition id next to the prepared lines
+    // (adjacent-pair needles stay precise when another helper also takes
+    // `lines: prepared,` — e.g. the applyBudgetImpact delegation from
+    // task zf-hdz-23fff967).
+    expect(countLiteral(src, "requisitionId: prId,\n      lines: prepared,")).toBe(1);
+    expect(countLiteral(src, "requisitionId: input.prId,\n      lines: prepared,")).toBe(1);
     // The only semantic difference between the old loops was the requisition
     // id source; each call site must keep its own (prId vs input.prId).
     expect(countLiteral(src, "requisitionId: prId,")).toBe(1);
