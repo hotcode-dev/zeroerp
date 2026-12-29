@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:62db1084a26d1b14ba69f5fd2a9b2a92c69842e873b201dddd0bf2885e3b6f77",
+  "pageVersion": "sha256:940f733343b81816290c34c8bf4f73778d6c8c15171057318e3e347a29e37524",
   "claims": [
     {
       "id": "claim_b0b99c4d64ac4a5792f66da6e56f38cf",
@@ -118,15 +118,27 @@
     },
     {
       "id": "claim_147f7c8ac98145988995f630660f7747",
-      "statement": "ConsolidationService (packages/ledger/src/consolidation.service.ts, Increment 1) is a strictly read-only multi-entity aggregation: it merges per-entity trial balances of same-currency/same-pack entities by account code with exact decimal.js math (deduplicated entity IDs, never posts), raises typed CONSOLIDATION_SCOPE_MISMATCH (HTTP 409 at the API route) with NOT_IN_ORG/CURRENCY_MISMATCH/PACK_MISMATCH exclusion reasons instead of silently aggregating a subset, and derives consolidated P&L and balance sheet through the same generic helpers the single-entity reports use (deriveProfitAndLossFromRows, deriveBalanceSheetFromRows, computeTrialBalanceDigest in query.service.ts); the API sub-app is mounted at /api/v1/ledger/consolidation before /api/v1/ledger and gated by requireHuman plus per-entity ledger:read.",
+      "statement": "ConsolidationService (packages/ledger/src/consolidation.service.ts) is a strictly read-only multi-entity aggregation that builds up in three fail-closed increments: Increment 1 (no reportingCurrency) merges same-currency entities' trial balances with exact decimal.js math (deduplicated entity IDs, never posts) and raises typed CONSOLIDATION_SCOPE_MISMATCH (HTTP 409) with NOT_IN_ORG/CURRENCY_MISMATCH exclusions; Increment 2 (reportingCurrency set) translates differing functional currencies at period-end rates (amount × rate; fail-closed CONSOLIDATION_FX_RATE_MISSING 422 with per-contribution fx disclosure); Increment 3 (every request) maps entities on different localization packs onto a shared consolidation account tree single-sourced in packages/contracts/src/consolidation-tree.ts (fail-closed CONSOLIDATION_ACCOUNT_UNMAPPED 422; merge keyed on tree-node codes; accountTreeId + per-contribution sourcePackId/mappedFromCode disclosure). Consolidated P&L and balance sheet derive through the same generic helpers the single-entity reports use (deriveProfitAndLossFromRows, deriveBalanceSheetFromRows, computeTrialBalanceDigest in query.service.ts); the API sub-app is mounted at /api/v1/ledger/consolidation before /api/v1/ledger and gated by requireHuman plus per-entity ledger:read.",
       "evidence": [
         {
-          "resource": "repo://apps/api/src/routes/consolidation.ts#L244-L248",
-          "version": "repo-lines-v1:sha256:8949557b01cf8ca4c3ea1b840a7fe163662a6c6dbd3e080ae968b9d20e46394c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzRmOTZiMWVlMWMyYWE2MGFlYmRjMTM5MzA1YmQ1NjQwODJhZmI5NDY5MmU5NzI4OWY0YjBlMTc3YTY2ZDEyMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzVhZmExYTMzMTk2ZjZiNGQ0OWIxOWNmZDI2OGNiODU5MzI1MGViNzk5ODkxZDczZTc1ZmU0ZGI1YTdkYzNlZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmEwNWIzNWNhN2JjMDBmZDljN2JiNzgxODdlYmVhYmU4MmVkYTJlMzdhNWNhZDljYTQzZmU0MDEwNWEzNjQwOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQxYzc3NGI5ZDNkNjA5YmU4ZDc3YTJkZGMzYzAxODliN2VjZTkxMmVjNjIzY2VjZjk4YzRlYjdkMmUyMGFjZSJ9"
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L160-L182",
+          "version": "repo-lines-v1:sha256:fababf251716ff9cb2acc3aac7da187d73e6b66f2931da31bf7f7320a3812298:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxYjQyNjNkYTgwMWNjNzZlZWUxZDU2ZWExNTQ2MDg2ZTAxZDM4MjgxMmVmY2QxMmMwZDA2NGJiMGNiODUxN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZTI2MWM0YjIxNTkyNjRlZTQ1MjJmMGM2ZWU1NjkxN2Y1OGRlYzg3MGZhNDAxYWY5MTkwYjZmNWQ3MjVjNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlNGZkNDZmYmRjMWU1MDY5ZTJlZDBjOWRlNDEzOWQ1NTJjY2Y1Y2Q2MzkyMTRiMzEzNmMxOTA0MTNlZjVlZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5ZWJhNzVlM2JmODE0ZDk4ZDJiNjgxYjkxZDQxYWZkZWIxMWVjMzIwOTg0ZTNmMzMyNjAwMWIwNjkyZmE3MDYifQ"
         },
         {
-          "resource": "repo://packages/ledger/src/consolidation.service.ts#L95-L115",
-          "version": "repo-lines-v1:sha256:f9b0b6dcea80bce923588df839e1f258305d7f7e795f47859632838a6ad122e8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhjMmRiNGMxNzJjNzM4OWNmY2NlYjBhZGQ5NWFjNTllYTFmNmUyYTY2MzlmMGJlMzU0ZWRiMjViYzM5MzY4M2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkMGYyZDNhM2FhZGEyNzU4NjQ1NzhkMGE0MzkxNTYzOGQ1NDNmZWNhMmM5NDg1OGRiOTQxMjExZTg2Y2VmMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjODQ1M2NmNTRlOGRlMmQ3ZjAyNjE0NGY4OWM1YWQ3ZDFiNTFlODI0M2JiMGY2MjE2ZWYxOWI5MDRlYmJjZWQifQ"
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L415-L425",
+          "version": "repo-lines-v1:sha256:61504c052e37b4b9907dadd91ffe8a759929dc0ffaf2ba824133b6e294520a97:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyM2NiNGMxM2Q2Nzc1OWQ1NGY3NjcxZDQ0MDM0OTcyZDA5MDNhMzlkMDhhZmFlNzNiYjk4MWViOWFiMGRjZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2MTIxZThiZDcwODA2ZWJlZWU0MjkyY2FhOGU5MTQ2ZjYxY2Q5NGEzODcyMDBjZTRjYTk0NzljMDNmM2Q1ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5MThkMjIzYzY0OWE5OTk3M2E5YzhmZTA2YmZkNjljYmExNzRiNTg0NzUyYTlhZWU5MzgzYTAxOTFiYzI1MGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzZGYwNDU3ZjYzYTIzODg0ZmY4ZDJjOTIzNDQwZWRjM2U1NTk2ZGM4MDQzZjY0N2VhNzUyNWI1ODVlNzM5YTUifQ"
+        },
+        {
+          "resource": "repo://packages/contracts/src/consolidation-tree.ts#L5-L77",
+          "version": "repo-lines-v1:sha256:4e8946445f4739996bd00fb85b8fed91c367a90a9ac7c83022c94a9c0a4abff3:eyJzZWxlY3RlZExpbmVDb3VudCI6NzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMWQxYTYzMzkwMjI5Yzc5ODM0N2U4M2EwNDA1NDQxYzk0MDAwMzUyODRhZDE2OGMxYmY2Y2RmMWQ3MGEzNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzOGU3NGZiYTNhODNjYWRjZGE0YTcwMTY4MDc1MDZkMmYwZDljYWVmNjM3YzJhMzlkNWU0N2EyM2E1MTIwMmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE5ZjRkNWIzNTIxMmMzN2FkMjljOTExNzNlMDIxN2Y1NDdkMGY1ZjVlZGQ0MDdhNzEzYmM2ZTU3N2FhNTg2NWEifQ"
+        },
+        {
+          "resource": "repo://packages/ledger/src/consolidation.service.ts#L227-L251",
+          "version": "repo-lines-v1:sha256:e495792e38a4d5c4f7c55539576c7f8fb215bb8c6868259b3e5c831ecfc4ecb4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3MmE0MjkzODJiMmUxNDcxOGUwZTM3YjA1NzBhOGExNzAyOTkxZmNkODQ5OGNkODQwNjBhOGJmNGYwNTAxN2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5MGY0ZTRlOTkyMmNhZmUxMTE2YzE2MzkzMmY0ZWE0MWU1ZTcwOGM5MTc3OWQzYzQyZWRjMmFmMmQyNWM5MWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwMzUwMTgxMGQzOTRmYmRhODJmODAzMGExYjc2NDNmMzYxMDg1ZGZlNjQxMjYzODBmNjQzOTk5NmQ1MDY0OTIifQ"
+        },
+        {
+          "resource": "repo://packages/ledger/src/consolidation.service.ts#L337-L443",
+          "version": "repo-lines-v1:sha256:f12a35c5206fa144fbc3fa69f24e3935c849132617ea0b82d125827b848881f4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIwMTdhYzgyNGY2ZDI3Y2ZmOGM4MzJkYzI0ZWQ4ODFiMTg3YmNjMDVmYTlkNjUyMjYwY2NkYjljYzhhN2VmOWU2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0ODkzZjQwZTM3ODFlYjg5NmM4MmQwNDZhMDgwNjdhMTFlMzVjZGYyZjFkZmFmMjZmZWE5MGI4ZGI2Njc2NDEzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwZjgzYTAxZWJkMTMwZDM0ODU5NjNiODA5OGFiM2QyNTNkNGQ2ZWJjNTE5ODZlZGRhY2VjZTI5OTIyOTYyZTVjIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiOTEzZTgzMWYxYWQxYzA4Y2ZiMWNkYjA2MzNjN2E0OGUxNjEzMTBjOTgxOWE0MmZhODY1Mzg1ZThlOTk3OTFjIn0"
         },
         {
           "resource": "repo://packages/ledger/src/query.service.ts#L20-L80",
@@ -137,6 +149,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T23:02:17.561Z"
+    "at": "2026-12-29T22:23:04.772Z"
   }
 }

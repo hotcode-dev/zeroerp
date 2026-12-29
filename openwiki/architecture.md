@@ -5,7 +5,7 @@ description: "ZeroERP Bun monorepo topology, the machine-enforced dependency DAG
 tags: [architecture, monorepo, runtime, dependency-graph, module-system, agent-safety]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T23:02:17.561Z
+    at: 2026-12-29T22:23:04.772Z
 sources:
   - id: openwiki-source-739d3ff1d3f2cc6c1de83f4b
     resource: repo://.dependency-cruiser.cjs

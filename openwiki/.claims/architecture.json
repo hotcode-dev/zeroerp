@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e30bfcfacf781056da35fc4646d8b38cdcfaae46b0e2589f9fc7cb26ab5f5a3d",
+  "pageVersion": "sha256:6fecb00ef174b919c02d779da8df3ad7746a5e09edc97e4e40ddb26162efbdb8",
   "claims": [
     {
       "id": "claim_2a0a743be756439a9d8e6aedfaf3b314",
@@ -83,7 +83,7 @@
           "version": "repo-lines-v1:sha256:710f200b857b5a09f8fa23e5111f430ee74327f2b60c85b49f0251bf801e75dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTUyYTI5YjU5YjU4NDY5NGE5MGEyZWFhZmJiMTk3Nzg5YTdiMTc4Mzc0OWQ0NTc3MDYxYTMzYTYxYjMwMjM5MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDE1Mjc0Mzc0ODNkMTVmYmY3MzAzNjU0YjI5ZDlmN2E1NmRhM2YzYzE4MzFmZDRkMTNiZjNiYzA0N2VkMWU1ZCJ9"
         },
         {
-          "resource": "repo://packages/mcp/src/tools.ts#L79-L83",
+          "resource": "repo://packages/mcp/src/tools.ts#L117-L121",
           "version": "repo-lines-v1:sha256:2e14e5f9fa2eca9bcae8453829feeb8b419830fb0505878fe40381ce64cec8f9:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRkMTBlNGE3Mjg4ZWFlYjI5N2VjOTVmM2M4ZmVjYzQ1YjdmMGE4ZTU1MTU4NzQyOGQwYzkwYjZkOTJkMGNhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGU5MjEzNjkzOTMyYzAwYmJlNzE5YjNiOGY2MjM2OGMzYjg3YTAyMGU0OWI0ZDdjZGI3MGNmOWRlNDQ2M2RiMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzc5MjllOTFlMGY5OWMzZTgyNWRlNjliNDM1ZmI2NDg0ZDFiMGExZGYyZjQ2NTYxYWJmMWEyOWYwNDE4OGI4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNkN2U4NDAyNzBiNWE5ODdmYjA3ZmUyMGM3ZjI2MjI3OWE5NDU2ZWFmYzBmNGVkMTNjMTAzNjg1OGE1MDRhZCJ9"
         }
       ]
@@ -114,19 +114,23 @@
     },
     {
       "id": "claim_0167c9f147c9490493fb0c1ad2c844a4",
-      "statement": "The API exposes a read-only multi-entity consolidation surface at /api/v1/ledger/consolidation (GET trial-balance, /pnl, /balance-sheet) backed by ConsolidationService in @zeroerp/ledger: it merges per-entity trial balances of same-currency/same-pack entities with exact Decimal math, never posts, and raises typed CONSOLIDATION_SCOPE_MISMATCH (HTTP 409) on scope violations instead of silently aggregating a subset. The sub-app is registered before /api/v1/ledger (Hono merges sub-app middleware in registration order), carries no wildcard entity middleware, and gates every handler with requireHuman plus per-entity ledger:read (403).",
+      "statement": "The API exposes a read-only multi-entity consolidation surface at /api/v1/ledger/consolidation (GET trial-balance, /pnl, /balance-sheet) backed by ConsolidationService in @zeroerp/ledger: it merges per-entity trial balances into group-level statements with exact Decimal math, never posts, and raises typed CONSOLIDATION_SCOPE_MISMATCH (HTTP 409) on scope violations instead of silently aggregating a subset; an optional reportingCurrency param translates differing functional currencies at period-end rates (fail-closed CONSOLIDATION_FX_RATE_MISSING 422), and entities on different localization packs are mapped onto a shared consolidation account tree (fail-closed CONSOLIDATION_ACCOUNT_UNMAPPED 422). The sub-app is registered before /api/v1/ledger (Hono merges sub-app middleware in registration order), carries no wildcard entity middleware, and gates every handler with requireHuman plus per-entity ledger:read (403).",
       "evidence": [
         {
           "resource": "repo://apps/api/src/app.ts#L773-L779",
           "version": "repo-lines-v1:sha256:cbdaed5cbe536f7ff1fe785acc6b5f3defb001d49dbc3285cea18aa1c53a3b6f:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTc5ODZmODcwNzRhOTc0N2VmZDdjYmU5NzZjZjhhMGE0Mjg4ZTA4MjA2NmE0NzcxOGFlMWY1NmNmZGZmMWY2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQzZjljZmExMjVmMThlYmQwNWVjNzNlYmFhNTJlMjJmYjk4Yzk2MDczMjM0OWFiY2IyNjc3ZmRiNzRjNTIwMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDdhNTc1OTgyZWY3OTBlMWU0YmRkNzE2MGZlM2M5NDc3MDk4NjJmYTgzNzVkZTJhMzdmOGU3M2UzMzRiOTYwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTQ4MDc1ZTQ2YzFkYmIwOTA0MDJlYzlhN2MwY2EzZGI2ZDZiMGFiZTZiM2M1YzIwMjZmN2Q4MDJhOWE2NDc2YSJ9"
         },
         {
-          "resource": "repo://apps/api/src/routes/consolidation.ts#L244-L246",
-          "version": "repo-lines-v1:sha256:c7b7ec08dee6a656bdb979afc5b895690c6aaa5dd160610091bd098a96429016:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzRmOTZiMWVlMWMyYWE2MGFlYmRjMTM5MzA1YmQ1NjQwODJhZmI5NDY5MmU5NzI4OWY0YjBlMTc3YTY2ZDEyMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTYxMjFlOGJkNzA4MDZlYmVlZTQyOTJjYWE4ZTkxNDZmNjFjZDk0YTM4NzIwMGNlNGNhOTQ3OWMwM2YzZDVmNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmEwNWIzNWNhN2JjMDBmZDljN2JiNzgxODdlYmVhYmU4MmVkYTJlMzdhNWNhZDljYTQzZmU0MDEwNWEzNjQwOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmY1NDIzMzkzZTQ2NTc4YzQ2ZWNlZGU0MDRkYmQzYTBmZDRkYzZlNmMxZGYxYzhjZGJlNjFkODA4YjI5NDYyZSJ9"
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L160-L182",
+          "version": "repo-lines-v1:sha256:fababf251716ff9cb2acc3aac7da187d73e6b66f2931da31bf7f7320a3812298:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxYjQyNjNkYTgwMWNjNzZlZWUxZDU2ZWExNTQ2MDg2ZTAxZDM4MjgxMmVmY2QxMmMwZDA2NGJiMGNiODUxN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZTI2MWM0YjIxNTkyNjRlZTQ1MjJmMGM2ZWU1NjkxN2Y1OGRlYzg3MGZhNDAxYWY5MTkwYjZmNWQ3MjVjNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlNGZkNDZmYmRjMWU1MDY5ZTJlZDBjOWRlNDEzOWQ1NTJjY2Y1Y2Q2MzkyMTRiMzEzNmMxOTA0MTNlZjVlZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5ZWJhNzVlM2JmODE0ZDk4ZDJiNjgxYjkxZDQxYWZkZWIxMWVjMzIwOTg0ZTNmMzMyNjAwMWIwNjkyZmE3MDYifQ"
         },
         {
-          "resource": "repo://packages/ledger/src/consolidation.service.ts#L99-L108",
-          "version": "repo-lines-v1:sha256:483ecac70361f5694b8f57c7b248e9a7e84936c7823a3096298aed71b50aa29a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxOGIzYjY5ZjdkMTY3YzJhNDlmODQ3MmQwZDU4MWQ4MmNkMmY3MmMzZmViMDdkNzkxNTliODZkZDQ2ODQ5NGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3OWUyMjFkYjQ4NzYxMjJmOTYzN2ZjYTcyNGZjNzY2ZDk2OWM5Zjk3ZGJlNjQ4OTllOGVhMjA0OGEzYmZhOTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmOGM0NTgzNDk1ODE3YmQwZGNhN2E0ZjViZGZmYjhjNzE5ZDJhM2Y0N2E2Zjk3NjA4MjQxNzM2NGZkNGJkZGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmY2Y2MzMyYzVmZThhYWJjZDE3NDJmN2E1Yzc4ZmQyNzJmZGRmNDExNTVjNWE5MDBlN2ZiYzFkZDY1ZDFhMjkifQ"
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L415-L425",
+          "version": "repo-lines-v1:sha256:61504c052e37b4b9907dadd91ffe8a759929dc0ffaf2ba824133b6e294520a97:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyM2NiNGMxM2Q2Nzc1OWQ1NGY3NjcxZDQ0MDM0OTcyZDA5MDNhMzlkMDhhZmFlNzNiYjk4MWViOWFiMGRjZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2MTIxZThiZDcwODA2ZWJlZWU0MjkyY2FhOGU5MTQ2ZjYxY2Q5NGEzODcyMDBjZTRjYTk0NzljMDNmM2Q1ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5MThkMjIzYzY0OWE5OTk3M2E5YzhmZTA2YmZkNjljYmExNzRiNTg0NzUyYTlhZWU5MzgzYTAxOTFiYzI1MGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzZGYwNDU3ZjYzYTIzODg0ZmY4ZDJjOTIzNDQwZWRjM2U1NTk2ZGM4MDQzZjY0N2VhNzUyNWI1ODVlNzM5YTUifQ"
+        },
+        {
+          "resource": "repo://packages/ledger/src/consolidation.service.ts#L227-L251",
+          "version": "repo-lines-v1:sha256:e495792e38a4d5c4f7c55539576c7f8fb215bb8c6868259b3e5c831ecfc4ecb4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3MmE0MjkzODJiMmUxNDcxOGUwZTM3YjA1NzBhOGExNzAyOTkxZmNkODQ5OGNkODQwNjBhOGJmNGYwNTAxN2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5MGY0ZTRlOTkyMmNhZmUxMTE2YzE2MzkzMmY0ZWE0MWU1ZTcwOGM5MTc3OWQzYzQyZWRjMmFmMmQyNWM5MWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwMzUwMTgxMGQzOTRmYmRhODJmODAzMGExYjc2NDNmMzYxMDg1ZGZlNjQxMjYzODBmNjQzOTk5NmQ1MDY0OTIifQ"
         }
       ]
     },
@@ -143,6 +147,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T23:02:17.561Z"
+    "at": "2026-12-29T22:23:04.772Z"
   }
 }

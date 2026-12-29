@@ -5,7 +5,7 @@ description: "ZeroERP verification gates, CI workflows, layered test strategy, p
 tags: [operations, testing, ci, docker, ota, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T23:02:17.561Z
+    at: 2026-12-29T22:23:04.772Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -35,7 +35,7 @@ sources:
     resource: repo://playwright.config.ts
   - id: openwiki-source-8c0cd3157b3e60c409997b7f
     resource: repo://tests/conformance/dependency-declarations.test.ts
-generated: { by: "hermes", at: "2026-12-28T23:02:17.561Z" }
+generated: { by: "hermes", at: "2026-12-29T22:23:04.772Z" }
 ---
 
 # Operations and testing
@@ -63,7 +63,7 @@ bun run test:db     # PostgreSQL security & DB tests (needs a migrated DB)
 
 **Pre-commit** (`bun run hooks:install`, all with `bun run ci:local`) mirrors CI locally and adds a staged Gitleaks secret scan, a dependency audit when `package.json`/`bun.lock` change, the codegen-drift check, and the e2e/visual suites.
 
-A second deterministic gate — `.zerofactory/precommit.sh` (the Zero Factory precommit script) — runs three phases: **format** (`biome check --write` in place), **build** (lint + lint:deps + typecheck + static SPA build), and **test** (`db:migrate` plus the unit, component, and DB suites against a reachable PostgreSQL; it auto-creates `.env` from `.env.example` when missing). Its `install-hook` phase symlinks `.git/hooks/pre-commit` to the script — overwriting the pre-commit framework's hook — so pick one hook owner per checkout (`bun run ci:local` runs the framework hooks either way). The companion `.zerofactory/prestart.sh` is a fast, token-free worktree bootstrap run by the Zero Factory dispatcher before agent work starts: it resolves `bun` (hard-blocks with exit 78 when absent), hydrates gitignored deps from the frozen lockfile, seeds the gitignored `.env`, and runs a no-write Biome baseline, staying git-clean.
+A second deterministic gate — `.zerofactory/precommit.sh` (the Zero Factory precommit script) — runs four phases: **fast** (Biome check + typecheck only — no DB, no test suites, ~85-120s), **format** (`biome check --write` in place), **build** (lint + lint:deps + typecheck + static SPA build), and **test** (`db:migrate` plus the unit, component, and DB suites against a reachable PostgreSQL; it auto-creates `.env` from `.env.example` when missing). The default `all` phase is format+build+test — coverage is unchanged by `fast`; on slow hosts `all` takes several minutes (run it with a ≥600s timeout or background it), while `fast` fits ≥180s terminal timeouts. Its `install-hook` phase symlinks `.git/hooks/pre-commit` to the script — overwriting the pre-commit framework's hook — so pick one hook owner per checkout (`bun run ci:local` runs the framework hooks either way). The companion `.zerofactory/prestart.sh` is a fast, token-free worktree bootstrap run by the Zero Factory dispatcher before agent work starts: it resolves `bun` (hard-blocks with exit 78 when absent), hydrates gitignored deps from the frozen lockfile, seeds the gitignored `.env`, and runs a no-write Biome baseline, staying git-clean.
 
 ## Layered test strategy
 
