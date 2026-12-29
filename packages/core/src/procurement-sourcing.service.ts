@@ -80,6 +80,45 @@ function preparePrLines(lines: readonly PurchaseRequisitionLineInput[]): {
   return { prepared, totalTx };
 }
 
+/**
+ * Insert prepared PR lines into `ops.purchase_requisition_lines` — shared by
+ * createRequisition and updateRequisition (Ponytail Rung 2: code reuse). No
+ * behavior change: same field set, same column order, same per-line sequential
+ * `await ... .execute()`.
+ */
+async function insertPrLines(
+  tx: DbTx,
+  opts: {
+    orgId: string;
+    entityId: string;
+    requisitionId: string;
+    lines: readonly PreparedPrLine[];
+  },
+): Promise<void> {
+  for (const l of opts.lines) {
+    await tx
+      .insertInto("ops.purchase_requisition_lines")
+      .values({
+        id: l.id,
+        org_id: opts.orgId,
+        entity_id: opts.entityId,
+        requisition_id: opts.requisitionId,
+        line_no: l.lineNo,
+        item_id: l.itemId,
+        preferred_vendor_id: l.preferredVendorId,
+        account_id: l.accountId,
+        description: l.description,
+        qty_requested: l.qtyRequested,
+        qty_ordered: "0.000000",
+        estimated_unit_price_tx: l.estimatedUnitPriceTx,
+        estimated_line_amount_tx: l.estimatedLineAmountTx,
+        budget_category: l.budgetCategory,
+        needed_by_date: l.neededByDate,
+      })
+      .execute();
+  }
+}
+
 export interface RfqComparisonLine {
   rfqLineId: string;
   lineNo: number;
@@ -269,28 +308,12 @@ export class ProcurementSourcingService {
       })
       .execute();
 
-    for (const l of prepared) {
-      await tx
-        .insertInto("ops.purchase_requisition_lines")
-        .values({
-          id: l.id,
-          org_id: input.orgId,
-          entity_id: input.entityId,
-          requisition_id: prId,
-          line_no: l.lineNo,
-          item_id: l.itemId,
-          preferred_vendor_id: l.preferredVendorId,
-          account_id: l.accountId,
-          description: l.description,
-          qty_requested: l.qtyRequested,
-          qty_ordered: "0.000000",
-          estimated_unit_price_tx: l.estimatedUnitPriceTx,
-          estimated_line_amount_tx: l.estimatedLineAmountTx,
-          budget_category: l.budgetCategory,
-          needed_by_date: l.neededByDate,
-        })
-        .execute();
-    }
+    await insertPrLines(tx, {
+      orgId: input.orgId,
+      entityId: input.entityId,
+      requisitionId: prId,
+      lines: prepared,
+    });
 
     return { id: prId, prNumber: seq.formatted, estimatedTotalTx: totalTx.toFixed(2) };
   }
@@ -335,28 +358,12 @@ export class ProcurementSourcingService {
       .where("requisition_id", "=", input.prId)
       .execute();
 
-    for (const l of prepared) {
-      await tx
-        .insertInto("ops.purchase_requisition_lines")
-        .values({
-          id: l.id,
-          org_id: input.orgId,
-          entity_id: input.entityId,
-          requisition_id: input.prId,
-          line_no: l.lineNo,
-          item_id: l.itemId,
-          preferred_vendor_id: l.preferredVendorId,
-          account_id: l.accountId,
-          description: l.description,
-          qty_requested: l.qtyRequested,
-          qty_ordered: "0.000000",
-          estimated_unit_price_tx: l.estimatedUnitPriceTx,
-          estimated_line_amount_tx: l.estimatedLineAmountTx,
-          budget_category: l.budgetCategory,
-          needed_by_date: l.neededByDate,
-        })
-        .execute();
-    }
+    await insertPrLines(tx, {
+      orgId: input.orgId,
+      entityId: input.entityId,
+      requisitionId: input.prId,
+      lines: prepared,
+    });
 
     const totalBase = totalTx
       .mul(existing.fx_rate)
