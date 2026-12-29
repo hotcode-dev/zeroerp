@@ -420,3 +420,65 @@ describe("ext.payroll module routes, staging, reopen, payslips & MCP", () => {
     expect(errBody.missingAccounts).toContain("2165");
   });
 });
+
+describe("shared payroll-run fetch-or-404 guard (loadRunOrNotFound)", () => {
+  it("returns 404 NOT_FOUND on all six /runs/:id routes when the run does not exist", async () => {
+    const harness = createModuleTestHarness(payrollModule, {
+      config: { countryCode: "TH" },
+    });
+    const missingRunId = newUuidV7();
+    const probes: ReadonlyArray<{ method: "GET" | "POST"; path: string; body?: unknown }> = [
+      { method: "GET", path: `/runs/${missingRunId}` },
+      { method: "POST", path: `/runs/${missingRunId}/calculate`, body: {} },
+      { method: "POST", path: `/runs/${missingRunId}/reopen`, body: {} },
+      { method: "POST", path: `/runs/${missingRunId}/approve`, body: {} },
+      { method: "GET", path: `/runs/${missingRunId}/export/pnd1-rdprep` },
+      { method: "GET", path: `/runs/${missingRunId}/export/sso-110` },
+    ];
+
+    const failures: string[] = [];
+    for (const probe of probes) {
+      const res = await harness.request(probe.method, probe.path, { body: probe.body });
+      const body = await res.json();
+      const expected = { code: "NOT_FOUND", message: "Payroll run not found." };
+      if (res.status !== 404 || JSON.stringify(body) !== JSON.stringify(expected)) {
+        failures.push(`${probe.method} ${probe.path} -> ${res.status} ${JSON.stringify(body)}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it("passes the stored run row through to handlers when it exists", async () => {
+    const harness = createModuleTestHarness(payrollModule, {
+      config: { countryCode: "TH", baseCurrency: "THB" },
+    });
+    const created = await harness.request("POST", "/runs", {
+      body: { periodMonth: "2026-12", payDate: "2026-12-30" },
+    });
+    expect(created.status).toBe(201);
+    const run = (await created.json()) as { id: string; status: string };
+    expect(run.status).toBe("draft");
+
+    const fetched = await harness.request("GET", `/runs/${run.id}`);
+    expect(fetched.status).toBe(200);
+    const fetchedBody = (await fetched.json()) as { id: string; status: string };
+    expect(fetchedBody.id).toBe(run.id);
+    expect(fetchedBody.status).toBe("draft");
+  });
+
+  it("keeps the distinct 'Payslip not found.' guard on /my-payslips/:runId/pdf (not folded in)", async () => {
+    const harness = createModuleTestHarness(payrollModule, {
+      config: { countryCode: "TH" },
+      pdfRenderer: {
+        async render() {
+          return new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]); // "%PDF-"
+        },
+      },
+    });
+    const res = await harness.request("GET", `/my-payslips/${newUuidV7()}/pdf`, {
+      permissions: ["ext.payroll:read:own"],
+    });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ code: "NOT_FOUND", message: "Payslip not found." });
+  });
+});
