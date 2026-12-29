@@ -1,13 +1,6 @@
 <script lang="ts">
   import { StructuredLedgerApiError, apiDownload, apiFetch } from "#lib/api/client.ts";
-  import {
-    type ContactOption,
-    type DocumentAccountOption,
-    type NewDocumentSubmitInput,
-    createDocumentDraft,
-    loadDocumentFormRefs,
-    quickCreateContact,
-  } from "#lib/api/documents.ts";
+  import { type NewDocumentSubmitInput, createDocumentDraft } from "#lib/api/documents.ts";
   import DocumentActionsDialogs, {
     type DocumentActionMode,
   } from "$lib/components/DocumentActionsDialogs.svelte";
@@ -24,6 +17,7 @@
   import * as Table from "$lib/components/ui/table";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { translateCode } from "#lib/i18n/index.ts";
+  import { newDocumentFlow } from "$lib/state/new-document-flow.svelte.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatMoneyDisplay } from "$lib/utils.js";
   import BanIcon from "@lucide/svelte/icons/ban";
@@ -60,12 +54,6 @@
   let actionDoc = $state<DocRow | null>(null);
   let actionMode = $state<DocumentActionMode>(null);
   let submittingCorrection = $state(false);
-  let newDocOpen = $state(false);
-  let submittingNewDoc = $state(false);
-  let newDocError = $state("");
-  let contacts = $state<ContactOption[]>([]);
-  let accounts = $state<DocumentAccountOption[]>([]);
-  let refsLoaded = $state(false);
 
   const filteredDocs = $derived.by(() => {
     const q = query.trim().toLowerCase();
@@ -100,6 +88,7 @@
   }
 
   onMount(() => {
+    newDocumentFlow.reset();
     void load();
   });
 
@@ -134,44 +123,12 @@
     }
   }
 
-  async function openNewDocument() {
-    newDocError = "";
-    newDocOpen = true;
-    if (!refsLoaded) {
-      try {
-        const refs = await loadDocumentFormRefs();
-        contacts = refs.contacts;
-        accounts = refs.accounts;
-        refsLoaded = true;
-      } catch (err) {
-        newDocError = err instanceof Error ? err.message : "Failed to load contacts and accounts.";
-      }
-    }
-  }
-
-  async function handleQuickCreateContact(input: {
-    name: string;
-    contactType: "vendor" | "customer";
-    legalType: "corporate" | "individual" | "foreign_corporate";
-  }): Promise<string | null> {
-    newDocError = "";
-    try {
-      const created = await quickCreateContact(input);
-      contacts = [...contacts, created];
-      toast.success(`${workspace.t.toasts.contactAddedPrefix} ${created.name}`);
-      return created.id;
-    } catch (err) {
-      newDocError = err instanceof Error ? err.message : "Failed to create contact.";
-      return null;
-    }
-  }
-
   async function submitNewDocument(input: NewDocumentSubmitInput) {
-    newDocError = "";
-    submittingNewDoc = true;
+    newDocumentFlow.error = "";
+    newDocumentFlow.submitting = true;
     try {
       const res = await createDocumentDraft(input);
-      newDocOpen = false;
+      newDocumentFlow.open = false;
       if (res.docNumber) {
         toast.success(`${workspace.t.toasts.postedPrefix} ${res.docNumber}`);
         await load();
@@ -183,12 +140,12 @@
       }
     } catch (err) {
       if (err instanceof StructuredLedgerApiError) {
-        newDocError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
+        newDocumentFlow.error = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
       } else {
-        newDocError = err instanceof Error ? err.message : "Failed to create document.";
+        newDocumentFlow.error = err instanceof Error ? err.message : "Failed to create document.";
       }
     } finally {
-      submittingNewDoc = false;
+      newDocumentFlow.submitting = false;
     }
   }
 
@@ -222,7 +179,12 @@
       <p class="text-muted-foreground text-sm">{workspace.t.documents.subtitle}</p>
     </div>
 
-    <Button id="documents-new-btn" data-testid="documents-new-btn" size="sm" onclick={openNewDocument}>
+    <Button
+      id="documents-new-btn"
+      data-testid="documents-new-btn"
+      size="sm"
+      onclick={newDocumentFlow.openDialog}
+    >
       <PlusIcon data-icon="inline-start" />
       {workspace.t.documents.newDocument}
     </Button>
@@ -519,14 +481,14 @@
   />
 
   <NewDocumentDialog
-    open={newDocOpen}
-    {contacts}
-    {accounts}
+    open={newDocumentFlow.open}
+    contacts={newDocumentFlow.contacts}
+    accounts={newDocumentFlow.accounts}
     defaultCurrency={workspace.activeEntity?.functionalCurrency ?? "THB"}
-    submitting={submittingNewDoc}
-    error={newDocError}
-    onClose={() => (newDocOpen = false)}
-    onCreateContact={handleQuickCreateContact}
+    submitting={newDocumentFlow.submitting}
+    error={newDocumentFlow.error}
+    onClose={newDocumentFlow.closeDialog}
+    onCreateContact={newDocumentFlow.createContact}
     onSubmit={submitNewDocument}
   />
 </div>
