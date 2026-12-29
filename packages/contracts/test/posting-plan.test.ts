@@ -609,4 +609,218 @@ describe("shared posting-plan engine (policy parameterization)", () => {
       assertBalanced(noFee);
     }
   });
+
+  // -------------------------------------------------------------------------
+  // txLine-refactor regression pins: the engine's output must stay
+  // byte-identical — rounding order, unconditional rounding of payload
+  // amounts, and the hand-written computed-rate lines (Settlement "booking"
+  // rates, clearing lots) must not be silently "helped" by the helper.
+  // -------------------------------------------------------------------------
+
+  const UUID_IN_JSON = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+  test("BankTransaction non-clearing counter lines keep the sum/difference of pre-rounded bases", () => {
+    const accounts = makeAccounts();
+    const counterAccountId = newUuidV7();
+    const base = {
+      bankAccountId: newUuidV7(),
+      glAccountId: newUuidV7(),
+      txnDate: "2026-12-01",
+      currency: "THB",
+      counterAccountId,
+      fxRate: "1.004",
+      fxRateType: "mid" as const,
+      fxRateDate: "2026-12-01",
+      fxRateSource: "system",
+      memo: "rounding order trap",
+    };
+
+    // Inbound: counter base = r2(1.25*1.004) + r2(1.25*1.004) = 1.26 + 1.26 = 2.52,
+    // NOT r2(2.50*1.004) = 2.51. A rate-derived helper would regress here.
+    const inbound = buildPostingPlanEngine(
+      makeEvent("BankTransactionPosted", {
+        ...base,
+        direction: "inbound",
+        amountTx: "1.25",
+        bankFeeTx: "1.25",
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    const counterIn = inbound.lines.find((l) => l.accountId === counterAccountId)!;
+    expect(counterIn.txCredit).toBe("2.50");
+    expect(counterIn.baseCredit).toBe("2.52");
+    // The converted bank-GL debit line keeps base = r2(amount * payload rate).
+    const bankIn = inbound.lines.find((l) => l.accountId === base.glAccountId)!;
+    expect(bankIn.txDebit).toBe("1.25");
+    expect(bankIn.baseDebit).toBe("1.26");
+
+    // Outbound: counter base = r2(2.50*1.004) - r2(1.25*1.004) = 2.51 - 1.26 = 1.25,
+    // NOT r2(1.25*1.004) = 1.26.
+    const outbound = buildPostingPlanEngine(
+      makeEvent("BankTransactionPosted", {
+        ...base,
+        direction: "outbound",
+        amountTx: "2.50",
+        bankFeeTx: "1.25",
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    const counterOut = outbound.lines.find((l) => l.accountId === counterAccountId)!;
+    expect(counterOut.txDebit).toBe("1.25");
+    expect(counterOut.baseDebit).toBe("1.25");
+  });
+
+  test("txLine rounds unconditionally: zero and negative payload amounts keep the inline-literal strings", () => {
+    const accounts = makeAccounts();
+
+    // AdvanceReceived builds its cash line from an unguarded sum: all-zero
+    // amounts must still post "0.00" (a gt(0)-guarded helper would emit "0").
+    const zeroAdv = buildPostingPlanEngine(
+      makeEvent("AdvanceReceived", {
+        documentId: newUuidV7(),
+        docNumber: "ADV-ZERO",
+        contactId: newUuidV7(),
+        receiptDate: "2026-12-01",
+        currency: "USD",
+        fxRate: "1",
+        netAdvanceTx: "0",
+        vatAmountTx: "0",
+        whtDeductedTx: "0",
+        cashAccountId: accounts.CASH_DEFAULT,
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    const cash = zeroAdv.lines.find((l) => l.accountId === accounts.CASH_DEFAULT)!;
+    expect(cash.txDebit).toBe("0.00");
+    expect(cash.baseDebit).toBe("0.00");
+    const liability = taxLineFor(zeroAdv, accounts.ADVANCE_DEPOSIT_LIABILITY)!;
+    expect(liability.txCredit).toBe("0.00");
+    expect(liability.baseCredit).toBe("0.00");
+
+    // Negative amounts pass through r2 verbatim (no sign flip, no "0").
+    const neg = buildPostingPlanEngine(
+      makeEvent("SalesInvoicePosted", {
+        ...commercialPayload("vat_registered", "accrual", "deductible", "-82.50", "-1000.00"),
+        grandTotalTx: "-1082.50",
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    const negLine = neg.lines[1]!;
+    expect(negLine.txCredit).toBe("-1000.00");
+    expect(negLine.baseCredit).toBe("-1000.00");
+  });
+
+  test('Settlement booking-rate lines stay hand-written: computed fxRate at toFixed(10), source "booking"', () => {
+    const accounts = makeAccounts();
+    const plan = buildPostingPlanEngine(
+      makeEvent("SettlementPosted", {
+        paymentId: newUuidV7(),
+        direction: "inbound",
+        contactId: newUuidV7(),
+        paymentDate: "2026-12-01",
+        currency: "THB",
+        grossAmountTx: "100.00",
+        bankFeeTx: "0.00",
+        whtDeductedTx: "0.00",
+        netCashTx: "100.00",
+        settlementFxRate: "0.02857142857142857",
+        settlementFxType: "central_bank_buy",
+        settlementFxDate: "2026-12-01",
+        settlementFxSource: "bot_v2_api",
+        cashAccountId: accounts.CASH_DEFAULT,
+        allocations: [
+          {
+            documentId: newUuidV7(),
+            allocatedDocCcy: "3.00",
+            bookingFxRate: "0.02857142857142857",
+            settlementFxRate: "0.02857142857142857",
+            settledFunctionalCcy: "100.00",
+            realizedFxGainLoss: "0.00",
+          },
+        ],
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+
+    // AR credit: fxRate = totalBookedBase / totalAllocDocTx = 100/3, hand-written.
+    const ar = plan.lines.find((l) => l.accountId === accounts.AR_CONTROL)!;
+    expect(ar.fxRate).toBe("33.3333333333");
+    expect(ar.fxRateSource).toBe("booking");
+    expect(ar.fxRateType).toBe("central_bank_buy");
+    expect(ar.txCredit).toBe("3.00");
+    expect(ar.baseCredit).toBe("100.00");
+
+    // Cash debit: converted payload-direct line at the settlement rate.
+    const cash = plan.lines.find((l) => l.accountId === accounts.CASH_DEFAULT)!;
+    expect(cash.txDebit).toBe("100.00");
+    expect(cash.baseDebit).toBe("2.86");
+    expect(cash.fxRateSource).toBe("bot_v2_api");
+  });
+
+  test("clearing-lot lines stay hand-written: computed fxRate, clearing_lot source, txnDate", () => {
+    const accounts = makeAccounts();
+    const plan = buildPostingPlanEngine(
+      makeEvent("BankTransactionPosted", {
+        bankAccountId: newUuidV7(),
+        glAccountId: newUuidV7(),
+        txnDate: "2026-12-15",
+        direction: "inbound",
+        amountTx: "100.00",
+        bankFeeTx: "0.00",
+        currency: "THB",
+        counterAccountId: newUuidV7(),
+        fxRate: "0.02857142857142857",
+        fxRateType: "execution",
+        fxRateDate: "2026-12-01",
+        fxRateSource: "system",
+        memo: "clearing lot",
+        clearsJournalLineId: newUuidV7(),
+        clearedOriginalCurrency: "THB",
+        clearedOriginalTxAmount: "3.00",
+        clearedOriginalBaseAmount: "100.00",
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    const counter = plan.lines.find((l) => l.fxRateSource === "clearing_lot")!;
+    expect(counter.txCurrency).toBe("THB");
+    expect(counter.fxRate).toBe("33.3333333333");
+    expect(counter.fxRateType).toBe("execution");
+    expect(counter.fxRateDate).toBe("2026-12-15");
+    expect(counter.txCredit).toBe("3.00");
+    expect(counter.baseCredit).toBe("100.00");
+  });
+
+  test("converted lines keep the exact field order and shape (JSON pin)", () => {
+    const accounts = makeAccounts();
+    const plan = buildPostingPlanEngine(
+      makeEvent("DebitNotePosted", {
+        ...commercialPayload("vat_registered", "accrual"),
+        originalDocumentId: newUuidV7(),
+        reasonCode: "pricing_correction",
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    // Key order + every scalar pinned; random UUIDs (accounts map, line ids)
+    // normalized — the pin guards shape/order, not id plumbing.
+    const pin = JSON.stringify(plan.lines).replaceAll(UUID_IN_JSON, "<uuid>");
+    expect(pin).toBe(
+      '[{"accountId":"<uuid>","txCurrency":"USD","txDebit":"1082.50","txCredit":"0","fxRate":"1","fxRateType":"identity","fxRateSource":"system","fxRateDate":"2026-12-01","baseDebit":"1082.50","baseCredit":"0","isFunctionalAdjustment":false},' +
+        '{"accountId":"<uuid>","txCurrency":"USD","txDebit":"0","txCredit":"1000.00","fxRate":"1","fxRateType":"identity","fxRateSource":"system","fxRateDate":"2026-12-01","baseDebit":"0","baseCredit":"1000.00","isFunctionalAdjustment":false},' +
+        '{"accountId":"<uuid>","txCurrency":"USD","txDebit":"0","txCredit":"82.50","fxRate":"1","fxRateType":"identity","fxRateSource":"system","fxRateDate":"2026-12-01","baseDebit":"0","baseCredit":"82.50","isFunctionalAdjustment":false}]',
+    );
+  });
 });
