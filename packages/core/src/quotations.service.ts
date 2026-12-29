@@ -75,6 +75,26 @@ export interface ComputedQuotationTotals {
   grandTotalBase: DecimalString;
 }
 
+/**
+ * Resolves the payment terms to persist on a quotation: an explicit input
+ * override wins, then the customer's stored label, then a default derived
+ * from payment_terms_days (0 = "Due on Receipt", N = "Net N days").
+ */
+export function resolvePaymentTerms(
+  paymentTerms: string | undefined,
+  customer: { payment_terms_label: string | null; payment_terms_days: number | null },
+): string | null {
+  return (
+    paymentTerms ??
+    customer.payment_terms_label ??
+    (customer.payment_terms_days !== null
+      ? customer.payment_terms_days === 0
+        ? "Due on Receipt"
+        : `Net ${customer.payment_terms_days} days`
+      : null)
+  );
+}
+
 export function computeQuotationTotals(input: {
   lines: readonly SalesQuotationLineInput[];
   taxRate?: DecimalString | undefined;
@@ -362,14 +382,7 @@ export class SalesQuotationService {
       docDate: input.issueDate,
     });
 
-    const defaultPaymentTerms =
-      input.paymentTerms ??
-      customer.payment_terms_label ??
-      (customer.payment_terms_days !== null
-        ? customer.payment_terms_days === 0
-          ? "Due on Receipt"
-          : `Net ${customer.payment_terms_days} days`
-        : null);
+    const defaultPaymentTerms = resolvePaymentTerms(input.paymentTerms, customer);
 
     const quotationId = newUuidV7();
     await tx
