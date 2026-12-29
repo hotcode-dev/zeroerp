@@ -15,6 +15,12 @@ const ConsolidationAccountCodeSchema = z.string().openapi({ example: "1110" });
 const ConsolidatedContributionSchema = z
   .object({
     entityId: z.string(),
+    // Increment 3: source localization pack + source account code (before
+    // mapping onto the shared consolidation tree) — per-row traceability rides
+    // on these fields, not on the row's accountId (first-occurrence source
+    // account UUID, not a stable identity for a many-to-one tree node).
+    sourcePackId: z.string(),
+    mappedFromCode: z.string(),
     openingDebit: z.string(),
     openingCredit: z.string(),
     periodDebit: z.string(),
@@ -36,10 +42,12 @@ const ConsolidatedContributionSchema = z
 
 const ConsolidatedTbRowSchema = z
   .object({
+    // First-occurrence source account UUID; under many-to-one cross-pack mapping
+    // it is NOT a stable identity for the tree node — consume
+    // contributions[].mappedFromCode/sourcePackId for per-row traceability.
     accountId: z.string(),
     code: ConsolidationAccountCodeSchema,
     nameEn: z.string(),
-    nameLocal: z.string().optional(),
     accountType: z.enum(["asset", "liability", "equity", "revenue", "expense"]),
     openingDebit: z.string(),
     openingCredit: z.string(),
@@ -68,6 +76,8 @@ const ConsolidatedTrialBalanceResponseSchema = z
     // Echo of the reportingCurrency param; absent when omitted (Increment 1 shape).
     reportingCurrency: z.string().optional(),
     activePackId: z.string(),
+    // Increment 3: id of the shared consolidation account tree the rows are keyed on.
+    accountTreeId: z.string(),
     entities: z.array(ConsolidatedScopeEntitySchema),
     rows: z.array(ConsolidatedTbRowSchema),
     sha256Digest: z.string(),
@@ -123,6 +133,21 @@ const ConsolidationFxRateMissingErrorSchema = z
   })
   .openapi("ConsolidationFxRateMissingError");
 
+// 422 body for Increment 3: same StructuredLedgerError shape for
+// CONSOLIDATION_ACCOUNT_UNMAPPED — context.unmappedAccounts names each entity,
+// localization pack, and account code with no mapping onto the shared
+// consolidation tree (fail-closed; never a partial result).
+const ConsolidationAccountUnmappedErrorSchema = z
+  .object({
+    code: z.literal("CONSOLIDATION_ACCOUNT_UNMAPPED"),
+    userMessage: z.string(),
+    technicalDetail: z.string(),
+    recoveryHint: z.string(),
+    fixTarget: z.string(),
+    context: z.record(z.string(), z.unknown()).optional(),
+  })
+  .openapi("ConsolidationAccountUnmappedError");
+
 const ConsolidationErrorSchema = z
   .object({ code: z.string(), message: z.string() })
   .openapi("ConsolidationApiError");
@@ -143,13 +168,21 @@ const CONSOLIDATION_ERROR_RESPONSES = {
     content: { "application/json": { schema: ConsolidationErrorSchema } },
   },
   409: {
-    description: "CONSOLIDATION_SCOPE_MISMATCH — entity outside org or currency/pack mismatch",
+    description:
+      "CONSOLIDATION_SCOPE_MISMATCH — entity outside the org, or functional-currency mismatch without reportingCurrency (localization packs are mapped onto the shared consolidation tree, Increment 3)",
     content: { "application/json": { schema: ConsolidationScopeErrorSchema } },
   },
   422: {
     description:
-      "CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date",
-    content: { "application/json": { schema: ConsolidationFxRateMissingErrorSchema } },
+      "CONSOLIDATION_FX_RATE_MISSING — no period-end rate on/before the as-of date for a selected entity/currency pair (reportingCurrency mode); context.missingRates names entity, pair, and date. OR CONSOLIDATION_ACCOUNT_UNMAPPED — an account code (or the entity's whole pack) has no mapping onto the shared consolidation tree; context.unmappedAccounts names entity, pack, and code",
+    content: {
+      "application/json": {
+        schema: z.union([
+          ConsolidationFxRateMissingErrorSchema,
+          ConsolidationAccountUnmappedErrorSchema,
+        ]),
+      },
+    },
   },
   503: { description: "Runtime unavailable" },
 };
@@ -192,7 +225,8 @@ const consolidatedTrialBalanceRoute = createRoute({
   request: { query: TbQuerySchema },
   responses: {
     200: {
-      description: "Consolidated trial balance across same-currency/same-pack entities",
+      description:
+        "Consolidated trial balance across selected entities — cross-pack accounts mapped onto the shared consolidation tree (Increment 3)",
       content: { "application/json": { schema: ConsolidatedTrialBalanceResponseSchema } },
     },
     ...CONSOLIDATION_ERROR_RESPONSES,
@@ -368,11 +402,16 @@ function mapConsolidationError(c: Context<ApiEnv>, err: unknown): Response {
 
 /**
  * Read-only multi-entity consolidation: consolidated trial balance, P&L, and
- * balance sheet across entities of one org. Same-currency/same-pack by default
+ * balance sheet across entities of one org. Same-currency by default
  * (Increment 1); with the optional `reportingCurrency` param, entities in
  * differing functional currencies are translated at period-end FX rates
  * (Increment 2 — every translated contribution discloses rate/rateDate/source/
  * rateType; a missing rate fails closed with 422 CONSOLIDATION_FX_RATE_MISSING).
+ * Entities on different localization packs are supported (Increment 3): a
+ * fail-closed pre-pass maps every entity's accounts onto the shared
+ * consolidation tree before merging; an unmapped code (or unknown pack) fails
+ * closed with 422 CONSOLIDATION_ACCOUNT_UNMAPPED, and every contribution
+ * discloses sourcePackId + mappedFromCode.
  *
  * Mounted at `/api/v1/ledger/consolidation` — MUST be registered on the parent app
  * BEFORE `/api/v1/ledger` (see app.ts): Hono merges sub-app routes (including the

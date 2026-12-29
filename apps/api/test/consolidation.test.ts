@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { newUuidV7 } from "@zeroerp/contracts";
+import { CONSOLIDATION_PACK_ACCOUNT_MAP, CONSOLIDATION_TREE_ID } from "@zeroerp/contracts/server";
 import {
   createZeroErpDb,
   LocalFsBlobStore,
@@ -67,7 +68,8 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
   const entityB = newUuidV7();
   const entityC = newUuidV7(); // other org
   const entityD = newUuidV7(); // org1, USD
-  const entityE = newUuidV7(); // org1, pack-global
+  const entityE = newUuidV7(); // org1, pack.global (cross-pack happy path, Increment 3)
+  const entityF = newUuidV7(); // org1, pack.th with an unmapped custom code 9999 (dedicated fail-closed fixture — review nit 1)
   const ownerEmail = `consol-owner-${suffix}@zeroerp.local`;
   const ownerPassword = "ConsolOwnerPassword123!";
   const readerEmail = `consol-reader-${suffix}@zeroerp.local`;
@@ -78,6 +80,8 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
   const accountIdsA: Record<string, string> = {};
   const accountIdsB: Record<string, string> = {};
   const accountIdsD: Record<string, string> = {};
+  const accountIdsE: Record<string, string> = {};
+  const accountIdsF: Record<string, string> = {};
 
   beforeAll(async () => {
     await runMigrations(MIGRATOR_DB_URL);
@@ -105,7 +109,8 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
         (${entityA}, ${orgId}, 'Consol API Entity A', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.th'),
         (${entityB}, ${orgId}, 'Consol API Entity B', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.th'),
         (${entityD}, ${orgId}, 'Consol API Entity D', 'thai_co_ltd', 'Asia/Bangkok', 'USD', 2, 'pack.th'),
-        (${entityE}, ${orgId}, 'Consol API Entity E', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack-global'),
+        (${entityE}, ${orgId}, 'Consol API Entity E', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.global'),
+        (${entityF}, ${orgId}, 'Consol API Entity F', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.th'),
         (${entityC}, ${otherOrgId}, 'Consol API Entity C', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.th')
     `.execute(migratorDb.db);
 
@@ -126,7 +131,7 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
           normalBalance: "debit" as const,
         },
         {
-          code: "2100",
+          code: "2110",
           nameEn: "AP",
           accountType: "liability" as const,
           normalBalance: "credit" as const,
@@ -144,10 +149,28 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
           normalBalance: "credit" as const,
         },
         {
-          code: "5110",
+          code: "5100",
           nameEn: "Expense",
           accountType: "expense" as const,
           normalBalance: "debit" as const,
+        },
+      ],
+    };
+    // Global-template code subset for entityE (pack.global) — Increment 3
+    // cross-pack happy path (mirrors the ledger-package fixture).
+    const globalCoaPlan = {
+      accounts: [
+        {
+          code: "1010",
+          nameEn: "Cash (Global)",
+          accountType: "asset" as const,
+          normalBalance: "debit" as const,
+        },
+        {
+          code: "4000",
+          nameEn: "Revenue (Global)",
+          accountType: "revenue" as const,
+          normalBalance: "credit" as const,
         },
       ],
     };
@@ -234,7 +257,7 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
       ]);
       await post(tx, entityA, "2026-12-06", [
         glLine(accountIdsA["1110"]!, "500.00", "0"),
-        glLine(accountIdsA["2100"]!, "0", "300.00"),
+        glLine(accountIdsA["2110"]!, "0", "300.00"),
         glLine(accountIdsA["3100"]!, "0", "200.00"),
       ]);
       await post(tx, entityB, "2026-12-07", [
@@ -242,7 +265,7 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
         glLine(accountIdsB["4100"]!, "0", "2500.50"),
       ]);
       await post(tx, entityB, "2026-12-08", [
-        glLine(accountIdsB["5110"]!, "120.25", "0"),
+        glLine(accountIdsB["5100"]!, "120.25", "0"),
         glLine(accountIdsB["1110"]!, "0", "120.25"),
       ]);
 
@@ -271,7 +294,7 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
         glLine(accountIdsD["4100"]!, "0", "100.00", "USD"),
       ]);
       await post(tx, entityD, "2026-12-10", [
-        glLine(accountIdsD["5110"]!, "40.00", "0", "USD"),
+        glLine(accountIdsD["5100"]!, "40.00", "0", "USD"),
         glLine(accountIdsD["1110"]!, "0", "40.00", "USD"),
       ]);
       // Period-end USD→THB rate for entityD. Pair direction mirrors the posting
@@ -283,6 +306,68 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
         INSERT INTO ledger.fx_rates (id, org_id, entity_id, base_currency, quote_currency, rate_date, rate_type, rate, source)
         VALUES (${newUuidV7()}, ${orgId}, ${entityD}, 'USD', 'THB', ${TO}, 'mid', '35.0000000000', 'period-end-api-test')
       `.execute(tx);
+
+      // Entity E (pack.global): Global-template COA + period + entries — the
+      // Increment 3 cross-pack happy path (1010 merges with A's 1110 → 1010).
+      Object.assign(
+        accountIdsE,
+        await accounts.seedCoa(tx, {
+          orgId,
+          entityId: entityE,
+          isVatRegistered: false,
+          plan: globalCoaPlan,
+        }),
+      );
+      await periods.createPeriod(tx, {
+        orgId,
+        entityId: entityE,
+        name: "2026-12",
+        startDate: FROM,
+        endDate: TO,
+      });
+      await post(tx, entityE, "2026-12-11", [
+        glLine(accountIdsE["1010"]!, "600.00", "0"),
+        glLine(accountIdsE["4000"]!, "0", "600.00"),
+      ]);
+
+      // Entity F: dedicated fail-closed fixture (review nit 1) — custom code
+      // 9999 with no tree mapping + a posted entry. Orthogonal: no happy-path
+      // test reads entityF's TB.
+      Object.assign(
+        accountIdsF,
+        await accounts.seedCoa(tx, {
+          orgId,
+          entityId: entityF,
+          isVatRegistered: false,
+          plan: {
+            accounts: [
+              {
+                code: "1110",
+                nameEn: "Cash",
+                accountType: "asset" as const,
+                normalBalance: "debit" as const,
+              },
+              {
+                code: "9999",
+                nameEn: "Unmapped Suspense",
+                accountType: "asset" as const,
+                normalBalance: "debit" as const,
+              },
+            ],
+          },
+        }),
+      );
+      await periods.createPeriod(tx, {
+        orgId,
+        entityId: entityF,
+        name: "2026-12",
+        startDate: FROM,
+        endDate: TO,
+      });
+      await post(tx, entityF, "2026-12-12", [
+        glLine(accountIdsF["9999"]!, "50.00", "0"),
+        glLine(accountIdsF["1110"]!, "0", "50.00"),
+      ]);
     });
 
     const runtime = createZeroErpRuntime({
@@ -316,6 +401,7 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
     );
     expect(consRes.status).toBe(200);
     const cons = (await consRes.json()) as {
+      accountTreeId: string;
       rows: Array<{
         code: string;
         periodDebit: string;
@@ -325,6 +411,7 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
       entities: Array<{ entityId: string }>;
     };
     expect(cons.entities.map((e) => e.entityId)).toEqual([entityA, entityB]);
+    expect(cons.accountTreeId).toBe(CONSOLIDATION_TREE_ID);
 
     const tbA = await app.request(`/api/v1/ledger/trial-balance?fromDate=${FROM}&toDate=${TO}`, {
       headers: { cookie: ownerCookie, "x-zeroerp-entity-id": entityA },
@@ -337,20 +424,23 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
     const rowsA = ((await tbA.json()) as { rows: Array<Record<string, string>> }).rows;
     const rowsB = ((await tbB.json()) as { rows: Array<Record<string, string>> }).rows;
 
+    // Increment 3: consolidated rows are keyed on shared tree nodes — compare
+    // against each entity's own TB rows mapped through the pack map.
+    const packMap = CONSOLIDATION_PACK_ACCOUNT_MAP["pack.th"]!;
     for (const consRow of cons.rows) {
-      const rowA = rowsA.find((r) => r.code === consRow.code)!;
-      const rowB = rowsB.find((r) => r.code === consRow.code)!;
+      const rowA = rowsA.find((r) => packMap[r.code!] === consRow.code)!;
+      const rowB = rowsB.find((r) => packMap[r.code!] === consRow.code)!;
       for (const field of ["periodDebit", "periodCredit", "closingDebit"] as const) {
         const expected = new Decimal(rowA[field]!).plus(rowB[field]!);
         expect(new Decimal(consRow[field]).equals(expected), `${consRow.code}.${field}`).toBe(true);
       }
     }
-    const cash = cons.rows.find((r) => r.code === "1110")!;
+    const cash = cons.rows.find((r) => r.code === "1010")!;
     expect(cash.periodDebit).toBe("4000.50");
     expect(cash.closingDebit).toBe("3880.25");
   });
 
-  test("AC2: currency or pack mismatch returns typed 409 CONSOLIDATION_SCOPE_MISMATCH with exclusion reasons", async () => {
+  test("AC2: currency mismatch returns typed 409 CONSOLIDATION_SCOPE_MISMATCH; cross-pack selection consolidates 200 with tree-node rows (Increment 3)", async () => {
     const ownerCookie = await loginCookie(app, ownerEmail, ownerPassword);
 
     const currencyRes = await app.request(
@@ -369,18 +459,72 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
       { entityId: entityD, legalName: "Consol API Entity D", reason: "CURRENCY_MISMATCH" },
     ]);
 
-    const packRes = await app.request(
-      `/api/v1/ledger/consolidation/trial-balance?entityIds=${entityA},${entityE}`,
+    // Increment 3: the PACK_MISMATCH 409 is gone — a Thai + Global selection
+    // consolidates: both cash accounts merge onto tree node 1010 (the
+    // CASH_DEFAULT role anchor), with per-contribution pack/code disclosure.
+    const crossPackRes = await app.request(
+      `/api/v1/ledger/consolidation/trial-balance?entityIds=${entityA},${entityE}&fromDate=${FROM}&toDate=${TO}`,
       { headers: { cookie: ownerCookie } },
     );
-    expect(packRes.status).toBe(409);
-    const packBody = (await packRes.json()) as {
-      code: string;
-      context?: { exclusions?: Array<{ entityId: string; legalName?: string; reason: string }> };
+    expect(crossPackRes.status).toBe(200);
+    const crossPack = (await crossPackRes.json()) as {
+      accountTreeId: string;
+      entities: Array<{ entityId: string; activePackId: string }>;
+      rows: Array<{
+        code: string;
+        nameEn: string;
+        periodDebit: string;
+        contributions: Array<{
+          entityId: string;
+          sourcePackId: string;
+          mappedFromCode: string;
+          periodDebit: string;
+        }>;
+      }>;
     };
-    expect(packBody.code).toBe("CONSOLIDATION_SCOPE_MISMATCH");
-    expect(packBody.context?.exclusions).toEqual([
-      { entityId: entityE, legalName: "Consol API Entity E", reason: "PACK_MISMATCH" },
+    expect(crossPack.accountTreeId).toBe(CONSOLIDATION_TREE_ID);
+    expect(crossPack.entities.map((e) => e.activePackId)).toEqual(["pack.th", "pack.global"]);
+    const cash = crossPack.rows.find((r) => r.code === "1010")!;
+    expect(cash.nameEn).toBe("Cash & Bank (Default)");
+    expect(cash.periodDebit).toBe("2100.00"); // A 1500.00 + E 600.00
+    const contribA = cash.contributions.find((x) => x.entityId === entityA)!;
+    const contribE = cash.contributions.find((x) => x.entityId === entityE)!;
+    expect(contribA.sourcePackId).toBe("pack.th");
+    expect(contribA.mappedFromCode).toBe("1110");
+    expect(contribE.sourcePackId).toBe("pack.global");
+    expect(contribE.mappedFromCode).toBe("1010");
+  });
+
+  test("AC3: an unmapped account code fails closed with 422 CONSOLIDATION_ACCOUNT_UNMAPPED naming entity/pack/code (no partial rows)", async () => {
+    const ownerCookie = await loginCookie(app, ownerEmail, ownerPassword);
+    // entityF carries custom code 9999 with no tree mapping — the mapping
+    // pre-pass throws before any merging.
+    const res = await app.request(
+      `/api/v1/ledger/consolidation/trial-balance?entityIds=${entityA},${entityF}&fromDate=${FROM}&toDate=${TO}`,
+      { headers: { cookie: ownerCookie } },
+    );
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as {
+      code: string;
+      fixTarget: string;
+      context?: {
+        unmappedAccounts?: Array<{
+          entityId: string;
+          legalName: string;
+          packId: string;
+          code: string;
+        }>;
+      };
+    };
+    expect(body.code).toBe("CONSOLIDATION_ACCOUNT_UNMAPPED");
+    expect(body.fixTarget).toBe("account_mapper");
+    expect(body.context?.unmappedAccounts).toEqual([
+      {
+        entityId: entityF,
+        legalName: "Consol API Entity F",
+        packId: "pack.th",
+        code: "9999",
+      },
     ]);
   });
 
@@ -562,6 +706,8 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
         contributions: Array<{
           entityId: string;
           periodDebit: string;
+          sourcePackId: string;
+          mappedFromCode: string;
           fx?: { rate: string; rateDate: string; source: string; rateType: string };
         }>;
       }>;
@@ -572,7 +718,7 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
     // Directional math: entityD USD 100.00 × 35 = 3500.00 THB cash debit;
     // USD 40.00 × 35 = 1400.00 THB cash credit. Only the base=USD/quote=THB row
     // exists, so an inverted lookup would 422 — never silently yield 1/35.
-    const cash = body.rows.find((r) => r.code === "1110")!;
+    const cash = body.rows.find((r) => r.code === "1010")!;
     expect(cash.periodDebit).toBe("7500.50"); // A 1500.00 + B 2500.50 + D 3500.00
     expect(cash.periodCredit).toBe("1520.25"); // B 120.25 + D 1400.00
     expect(cash.closingDebit).toBe("5980.25"); // A 1500.00 + B 2380.25 + D 2100.00
@@ -584,7 +730,8 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
     expect(sum.toFixed(2)).toBe(cash.periodDebit);
 
     // Translated contribution discloses rate/rateDate/source/rateType; the
-    // same-currency contributions carry no fx.
+    // same-currency contributions carry no fx. Increment 3: every contribution
+    // also discloses its source pack + source code.
     const contribD = cash.contributions.find((x) => x.entityId === entityD)!;
     expect(contribD.fx).toEqual({
       rate: "35.0000000000",
@@ -592,6 +739,8 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
       source: "period-end-api-test",
       rateType: "mid",
     });
+    expect(contribD.sourcePackId).toBe("pack.th");
+    expect(contribD.mappedFromCode).toBe("1110");
     expect(cash.contributions.find((x) => x.entityId === entityA)!.fx).toBeUndefined();
     expect(cash.contributions.find((x) => x.entityId === entityB)!.fx).toBeUndefined();
   });
@@ -708,18 +857,25 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
         path: "trial-balance",
         mismatch: `entityIds=${entityA},${entityD}`,
         fx: `entityIds=${entityD}&fromDate=${FROM}&toDate=${TO}&reportingCurrency=EUR`,
+        // Review Major 1: entityF has BOTH an unmapped code (9999) and — with
+        // reportingCurrency=EUR — a missing period-end rate. The mapping
+        // pre-pass runs on every request (before the FX pre-pass), so the
+        // deterministic winner is CONSOLIDATION_ACCOUNT_UNMAPPED.
+        combined: `entityIds=${entityF}&fromDate=${FROM}&toDate=${TO}&reportingCurrency=EUR`,
         forbidden: `entityIds=${entityA},${entityB}`,
       },
       {
         path: "pnl",
         mismatch: `entityIds=${entityA},${entityD}`,
         fx: `entityIds=${entityD}&fromDate=${FROM}&toDate=${TO}&reportingCurrency=EUR`,
+        combined: `entityIds=${entityF}&fromDate=${FROM}&toDate=${TO}&reportingCurrency=EUR`,
         forbidden: `entityIds=${entityA},${entityB}`,
       },
       {
         path: "balance-sheet",
         mismatch: `entityIds=${entityA},${entityD}`,
         fx: `entityIds=${entityD}&asOfDate=${TO}&reportingCurrency=EUR`,
+        combined: `entityIds=${entityF}&asOfDate=${TO}&reportingCurrency=EUR`,
         forbidden: `entityIds=${entityA},${entityB}`,
       },
     ] as const;
@@ -763,6 +919,16 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
       expect(((await fxRes.json()) as { code: string }).code, route.path).toBe(
         "CONSOLIDATION_FX_RATE_MISSING",
       );
+
+      // Error mapping (review Major 1): unmapped code + missing rate together →
+      // the mapping pre-pass wins → 422 CONSOLIDATION_ACCOUNT_UNMAPPED.
+      const combinedRes = await app.request(`${base}?${route.combined}`, {
+        headers: { cookie: ownerCookie },
+      });
+      expect(combinedRes.status, route.path).toBe(422);
+      expect(((await combinedRes.json()) as { code: string }).code, route.path).toBe(
+        "CONSOLIDATION_ACCOUNT_UNMAPPED",
+      );
     }
   });
 
@@ -787,7 +953,7 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
       }>;
     };
     expect(edge.entities.map((e) => e.entityId)).toEqual([entityD, entityA]);
-    const cash = edge.rows.find((r) => r.code === "1110")!;
+    const cash = edge.rows.find((r) => r.code === "1010")!;
     expect(cash.periodDebit).toBe("5000.00"); // D 3500.00 + A 1500.00
     expect(cash.contributions.find((x) => x.entityId === entityD)!.fx).toBeDefined();
     expect(cash.contributions.find((x) => x.entityId === entityA)!.fx).toBeUndefined();

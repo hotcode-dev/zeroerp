@@ -801,12 +801,12 @@ export const en = {
   consolidation: {
     title: "Group Reports (Consolidation)",
     subtitle:
-      "Read-only consolidated trial balance, P&L, and balance sheet across entities sharing one functional currency and localization pack.",
+      "Read-only consolidated trial balance, P&L, and balance sheet across entities sharing one functional currency; accounts on different localization packs map onto a shared consolidation tree.",
     readOnlyBadge: "Read-only",
     eligibleTitle: "Entities in this group",
     excludedTitle: "Excluded entities",
     reasonCurrency: "Different functional currency",
-    reasonPack: "Different localization pack",
+    sourcePackTitle: "Source pack",
     reasonNotInOrg: "Not in your organization",
     selectAtLeastOne: "Select at least one entity to build the consolidated statements.",
     colOpeningDr: "Opening DR",

@@ -294,6 +294,7 @@ export const LedgerErrorCodeSchema = z
     "FX_MANUAL_OVERRIDE_PROTECTED",
     "CONSOLIDATION_SCOPE_MISMATCH",
     "CONSOLIDATION_FX_RATE_MISSING",
+    "CONSOLIDATION_ACCOUNT_UNMAPPED",
   ])
   .meta({ id: "LedgerErrorCode" });
 export type LedgerErrorCode = z.infer<typeof LedgerErrorCodeSchema>;
