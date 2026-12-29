@@ -14,6 +14,7 @@
   import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
   import { translateCode } from "#lib/i18n/index.ts";
+  import { toggleActiveFlag } from "#lib/toggle-active.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import { formatMoneyDisplay } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
@@ -182,24 +183,14 @@
   }
 
   async function toggleArchive(item: ItemRow) {
-    togglingId = item.id;
-    const nextActive = !item.is_active;
-    try {
-      await apiFetch(`/api/v1/items/${item.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ isActive: nextActive }),
-      });
-      toast.success(
-        nextActive
-          ? `${workspace.t.toasts.restoredPrefix} ${item.name}`
-          : `${workspace.t.toasts.archivedPrefix} ${item.name}`,
-      );
-      await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
-    } finally {
-      togglingId = "";
-    }
+    await toggleActiveFlag({
+      url: `/api/v1/items/${item.id}`,
+      row: item,
+      setBusy: (id) => {
+        togglingId = id;
+      },
+      reload: load,
+    });
   }
 </script>
 

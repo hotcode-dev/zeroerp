@@ -15,6 +15,7 @@
   import * as Table from "$lib/components/ui/table";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { translateCode } from "#lib/i18n/index.ts";
+  import { toggleActiveFlag } from "#lib/toggle-active.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import ArchiveIcon from "@lucide/svelte/icons/archive";
@@ -173,24 +174,14 @@
   }
 
   async function toggleArchive(c: ContactRow) {
-    togglingId = c.id;
-    const nextActive = !c.is_active;
-    try {
-      await apiFetch(`/api/v1/contacts/${c.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ isActive: nextActive }),
-      });
-      toast.success(
-        nextActive
-          ? `${workspace.t.toasts.restoredPrefix} ${c.name}`
-          : `${workspace.t.toasts.archivedPrefix} ${c.name}`,
-      );
-      await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
-    } finally {
-      togglingId = "";
-    }
+    await toggleActiveFlag({
+      url: `/api/v1/contacts/${c.id}`,
+      row: c,
+      setBusy: (id) => {
+        togglingId = id;
+      },
+      reload: load,
+    });
   }
 </script>
 
