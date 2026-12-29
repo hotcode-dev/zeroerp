@@ -200,6 +200,58 @@ export interface ChannelAdapter {
   }): Promise<void>;
 }
 
+// MCP master-data CRUD input contracts — the single source of truth for the
+// shapes McpGatewayPort declares AND DbMcpGateway accepts, so the contract and
+// the implementation can never drift (bivariant method params would allow it).
+export interface McpCreateAccountInput {
+  code: string;
+  nameEn: string;
+  nameLocal?: string;
+  accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
+  normalBalance: "debit" | "credit";
+  isControlAccount?: boolean;
+}
+
+export interface McpCreateContactInput {
+  contactType: "customer" | "vendor" | "both";
+  legalType: CounterpartyLegalType;
+  name: string;
+  nameLocal?: string;
+  taxId?: string;
+  subUnitCode?: string;
+  bankCode?: string;
+  bankAccountNo?: string;
+}
+
+export interface McpUpdateContactInput {
+  contactId: UUIDv7;
+  name?: string;
+  nameLocal?: string;
+  taxId?: string;
+  subUnitCode?: string;
+  isActive?: boolean;
+}
+
+export interface McpCreateItemInput {
+  sku?: string;
+  name: string;
+  nameLocal?: string;
+  defaultTaxPoint?: "accrual" | "cash";
+  defaultAccountId?: UUIDv7;
+  unitPrice?: DecimalString;
+  currency?: CurrencyCode;
+}
+
+export interface McpUpdateItemInput {
+  itemId: UUIDv7;
+  name?: string;
+  nameLocal?: string;
+  defaultTaxPoint?: "accrual" | "cash";
+  defaultAccountId?: UUIDv7;
+  unitPrice?: DecimalString;
+  isActive?: boolean;
+}
+
 // 9. Entity-scoped MCP gateway backed strictly by zeroerp_mcp_ro_draft pool + PII masking.
 //    Supports full read queries, draft staging/reject/restore, and soft-deletable master-data CRUD.
 //    Never posts to the ledger, approves drafts, locks periods, or hard-deletes any record.
@@ -211,14 +263,7 @@ export interface McpGatewayPort {
   getPnl(fromDate: FiscalDate, toDate: FiscalDate): Promise<Record<string, unknown>>;
   getBalanceSheet(asOfDate: FiscalDate): Promise<Record<string, unknown>>;
   listAccounts(input: { includeArchived?: boolean }): Promise<Record<string, unknown>[]>;
-  createAccount(input: {
-    code: string;
-    nameEn: string;
-    nameLocal?: string;
-    accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
-    normalBalance: "debit" | "credit";
-    isControlAccount?: boolean;
-  }): Promise<{ id: UUIDv7 }>;
+  createAccount(input: McpCreateAccountInput): Promise<{ id: UUIDv7 }>;
   setAccountArchived(accountId: UUIDv7, archived: boolean): Promise<{ ok: true }>;
   listJournalEntries(input: { limit: number }): Promise<Record<string, unknown>[]>;
   listFiscalPeriods(): Promise<Record<string, unknown>[]>;
@@ -257,43 +302,11 @@ export interface McpGatewayPort {
     limit: number;
     includeArchived?: boolean;
   }): Promise<Record<string, unknown>[]>;
-  createContact(input: {
-    contactType: "customer" | "vendor" | "both";
-    legalType: CounterpartyLegalType;
-    name: string;
-    nameLocal?: string;
-    taxId?: string;
-    subUnitCode?: string;
-    bankCode?: string;
-    bankAccountNo?: string;
-  }): Promise<{ id: UUIDv7 }>;
-  updateContact(input: {
-    contactId: UUIDv7;
-    name?: string;
-    nameLocal?: string;
-    taxId?: string;
-    subUnitCode?: string;
-    isActive?: boolean;
-  }): Promise<{ id: UUIDv7; ok: true }>;
+  createContact(input: McpCreateContactInput): Promise<{ id: UUIDv7 }>;
+  updateContact(input: McpUpdateContactInput): Promise<{ id: UUIDv7; ok: true }>;
   listItems(input: { includeArchived?: boolean }): Promise<Record<string, unknown>[]>;
-  createItem(input: {
-    sku?: string;
-    name: string;
-    nameLocal?: string;
-    defaultTaxPoint?: "accrual" | "cash";
-    defaultAccountId?: UUIDv7;
-    unitPrice?: DecimalString;
-    currency?: CurrencyCode;
-  }): Promise<{ id: UUIDv7 }>;
-  updateItem(input: {
-    itemId: UUIDv7;
-    name?: string;
-    nameLocal?: string;
-    defaultTaxPoint?: "accrual" | "cash";
-    defaultAccountId?: UUIDv7;
-    unitPrice?: DecimalString;
-    isActive?: boolean;
-  }): Promise<{ id: UUIDv7; ok: true }>;
+  createItem(input: McpCreateItemInput): Promise<{ id: UUIDv7 }>;
+  updateItem(input: McpUpdateItemInput): Promise<{ id: UUIDv7; ok: true }>;
 
   // Procurement read + trigger-guarded draft-only operations (Milestone 3)
   procurement?: McpProcurementPort;
