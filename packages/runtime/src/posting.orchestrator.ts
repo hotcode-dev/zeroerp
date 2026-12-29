@@ -1167,6 +1167,61 @@ export class PostingOrchestrator {
   }
 
   /**
+   * Resolves the effective posting date for the reversal/correction flows: when the
+   * original fiscal period cannot host the entry directly, moves it to the earliest
+   * open period (`NO_OPEN_FISCAL_PERIOD` if none exists). Shared by Edit & Correct,
+   * Void, `reversePayment`, and `reverseBankTransaction`.
+   *
+   * `treatSoftClosedAsLocked` preserves the two period-status predicates: `true`
+   * (Edit & Correct / Void) requires an `open` original period — a `soft_closed`
+   * period also moves to a new one; `false` (payment / bank-transaction reversal)
+   * moves only on `locked`, because `soft_closed` is rejected earlier by a separate
+   * `LEDGER_PERIOD_SOFT_CLOSED` check.
+   *
+   * `applyTaxAction` tags the Edit & Correct / Void replacement with
+   * `tax_reporting_action = 'prior_period_amendment'` so current-month filings stay
+   * uncorrupted; the reversal flows leave it unset.
+   */
+  private async resolveEffectiveDateForPosting(
+    tx: DbTx,
+    entityId: UUIDv7,
+    date: FiscalDate,
+    ctx: {
+      userMessage: string;
+      technicalDetail: string;
+      recoveryHint: string;
+      treatSoftClosedAsLocked: boolean;
+      applyTaxAction: boolean;
+    },
+  ): Promise<{ effectiveDate: FiscalDate; taxReportingAction?: TaxReportingAction }> {
+    const querySvc = new LedgerQueryService(tx);
+    const origPeriod = await querySvc.getPeriodForDate(entityId, date);
+    const needsNewPeriod =
+      !origPeriod ||
+      (ctx.treatSoftClosedAsLocked ? origPeriod.status !== "open" : origPeriod.status === "locked");
+
+    if (!needsNewPeriod) {
+      return ctx.applyTaxAction
+        ? { effectiveDate: date, taxReportingAction: "normal" }
+        : { effectiveDate: date };
+    }
+
+    const nextOpen = await this.periods.findEarliestOpenPeriod(tx, entityId, date);
+    if (!nextOpen) {
+      throw new LedgerDomainError({
+        code: "NO_OPEN_FISCAL_PERIOD",
+        userMessage: ctx.userMessage,
+        technicalDetail: ctx.technicalDetail,
+        recoveryHint: ctx.recoveryHint,
+        fixTarget: "open_period_picker",
+      });
+    }
+    return ctx.applyTaxAction
+      ? { effectiveDate: nextOpen.startDate, taxReportingAction: "prior_period_amendment" }
+      : { effectiveDate: nextOpen.startDate };
+  }
+
+  /**
    * Plain-English atomic "Edit & Correct":
    * - Never mutates posted ledger rows or posted financial fields in place.
    * - If the original fiscal period is locked, posts reversal + replacement in the earliest open
@@ -1212,28 +1267,14 @@ export class PostingOrchestrator {
         .execute();
 
       const querySvc = new LedgerQueryService(tx);
-      const origPeriod = await querySvc.getPeriodForDate(input.entityId, origDoc.tax_date);
-      let effectiveDate: FiscalDate = origDoc.tax_date;
-      let taxReportingAction: TaxReportingAction = "normal";
-
-      if (!origPeriod || origPeriod.status !== "open") {
-        const nextOpen = await this.periods.findEarliestOpenPeriod(
-          tx,
-          input.entityId,
-          origDoc.tax_date,
-        );
-        if (!nextOpen) {
-          throw new LedgerDomainError({
-            code: "NO_OPEN_FISCAL_PERIOD",
-            userMessage: "No open fiscal period is available to post this correction.",
-            technicalDetail: `Original date ${origDoc.tax_date} is locked and no subsequent open period exists`,
-            recoveryHint: "Create an open fiscal period before running Edit & Correct.",
-            fixTarget: "open_period_picker",
-          });
-        }
-        effectiveDate = nextOpen.startDate;
-        taxReportingAction = "prior_period_amendment";
-      }
+      const { effectiveDate, taxReportingAction = "normal" } =
+        await this.resolveEffectiveDateForPosting(tx, input.entityId, origDoc.tax_date, {
+          userMessage: "No open fiscal period is available to post this correction.",
+          technicalDetail: `Original date ${origDoc.tax_date} is locked and no subsequent open period exists`,
+          recoveryHint: "Create an open fiscal period before running Edit & Correct.",
+          treatSoftClosedAsLocked: true,
+          applyTaxAction: true,
+        });
 
       // 1. Post exact offsetting reversal entry (swapping debits and credits).
       const reversalEntryId = await this.postOffsettingReversal(
@@ -1474,29 +1515,14 @@ export class PostingOrchestrator {
         .where("entry_id", "=", origDoc.journal_entry_id)
         .execute();
 
-      const querySvc = new LedgerQueryService(tx);
-      const origPeriod = await querySvc.getPeriodForDate(input.entityId, origDoc.tax_date);
-      let effectiveDate: FiscalDate = origDoc.tax_date;
-      let taxReportingAction: TaxReportingAction = "normal";
-
-      if (!origPeriod || origPeriod.status !== "open") {
-        const nextOpen = await this.periods.findEarliestOpenPeriod(
-          tx,
-          input.entityId,
-          origDoc.tax_date,
-        );
-        if (!nextOpen) {
-          throw new LedgerDomainError({
-            code: "NO_OPEN_FISCAL_PERIOD",
-            userMessage: "No open fiscal period is available to void this document.",
-            technicalDetail: `Original date ${origDoc.tax_date} is locked and no subsequent open period exists`,
-            recoveryHint: "Create an open fiscal period before voiding.",
-            fixTarget: "open_period_picker",
-          });
-        }
-        effectiveDate = nextOpen.startDate;
-        taxReportingAction = "prior_period_amendment";
-      }
+      const { effectiveDate, taxReportingAction = "normal" } =
+        await this.resolveEffectiveDateForPosting(tx, input.entityId, origDoc.tax_date, {
+          userMessage: "No open fiscal period is available to void this document.",
+          technicalDetail: `Original date ${origDoc.tax_date} is locked and no subsequent open period exists`,
+          recoveryHint: "Create an open fiscal period before voiding.",
+          treatSoftClosedAsLocked: true,
+          applyTaxAction: true,
+        });
 
       const reversalEntryId = await this.postOffsettingReversal(
         tx,
@@ -2620,24 +2646,18 @@ export class PostingOrchestrator {
         }
       }
 
-      let effectiveDate: FiscalDate = origEntry.entry_date;
-      if (!origPeriod || origPeriod.status === "locked") {
-        const nextOpen = await this.periods.findEarliestOpenPeriod(
-          tx,
-          input.entityId,
-          origEntry.entry_date,
-        );
-        if (!nextOpen) {
-          throw new LedgerDomainError({
-            code: "NO_OPEN_FISCAL_PERIOD",
-            userMessage: "No open fiscal period is available to reverse this payment.",
-            technicalDetail: `origEntryDate=${origEntry.entry_date}`,
-            recoveryHint: "Create an open fiscal period before reversing.",
-            fixTarget: "open_period_picker",
-          });
-        }
-        effectiveDate = nextOpen.startDate;
-      }
+      const { effectiveDate } = await this.resolveEffectiveDateForPosting(
+        tx,
+        input.entityId,
+        origEntry.entry_date,
+        {
+          userMessage: "No open fiscal period is available to reverse this payment.",
+          technicalDetail: `origEntryDate=${origEntry.entry_date}`,
+          recoveryHint: "Create an open fiscal period before reversing.",
+          treatSoftClosedAsLocked: false,
+          applyTaxAction: false,
+        },
+      );
 
       const origLines = await tx
         .selectFrom("ledger.journal_lines")
@@ -2884,24 +2904,18 @@ export class PostingOrchestrator {
         });
       }
 
-      let effectiveDate: FiscalDate = origEntry.entry_date;
-      if (!origPeriod || origPeriod.status === "locked") {
-        const nextOpen = await this.periods.findEarliestOpenPeriod(
-          tx,
-          input.entityId,
-          origEntry.entry_date,
-        );
-        if (!nextOpen) {
-          throw new LedgerDomainError({
-            code: "NO_OPEN_FISCAL_PERIOD",
-            userMessage: "No open fiscal period is available to reverse this bank transaction.",
-            technicalDetail: `origEntryDate=${origEntry.entry_date}`,
-            recoveryHint: "Create an open fiscal period before reversing.",
-            fixTarget: "open_period_picker",
-          });
-        }
-        effectiveDate = nextOpen.startDate;
-      }
+      const { effectiveDate } = await this.resolveEffectiveDateForPosting(
+        tx,
+        input.entityId,
+        origEntry.entry_date,
+        {
+          userMessage: "No open fiscal period is available to reverse this bank transaction.",
+          technicalDetail: `origEntryDate=${origEntry.entry_date}`,
+          recoveryHint: "Create an open fiscal period before reversing.",
+          treatSoftClosedAsLocked: false,
+          applyTaxAction: false,
+        },
+      );
 
       const reversalEntryId = newUuidV7();
       const reversalEventId = newUuidV7();
