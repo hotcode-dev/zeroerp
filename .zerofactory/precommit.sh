@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Zero Factory precommit gate — hotcode-dev-zeroerp.
-#
-# Deterministic verification for every commit before a PR is opened:
+set -e
+# Zero Factory precommit gate — hotcode-dev-zeroerp. Phases:
+#   fast    Biome check + typecheck only — no DB, no test suites (~85-120s)
 #   format  Biome lint/format auto-fix (in place)
 #   build   Guardrail lint, dependency DAG, TypeScript typecheck, static SPA build
 #   test    DB migrations + unit/component/DB test suites (bun)
 #
-# Usage:
-#   ./.zerofactory/precommit.sh               # run all phases
-#   ./.zerofactory/precommit.sh format|build|test
-#   ./.zerofactory/precommit.sh install-hook  # link .git/hooks/pre-commit
-set -e
-
+# Usage: ./.zerofactory/precommit.sh [fast|format|build|test|install-hook]
+# Default `all` = format+build+test; the full gate must pass before any
+# commit/PR — coverage is unchanged by `fast`. On this host `all` takes
+# several minutes: run it with a timeout >= 600s or background it, never
+# the 60-180s defaults. `fast` fits >=180s terminal timeouts; a session
+# with a 60s timeout still exceeds it (dispatcher timeout config is out
+# of scope here).
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
@@ -44,6 +45,13 @@ ensure_deps() {
 }
 
 # ------------------------------------------------------------------ phases ---
+
+run_fast() {
+  ensure_bun
+  ensure_deps
+  bun x biome check .
+  bun run typecheck
+}
 
 run_format() {
   ensure_bun
@@ -125,6 +133,7 @@ install_hook() {
 }
 
 case "${1:-all}" in
+  fast)         run_fast ;;
   format)       run_format ;;
   build)        run_build ;;
   test)         run_test ;;

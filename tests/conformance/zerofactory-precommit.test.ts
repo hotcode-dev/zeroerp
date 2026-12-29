@@ -120,6 +120,34 @@ describe("Zero Factory precommit gate (.zerofactory/precommit.sh)", () => {
     }
   });
 
+  test("fast phase: Biome check + typecheck only — never --write, DB or suites", () => {
+    const src = readFileSync(SCRIPT, "utf8");
+    const body = src.match(/run_fast\(\)\s*\{([^}]*)\}/);
+    expect(body).not.toBeNull();
+    const fn = body?.[1] ?? "";
+    expect(fn).toContain("bun x biome check .");
+    expect(fn).toContain("bun run typecheck");
+    // Regression guard: `fast` must stay a quick non-mutating check — no
+    // --write, no DB bootstrap, no suite runs may creep into it.
+    for (const forbidden of ["--write", "db:migrate", "bun run test", "pg_isready"]) {
+      expect(fn).not.toContain(forbidden);
+    }
+    const { dir, log } = makeScratchRepo();
+    try {
+      const out = runGate(dir, ["fast"]);
+      expect(out).toContain("✓ Zero Factory precommit checks passed!");
+      const logged = readFileSync(log, "utf8");
+      expect(logged).toContain(`bun x biome check . cwd=${dir}`);
+      expect(logged).toContain(`bun run typecheck cwd=${dir}`);
+      expect(logged).not.toContain("--write");
+      expect(logged).not.toContain("db:migrate");
+      expect(logged).not.toContain("pg_isready");
+      expect(logged).not.toMatch(/^bun run test /m);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("test phase: bootstraps .env, migrates DB, runs unit/component/DB suites", () => {
     const { dir, log } = makeScratchRepo();
     try {
