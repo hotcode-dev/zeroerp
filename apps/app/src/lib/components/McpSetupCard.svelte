@@ -78,6 +78,23 @@
   }
 </script>
 
+{#snippet copyButton(key: string, command: string)}
+  <Button
+    variant="outline"
+    size="xs"
+    class="absolute top-2.5 right-2.5"
+    onclick={() => copySnippet(key, command)}
+  >
+    {#if copiedKey === key}
+      <CheckIcon data-icon="inline-start" />
+      {workspace.t.common.copied}
+    {:else}
+      <CopyIcon data-icon="inline-start" />
+      {workspace.t.common.copy}
+    {/if}
+  </Button>
+{/snippet}
+
 <Card.Root>
   <Card.Header class="flex flex-col gap-1">
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -174,20 +191,7 @@
           <p class="text-muted-foreground text-xs">{workspace.t.settings.mcpClaudeNote}</p>
           <div class="bg-muted/40 relative rounded-lg border p-3">
             <pre class="overflow-x-auto pr-20 font-mono text-xs leading-relaxed"><code>{claudeCommand}</code></pre>
-            <Button
-              variant="outline"
-              size="xs"
-              class="absolute top-2.5 right-2.5"
-              onclick={() => copySnippet("claude", claudeCommand)}
-            >
-              {#if copiedKey === "claude"}
-                <CheckIcon data-icon="inline-start" />
-                {workspace.t.common.copied}
-              {:else}
-                <CopyIcon data-icon="inline-start" />
-                {workspace.t.common.copy}
-              {/if}
-            </Button>
+            {@render copyButton("claude", claudeCommand)}
           </div>
         </Tabs.Content>
 
@@ -195,37 +199,11 @@
           <p class="text-muted-foreground text-xs">{workspace.t.settings.mcpCodexNote}</p>
           <div class="bg-muted/40 relative rounded-lg border p-3">
             <pre class="overflow-x-auto pr-20 font-mono text-xs leading-relaxed"><code>{codexCommand}</code></pre>
-            <Button
-              variant="outline"
-              size="xs"
-              class="absolute top-2.5 right-2.5"
-              onclick={() => copySnippet("codex-cli", codexCommand)}
-            >
-              {#if copiedKey === "codex-cli"}
-                <CheckIcon data-icon="inline-start" />
-                {workspace.t.common.copied}
-              {:else}
-                <CopyIcon data-icon="inline-start" />
-                {workspace.t.common.copy}
-              {/if}
-            </Button>
+            {@render copyButton("codex-cli", codexCommand)}
           </div>
           <div class="bg-muted/40 relative rounded-lg border p-3">
             <pre class="overflow-x-auto pr-20 font-mono text-xs leading-relaxed"><code>{codexToml}</code></pre>
-            <Button
-              variant="outline"
-              size="xs"
-              class="absolute top-2.5 right-2.5"
-              onclick={() => copySnippet("codex-toml", codexToml)}
-            >
-              {#if copiedKey === "codex-toml"}
-                <CheckIcon data-icon="inline-start" />
-                {workspace.t.common.copied}
-              {:else}
-                <CopyIcon data-icon="inline-start" />
-                {workspace.t.common.copy}
-              {/if}
-            </Button>
+            {@render copyButton("codex-toml", codexToml)}
           </div>
         </Tabs.Content>
 
@@ -233,20 +211,7 @@
           <p class="text-muted-foreground text-xs">{workspace.t.settings.mcpAntigravityNote}</p>
           <div class="bg-muted/40 relative rounded-lg border p-3">
             <pre class="overflow-x-auto pr-20 font-mono text-xs leading-relaxed"><code>{antigravityCommand}</code></pre>
-            <Button
-              variant="outline"
-              size="xs"
-              class="absolute top-2.5 right-2.5"
-              onclick={() => copySnippet("antigravity", antigravityCommand)}
-            >
-              {#if copiedKey === "antigravity"}
-                <CheckIcon data-icon="inline-start" />
-                {workspace.t.common.copied}
-              {:else}
-                <CopyIcon data-icon="inline-start" />
-                {workspace.t.common.copy}
-              {/if}
-            </Button>
+            {@render copyButton("antigravity", antigravityCommand)}
           </div>
         </Tabs.Content>
 
@@ -254,20 +219,7 @@
           <p class="text-muted-foreground text-xs">{workspace.t.settings.mcpJsonNote}</p>
           <div class="bg-muted/40 relative rounded-lg border p-3">
             <pre class="overflow-x-auto pr-20 font-mono text-xs leading-relaxed"><code>{genericJson}</code></pre>
-            <Button
-              variant="outline"
-              size="xs"
-              class="absolute top-2.5 right-2.5"
-              onclick={() => copySnippet("json", genericJson)}
-            >
-              {#if copiedKey === "json"}
-                <CheckIcon data-icon="inline-start" />
-                {workspace.t.common.copied}
-              {:else}
-                <CopyIcon data-icon="inline-start" />
-                {workspace.t.common.copy}
-              {/if}
-            </Button>
+            {@render copyButton("json", genericJson)}
           </div>
         </Tabs.Content>
       </Tabs.Root>
