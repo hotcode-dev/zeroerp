@@ -26,11 +26,18 @@ const PUBLIC_ORIGIN = "http://localhost:3000";
 const FROM = "2026-12-01";
 const TO = "2026-12-31";
 
+// Login rate limiting is per email/IP within a time window (security.ts); with
+// a dozen tests each logging in, the window overflows. Cache one cookie per
+// email for the whole file — assertions are unchanged, logins drop to one per user.
+const cookieCache = new Map<string, string>();
+
 async function loginCookie(
   app: ReturnType<typeof createApiApp>["app"],
   email: string,
   password: string,
 ): Promise<string> {
+  const cached = cookieCache.get(email);
+  if (cached) return cached;
   const res = await app.request("/api/v1/auth/login", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -38,7 +45,9 @@ async function loginCookie(
   });
   expect(res.status).toBe(200);
   const setCookie = res.headers.get("set-cookie") ?? "";
-  return setCookie.split(";")[0]!;
+  const cookie = setCookie.split(";")[0]!;
+  cookieCache.set(email, cookie);
+  return cookie;
 }
 
 describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", () => {
@@ -64,6 +73,7 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
 
   const accountIdsA: Record<string, string> = {};
   const accountIdsB: Record<string, string> = {};
+  const accountIdsD: Record<string, string> = {};
 
   beforeAll(async () => {
     await runMigrations(MIGRATOR_DB_URL);
@@ -137,9 +147,18 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
         },
       ],
     };
-    const thbLine = (accountId: string, debit: string, credit: string) => ({
+    // Journal line helper. `currency` defaults to THB; entityD (USD functional)
+    // posts native USD lines — the LEDGER_FUNCTIONAL_IDENTITY_MISMATCH trigger
+    // (0003_ledger_schema.sql) requires fx_rate = 1 when tx_currency = the
+    // entity's functional currency, so the same shape works for both.
+    const glLine = (
+      accountId: string,
+      debit: string,
+      credit: string,
+      currency: "THB" | "USD" = "THB",
+    ) => ({
       accountId,
-      txCurrency: "THB" as const,
+      txCurrency: currency,
       txDebit: debit,
       txCredit: credit,
       fxRate: "1",
@@ -154,7 +173,7 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
       tx: Parameters<typeof posting.postEntry>[0],
       entityId: string,
       entryDate: string,
-      lines: ReturnType<typeof thbLine>[],
+      lines: ReturnType<typeof glLine>[],
     ) =>
       posting.postEntry(tx, {
         entryId: newUuidV7(),
@@ -206,22 +225,60 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
         endDate: TO,
       });
       await post(tx, entityA, "2026-12-05", [
-        thbLine(accountIdsA["1110"]!, "1000.00", "0"),
-        thbLine(accountIdsA["4100"]!, "0", "1000.00"),
+        glLine(accountIdsA["1110"]!, "1000.00", "0"),
+        glLine(accountIdsA["4100"]!, "0", "1000.00"),
       ]);
       await post(tx, entityA, "2026-12-06", [
-        thbLine(accountIdsA["1110"]!, "500.00", "0"),
-        thbLine(accountIdsA["2100"]!, "0", "300.00"),
-        thbLine(accountIdsA["3100"]!, "0", "200.00"),
+        glLine(accountIdsA["1110"]!, "500.00", "0"),
+        glLine(accountIdsA["2100"]!, "0", "300.00"),
+        glLine(accountIdsA["3100"]!, "0", "200.00"),
       ]);
       await post(tx, entityB, "2026-12-07", [
-        thbLine(accountIdsB["1110"]!, "2500.50", "0"),
-        thbLine(accountIdsB["4100"]!, "0", "2500.50"),
+        glLine(accountIdsB["1110"]!, "2500.50", "0"),
+        glLine(accountIdsB["4100"]!, "0", "2500.50"),
       ]);
       await post(tx, entityB, "2026-12-08", [
-        thbLine(accountIdsB["5110"]!, "120.25", "0"),
-        thbLine(accountIdsB["1110"]!, "0", "120.25"),
+        glLine(accountIdsB["5110"]!, "120.25", "0"),
+        glLine(accountIdsB["1110"]!, "0", "120.25"),
       ]);
+
+      // Entity D (USD functional): COA + fiscal period + native USD entries so the
+      // mixed-currency translation tests translate real rows (review Major 2).
+      // Lines use txCurrency USD + fxRate 1 per the LEDGER_FUNCTIONAL_IDENTITY_MISMATCH
+      // trigger (0003_ledger_schema.sql:258-263).
+      Object.assign(
+        accountIdsD,
+        await accounts.seedCoa(tx, {
+          orgId,
+          entityId: entityD,
+          isVatRegistered: false,
+          plan: coaPlan,
+        }),
+      );
+      await periods.createPeriod(tx, {
+        orgId,
+        entityId: entityD,
+        name: "2026-12",
+        startDate: FROM,
+        endDate: TO,
+      });
+      await post(tx, entityD, "2026-12-09", [
+        glLine(accountIdsD["1110"]!, "100.00", "0", "USD"),
+        glLine(accountIdsD["4100"]!, "0", "100.00", "USD"),
+      ]);
+      await post(tx, entityD, "2026-12-10", [
+        glLine(accountIdsD["5110"]!, "40.00", "0", "USD"),
+        glLine(accountIdsD["1110"]!, "0", "40.00", "USD"),
+      ]);
+      // Period-end USD→THB rate for entityD. Pair direction mirrors the posting
+      // flow: base_currency = entity functional (USD), quote_currency = reporting
+      // (THB); rate = units of quote per 1 unit of base, so translation is × rate.
+      // Only this directional row exists — an inverted (THB→USD) lookup would find
+      // nothing and fail closed with CONSOLIDATION_FX_RATE_MISSING.
+      await sql`
+        INSERT INTO ledger.fx_rates (id, org_id, entity_id, base_currency, quote_currency, rate_date, rate_type, rate, source)
+        VALUES (${newUuidV7()}, ${orgId}, ${entityD}, 'USD', 'THB', ${TO}, 'mid', '35.0000000000', 'period-end-api-test')
+      `.execute(tx);
     });
 
     const runtime = createZeroErpRuntime({
@@ -481,5 +538,207 @@ describe("Multi-Entity Consolidation API — /api/v1/ledger/consolidation/*", ()
     expect(bs.totalLiabilities).toBe("300.00");
     expect(bs.totalEquity).toBe("3580.25");
     expect(new Decimal(bs.totalLiabilities).plus(bs.totalEquity).equals(bs.totalAssets)).toBe(true);
+  });
+
+  test("AC1: reportingCurrency translates the USD entity into THB with full per-contribution fx disclosure", async () => {
+    const ownerCookie = await loginCookie(app, ownerEmail, ownerPassword);
+    const res = await app.request(
+      `/api/v1/ledger/consolidation/trial-balance?entityIds=${entityA},${entityB},${entityD}&fromDate=${FROM}&toDate=${TO}&reportingCurrency=THB`,
+      { headers: { cookie: ownerCookie } },
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      reportingCurrency?: string;
+      functionalCurrency: string;
+      rows: Array<{
+        code: string;
+        periodDebit: string;
+        periodCredit: string;
+        closingDebit: string;
+        contributions: Array<{
+          entityId: string;
+          periodDebit: string;
+          fx?: { rate: string; rateDate: string; source: string; rateType: string };
+        }>;
+      }>;
+    };
+    expect(body.reportingCurrency).toBe("THB");
+    expect(body.functionalCurrency).toBe("THB");
+
+    // Directional math: entityD USD 100.00 × 35 = 3500.00 THB cash debit;
+    // USD 40.00 × 35 = 1400.00 THB cash credit. Only the base=USD/quote=THB row
+    // exists, so an inverted lookup would 422 — never silently yield 1/35.
+    const cash = body.rows.find((r) => r.code === "1110")!;
+    expect(cash.periodDebit).toBe("7500.50"); // A 1500.00 + B 2500.50 + D 3500.00
+    expect(cash.periodCredit).toBe("1520.25"); // B 120.25 + D 1400.00
+    expect(cash.closingDebit).toBe("5980.25"); // A 1500.00 + B 2380.25 + D 2100.00
+
+    // Row total equals the sum of the displayed contributions exactly.
+    const sum = cash.contributions
+      .map((x) => new Decimal(x.periodDebit))
+      .reduce((acc, v) => acc.plus(v), new Decimal(0));
+    expect(sum.toFixed(2)).toBe(cash.periodDebit);
+
+    // Translated contribution discloses rate/rateDate/source/rateType; the
+    // same-currency contributions carry no fx.
+    const contribD = cash.contributions.find((x) => x.entityId === entityD)!;
+    expect(contribD.fx).toEqual({
+      rate: "35.0000000000",
+      rateDate: TO,
+      source: "period-end-api-test",
+      rateType: "mid",
+    });
+    expect(cash.contributions.find((x) => x.entityId === entityA)!.fx).toBeUndefined();
+    expect(cash.contributions.find((x) => x.entityId === entityB)!.fx).toBeUndefined();
+  });
+
+  test("AC4: P&L and balance sheet forward reportingCurrency translation with exact decimal totals", async () => {
+    const ownerCookie = await loginCookie(app, ownerEmail, ownerPassword);
+
+    const pnlRes = await app.request(
+      `/api/v1/ledger/consolidation/pnl?entityIds=${entityA},${entityB},${entityD}&fromDate=${FROM}&toDate=${TO}&reportingCurrency=THB`,
+      { headers: { cookie: ownerCookie } },
+    );
+    expect(pnlRes.status).toBe(200);
+    const pnl = (await pnlRes.json()) as {
+      totalRevenue: string;
+      totalExpenses: string;
+      netIncome: string;
+    };
+    expect(pnl.totalRevenue).toBe("7000.50"); // 1000.00 + 2500.50 + 3500.00
+    expect(pnl.totalExpenses).toBe("1520.25"); // 120.25 + 1400.00
+    expect(pnl.netIncome).toBe("5480.25");
+
+    const bsRes = await app.request(
+      `/api/v1/ledger/consolidation/balance-sheet?entityIds=${entityA},${entityB},${entityD}&asOfDate=${TO}&reportingCurrency=THB`,
+      { headers: { cookie: ownerCookie } },
+    );
+    expect(bsRes.status).toBe(200);
+    const bs = (await bsRes.json()) as {
+      totalAssets: string;
+      totalLiabilities: string;
+      totalEquity: string;
+      currentEarnings: string;
+    };
+    expect(bs.totalAssets).toBe("5980.25");
+    expect(bs.totalLiabilities).toBe("300.00");
+    expect(bs.totalEquity).toBe("5680.25");
+    expect(bs.currentEarnings).toBe("5480.25");
+    expect(new Decimal(bs.totalLiabilities).plus(bs.totalEquity).equals(bs.totalAssets)).toBe(true);
+  });
+
+  test("AC3: a pair with no period-end rate fails closed with 422 CONSOLIDATION_FX_RATE_MISSING (no partial rows)", async () => {
+    const ownerCookie = await loginCookie(app, ownerEmail, ownerPassword);
+    // USD→EUR has no fx_rates row on/before TO → structured 422 naming the
+    // entity, currency pair, and as-of date.
+    const res = await app.request(
+      `/api/v1/ledger/consolidation/trial-balance?entityIds=${entityD}&fromDate=${FROM}&toDate=${TO}&reportingCurrency=EUR`,
+      { headers: { cookie: ownerCookie } },
+    );
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as {
+      code: string;
+      fixTarget: string;
+      context?: {
+        asOfDate?: string;
+        missingRates?: Array<{
+          entityId: string;
+          legalName: string;
+          baseCurrency: string;
+          quoteCurrency: string;
+          asOfDate: string;
+        }>;
+      };
+    };
+    expect(body.code).toBe("CONSOLIDATION_FX_RATE_MISSING");
+    expect(body.fixTarget).toBe("fx_rate_input");
+    expect(body.context?.missingRates).toEqual([
+      {
+        entityId: entityD,
+        legalName: "Consol API Entity D",
+        baseCurrency: "USD",
+        quoteCurrency: "EUR",
+        asOfDate: TO,
+      },
+    ]);
+    expect(body.context?.asOfDate).toBe(TO);
+  });
+
+  test("AC6: invalid reportingCurrency (lowercase, 2-letter, 4-letter, empty) 400 INVALID_REPORTING_CURRENCY on all three endpoints", async () => {
+    const ownerCookie = await loginCookie(app, ownerEmail, ownerPassword);
+
+    for (const bad of ["thb", "XX", "THBX", ""]) {
+      const tbRes = await app.request(
+        `/api/v1/ledger/consolidation/trial-balance?entityIds=${entityA}&reportingCurrency=${bad}`,
+        { headers: { cookie: ownerCookie } },
+      );
+      expect(tbRes.status, JSON.stringify(bad)).toBe(400);
+      expect(((await tbRes.json()) as { code: string }).code).toBe("INVALID_REPORTING_CURRENCY");
+
+      // The same manual validation guards the P&L and BS endpoints.
+      const pnlRes = await app.request(
+        `/api/v1/ledger/consolidation/pnl?entityIds=${entityA}&reportingCurrency=${bad}`,
+        { headers: { cookie: ownerCookie } },
+      );
+      expect(pnlRes.status, JSON.stringify(bad)).toBe(400);
+      expect(((await pnlRes.json()) as { code: string }).code).toBe("INVALID_REPORTING_CURRENCY");
+
+      const bsRes = await app.request(
+        `/api/v1/ledger/consolidation/balance-sheet?entityIds=${entityA}&reportingCurrency=${bad}`,
+        { headers: { cookie: ownerCookie } },
+      );
+      expect(bsRes.status, JSON.stringify(bad)).toBe(400);
+      expect(((await bsRes.json()) as { code: string }).code).toBe("INVALID_REPORTING_CURRENCY");
+    }
+  });
+
+  test("AC2 no-regression + review Major 1: reportingCurrency=THB includes a reporting-currency entity even when the reference entity is USD; same-currency rows stay byte-identical", async () => {
+    const ownerCookie = await loginCookie(app, ownerEmail, ownerPassword);
+
+    // scope = [entityD(USD), entityA(THB)] with reportingCurrency=THB: the
+    // reference is entityD (USD ≠ THB), but entityA is in the reporting currency
+    // and must be included untranslated — the CURRENCY_MISMATCH branch is
+    // disabled entirely in translation mode.
+    const edgeRes = await app.request(
+      `/api/v1/ledger/consolidation/trial-balance?entityIds=${entityD},${entityA}&fromDate=${FROM}&toDate=${TO}&reportingCurrency=THB`,
+      { headers: { cookie: ownerCookie } },
+    );
+    expect(edgeRes.status).toBe(200);
+    const edge = (await edgeRes.json()) as {
+      entities: Array<{ entityId: string }>;
+      rows: Array<{
+        code: string;
+        periodDebit: string;
+        contributions: Array<{ entityId: string; fx?: unknown }>;
+      }>;
+    };
+    expect(edge.entities.map((e) => e.entityId)).toEqual([entityD, entityA]);
+    const cash = edge.rows.find((r) => r.code === "1110")!;
+    expect(cash.periodDebit).toBe("5000.00"); // D 3500.00 + A 1500.00
+    expect(cash.contributions.find((x) => x.entityId === entityD)!.fx).toBeDefined();
+    expect(cash.contributions.find((x) => x.entityId === entityA)!.fx).toBeUndefined();
+
+    // Same-currency scope + reportingCurrency equal to the functional currency:
+    // nothing translated, rows identical to the no-param Increment 1 run.
+    const withParamRes = await app.request(
+      `/api/v1/ledger/consolidation/trial-balance?entityIds=${entityA},${entityB}&fromDate=${FROM}&toDate=${TO}&reportingCurrency=THB`,
+      { headers: { cookie: ownerCookie } },
+    );
+    expect(withParamRes.status).toBe(200);
+    const withParam = (await withParamRes.json()) as {
+      rows: Array<Record<string, unknown>>;
+      sha256Digest: string;
+    };
+    const withoutParamRes = await app.request(
+      `/api/v1/ledger/consolidation/trial-balance?entityIds=${entityA},${entityB}&fromDate=${FROM}&toDate=${TO}`,
+      { headers: { cookie: ownerCookie } },
+    );
+    expect(withoutParamRes.status).toBe(200);
+    const withoutParam = (await withoutParamRes.json()) as {
+      rows: Array<Record<string, unknown>>;
+      sha256Digest: string;
+    };
+    expect(withParam.rows).toEqual(withoutParam.rows);
+    expect(withParam.sha256Digest).toBe(withoutParam.sha256Digest);
   });
 });

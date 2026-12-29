@@ -293,6 +293,7 @@ export const LedgerErrorCodeSchema = z
     "BANK_GL_CURRENCY_MISMATCH",
     "FX_MANUAL_OVERRIDE_PROTECTED",
     "CONSOLIDATION_SCOPE_MISMATCH",
+    "CONSOLIDATION_FX_RATE_MISSING",
   ])
   .meta({ id: "LedgerErrorCode" });
 export type LedgerErrorCode = z.infer<typeof LedgerErrorCodeSchema>;
