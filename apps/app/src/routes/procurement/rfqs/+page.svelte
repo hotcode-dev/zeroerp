@@ -16,7 +16,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { formatMoneyDisplay, toggleInList } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import AwardIcon from "@lucide/svelte/icons/award";
   import FileDownIcon from "@lucide/svelte/icons/file-down";
@@ -168,11 +168,7 @@
   }
 
   function toggleInvite(id: string) {
-    if (invitedVendorIds.includes(id)) {
-      invitedVendorIds = invitedVendorIds.filter((v) => v !== id);
-    } else {
-      invitedVendorIds = [...invitedVendorIds, id];
-    }
+    invitedVendorIds = toggleInList(invitedVendorIds, id);
   }
 
   async function handleCreateRfq(e: SubmitEvent) {
@@ -325,11 +321,7 @@
   }
 
   function toggleAward(quoteLineId: string) {
-    if (selectedAwardIds.includes(quoteLineId)) {
-      selectedAwardIds = selectedAwardIds.filter((id) => id !== quoteLineId);
-    } else {
-      selectedAwardIds = [...selectedAwardIds, quoteLineId];
-    }
+    selectedAwardIds = toggleInList(selectedAwardIds, quoteLineId);
   }
 
   async function handleAward() {

@@ -8,7 +8,7 @@
   import * as Empty from "$lib/components/ui/empty";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { formatMoneyDisplay, toggleInList } from "$lib/utils.js";
   import CheckCheckIcon from "@lucide/svelte/icons/check-check";
   import InboxIcon from "@lucide/svelte/icons/inbox";
   import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert";
@@ -36,11 +36,7 @@
   const someSelected = $derived(selectedIds.length > 0 && !allSelected);
 
   function toggle(id: string) {
-    if (selectedIds.includes(id)) {
-      selectedIds = selectedIds.filter((x) => x !== id);
-    } else {
-      selectedIds = [...selectedIds, id];
-    }
+    selectedIds = toggleInList(selectedIds, id);
   }
 
   function toggleAll() {

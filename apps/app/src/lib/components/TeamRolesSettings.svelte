@@ -7,6 +7,7 @@
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
   import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { toggleInList } from "$lib/utils.js";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import KeyRoundIcon from "@lucide/svelte/icons/key-round";
   import MailIcon from "@lucide/svelte/icons/mail";
@@ -268,11 +269,7 @@
   }
 
   function togglePerm(perm: string) {
-    if (selectedPerms.includes(perm)) {
-      selectedPerms = selectedPerms.filter((p) => p !== perm);
-    } else {
-      selectedPerms = [...selectedPerms, perm];
-    }
+    selectedPerms = toggleInList(selectedPerms, perm);
   }
 
   async function handleSaveRole(e: SubmitEvent) {

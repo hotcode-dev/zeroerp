@@ -15,7 +15,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { formatMoneyDisplay, toggleInList } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ClipboardListIcon from "@lucide/svelte/icons/clipboard-list";
@@ -280,11 +280,7 @@
   }
 
   function toggleRfqVendor(id: string) {
-    if (convertVendorIds.includes(id)) {
-      convertVendorIds = convertVendorIds.filter((v) => v !== id);
-    } else {
-      convertVendorIds = [...convertVendorIds, id];
-    }
+    convertVendorIds = toggleInList(convertVendorIds, id);
   }
 
   async function handleConvert(e: SubmitEvent) {
