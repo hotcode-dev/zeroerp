@@ -1,5 +1,6 @@
 <script lang="ts">
   import { StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import TaxBorneBySelect from "$lib/components/TaxBorneBySelect.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -533,47 +534,7 @@
           </div>
 
           {#if direction === "outbound" && (parseDecimalUnits(whtDeductedTx) ?? 0n) > 0n}
-            <Field.Field>
-              <Field.FieldLabel for="settle-tax-borne">
-                {workspace.t.documents.taxBorneByLabel}
-              </Field.FieldLabel>
-              <Select.Root
-                type="single"
-                value={taxBorneBy}
-                onValueChange={(v) => {
-                  if (v === "payee" || v === "payer_one_time" || v === "payer_recurring") {
-                    taxBorneBy = v;
-                  }
-                }}
-              >
-                <Select.Trigger id="settle-tax-borne" class="w-full text-xs">
-                  <span class="truncate">
-                    {taxBorneBy === "payer_one_time"
-                      ? workspace.t.documents.taxBornePayerOneTime
-                      : taxBorneBy === "payer_recurring"
-                        ? workspace.t.documents.taxBornePayerRecurring
-                        : workspace.t.documents.taxBornePayee}
-                  </span>
-                </Select.Trigger>
-                <Select.Content>
-                  <Select.Item value="payee" label={workspace.t.documents.taxBornePayee}>
-                    {workspace.t.documents.taxBornePayee}
-                  </Select.Item>
-                  <Select.Item
-                    value="payer_one_time"
-                    label={workspace.t.documents.taxBornePayerOneTime}
-                  >
-                    {workspace.t.documents.taxBornePayerOneTime}
-                  </Select.Item>
-                  <Select.Item
-                    value="payer_recurring"
-                    label={workspace.t.documents.taxBornePayerRecurring}
-                  >
-                    {workspace.t.documents.taxBornePayerRecurring}
-                  </Select.Item>
-                </Select.Content>
-              </Select.Root>
-            </Field.Field>
+            <TaxBorneBySelect id="settle-tax-borne" bind:value={taxBorneBy} />
           {/if}
 
           {#if currency.trim().toUpperCase() !== (workspace.activeEntity?.functionalCurrency ?? "THB").toUpperCase()}
