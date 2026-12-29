@@ -133,3 +133,106 @@ describe("OFX & ISO 20022 camt.053 XML statement parsers", () => {
     }
   });
 });
+
+// Regression guards for the shared row builder (buildStatementRows) used by BOTH
+// parsers: a future divergence in valueDate sourcing, occurrence fingerprinting,
+// or row numbering would silently corrupt bank reconciliation for one format.
+describe("shared statement row construction", () => {
+  const SAMPLE_OFX_DUPES = `OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+CHARSET:1252
+
+<OFX>
+<BANKMSGSRSV1>
+<STMTTRNRS>
+<STMTRS>
+<CURDEF>USD
+<BANKTRANLIST>
+<STMTTRN>
+<TRNTYPE>CREDIT
+<DTPOSTED>20261205
+<TRNAMT>10.00
+<FITID>DUP-1
+<NAME>Duplicate Payee
+</STMTTRN>
+<STMTTRN>
+<TRNTYPE>CREDIT
+<DTPOSTED>20261205
+<TRNAMT>10.00
+<FITID>DUP-1
+<NAME>Duplicate Payee
+</STMTTRN>
+</BANKTRANLIST>
+</STMTRS>
+</STMTTRNRS>
+</BANKMSGSRSV1>
+</OFX>`;
+
+  const SAMPLE_CAMT_DUPES = `<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+  <BkToCstmrStmt>
+    <Stmt>
+      <Acct><Ccy>EUR</Ccy></Acct>
+      <Ntry>
+        <NtryRef>DUP-1</NtryRef>
+        <Amt Ccy="EUR">10.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-12-05</Dt></BookgDt>
+        <AddtlNtryInf>First wire</AddtlNtryInf>
+      </Ntry>
+      <Ntry>
+        <NtryRef>DUP-1</NtryRef>
+        <Amt Ccy="EUR">10.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-12-05</Dt></BookgDt>
+        <AddtlNtryInf>Second wire</AddtlNtryInf>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>`;
+
+  test("OFX rows never carry a valueDate (format has none)", () => {
+    const res = parseOfxStatement(SAMPLE_OFX_V1, {
+      bankAccountId: "acct-1",
+      expectedCurrency: "USD",
+    });
+    expect(res.rows.map((r) => r.valueDate)).toEqual([null, null]);
+    expect(res.rows.map((r) => r.rowNo)).toEqual([1, 2]);
+  });
+
+  test("camt.053 rows carry valueDate from ValDt, null when the element is absent", () => {
+    const res = parseCamt053Statement(SAMPLE_CAMT053, {
+      bankAccountId: "acct-2",
+      expectedCurrency: "EUR",
+    });
+    // CAMT-001 has <ValDt><Dt>2026-12-03</Dt></ValDt>; CAMT-002 has none (txnDate falls back to BookgDt).
+    expect(res.rows[0]?.valueDate).toBe("2026-12-03");
+    expect(res.rows[1]?.valueDate).toBeNull();
+    expect(res.rows.map((r) => r.rowNo)).toEqual([1, 2]);
+  });
+
+  test("identical OFX transactions get distinct fingerprints via the shared occurrence counter", () => {
+    const res = parseOfxStatement(SAMPLE_OFX_DUPES, {
+      bankAccountId: "acct-1",
+      expectedCurrency: "USD",
+    });
+    expect(res.rows).toHaveLength(2);
+    expect(res.rows[0]!.lineFingerprint).not.toBe(res.rows[1]!.lineFingerprint);
+    expect(res.rows[0]!.lineFingerprint).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  test("identical camt.053 entries get distinct fingerprints; key prefers reference over description", () => {
+    const res = parseCamt053Statement(SAMPLE_CAMT_DUPES, {
+      bankAccountId: "acct-2",
+      expectedCurrency: "EUR",
+    });
+    expect(res.rows).toHaveLength(2);
+    // Same NtryRef/Amt/BookgDt (identical fingerprint key) but different AddtlNtryInf descriptions.
+    expect(res.rows[0]!.reference).toBe(res.rows[1]!.reference);
+    expect(res.rows[0]!.description).not.toBe(res.rows[1]!.description);
+    expect(res.rows[0]!.lineFingerprint).not.toBe(res.rows[1]!.lineFingerprint);
+  });
+});
