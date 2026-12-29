@@ -2,7 +2,7 @@ import { OpenAPIHono, z } from "@hono/zod-openapi";
 import { newUuidV7 } from "@zeroerp/contracts";
 import type { McpConfirmationAction, McpConfirmationTargetKind } from "@zeroerp/contracts/server";
 import { ProcurementDomainError, QuotationDomainError } from "@zeroerp/core";
-import { runInOrgTx } from "@zeroerp/db";
+import { type DbTx, runInOrgTx } from "@zeroerp/db";
 import {
   ApprovalChallengeError,
   buildChallengeSnapshotInTx,
@@ -77,6 +77,65 @@ const ConfirmBodySchema = z.object({
 const RejectBodySchema = z.object({
   decisionNote: z.string().max(500).optional(),
 });
+
+/**
+ * Writes a `sys.audit_log` row for MCP approval decisions (confirm/reject).
+ * Shared by the two confirm branches and the reject route to keep the
+ * audit metadata shape in one place.
+ */
+async function writeApprovalAuditLog(
+  tx: DbTx,
+  params: {
+    orgId: string;
+    actorId: string;
+    action: "mcp_approval.accepted" | "mcp_approval.rejected";
+    targetKind: string;
+    traceId: string;
+    challenge: {
+      id: string;
+      entity_id: string;
+      target_id: string;
+      action: string;
+      initiated_by_actor: string;
+      initiated_by_api_key_id: string | null;
+      content_sha256: string;
+    };
+    approvedByName: string;
+    decisionNote: string | null;
+    decisionIp: string | null;
+    decisionUserAgent: string | null;
+    result?: Record<string, unknown>;
+  },
+): Promise<string> {
+  const auditId = newUuidV7();
+  await tx
+    .insertInto("sys.audit_log")
+    .values({
+      id: auditId,
+      org_id: params.orgId,
+      entity_id: params.challenge.entity_id,
+      actor_type: "human",
+      actor_id: params.actorId,
+      action: params.action,
+      target_type: params.targetKind,
+      target_id: params.challenge.target_id,
+      trace_id: params.traceId,
+      metadata_jsonb: JSON.stringify({
+        challengeId: params.challenge.id,
+        requestedAction: params.challenge.action,
+        initiatedByActor: params.challenge.initiated_by_actor,
+        initiatedByApiKeyId: params.challenge.initiated_by_api_key_id,
+        contentSha256: params.challenge.content_sha256,
+        approvedByName: params.approvedByName,
+        decisionNote: params.decisionNote,
+        decisionIp: params.decisionIp,
+        decisionUserAgent: params.decisionUserAgent,
+        result: params.result,
+      }),
+    })
+    .execute();
+  return auditId;
+}
 
 export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
   const app = new OpenAPIHono<ApiEnv>();
@@ -396,33 +455,19 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
           .where("id", "=", locked.id)
           .execute();
 
-        const auditId = newUuidV7();
-        await tx
-          .insertInto("sys.audit_log")
-          .values({
-            id: auditId,
-            org_id: p.orgId,
-            entity_id: locked.entity_id,
-            actor_type: "human",
-            actor_id: p.userId,
-            action: "mcp_approval.accepted",
-            target_type: targetKind,
-            target_id: locked.target_id,
-            trace_id: traceId,
-            metadata_jsonb: JSON.stringify({
-              challengeId: locked.id,
-              requestedAction: action,
-              initiatedByActor: locked.initiated_by_actor,
-              initiatedByApiKeyId: locked.initiated_by_api_key_id,
-              contentSha256: locked.content_sha256,
-              approvedByName: approverName,
-              decisionNote: body.decisionNote?.trim() || null,
-              decisionIp,
-              decisionUserAgent,
-              result,
-            }),
-          })
-          .execute();
+        const auditId = await writeApprovalAuditLog(tx, {
+          orgId: p.orgId,
+          actorId: p.userId,
+          action: "mcp_approval.accepted",
+          targetKind,
+          traceId,
+          challenge: locked,
+          approvedByName: approverName,
+          decisionNote: body.decisionNote?.trim() || null,
+          decisionIp,
+          decisionUserAgent,
+          result,
+        });
 
         return { decidedAt: decidedAt.toISOString(), auditId, result };
       });
@@ -539,33 +584,19 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
         .where("status", "=", "pending")
         .execute();
 
-      const auditId = newUuidV7();
-      await tx
-        .insertInto("sys.audit_log")
-        .values({
-          id: auditId,
-          org_id: p.orgId,
-          entity_id: ch.entity_id,
-          actor_type: "human",
-          actor_id: p.userId,
-          action: "mcp_approval.accepted",
-          target_type: targetKind,
-          target_id: ch.target_id,
-          trace_id: traceId,
-          metadata_jsonb: JSON.stringify({
-            challengeId: ch.id,
-            requestedAction: action,
-            initiatedByActor: ch.initiated_by_actor,
-            initiatedByApiKeyId: ch.initiated_by_api_key_id,
-            contentSha256: ch.content_sha256,
-            approvedByName: approverName,
-            decisionNote: body.decisionNote?.trim() || null,
-            decisionIp,
-            decisionUserAgent,
-            result,
-          }),
-        })
-        .execute();
+      const auditId = await writeApprovalAuditLog(tx, {
+        orgId: p.orgId,
+        actorId: p.userId,
+        action: "mcp_approval.accepted",
+        targetKind,
+        traceId,
+        challenge: ch,
+        approvedByName: approverName,
+        decisionNote: body.decisionNote?.trim() || null,
+        decisionIp,
+        decisionUserAgent,
+        result,
+      });
 
       return { decidedAt: decidedAt.toISOString(), auditId };
     });
@@ -642,32 +673,18 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
         .where("id", "=", ch.id)
         .execute();
 
-      const auditId = newUuidV7();
-      await tx
-        .insertInto("sys.audit_log")
-        .values({
-          id: auditId,
-          org_id: p.orgId,
-          entity_id: ch.entity_id,
-          actor_type: "human",
-          actor_id: p.userId,
-          action: "mcp_approval.rejected",
-          target_type: targetKind,
-          target_id: ch.target_id,
-          trace_id: traceId,
-          metadata_jsonb: JSON.stringify({
-            challengeId: ch.id,
-            requestedAction: ch.action,
-            initiatedByActor: ch.initiated_by_actor,
-            initiatedByApiKeyId: ch.initiated_by_api_key_id,
-            contentSha256: ch.content_sha256,
-            approvedByName: approverName,
-            decisionNote: body.decisionNote?.trim() || null,
-            decisionIp,
-            decisionUserAgent,
-          }),
-        })
-        .execute();
+      const auditId = await writeApprovalAuditLog(tx, {
+        orgId: p.orgId,
+        actorId: p.userId,
+        action: "mcp_approval.rejected",
+        targetKind,
+        traceId,
+        challenge: ch,
+        approvedByName: approverName,
+        decisionNote: body.decisionNote?.trim() || null,
+        decisionIp,
+        decisionUserAgent,
+      });
 
       return { decidedAt: decidedAt.toISOString(), approverName, auditId };
     });
