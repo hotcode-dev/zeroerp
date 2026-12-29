@@ -6,6 +6,7 @@
     DocumentDraftKind,
     NewDocumentSubmitInput,
   } from "#lib/api/documents.ts";
+  import TaxBorneBySelect from "$lib/components/TaxBorneBySelect.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -725,47 +726,7 @@
               </Select.Root>
             </Field.Field>
 
-            <Field.Field>
-              <Field.FieldLabel for="doc-tax-borne">
-                {workspace.t.documents.taxBorneByLabel}
-              </Field.FieldLabel>
-              <Select.Root
-                type="single"
-                value={taxBorneBy}
-                onValueChange={(v) => {
-                  if (v === "payee" || v === "payer_one_time" || v === "payer_recurring") {
-                    taxBorneBy = v;
-                  }
-                }}
-              >
-                <Select.Trigger id="doc-tax-borne" class="w-full text-xs">
-                  <span class="truncate">
-                    {taxBorneBy === "payer_one_time"
-                      ? workspace.t.documents.taxBornePayerOneTime
-                      : taxBorneBy === "payer_recurring"
-                        ? workspace.t.documents.taxBornePayerRecurring
-                        : workspace.t.documents.taxBornePayee}
-                  </span>
-                </Select.Trigger>
-                <Select.Content>
-                  <Select.Item value="payee" label={workspace.t.documents.taxBornePayee}>
-                    {workspace.t.documents.taxBornePayee}
-                  </Select.Item>
-                  <Select.Item
-                    value="payer_one_time"
-                    label={workspace.t.documents.taxBornePayerOneTime}
-                  >
-                    {workspace.t.documents.taxBornePayerOneTime}
-                  </Select.Item>
-                  <Select.Item
-                    value="payer_recurring"
-                    label={workspace.t.documents.taxBornePayerRecurring}
-                  >
-                    {workspace.t.documents.taxBornePayerRecurring}
-                  </Select.Item>
-                </Select.Content>
-              </Select.Root>
-            </Field.Field>
+            <TaxBorneBySelect id="doc-tax-borne" bind:value={taxBorneBy} />
           </div>
 
           <div class="flex flex-col gap-2 text-xs">
