@@ -5,7 +5,7 @@ description: "ZeroERP's trust core: integer-minor-unit money, five least-privile
 tags: [ledger, postgresql, rls, migrations, double-entry, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-28T23:02:17.561Z
+    at: 2026-12-29T22:23:04.772Z
 sources:
   - id: openwiki-source-845f9b94c2a1acd1413b78ae
     resource: repo://apps/api/src/routes/consolidation.ts
@@ -13,6 +13,8 @@ sources:
     resource: repo://docker/postgres/init-roles.sql
   - id: openwiki-source-63cb24262d520c69eedb4114
     resource: repo://packages/contracts/src/coa-templates.ts
+  - id: openwiki-source-a1044c6b6eb06739dac6bb7d
+    resource: repo://packages/contracts/src/consolidation-tree.ts
   - id: openwiki-source-939914b73cf21e7519efe6e1
     resource: repo://packages/db/migrations/0003_ledger_schema.sql
   - id: openwiki-source-dc7383b8680e1a24d58c9cee
@@ -35,7 +37,7 @@ sources:
     resource: repo://packages/ledger/src/query.service.ts
   - id: openwiki-source-8179a95e2bebe130d67ec93f
     resource: repo://tests/conformance/coa-templates-single-source.test.ts
-generated: { by: "hermes", at: "2026-12-28T23:02:17.561Z" }
+generated: { by: "hermes", at: "2026-12-29T22:23:04.772Z" }
 ---
 
 # Ledger core and database security
@@ -111,7 +113,13 @@ The default CoA templates are **single-sourced** in `packages/contracts/src/coa-
 
 ## Read-only multi-entity consolidation
 
-`ConsolidationService` (`packages/ledger/src/consolidation.service.ts`, Increment 1) aggregates per-entity trial balances of **same-currency / same-pack** entities into group-level statements — consolidated trial balance, P&L, and balance sheet — served read-only at `/api/v1/ledger/consolidation` behind `requireHuman` plus per-entity `ledger:read`. It merges rows by account code with exact `decimal.js` math, deduplicates repeated entity IDs, and never posts to the ledger. Scope violations — an entity outside the org (invisible under RLS → `NOT_IN_ORG`), a currency mismatch, or a pack mismatch — raise a typed `CONSOLIDATION_SCOPE_MISMATCH` (HTTP 409) listing structured exclusion reasons instead of silently aggregating a subset. The P&L and balance-sheet derivations are shared with the single-entity reports via generic helpers in `query.service.ts` (`deriveProfitAndLossFromRows`, `deriveBalanceSheetFromRows`, `computeTrialBalanceDigest`), so consolidated and per-entity statements stay structurally identical.
+`ConsolidationService` (`packages/ledger/src/consolidation.service.ts`) is a strictly read-only multi-entity aggregator: it merges per-entity trial balances into group-level statements — consolidated trial balance, P&L, and balance sheet — served read-only at `/api/v1/ledger/consolidation` behind `requireHuman` plus per-entity `ledger:read` (403). It deduplicates repeated entity IDs, never posts to the ledger, and derives the P&L and balance sheet through the same generic helpers (`deriveProfitAndLossFromRows`, `deriveBalanceSheetFromRows`, `computeTrialBalanceDigest` in `query.service.ts`) the single-entity reports use, so consolidated and per-entity statements stay structurally identical.
+
+The service builds up in three increments, each fail-closed — a partially translated or silently mixed result is never returned:
+
+- **Increment 1 (no `reportingCurrency`)**: same-currency entities only. Scope violations — an entity outside the org (invisible under RLS → `NOT_IN_ORG` exclusion), or a functional-currency mismatch — raise a typed `CONSOLIDATION_SCOPE_MISMATCH` (HTTP 409) listing structured exclusion reasons instead of aggregating a subset.
+- **Increment 2 (`reportingCurrency` set)**: entities whose functional currency differs are translated into the reporting currency at their period-end rate — the latest `ledger.fx_rates` row with `rate_date` ≤ as-of date, ties broken by rate-type precedence (`mid` > `execution` > `central_bank_buy` > `central_bank_sell`); translation is `amount × rate` (rate = units of quote per 1 unit of base, the posting-flow convention). An entity/currency pair with no usable rate fails closed with `CONSOLIDATION_FX_RATE_MISSING` (HTTP 422) before any merging, naming entity/pair/date. Every translated contribution discloses the applied `fx` metadata (rate, rateDate, source, rateType), so no consolidated row can silently mix currencies.
+- **Increment 3 (every request)**: entities on different localization packs are allowed. A fail-closed pre-pass resolves every entity's COA codes — per its `active_pack_id` — onto a shared consolidation account tree single-sourced in `packages/contracts/src/consolidation-tree.ts` (pure data derived at module load from `THAI_COA_TEMPLATE`/`GLOBAL_COA_TEMPLATE`, so it can never drift from the seeding templates; the role-first anchor rule is pinned by `tests/conformance/consolidation-account-tree.test.ts`). Unmapped codes or unknown packs raise `CONSOLIDATION_ACCOUNT_UNMAPPED` (HTTP 422) naming entity/pack/code. Merging is keyed on tree-node codes; rows disclose `accountTreeId` (`group-coa-v1`), and every contribution discloses `sourcePackId` + `mappedFromCode` for cross-pack traceability.
 
 ## FX rates, blobs, and job queues
 

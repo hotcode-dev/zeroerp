@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0ece4494091192eb0f877fb34457841463af20d1fa4a1bacb3e40ce2771434ae",
+  "pageVersion": "sha256:e0ed6f2bcfbbbe220ffbf22a9892517f0f94745f2b86b069d43f831df63321b0",
   "claims": [
     {
       "id": "claim_94280ea9e9e8460095cd35014e7bfdcc",
@@ -78,11 +78,15 @@
     },
     {
       "id": "claim_d1949ab3b13742598b2405a46a56382d",
-      "statement": "The Zero Factory precommit gate .zerofactory/precommit.sh runs three phases — format (biome check --write in place), build (lint, lint:deps, typecheck, static SPA build), and test (db:migrate plus the unit, component, and DB suites against a reachable PostgreSQL, auto-creating .env from .env.example when missing) — and its install-hook phase symlinks .git/hooks/pre-commit to the script.",
+      "statement": "The Zero Factory precommit gate .zerofactory/precommit.sh runs four phases — fast (Biome check + typecheck only, no DB/test suites, ~85-120s), format (biome check --write in place), build (lint, lint:deps, typecheck, static SPA build), and test (db:migrate plus the unit, component, and DB suites against a reachable PostgreSQL, auto-creating .env from .env.example when missing) — default `all` = format+build+test, and its install-hook phase symlinks .git/hooks/pre-commit to the script.",
       "evidence": [
         {
-          "resource": "repo://.zerofactory/precommit.sh#L1-L139",
-          "version": "repo-lines-v1:sha256:54b494e258ff85cf5e1869910d47074dc04949d4d40a7e1c1c43c6893521ad50:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxZDk1ZmMwNGE4MGM5NTJmNDljZTQxODg2MjdjNTNiMGZiZThjNDQwNDFiOTUyZDU5MmFjZDFkZTk5ODYxNDY2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJlYmM2MjIwZDA3MGUwMjBhODY3NDMyNTlmNzU5OTg4MDc4N2EwODAwY2JjNTdhN2U5MmNmODY5NDEwNTk5ZTMyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://.zerofactory/precommit.sh#L135-L146",
+          "version": "repo-lines-v1:sha256:74aa55a8a85fe26d736fa240fd5440a6e39dc42cbc4e83d6c21f68ef16a0e508:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2ZTU2OGNmYWEyMGNjMjk0YzU1MmY1M2VhYTNiM2U3OTM1NjVmNzI4MzE3NDdiMjQ0ZmQzNTRiMGE2Zjg0NmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0YTJiZWNmZjhhZmIzNGRiMjYwZGFiYzk2OTE1ZmZlY2ZkZTg0ODkyOTU0MWM2MTkzZGU2ZDE2NGMyMWU4ZGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhMzhiMjJiZGM2NGYxMDZiMTQwYzE4ODcyZDMzMzg3NzQwOTU3ZDgzODMxZTdmMDgwNjUyYTFiOWIwOTBiZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExNzU1MGY2ODE3ODAwNGExNmE0MjBmODgwNmRlYzQ0MWMzZjdlMTM3ZjJiODQ4Y2Q1ZTlmYTRkNDVmYmVlOGYifQ"
+        },
+        {
+          "resource": "repo://.zerofactory/precommit.sh#L3-L15",
+          "version": "repo-lines-v1:sha256:9ba9903e3d69b5390839238e098554ce7d8bfdcbca55f559762e0453418bde5f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxMjE0NWFiMzI0Y2Y3YThlNTE4YmE5MDM2Y2ZiNTE1MTQ4YmE2ZWM1N2E5NjUxZTdmMDNkZWNkOWVjODFiYTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxNDcwMzQ5NTM4NDQyZGRlMGU0NzI0Yzc0ZGExYTQ1NzMxZDYxY2Q0NTk4MDMxMDU2NWQwYWVkYjU0MTM1N2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQzZWM3MzY2YjdiNDMyZjIxNjEwNzRjNThlZTM1MjczN2FlODY3ODcwOWM5ODI1NDUyNmFiN2ZlYjdlMWFhZGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmYTM5YWJkZGFhYmQzY2NkNzdjYjZkNWViN2EyZGE3NTM0ZDU4ZjFhYmQ1MDkxOTAyMjJlN2Y3MDQ0NTc0ZjYifQ"
         }
       ]
     },
@@ -105,7 +109,7 @@
       "statement": "The idempotent production bootstrap (bun run db:bootstrap / zeroerp bootstrap) also seeds the default chart of accounts for the selected pack via seedDefaultCoa inside the bootstrap transaction, so a fresh production org starts with a usable CoA without running db:seed.",
       "evidence": [
         {
-          "resource": "repo://packages/db/src/bootstrap.ts#L272-L277",
+          "resource": "repo://packages/db/src/bootstrap.ts#L258-L263",
           "version": "repo-lines-v1:sha256:1c8618f475e3d1c6ea4f27e2579a3b35ef74adba85dac56873903c20f34871d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIzNDcxNTc0M2RhMjJkYzhiYWZiZWVjZDI2YjA2ZDI1ZjkwYTJlNjI4ZTFkZDE4NTNhOTQxYTkwMWYxNzc5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjJkMTFjYWY0M2U5N2VmMzY5ZTZiZWVkMWEyNjhiZDA1ODM4ZjI5YjlkZDI1NGJmNjliYTY0ODg0MTQ3MjM0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzgxMGY4NjRiYmZkOWQ5ZTVkOTI2NjhiYmE2NzMyOGY2MWUwZjVjNWE0NWYwZjY1MzBmNjZhOTdlMmI0YmQwYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWRjY2MwZjY3ZDM0NWE3NzYwYmZhN2YxZTNiZTQwODY4ZWMyM2ZhOGFkMWM5OTRmYzk1MDllNTMyNzJlY2FkNyJ9"
         },
         {
@@ -137,6 +141,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-28T23:02:17.561Z"
+    "at": "2026-12-29T22:23:04.772Z"
   }
 }
