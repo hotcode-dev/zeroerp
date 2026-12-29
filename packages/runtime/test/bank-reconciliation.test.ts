@@ -1457,6 +1457,97 @@ describe("Milestone 2.1 Bank Reconciliation, Clearing Lots & Bounded Reversals",
     );
   });
 
+  // Regression guard for the shared locked-statement-line guard extracted onto
+  // lockAndVerifyStatementLine: both posting methods must keep throwing the
+  // identical RECONCILIATION_ACCOUNT_MISMATCH domain error when the target
+  // statement line belongs to a different bank account.
+  test("posting dedupe guard: cross-account statement line throws RECONCILIATION_ACCOUNT_MISMATCH from both posting methods", async () => {
+    const mkAccount = (name: string, institutionCode: string, correlationId: string) =>
+      runtime.bankReconciliation.createBankAccount({
+        orgId,
+        entityId,
+        name,
+        institutionCode,
+        currency: "USD",
+        presetId: "wise_csv",
+        openingBalanceTx: "0.00",
+        openingBalanceDate: "2026-01-01",
+        actor,
+        correlationId,
+      });
+    const acctA = await mkAccount("Dedupe Guard A", "DEDUPE-A", "trace-dedupe-a");
+    const acctB = await mkAccount("Dedupe Guard B", "DEDUPE-B", "trace-dedupe-b");
+
+    // One statement line lives on account A only.
+    await runtime.bankReconciliation.commitStatementImport({
+      orgId,
+      entityId,
+      bankAccountId: acctA.id,
+      bytes: new TextEncoder().encode(
+        `Date,Amount,Currency,Description,Payment Reference,Running Balance\n15-03-2026,10.00,USD,Cross Guard Line,DED-X,10.00`,
+      ),
+      format: "csv",
+      originalFilename: "dedupe-guard.csv",
+      importedByUserId: userId,
+    });
+    const viewA = await runtime.bankReconciliation.getReconciliationView(
+      orgId,
+      entityId,
+      acctA.id,
+      "2026-03-31",
+    );
+    const foreignLine = viewA.unmatchedLines[0]!;
+
+    const expectMismatch = async (fn: () => Promise<unknown>) => {
+      try {
+        await fn();
+      } catch (err) {
+        expect(err).toBeInstanceOf(LedgerDomainError);
+        const e = err as LedgerDomainError;
+        expect(e.structured.code).toBe("RECONCILIATION_ACCOUNT_MISMATCH");
+        expect(e.structured.userMessage).toBe("Statement line not found on this bank account.");
+        return;
+      }
+      throw new Error(
+        "expected LedgerDomainError(RECONCILIATION_ACCOUNT_MISMATCH) but no error was thrown",
+      );
+    };
+
+    await expectMismatch(() =>
+      runtime.bankReconciliation.settleAndLinkStatementLine({
+        orgId,
+        entityId,
+        bankAccountId: acctB.id,
+        statementLineId: foreignLine.id,
+        direction: "inbound",
+        contactId: newUuidV7(),
+        paymentDate: "2026-03-15",
+        grossAmountTx: "10.00",
+        netCashTx: "10.00",
+        settlementFxRate: "35.00",
+        allocations: [],
+        actor,
+        correlationId: "guard-test-settle",
+      }),
+    );
+    await expectMismatch(() =>
+      runtime.bankReconciliation.bookBankTransactionAndLink({
+        orgId,
+        entityId,
+        bankAccountId: acctB.id,
+        statementLineId: foreignLine.id,
+        txnDate: "2026-03-15",
+        direction: "outbound",
+        amountTx: "10.00",
+        counterAccountId: newUuidV7(),
+        fxRate: "35.00",
+        memo: "guard test",
+        actor,
+        correlationId: "guard-test-book",
+      }),
+    );
+  });
+
   // Regression guard for the shared statement-import preamble helper
   // (prepareStatementImportContext): the sha256 duplicate-file lookup moved
   // onto the helper, so the preview "already imported" warning and the commit

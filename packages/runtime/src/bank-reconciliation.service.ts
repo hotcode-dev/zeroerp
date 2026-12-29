@@ -13,6 +13,7 @@ import {
   type BankAccountRow,
   type BankAccountsService,
   type BankStatementImportRow,
+  type BankStatementLineRow,
   BUILTIN_STATEMENT_PRESETS,
   detectStatementFormat,
   type ParsedStatementResult,
@@ -636,6 +637,64 @@ export class BankReconciliationService {
     return runInOrgTx(this.db, orgId, (tx) =>
       this.requireBankAccountInTx(tx, entityId, bankAccountId),
     );
+  }
+
+  // Shared pre-TX posting preamble for settleAndLinkStatementLine and
+  // bookBankTransactionAndLink (dedupe): bank-account fetch-or-404 + entity/FX
+  // resolution via the orchestrator. Callers keep only the divergent input
+  // field names (paymentDate vs txnDate, settlementFxRate vs fxRate) and the
+  // downstream posting call.
+  private async resolveBankPostingPreamble(input: {
+    orgId: UUIDv7;
+    entityId: UUIDv7;
+    bankAccountId: UUIDv7;
+    txnDate: FiscalDate;
+    side: "ar" | "ap";
+    explicitFxRate?: DecimalString;
+  }): Promise<{
+    bankAccount: BankAccountRow;
+    resolved: Awaited<ReturnType<PostingOrchestrator["resolveEntityAndFxPreTx"]>>;
+  }> {
+    const bankAccount = await this.requireBankAccountPreTx(
+      input.orgId,
+      input.entityId,
+      input.bankAccountId,
+    );
+    const resolved = await this.orchestrator.resolveEntityAndFxPreTx({
+      orgId: input.orgId,
+      entityId: input.entityId,
+      currency: bankAccount.currency as CurrencyCode,
+      txnDate: input.txnDate,
+      side: input.side,
+      ...(input.explicitFxRate ? { explicitFxRate: input.explicitFxRate } : {}),
+    });
+    return { bankAccount, resolved };
+  }
+
+  // Shared locked-statement-line guard for settleAndLinkStatementLine and
+  // bookBankTransactionAndLink (dedupe): locks the single target statement
+  // line and throws the identical RECONCILIATION_ACCOUNT_MISMATCH domain error
+  // when the line is missing or belongs to another bank account.
+  private async lockAndVerifyStatementLine(
+    tx: DbTx,
+    entityId: UUIDv7,
+    bankAccountId: UUIDv7,
+    statementLineId: UUIDv7,
+  ): Promise<BankStatementLineRow> {
+    const locked = await this.bankAccounts.lockStatementLinesForUpdate(tx, entityId, [
+      statementLineId,
+    ]);
+    const stmtLine = locked[0];
+    if (!stmtLine || stmtLine.bank_account_id !== bankAccountId) {
+      throw new LedgerDomainError({
+        code: "RECONCILIATION_ACCOUNT_MISMATCH",
+        userMessage: "Statement line not found on this bank account.",
+        technicalDetail: `statementLineId=${statementLineId}`,
+        recoveryHint: "Reload the reconciliation view and pick a valid statement line.",
+        fixTarget: "none",
+      });
+    }
+    return stmtLine;
   }
 
   // Shared statement-import preamble (dedupe of the near-identical blocks in
@@ -1483,16 +1542,10 @@ export class BankReconciliationService {
     actor: HumanPostingActor;
     correlationId: string;
   }): Promise<{ linkId: UUIDv7; paymentId: UUIDv7; journalEntryId: UUIDv7 }> {
-    const bankAccount = await this.requireBankAccountPreTx(
-      input.orgId,
-      input.entityId,
-      input.bankAccountId,
-    );
-
-    const resolved = await this.orchestrator.resolveEntityAndFxPreTx({
+    const { bankAccount, resolved } = await this.resolveBankPostingPreamble({
       orgId: input.orgId,
       entityId: input.entityId,
-      currency: bankAccount.currency as CurrencyCode,
+      bankAccountId: input.bankAccountId,
       txnDate: input.paymentDate,
       side: input.direction === "inbound" ? "ar" : "ap",
       ...(input.settlementFxRate ? { explicitFxRate: input.settlementFxRate } : {}),
@@ -1500,19 +1553,12 @@ export class BankReconciliationService {
 
     try {
       return await runInOrgTx(this.db, input.orgId, async (tx) => {
-        const locked = await this.bankAccounts.lockStatementLinesForUpdate(tx, input.entityId, [
+        await this.lockAndVerifyStatementLine(
+          tx,
+          input.entityId,
+          input.bankAccountId,
           input.statementLineId,
-        ]);
-        const stmtLine = locked[0];
-        if (!stmtLine || stmtLine.bank_account_id !== bankAccount.id) {
-          throw new LedgerDomainError({
-            code: "RECONCILIATION_ACCOUNT_MISMATCH",
-            userMessage: "Statement line not found on this bank account.",
-            technicalDetail: `statementLineId=${input.statementLineId}`,
-            recoveryHint: "Reload the reconciliation view and pick a valid statement line.",
-            fixTarget: "none",
-          });
-        }
+        );
 
         const settled = await this.orchestrator.postSettlementInTx(
           tx,
@@ -1586,16 +1632,10 @@ export class BankReconciliationService {
     actor: HumanPostingActor;
     correlationId: string;
   }): Promise<{ linkId: UUIDv7; journalEntryId: UUIDv7; clearingLotLinkId?: UUIDv7 }> {
-    const bankAccount = await this.requireBankAccountPreTx(
-      input.orgId,
-      input.entityId,
-      input.bankAccountId,
-    );
-
-    const resolved = await this.orchestrator.resolveEntityAndFxPreTx({
+    const { resolved } = await this.resolveBankPostingPreamble({
       orgId: input.orgId,
       entityId: input.entityId,
-      currency: bankAccount.currency as CurrencyCode,
+      bankAccountId: input.bankAccountId,
       txnDate: input.txnDate,
       side: input.direction === "inbound" ? "ar" : "ap",
       ...(input.fxRate ? { explicitFxRate: input.fxRate } : {}),
@@ -1603,19 +1643,12 @@ export class BankReconciliationService {
 
     try {
       return await runInOrgTx(this.db, input.orgId, async (tx) => {
-        const locked = await this.bankAccounts.lockStatementLinesForUpdate(tx, input.entityId, [
+        await this.lockAndVerifyStatementLine(
+          tx,
+          input.entityId,
+          input.bankAccountId,
           input.statementLineId,
-        ]);
-        const stmtLine = locked[0];
-        if (!stmtLine || stmtLine.bank_account_id !== bankAccount.id) {
-          throw new LedgerDomainError({
-            code: "RECONCILIATION_ACCOUNT_MISMATCH",
-            userMessage: "Statement line not found on this bank account.",
-            technicalDetail: `statementLineId=${input.statementLineId}`,
-            recoveryHint: "Reload the reconciliation view and pick a valid statement line.",
-            fixTarget: "none",
-          });
-        }
+        );
 
         const posted = await this.orchestrator.postBankTransactionInTx(
           tx,
