@@ -1,12 +1,18 @@
 import { createHash } from "node:crypto";
-import { type FiscalDate, newUuidV7, type UUIDv7 } from "@zeroerp/contracts";
+import {
+  CONNECTOR_ENV_VAR_PATTERN,
+  type FiscalDate,
+  newUuidV7,
+  type UUIDv7,
+} from "@zeroerp/contracts";
 import type { ExternalConnector, NormalizedConnectorEvent } from "@zeroerp/contracts/server";
 import type { BankAccountsService, ExternalEventService, ParsedStatementRow } from "@zeroerp/core";
 import { type DbTx, runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import { parseJsonObject } from "./json-utils.ts";
 import type { ModuleRegistry } from "./module-registry.ts";
 
-export const CONNECTOR_ENV_VAR_REGEX = /^ZEROERP_CONN_[A-Z0-9_]+$/;
+/** Re-exported for backwards compatibility; canonical definition lives in @zeroerp/contracts. */
+export const CONNECTOR_ENV_VAR_REGEX = CONNECTOR_ENV_VAR_PATTERN;
 
 export class ConnectorSyncError extends Error {
   readonly code: string;

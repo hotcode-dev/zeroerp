@@ -1,4 +1,9 @@
-import type { CurrencyCode, DecimalString, FiscalDate } from "@zeroerp/contracts";
+import {
+  ConnectorEnvVarNameSchema,
+  type CurrencyCode,
+  type DecimalString,
+  type FiscalDate,
+} from "@zeroerp/contracts";
 import type { ExternalConnector, NormalizedConnectorEvent } from "@zeroerp/contracts/server";
 import Decimal from "decimal.js";
 import { z } from "zod";
@@ -8,10 +13,7 @@ const WISE_ORIGIN = "https://api.transferwise.com";
 
 export const WiseConnectorConfigSchema = z.object({
   mode: z.enum(["live", "mock"]).optional(),
-  apiKeyEnvVar: z
-    .string()
-    .regex(/^ZEROERP_CONN_[A-Z0-9_]+$/)
-    .optional(),
+  apiKeyEnvVar: ConnectorEnvVarNameSchema.optional(),
   profileId: z.string().min(1).optional(),
   balanceId: z.string().min(1).optional(),
   currency: z.string().length(3).optional(),
