@@ -4,6 +4,7 @@ import {
   type CurrencyCode,
   type DecimalString,
   type FiscalDate,
+  type FiscalPeriodStatus,
   type FxRateType,
   type HumanPostingActor,
   newUuidV7,
@@ -2572,6 +2573,125 @@ export class PostingOrchestrator {
   }
 
   /**
+   * Shared reversal tail: stamps the `EntryReversed` domain event and posts the exact
+   * offsetting reversal JE for `reversesEntryId`. Used by `reversePayment` and
+   * `reverseBankTransaction`; the per-flow differences (idempotency key, source module,
+   * reversed-entry source) are parameterized. Returns the reversal journal entry id.
+   */
+  private async postReversalEntry(
+    tx: DbTx,
+    input: {
+      orgId: UUIDv7;
+      entityId: UUIDv7;
+      actor: HumanPostingActor;
+      correlationId: string;
+      reversesEntryId: UUIDv7;
+      origLines: readonly ReversalSourceLine[];
+      effectiveDate: FiscalDate;
+      idempotencyKey: string;
+      sourceModule: string;
+      reason: string;
+    },
+  ): Promise<UUIDv7> {
+    const reversalEntryId = newUuidV7();
+    const reversalEventId = newUuidV7();
+
+    await insertDomainEvent(tx, {
+      id: reversalEventId,
+      orgId: input.orgId,
+      entityId: input.entityId,
+      eventType: "EntryReversed",
+      accountingDate: input.effectiveDate,
+      actor: input.actor,
+      correlationId: input.correlationId,
+      idempotencyKey: input.idempotencyKey,
+      payload: {
+        reversesEntryId: input.reversesEntryId,
+        reason: input.reason,
+        orchestratorAuthorized: true,
+      },
+    });
+
+    await this.ledgerPosting.postEntry(tx, {
+      entryId: reversalEntryId,
+      orgId: input.orgId,
+      entityId: input.entityId,
+      entryDate: input.effectiveDate,
+      entryType: "reversal",
+      reversesEntryId: input.reversesEntryId,
+      sourceModule: input.sourceModule,
+      sourceType: "EntryReversed",
+      sourceEventId: reversalEventId,
+      postedByActorType: "human",
+      postedByUserId: input.actor.userId,
+      traceId: input.correlationId,
+      orchestratorAuthorized: true,
+      lines: mapReversalLines(input.origLines),
+    });
+
+    return reversalEntryId;
+  }
+
+  /** Shared reversal guard: reject reversal while the original period is `soft_closed`. */
+  private assertPeriodReversible(
+    origPeriod: { status: FiscalPeriodStatus } | null,
+    entryDate: FiscalDate,
+    messages: { userMessage: string; recoveryHint: string },
+  ): void {
+    if (origPeriod?.status === "soft_closed") {
+      throw new LedgerDomainError({
+        code: "LEDGER_PERIOD_SOFT_CLOSED",
+        userMessage: messages.userMessage,
+        technicalDetail: `entryDate=${entryDate}, periodStatus=soft_closed`,
+        recoveryHint: messages.recoveryHint,
+        fixTarget: "open_period_picker",
+      });
+    }
+  }
+
+  /** Shared reversal effective-date resolution (never shifts `soft_closed` to a new period). */
+  private async resolveReversalEffectiveDate(
+    tx: DbTx,
+    entityId: UUIDv7,
+    entryDate: FiscalDate,
+    noun: string,
+  ): Promise<{ effectiveDate: FiscalDate }> {
+    return this.resolveEffectiveDateForPosting(tx, entityId, entryDate, {
+      userMessage: `No open fiscal period is available to reverse this ${noun}.`,
+      technicalDetail: `origEntryDate=${entryDate}`,
+      recoveryHint: "Create an open fiscal period before reversing.",
+      treatSoftClosedAsLocked: false,
+      applyTaxAction: false,
+    });
+  }
+
+  /** Shared reversal tail: flip active bank-reconciliation links on the reversed lines to `unreconciled`. */
+  private async unreconcileActiveLinks(
+    tx: DbTx,
+    input: {
+      entityId: UUIDv7;
+      lineIds: readonly string[];
+      actorUserId: string;
+      reason: string;
+    },
+  ): Promise<number> {
+    const updated = await tx
+      .updateTable("ops.bank_reconciliation_links")
+      .set({
+        link_status: "unreconciled",
+        unreconciled_by_user_id: input.actorUserId,
+        unreconciled_at: new Date(),
+        unreconcile_reason: input.reason,
+      })
+      .where("entity_id", "=", input.entityId)
+      .where("link_status", "=", "active")
+      .where("journal_line_id", "in", [...input.lineIds])
+      .returning("id")
+      .execute();
+    return updated.length;
+  }
+
+  /**
    * Reverses a posted settlement payment:
    * - Rejects `soft_closed` periods (`LEDGER_PERIOD_SOFT_CLOSED`) and payments with `locked` tax documents.
    * - Posts exact offsetting `EntryReversed` JE (earliest open period if original is `locked`).
@@ -2613,15 +2733,10 @@ export class PostingOrchestrator {
       const querySvc = new LedgerQueryService(tx);
       const origPeriod = await querySvc.getPeriodForDate(input.entityId, origEntry.entry_date);
 
-      if (origPeriod?.status === "soft_closed") {
-        throw new LedgerDomainError({
-          code: "LEDGER_PERIOD_SOFT_CLOSED",
-          userMessage: "Cannot reverse a payment in a Ready for CPA Review (soft_closed) period.",
-          technicalDetail: `entryDate=${origEntry.entry_date}, periodStatus=soft_closed`,
-          recoveryHint: "Reopen the period to 'open' before reversing this payment.",
-          fixTarget: "open_period_picker",
-        });
-      }
+      this.assertPeriodReversible(origPeriod, origEntry.entry_date, {
+        userMessage: "Cannot reverse a payment in a Ready for CPA Review (soft_closed) period.",
+        recoveryHint: "Reopen the period to 'open' before reversing this payment.",
+      });
 
       // Check linked payment-time tax documents (reject if any issued tax doc falls in a locked period).
       const linkedTaxDocs = await tx
@@ -2646,17 +2761,11 @@ export class PostingOrchestrator {
         }
       }
 
-      const { effectiveDate } = await this.resolveEffectiveDateForPosting(
+      const { effectiveDate } = await this.resolveReversalEffectiveDate(
         tx,
         input.entityId,
         origEntry.entry_date,
-        {
-          userMessage: "No open fiscal period is available to reverse this payment.",
-          technicalDetail: `origEntryDate=${origEntry.entry_date}`,
-          recoveryHint: "Create an open fiscal period before reversing.",
-          treatSoftClosedAsLocked: false,
-          applyTaxAction: false,
-        },
+        "payment",
       );
 
       const origLines = await tx
@@ -2666,40 +2775,17 @@ export class PostingOrchestrator {
         .where("entry_id", "=", payment.journal_entry_id)
         .execute();
 
-      const reversalEntryId = newUuidV7();
-      const reversalEventId = newUuidV7();
-
-      await insertDomainEvent(tx, {
-        id: reversalEventId,
+      const reversalEntryId = await this.postReversalEntry(tx, {
         orgId: input.orgId,
         entityId: input.entityId,
-        eventType: "EntryReversed",
-        accountingDate: effectiveDate,
         actor: input.actor,
         correlationId: input.correlationId,
-        idempotencyKey: `payment-reverse:${payment.id}`,
-        payload: {
-          reversesEntryId: payment.journal_entry_id,
-          reason: input.reason,
-          orchestratorAuthorized: true,
-        },
-      });
-
-      await this.ledgerPosting.postEntry(tx, {
-        entryId: reversalEntryId,
-        orgId: input.orgId,
-        entityId: input.entityId,
-        entryDate: effectiveDate,
-        entryType: "reversal",
         reversesEntryId: payment.journal_entry_id,
+        origLines,
+        effectiveDate,
+        idempotencyKey: `payment-reverse:${payment.id}`,
         sourceModule: "core.settlements",
-        sourceType: "EntryReversed",
-        sourceEventId: reversalEventId,
-        postedByActorType: "human",
-        postedByUserId: input.actor.userId,
-        traceId: input.correlationId,
-        orchestratorAuthorized: true,
-        lines: mapReversalLines(origLines),
+        reason: input.reason,
       });
 
       await tx
@@ -2783,29 +2869,22 @@ export class PostingOrchestrator {
       let unreconciledLinksCount = 0;
       if (origPeriod?.status === "open" && origLines.length > 0) {
         const lineIds = origLines.map((l) => l.id);
+        const unreconcileReason = `Auto-unreconciled on payment reversal: ${input.reason}`;
         if (this.bankAccounts) {
           unreconciledLinksCount = await this.bankAccounts.unreconcileLinksByJournalLineIds(
             tx,
             input.entityId,
             lineIds,
             input.actor.userId,
-            `Auto-unreconciled on payment reversal: ${input.reason}`,
+            unreconcileReason,
           );
         } else {
-          const updated = await tx
-            .updateTable("ops.bank_reconciliation_links")
-            .set({
-              link_status: "unreconciled",
-              unreconciled_by_user_id: input.actor.userId,
-              unreconciled_at: new Date(),
-              unreconcile_reason: `Auto-unreconciled on payment reversal: ${input.reason}`,
-            })
-            .where("entity_id", "=", input.entityId)
-            .where("link_status", "=", "active")
-            .where("journal_line_id", "in", lineIds)
-            .returning("id")
-            .execute();
-          unreconciledLinksCount = updated.length;
+          unreconciledLinksCount = await this.unreconcileActiveLinks(tx, {
+            entityId: input.entityId,
+            lineIds,
+            actorUserId: input.actor.userId,
+            reason: unreconcileReason,
+          });
         }
       }
 
@@ -2893,64 +2972,30 @@ export class PostingOrchestrator {
       const querySvc = new LedgerQueryService(tx);
       const origPeriod = await querySvc.getPeriodForDate(input.entityId, origEntry.entry_date);
 
-      if (origPeriod?.status === "soft_closed") {
-        throw new LedgerDomainError({
-          code: "LEDGER_PERIOD_SOFT_CLOSED",
-          userMessage:
-            "Cannot reverse a bank transaction in a Ready for CPA Review (soft_closed) period.",
-          technicalDetail: `entryDate=${origEntry.entry_date}, periodStatus=soft_closed`,
-          recoveryHint: "Reopen the period to 'open' before reversing.",
-          fixTarget: "open_period_picker",
-        });
-      }
+      this.assertPeriodReversible(origPeriod, origEntry.entry_date, {
+        userMessage:
+          "Cannot reverse a bank transaction in a Ready for CPA Review (soft_closed) period.",
+        recoveryHint: "Reopen the period to 'open' before reversing.",
+      });
 
-      const { effectiveDate } = await this.resolveEffectiveDateForPosting(
+      const { effectiveDate } = await this.resolveReversalEffectiveDate(
         tx,
         input.entityId,
         origEntry.entry_date,
-        {
-          userMessage: "No open fiscal period is available to reverse this bank transaction.",
-          technicalDetail: `origEntryDate=${origEntry.entry_date}`,
-          recoveryHint: "Create an open fiscal period before reversing.",
-          treatSoftClosedAsLocked: false,
-          applyTaxAction: false,
-        },
+        "bank transaction",
       );
 
-      const reversalEntryId = newUuidV7();
-      const reversalEventId = newUuidV7();
-
-      await insertDomainEvent(tx, {
-        id: reversalEventId,
+      const reversalEntryId = await this.postReversalEntry(tx, {
         orgId: input.orgId,
         entityId: input.entityId,
-        eventType: "EntryReversed",
-        accountingDate: effectiveDate,
         actor: input.actor,
         correlationId: input.correlationId,
-        idempotencyKey: `bank-txn-reverse:${origEntry.id}`,
-        payload: {
-          reversesEntryId: origEntry.id,
-          reason: input.reason,
-          orchestratorAuthorized: true,
-        },
-      });
-
-      await this.ledgerPosting.postEntry(tx, {
-        entryId: reversalEntryId,
-        orgId: input.orgId,
-        entityId: input.entityId,
-        entryDate: effectiveDate,
-        entryType: "reversal",
         reversesEntryId: origEntry.id,
+        origLines,
+        effectiveDate,
+        idempotencyKey: `bank-txn-reverse:${origEntry.id}`,
         sourceModule: "core.banking",
-        sourceType: "EntryReversed",
-        sourceEventId: reversalEventId,
-        postedByActorType: "human",
-        postedByUserId: input.actor.userId,
-        traceId: input.correlationId,
-        orchestratorAuthorized: true,
-        lines: mapReversalLines(origLines),
+        reason: input.reason,
       });
 
       // If this entry cleared a payout transit lot, reopen the lot by marking the link reversed.
@@ -2965,20 +3010,12 @@ export class PostingOrchestrator {
       // Auto-unreconcile active bank reconciliation links ONLY when original period is open.
       let unreconciledLinksCount = 0;
       if (origPeriod?.status === "open" && lineIds.length > 0) {
-        const updated = await tx
-          .updateTable("ops.bank_reconciliation_links")
-          .set({
-            link_status: "unreconciled",
-            unreconciled_by_user_id: input.actor.userId,
-            unreconciled_at: new Date(),
-            unreconcile_reason: `Auto-unreconciled on bank transaction reversal: ${input.reason}`,
-          })
-          .where("entity_id", "=", input.entityId)
-          .where("link_status", "=", "active")
-          .where("journal_line_id", "in", lineIds)
-          .returning("id")
-          .execute();
-        unreconciledLinksCount = updated.length;
+        unreconciledLinksCount = await this.unreconcileActiveLinks(tx, {
+          entityId: input.entityId,
+          lineIds,
+          actorUserId: input.actor.userId,
+          reason: `Auto-unreconciled on bank transaction reversal: ${input.reason}`,
+        });
       }
 
       return {
