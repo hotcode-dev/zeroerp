@@ -1160,15 +1160,7 @@ export class DbMcpGateway implements McpGatewayPort {
   }
 
   async getDraft(draftId: UUIDv7): Promise<DraftEnvelope | null> {
-    return this.inOrgTx(async (tx) => {
-      const row = await tx
-        .selectFrom("sys.drafts")
-        .selectAll()
-        .where("entity_id", "=", this.entityId)
-        .where("id", "=", draftId)
-        .executeTakeFirst();
-      return row ? this.drafts.toEnvelope(row) : null;
-    });
+    return this.inOrgTx((tx) => this.drafts.getDraftInTx(tx, this.entityId, draftId));
   }
 
   async searchContacts(input: {
@@ -1397,29 +1389,11 @@ export class DbMcpGateway implements McpGatewayPort {
   }
 
   async rejectDraft(draftId: UUIDv7): Promise<{ ok: true }> {
-    await this.inOrgTx(async (tx) => {
-      await tx
-        .updateTable("sys.drafts")
-        .set({ status: "rejected", updated_at: new Date() })
-        .where("entity_id", "=", this.entityId)
-        .where("id", "=", draftId)
-        .where("status", "=", "pending")
-        .execute();
-    });
+    await this.inOrgTx((tx) => this.drafts.rejectDraftInTx(tx, this.entityId, draftId));
     return { ok: true };
   }
 
   async restoreDraft(draftId: UUIDv7): Promise<DraftEnvelope | null> {
-    return this.inOrgTx(async (tx) => {
-      const row = await tx
-        .updateTable("sys.drafts")
-        .set({ status: "pending", updated_at: new Date() })
-        .where("entity_id", "=", this.entityId)
-        .where("id", "=", draftId)
-        .where("status", "=", "rejected")
-        .returningAll()
-        .executeTakeFirst();
-      return row ? this.drafts.toEnvelope(row) : null;
-    });
+    return this.inOrgTx((tx) => this.drafts.restoreDraftInTx(tx, this.entityId, draftId));
   }
 }
