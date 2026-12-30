@@ -6,10 +6,10 @@ import { StatementValidationError } from "@zeroerp/runtime";
 import {
   messagePrefixNotFoundResponse,
   messagePrefixValidationResponse,
-  statementValidationErrorNotFoundResponse,
+  statementValidationErrorErrorResponse,
 } from "../src/middleware/error-response.ts";
 
-type RouteContext = Parameters<typeof statementValidationErrorNotFoundResponse>[1];
+type RouteContext = Parameters<typeof statementValidationErrorErrorResponse>[1];
 
 interface RecordedCall {
   body: unknown;
@@ -36,7 +36,7 @@ function src(rel: string): string {
   return readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "src", rel), "utf8");
 }
 
-describe("statementValidationErrorNotFoundResponse — StatementValidationError 404 family", () => {
+describe("statementValidationErrorErrorResponse — StatementValidationError family", () => {
   test("maps a 404 StatementValidationError to { code, message } with status 404", () => {
     const err = new StatementValidationError(
       "STATEMENT_IMPORT_NOT_FOUND",
@@ -44,7 +44,7 @@ describe("statementValidationErrorNotFoundResponse — StatementValidationError 
       404,
     );
     const { ctx, calls } = recordingContext();
-    const res = statementValidationErrorNotFoundResponse(err, ctx);
+    const res = statementValidationErrorErrorResponse(err, ctx);
     expect(res).toBeDefined();
     expect(calls).toHaveLength(1);
     expect(calls[0]!.body).toEqual({
@@ -54,34 +54,55 @@ describe("statementValidationErrorNotFoundResponse — StatementValidationError 
     expect(calls[0]!.status).toBe(404);
   });
 
-  test("returns undefined for a 422 StatementValidationError (fall through to throw)", () => {
-    const err = new StatementValidationError("STATEMENT_PARSE_ERROR", "Bad file.", 422);
-    const { ctx, calls } = recordingContext();
-    expect(statementValidationErrorNotFoundResponse(err, ctx)).toBeUndefined();
-    expect(calls).toHaveLength(0);
-  });
-
-  test("returns undefined for a 409 StatementValidationError (fall through to throw)", () => {
+  test("spreads err.details at the top level and honors httpStatus 422", () => {
     const err = new StatementValidationError(
-      "STATEMENT_IMPORT_DUPLICATE_FILE",
-      "Duplicate file.",
-      409,
+      "STATEMENT_PARSE_ERROR",
+      "Statement CSV has 2 row validation error(s).",
+      422,
+      { errors: [{ row: 2 }] },
     );
     const { ctx, calls } = recordingContext();
-    expect(statementValidationErrorNotFoundResponse(err, ctx)).toBeUndefined();
-    expect(calls).toHaveLength(0);
+    statementValidationErrorErrorResponse(err, ctx);
+    expect(calls[0]!.body).toEqual({
+      code: "STATEMENT_PARSE_ERROR",
+      message: "Statement CSV has 2 row validation error(s).",
+      errors: [{ row: 2 }],
+    });
+    expect(calls[0]!.status).toBe(422);
   });
 
-  test("returns undefined for non-StatementValidationError errors", () => {
+  test("honors httpStatus 409 with details (duplicate-file family)", () => {
+    const err = new StatementValidationError(
+      "STATEMENT_IMPORT_DUPLICATE_FILE",
+      "This statement file has already been imported for this bank account.",
+      409,
+      { existingImportId: "imp-1" },
+    );
     const { ctx, calls } = recordingContext();
-    expect(
-      statementValidationErrorNotFoundResponse(new Error("STATEMENT_IMPORT_NOT_FOUND: x"), ctx),
-    ).toBeUndefined();
-    expect(
-      statementValidationErrorNotFoundResponse("STATEMENT_IMPORT_NOT_FOUND", ctx),
-    ).toBeUndefined();
-    expect(statementValidationErrorNotFoundResponse(undefined, ctx)).toBeUndefined();
-    expect(calls).toHaveLength(0);
+    statementValidationErrorErrorResponse(err, ctx);
+    expect(calls[0]!.body).toEqual({
+      code: "STATEMENT_IMPORT_DUPLICATE_FILE",
+      message: "This statement file has already been imported for this bank account.",
+      existingImportId: "imp-1",
+    });
+    expect(calls[0]!.status).toBe(409);
+  });
+
+  test("emits exactly { code, message } when the error carries no details", () => {
+    const err = new StatementValidationError(
+      "STATEMENT_PARSE_ERROR",
+      "At least one reconciliation link is required",
+      422,
+    );
+    const { ctx, calls } = recordingContext();
+    statementValidationErrorErrorResponse(err, ctx);
+    expect(calls[0]!.body).toEqual({
+      code: "STATEMENT_PARSE_ERROR",
+      message: "At least one reconciliation link is required",
+    });
+    // No stray `details`/undefined key: the wire shape stays { code, message }.
+    expect(Object.keys(calls[0]!.body as Record<string, unknown>)).toEqual(["code", "message"]);
+    expect(calls[0]!.status).toBe(422);
   });
 });
 
@@ -208,9 +229,10 @@ describe("dedupe guards — error->HTTP mapping preambles live only in the share
 
   test("each route file delegates to the shared helpers the expected number of times", () => {
     const bank = src("routes/bank-accounts.ts");
-    expect((bank.match(/statementValidationErrorNotFoundResponse\(err, c\)/g) ?? []).length).toBe(
-      5,
-    );
+    // 5 inline SVE catches + 5 former statementValidationErrorNotFoundResponse
+    // callers all delegate to the single consolidated helper.
+    expect((bank.match(/statementValidationErrorErrorResponse\(err, c\)/g) ?? []).length).toBe(10);
+    expect((bank.match(/statementValidationErrorNotFoundResponse/g) ?? []).length).toBe(0);
     expect((bank.match(/messagePrefixValidationResponse\(err, c\)/g) ?? []).length).toBe(3);
     expect(
       (bank.match(/messagePrefixNotFoundResponse\(err, "BANK_TRANSACTION_NOT_FOUND", c\)/g) ?? [])
@@ -237,7 +259,7 @@ describe("dedupe guards — error->HTTP mapping preambles live only in the share
 
   test("the helpers are the single source of the canonical wire shapes", () => {
     const s = src("middleware/error-response.ts");
-    expect((s.match(/err\.httpStatus === 404/g) ?? []).length).toBe(1);
+    expect((s.match(/err\.httpStatus/g) ?? []).length).toBe(1);
     expect((s.match(/err\.message\.split\(":"\)\[0\] \?\? fallbackCode/g) ?? []).length).toBe(1);
     expect((s.match(/err\.message\.startsWith\(code\)/g) ?? []).length).toBe(1);
   });

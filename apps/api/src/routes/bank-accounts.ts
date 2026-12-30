@@ -22,7 +22,7 @@ import {
   messagePrefixNotFoundResponse,
   messagePrefixValidationResponse,
   runtimeUnavailableResponse,
-  statementValidationErrorNotFoundResponse,
+  statementValidationErrorErrorResponse,
 } from "../middleware/error-response.ts";
 import { principalHasPermission } from "../services/auth.service.ts";
 
@@ -636,7 +636,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(created, 201);
     } catch (err) {
       if (err instanceof StatementValidationError) {
-        return c.json({ code: err.code, message: err.message, ...(err.details ?? {}) }, 422);
+        return statementValidationErrorErrorResponse(err, c);
       }
       throw err;
     }
@@ -691,10 +691,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(preview as unknown as Record<string, unknown>, 200);
     } catch (err) {
       if (err instanceof StatementValidationError) {
-        return c.json(
-          { code: err.code, message: err.message, ...(err.details ?? {}) },
-          err.httpStatus === 404 ? 404 : 422,
-        );
+        return statementValidationErrorErrorResponse(err, c);
       }
       throw err;
     }
@@ -727,10 +724,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(committed, 201);
     } catch (err) {
       if (err instanceof StatementValidationError) {
-        return c.json(
-          { code: err.code, message: err.message, ...(err.details ?? {}) },
-          err.httpStatus,
-        );
+        return statementValidationErrorErrorResponse(err, c);
       }
       throw err;
     }
@@ -758,8 +752,9 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
         200,
       );
     } catch (err) {
-      const notFound = statementValidationErrorNotFoundResponse(err, c);
-      if (notFound) return notFound;
+      if (err instanceof StatementValidationError) {
+        return statementValidationErrorErrorResponse(err, c);
+      }
       throw err;
     }
   });
@@ -781,7 +776,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(res, 201);
     } catch (err) {
       if (err instanceof StatementValidationError) {
-        return c.json({ code: err.code, message: err.message }, 422);
+        return statementValidationErrorErrorResponse(err, c);
       }
       throw err;
     }
@@ -824,8 +819,9 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);
       }
-      const notFound = statementValidationErrorNotFoundResponse(err, c);
-      if (notFound) return notFound;
+      if (err instanceof StatementValidationError) {
+        return statementValidationErrorErrorResponse(err, c);
+      }
       if (
         err instanceof Error &&
         (err.message.startsWith("SETTLEMENT_") || err.message.startsWith("ALLOCATION_"))
@@ -864,8 +860,9 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);
       }
-      const notFound = statementValidationErrorNotFoundResponse(err, c);
-      if (notFound) return notFound;
+      if (err instanceof StatementValidationError) {
+        return statementValidationErrorErrorResponse(err, c);
+      }
       if (err instanceof Error && err.message.startsWith("CLEARING_LOT_")) {
         return messagePrefixValidationResponse(err, c);
       }
@@ -889,8 +886,9 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       });
       return c.json(res, 200);
     } catch (err) {
-      const notFound = statementValidationErrorNotFoundResponse(err, c);
-      if (notFound) return notFound;
+      if (err instanceof StatementValidationError) {
+        return statementValidationErrorErrorResponse(err, c);
+      }
       throw err;
     }
   });
@@ -920,10 +918,7 @@ export function createBankImportRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(res, 200);
     } catch (err) {
       if (err instanceof StatementValidationError) {
-        return c.json(
-          { code: err.code, message: err.message, ...(err.details ?? {}) },
-          err.httpStatus === 404 ? 404 : 409,
-        );
+        return statementValidationErrorErrorResponse(err, c);
       }
       throw err;
     }
@@ -956,8 +951,9 @@ export function createBankReconciliationLinkRoutes(runtime: ZeroErpRuntime | nul
       });
       return c.json(res, 200);
     } catch (err) {
-      const notFound = statementValidationErrorNotFoundResponse(err, c);
-      if (notFound) return notFound;
+      if (err instanceof StatementValidationError) {
+        return statementValidationErrorErrorResponse(err, c);
+      }
       throw err;
     }
   });

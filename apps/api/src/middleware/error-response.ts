@@ -1,5 +1,5 @@
 import type { ProcurementDomainError } from "@zeroerp/core";
-import { StatementValidationError } from "@zeroerp/runtime";
+import type { StatementValidationError } from "@zeroerp/runtime";
 import type { Context } from "hono";
 import { z } from "zod";
 import { UserRoleError } from "../services/user-role.service.ts";
@@ -21,18 +21,17 @@ export function procurementDomainErrorResponse(err: ProcurementDomainError, c: C
 }
 
 /**
- * Maps a StatementValidationError carrying httpStatus 404 to the canonical
- * not-found JSON shape ({ code, message }, 404). Returns undefined for any
- * other error so route catch blocks can fall through to `throw err`.
+ * Maps any StatementValidationError to the canonical JSON error shape
+ * ({ code, message, details spread at top level }) using the error's own
+ * canonical `httpStatus` (404 | 409 | 422) set at every throw site.
+ * Replaces the six divergent hand-rolled per-route variants that hardcoded,
+ * collapsed or dropped the status/details mapping (Ponytail Rung 2).
  */
-export function statementValidationErrorNotFoundResponse(
-  err: unknown,
+export function statementValidationErrorErrorResponse(
+  err: StatementValidationError,
   c: Context,
-): Response | undefined {
-  if (err instanceof StatementValidationError && err.httpStatus === 404) {
-    return c.json({ code: err.code, message: err.message }, 404);
-  }
-  return undefined;
+): Response {
+  return c.json({ code: err.code, message: err.message, ...(err.details ?? {}) }, err.httpStatus);
 }
 
 /**
