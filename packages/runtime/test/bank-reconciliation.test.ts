@@ -1626,4 +1626,69 @@ describe("Milestone 2.1 Bank Reconciliation, Clearing Lots & Bounded Reversals",
       "This exact file (SHA-256) was already imported for this bank account.",
     );
   });
+
+  // Regression guard for the shared soft-closed reversal guard extracted onto
+  // assertPeriodReversible: reverseBankTransaction must keep throwing the
+  // LEDGER_PERIOD_SOFT_CLOSED domain error — with the bank-transaction noun and
+  // the plain recovery hint — when the original entry's period is soft_closed.
+  test("reversal dedupe guard: reverseBankTransaction rejects soft_closed periods with the bank-transaction message", async () => {
+    const acct = await runtime.bankReconciliation.createBankAccount({
+      orgId,
+      entityId,
+      name: "Reversal Guard THB",
+      institutionCode: "REV-GUARD",
+      currency: "THB",
+      presetId: "wise_csv",
+      openingBalanceTx: "0.00",
+      openingBalanceDate: "2026-01-01",
+      actor,
+      correlationId: "trace-rev-guard",
+    });
+
+    // Standalone BankTransactionPosted entry in the open Mar period
+    // (THB = functional currency, so no FX lookup is involved).
+    const posted = await runtime.orchestrator.postBankTransaction({
+      orgId,
+      entityId,
+      bankAccountId: acct.id,
+      txnDate: "2026-03-15",
+      direction: "inbound",
+      amountTx: "1000.00",
+      counterAccountId: revenueAcctId,
+      memo: "Reversal guard deposit",
+      actor,
+      correlationId: "trace-rev-guard-post",
+    });
+    expect(posted.journalEntryId).toBeDefined();
+
+    await runInOrgTx(zdb.db, orgId, (tx) =>
+      runtime.periods.transitionStatus(tx, {
+        entityId,
+        periodId: marPeriodId,
+        nextStatus: "soft_closed",
+        actorUserId: userId,
+      }),
+    );
+
+    let softClosedErr: unknown;
+    try {
+      await runtime.orchestrator.reverseBankTransaction({
+        orgId,
+        entityId,
+        journalEntryId: posted.journalEntryId,
+        reason: "Try reversing in soft_closed Mar",
+        actor,
+        correlationId: "trace-rev-guard-rev",
+      });
+    } catch (err) {
+      softClosedErr = err;
+    }
+    expect(softClosedErr).toBeInstanceOf(LedgerDomainError);
+    const e = softClosedErr as LedgerDomainError;
+    expect(e.structured.code).toBe("LEDGER_PERIOD_SOFT_CLOSED");
+    expect(e.structured.userMessage).toBe(
+      "Cannot reverse a bank transaction in a Ready for CPA Review (soft_closed) period.",
+    );
+    expect(e.structured.recoveryHint).toBe("Reopen the period to 'open' before reversing.");
+  });
 });
