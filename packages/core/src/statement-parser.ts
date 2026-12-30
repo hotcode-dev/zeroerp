@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import type { CurrencyCode, DecimalString, FiscalDate } from "@zeroerp/contracts";
+import {
+  type CurrencyCode,
+  type DecimalString,
+  type FiscalDate,
+  todayFiscalDate,
+} from "@zeroerp/contracts";
 import {
   STRIPE_BALANCE_CSV_PRESET,
   type StatementImportPreset,
@@ -657,7 +662,7 @@ export function parseStatementRows(
   }
 
   const warnings: string[] = [];
-  const todayIso = (config.todayIso ?? new Date().toISOString().slice(0, 10)) as FiscalDate;
+  const todayIso: FiscalDate = config.todayIso ?? todayFiscalDate();
   if (detectedPeriodEnd && detectedPeriodEnd >= todayIso) {
     warnings.push(
       `Statement end date (${detectedPeriodEnd}) is on or after today (${todayIso}); mid-day partial exports may miss later transactions.`,

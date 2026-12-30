@@ -20,6 +20,7 @@ import {
   PurchaseRequisitionStatusSchema,
   ReplaceApprovalRulesInputSchema,
   RfqStatusSchema,
+  todayFiscalDate,
   VendorPriceTierSchema,
 } from "@zeroerp/contracts";
 import type { EmailDeliveryPort } from "@zeroerp/contracts/server";
@@ -530,7 +531,7 @@ export function createProcurementRoutes(
     const raw = await c.req.json().catch(() => ({}));
     const body = z
       .object({
-        billDate: FiscalDateSchema.default(new Date().toISOString().slice(0, 10)),
+        billDate: FiscalDateSchema.default(todayFiscalDate()),
         defaultExpenseAccountId: z.string().uuid().optional(),
         lines: z
           .array(

@@ -12,6 +12,7 @@ import {
   type ProcurementActorRole,
   type TaxRegime,
   type TaxReportingAction,
+  todayFiscalDate,
   type UUIDv7,
 } from "@zeroerp/contracts";
 import {
@@ -300,7 +301,7 @@ export class PostingOrchestrator {
       rawPrePayload.paymentDate ??
         rawPrePayload.docDate ??
         rawPrePayload.taxDate ??
-        new Date().toISOString().slice(0, 10),
+        todayFiscalDate(),
     ) as FiscalDate;
 
     const pack = this.packs.get(preRead.entity.active_pack_id);

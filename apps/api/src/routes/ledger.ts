@@ -7,6 +7,7 @@ import {
   FiscalDateSchema,
   FxRateTypeSchema,
   newUuidV7,
+  todayFiscalDate,
 } from "@zeroerp/contracts";
 import { runInOrgTx } from "@zeroerp/db";
 import { LedgerDomainError, LedgerQueryService } from "@zeroerp/ledger";
@@ -80,14 +81,15 @@ function isValidIsoCalendarDate(dateStr: string): boolean {
 }
 
 function getBangkokDateBounds(): { minDate: string; maxDate: string } {
-  // Asia/Bangkok is UTC+7 with no DST
-  const bkk = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  const maxDate = bkk.toISOString().slice(0, 10);
-  const minYear = bkk.getUTCFullYear() - 2;
-  const month = bkk.getUTCMonth() + 1;
-  const maxDayInMinYear = new Date(Date.UTC(minYear, month, 0)).getUTCDate();
-  const day = Math.min(bkk.getUTCDate(), maxDayInMinYear);
-  const minDate = `${minYear}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  // Upper bound is the canonical Bangkok fiscal today; lower bound is two
+  // years back, clamped to that month's last day (leap-year safe).
+  const maxDate = todayFiscalDate();
+  const [year, month, day] = maxDate.split("-").map((v) => Number.parseInt(v, 10));
+  const minYear = year! - 2;
+  const maxDayInMinYear = new Date(Date.UTC(minYear, month!, 0)).getUTCDate();
+  const clampedDay = Math.min(day!, maxDayInMinYear);
+  const minMonth = String(month).padStart(2, "0");
+  const minDate = `${minYear}-${minMonth}-${String(clampedDay).padStart(2, "0")}`;
   return { minDate, maxDate };
 }
 
@@ -704,7 +706,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
     if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
-    const asOfDate = c.req.query("asOfDate") ?? new Date().toISOString().slice(0, 10);
+    const asOfDate = c.req.query("asOfDate") ?? todayFiscalDate();
     const bs = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
       new LedgerQueryService(tx).getBalanceSheet(entityId, asOfDate),
     );
