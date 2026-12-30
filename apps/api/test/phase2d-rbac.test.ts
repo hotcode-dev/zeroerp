@@ -238,4 +238,67 @@ describe("Phase 2D.1 — Granular Multi-Role RBAC, Entity Scoping, Invites & Sec
     });
     expect(lockPatch.status).toBe(403);
   });
+
+  test("shared membership guard: role/status mutations 404 for a user without org membership; replaceUserRoles happy path updates assignments", async () => {
+    const ownerCookie = await loginCookie(app, ownerEmail, ownerPassword);
+    const csrfHeaders = {
+      cookie: ownerCookie,
+      origin: PUBLIC_ORIGIN,
+      "x-zeroerp-csrf": "1",
+      "content-type": "application/json",
+    };
+
+    // A user row exists but holds NO membership in this org (e.g. membership removed).
+    const orphanId = newUuidV7();
+    const orphanEmail = `orphan-${suffix}@zeroerp.local`;
+    await sql`
+      INSERT INTO sys.users (id, email, email_normalized, display_name)
+      VALUES (${orphanId}, ${orphanEmail}, ${orphanEmail}, 'Orphan User')
+    `.execute(migratorDb.db);
+
+    // The shared guard 404s identically on BOTH mutation endpoints (drift hazard).
+    const rolesRes = await app.request(`/api/v1/users/${orphanId}/roles`, {
+      method: "PATCH",
+      headers: csrfHeaders,
+      body: JSON.stringify({ roleAssignments: [] }),
+    });
+    expect(rolesRes.status).toBe(404);
+    expect(await rolesRes.json()).toEqual({
+      code: "USER_NOT_FOUND",
+      message: "User membership not found.",
+    });
+
+    const statusRes = await app.request(`/api/v1/users/${orphanId}/status`, {
+      method: "PATCH",
+      headers: csrfHeaders,
+      body: JSON.stringify({ isActive: false }),
+    });
+    expect(statusRes.status).toBe(404);
+    expect(await statusRes.json()).toEqual({
+      code: "USER_NOT_FOUND",
+      message: "User membership not found.",
+    });
+
+    // Happy path: replacing a seeded member's roles clears them (guard returns membership.id).
+    const memberId = newUuidV7();
+    const memberEmail = `member-${suffix}@zeroerp.local`;
+    await sql`
+      INSERT INTO sys.users (id, email, email_normalized, display_name)
+      VALUES (${memberId}, ${memberEmail}, ${memberEmail}, 'Seeded Member')
+    `.execute(migratorDb.db);
+    await seedOrgMemberWithRole(migratorDb.db, orgId, memberId, "member");
+    const replaceRes = await app.request(`/api/v1/users/${memberId}/roles`, {
+      method: "PATCH",
+      headers: csrfHeaders,
+      body: JSON.stringify({ roleAssignments: [] }),
+    });
+    expect(replaceRes.status).toBe(200);
+
+    const usersRes = await app.request("/api/v1/users", { headers: { cookie: ownerCookie } });
+    expect(usersRes.status).toBe(200);
+    const { items } = (await usersRes.json()) as {
+      items: Array<{ userId: string; roleAssignments: unknown[] }>;
+    };
+    expect(items.find((u) => u.userId === memberId)?.roleAssignments).toEqual([]);
+  });
 });
