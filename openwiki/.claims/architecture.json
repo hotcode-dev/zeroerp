@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6fecb00ef174b919c02d779da8df3ad7746a5e09edc97e4e40ddb26162efbdb8",
+  "pageVersion": "sha256:be466efb83660a3c26b42ec757d2e016c6729ed67a0fb41a0752654c4ca5af4a",
   "claims": [
     {
       "id": "claim_2a0a743be756439a9d8e6aedfaf3b314",
@@ -27,7 +27,7 @@
       "statement": "createZeroErpRuntime is the single composition point: it builds the ModuleRegistry (built-in plus injected modules and packs), LocalizationPackRegistry, ledger services, the PostingOrchestrator, and the procurement, sourcing, and sales-quotation services with a dedicated ProcurementOrchestrator from a ZeroErpDb, BlobStore, and pluggable ports.",
       "evidence": [
         {
-          "resource": "repo://packages/runtime/src/index.ts#L103-L168",
+          "resource": "repo://packages/runtime/src/index.ts#L108-L173",
           "version": "repo-lines-v1:sha256:5dbc45c24f8b4b35a550499013390af2db46fbe05391aae722b6774caf1daaca:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MWZhYWM2YWFjMWQ1MDI2YmFiMzE3ZTYyZjkxZmNmYzg4M2M3ODhlZjQ5MDI4NzI0MzQxOTI2MDdkOWY2MDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1ZWYwMWJjMDhkYmMzYjYzZTRlNzVlYTNkMjZhNWI5NDE4OTE4NzdlMjdhZDg5MTMyOWM4NDExZDdkOGRjNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllZmE3NTA1MTE2ZDFjNDc5YjRkNmM3ZjljMzVhYzEwYzk0ZTcwNDdjZDdkOGFhOTJjOWNlNjZlMzI3Y2JiMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhYThhNzIyMTUwNzJiMjIyYmMzOTJkYWMwYzg2NWQ1Zjc4OGRjMjFlMDkyODUwYThkMDFjMWU3NTZkNGEwYWYifQ"
         }
       ]
@@ -121,11 +121,11 @@
           "version": "repo-lines-v1:sha256:cbdaed5cbe536f7ff1fe785acc6b5f3defb001d49dbc3285cea18aa1c53a3b6f:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTc5ODZmODcwNzRhOTc0N2VmZDdjYmU5NzZjZjhhMGE0Mjg4ZTA4MjA2NmE0NzcxOGFlMWY1NmNmZGZmMWY2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQzZjljZmExMjVmMThlYmQwNWVjNzNlYmFhNTJlMjJmYjk4Yzk2MDczMjM0OWFiY2IyNjc3ZmRiNzRjNTIwMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDdhNTc1OTgyZWY3OTBlMWU0YmRkNzE2MGZlM2M5NDc3MDk4NjJmYTgzNzVkZTJhMzdmOGU3M2UzMzRiOTYwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTQ4MDc1ZTQ2YzFkYmIwOTA0MDJlYzlhN2MwY2EzZGI2ZDZiMGFiZTZiM2M1YzIwMjZmN2Q4MDJhOWE2NDc2YSJ9"
         },
         {
-          "resource": "repo://apps/api/src/routes/consolidation.ts#L160-L182",
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L167-L189",
           "version": "repo-lines-v1:sha256:fababf251716ff9cb2acc3aac7da187d73e6b66f2931da31bf7f7320a3812298:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxYjQyNjNkYTgwMWNjNzZlZWUxZDU2ZWExNTQ2MDg2ZTAxZDM4MjgxMmVmY2QxMmMwZDA2NGJiMGNiODUxN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZTI2MWM0YjIxNTkyNjRlZTQ1MjJmMGM2ZWU1NjkxN2Y1OGRlYzg3MGZhNDAxYWY5MTkwYjZmNWQ3MjVjNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlNGZkNDZmYmRjMWU1MDY5ZTJlZDBjOWRlNDEzOWQ1NTJjY2Y1Y2Q2MzkyMTRiMzEzNmMxOTA0MTNlZjVlZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5ZWJhNzVlM2JmODE0ZDk4ZDJiNjgxYjkxZDQxYWZkZWIxMWVjMzIwOTg0ZTNmMzMyNjAwMWIwNjkyZmE3MDYifQ"
         },
         {
-          "resource": "repo://apps/api/src/routes/consolidation.ts#L415-L425",
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L422-L432",
           "version": "repo-lines-v1:sha256:61504c052e37b4b9907dadd91ffe8a759929dc0ffaf2ba824133b6e294520a97:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyM2NiNGMxM2Q2Nzc1OWQ1NGY3NjcxZDQ0MDM0OTcyZDA5MDNhMzlkMDhhZmFlNzNiYjk4MWViOWFiMGRjZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2MTIxZThiZDcwODA2ZWJlZWU0MjkyY2FhOGU5MTQ2ZjYxY2Q5NGEzODcyMDBjZTRjYTk0NzljMDNmM2Q1ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5MThkMjIzYzY0OWE5OTk3M2E5YzhmZTA2YmZkNjljYmExNzRiNTg0NzUyYTlhZWU5MzgzYTAxOTFiYzI1MGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzZGYwNDU3ZjYzYTIzODg0ZmY4ZDJjOTIzNDQwZWRjM2U1NTk2ZGM4MDQzZjY0N2VhNzUyNWI1ODVlNzM5YTUifQ"
         },
         {
@@ -143,10 +143,28 @@
           "version": "repo-lines-v1:sha256:0bf2b54021b64e1cd4fad28701a28ae98915feac7f875553ba050dda53b0c75a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmOTYzY2JkNzViYWVmMjAwN2YzZmU4ZjUyOTIzNWU4YTVmMzFkMWFmYzQzMDRmOTI2OWJhMTg3Y2U2YjczOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMWRlZWU2OTBkODI2NmI3OTQ4YzRmNjI1NTc3MDIwYTFmNDQxZDcxM2EwYjY4YjE1MTZhMTdjMDA0OWY0NTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkNWVlZTE1NmExYTQyOTY1ZWNiMjY1ZmI4MDI0MGZlNDM5OGY5ZjQxZTdkNzRjYTc4ZDc1NGZjOGY0MzZhOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2YzM3MzUyMDUzY2IxMjIxMDJmYmIwODNmMjVmYjE4YmI5ZDBkMjc4MzgxMzJlZWM5YTg4MzBjMjNiZGJmMmYifQ"
         }
       ]
+    },
+    {
+      "id": "claim_5653d9fc9bc84f65a3732ebc08a4a9bd",
+      "statement": "Connector config may only reference env vars whose names match the single canonical allowlist CONNECTOR_ENV_VAR_PATTERN (/^ZEROERP_CONN_[A-Z0-9_]+$/, exported from @zeroerp/contracts), shared by @zeroerp/runtime's connector-sync validation and @zeroerp/connectors config schemas (ConnectorEnvVarNameSchema) + secret resolver, preventing arbitrary env exfiltration such as DATABASE_URL.",
+      "evidence": [
+        {
+          "resource": "repo://packages/connectors/src/secret-resolver.ts",
+          "version": "repo-file-v1:sha256:049eb3042ce6b013dd8cb82463919a22eeae3fb31b127f386cb538d5c85d653a"
+        },
+        {
+          "resource": "repo://packages/contracts/src/primitives.ts",
+          "version": "repo-file-v1:sha256:d072cca016fdd10bf62d01958a282e7c1e7644d7def2d98a81082b4fd994f466"
+        },
+        {
+          "resource": "repo://packages/runtime/src/connector-sync.service.ts",
+          "version": "repo-file-v1:sha256:942bfdedfbbc7a28c5e13bbfb16922c427acda0b70624194f397206430c4d850"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-29T22:23:04.772Z"
+    "at": "2026-12-30T22:24:04.379Z"
   }
 }

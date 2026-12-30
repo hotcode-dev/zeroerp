@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:940f733343b81816290c34c8bf4f73778d6c8c15171057318e3e347a29e37524",
+  "pageVersion": "sha256:507193dea2edfd13f8689772e0b86753ccd77eb41bf052dec64bacdc6a1646b9",
   "claims": [
     {
       "id": "claim_b0b99c4d64ac4a5792f66da6e56f38cf",
@@ -121,11 +121,11 @@
       "statement": "ConsolidationService (packages/ledger/src/consolidation.service.ts) is a strictly read-only multi-entity aggregation that builds up in three fail-closed increments: Increment 1 (no reportingCurrency) merges same-currency entities' trial balances with exact decimal.js math (deduplicated entity IDs, never posts) and raises typed CONSOLIDATION_SCOPE_MISMATCH (HTTP 409) with NOT_IN_ORG/CURRENCY_MISMATCH exclusions; Increment 2 (reportingCurrency set) translates differing functional currencies at period-end rates (amount × rate; fail-closed CONSOLIDATION_FX_RATE_MISSING 422 with per-contribution fx disclosure); Increment 3 (every request) maps entities on different localization packs onto a shared consolidation account tree single-sourced in packages/contracts/src/consolidation-tree.ts (fail-closed CONSOLIDATION_ACCOUNT_UNMAPPED 422; merge keyed on tree-node codes; accountTreeId + per-contribution sourcePackId/mappedFromCode disclosure). Consolidated P&L and balance sheet derive through the same generic helpers the single-entity reports use (deriveProfitAndLossFromRows, deriveBalanceSheetFromRows, computeTrialBalanceDigest in query.service.ts); the API sub-app is mounted at /api/v1/ledger/consolidation before /api/v1/ledger and gated by requireHuman plus per-entity ledger:read.",
       "evidence": [
         {
-          "resource": "repo://apps/api/src/routes/consolidation.ts#L160-L182",
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L167-L189",
           "version": "repo-lines-v1:sha256:fababf251716ff9cb2acc3aac7da187d73e6b66f2931da31bf7f7320a3812298:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxYjQyNjNkYTgwMWNjNzZlZWUxZDU2ZWExNTQ2MDg2ZTAxZDM4MjgxMmVmY2QxMmMwZDA2NGJiMGNiODUxN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZTI2MWM0YjIxNTkyNjRlZTQ1MjJmMGM2ZWU1NjkxN2Y1OGRlYzg3MGZhNDAxYWY5MTkwYjZmNWQ3MjVjNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlNGZkNDZmYmRjMWU1MDY5ZTJlZDBjOWRlNDEzOWQ1NTJjY2Y1Y2Q2MzkyMTRiMzEzNmMxOTA0MTNlZjVlZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5ZWJhNzVlM2JmODE0ZDk4ZDJiNjgxYjkxZDQxYWZkZWIxMWVjMzIwOTg0ZTNmMzMyNjAwMWIwNjkyZmE3MDYifQ"
         },
         {
-          "resource": "repo://apps/api/src/routes/consolidation.ts#L415-L425",
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L422-L432",
           "version": "repo-lines-v1:sha256:61504c052e37b4b9907dadd91ffe8a759929dc0ffaf2ba824133b6e294520a97:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyM2NiNGMxM2Q2Nzc1OWQ1NGY3NjcxZDQ0MDM0OTcyZDA5MDNhMzlkMDhhZmFlNzNiYjk4MWViOWFiMGRjZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2MTIxZThiZDcwODA2ZWJlZWU0MjkyY2FhOGU5MTQ2ZjYxY2Q5NGEzODcyMDBjZTRjYTk0NzljMDNmM2Q1ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5MThkMjIzYzY0OWE5OTk3M2E5YzhmZTA2YmZkNjljYmExNzRiNTg0NzUyYTlhZWU5MzgzYTAxOTFiYzI1MGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzZGYwNDU3ZjYzYTIzODg0ZmY4ZDJjOTIzNDQwZWRjM2U1NTk2ZGM4MDQzZjY0N2VhNzUyNWI1ODVlNzM5YTUifQ"
         },
         {
@@ -145,10 +145,28 @@
           "version": "repo-lines-v1:sha256:a9c946ca7baf8746f76fe806f64fd4b9b93d68369285da30ba5b349ed970644f:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMGFiMDNhM2U5MTQ1NTk2YTc3OWI2MmNhNzFmNzE0MzE5MmIwNmE2NTkwYjYyMGM0YTBkZWIyOTQwMzQyYWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjNThiYzMyN2QwZTBjYjIzOGZhYWVmNDc5NTM0MDg5MzMwYmU0ZjRkOTU2NDgyMjlhMGU3Yjg2NjBlOTM2OTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkxZTMwNmQ5Nzg3YzY3MTJkYjM3MzI3MzBmNDhkZTczODc5OGEzY2I0ODQzYzExMGE0OTJmOWVjNmM1ZTI1MjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxZDRlNDViZWM1ZmM1YjdmNjkxNTlkNTY3MGMyYTcwZDI0ZDgwZjcxOWU2MTk4ZjFjMWJiOTE2OTk4ZDc2YjMifQ"
         }
       ]
+    },
+    {
+      "id": "claim_cb4cdf7b16834e50b7921ea29e776f73",
+      "statement": "Fiscal \"today\" is single-sourced in todayFiscalDate() (packages/contracts/src/primitives.ts): the canonical YYYY-MM-DD in Asia/Bangkok (the default entity timezone for pack.th), used across core/runtime/api date defaults; a raw-UTC default lands one day early between Bangkok 00:00–06:59, shifting tax-effective, bill, price-validity, reconciliation, and balance-sheet dates.",
+      "evidence": [
+        {
+          "resource": "repo://packages/contracts/src/primitives.ts",
+          "version": "repo-file-v1:sha256:d072cca016fdd10bf62d01958a282e7c1e7644d7def2d98a81082b4fd994f466"
+        },
+        {
+          "resource": "repo://packages/core/src/procurement.service.ts",
+          "version": "repo-file-v1:sha256:245ee6bec63312dce938aa61ccb80c9b3bfe3c5ed2005aadee1010fbb587a7ce"
+        },
+        {
+          "resource": "repo://packages/runtime/src/index.ts",
+          "version": "repo-file-v1:sha256:bb60006ff86e871b21fba0fb0a751e4d3618edf3203c43e63a1c5714d98b60ca"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-29T22:23:04.772Z"
+    "at": "2026-12-30T22:24:04.379Z"
   }
 }

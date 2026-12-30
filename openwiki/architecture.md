@@ -5,7 +5,7 @@ description: "ZeroERP Bun monorepo topology, the machine-enforced dependency DAG
 tags: [architecture, monorepo, runtime, dependency-graph, module-system, agent-safety]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-29T22:23:04.772Z
+    at: 2026-12-30T22:24:04.379Z
 sources:
   - id: openwiki-source-739d3ff1d3f2cc6c1de83f4b
     resource: repo://.dependency-cruiser.cjs
@@ -19,6 +19,10 @@ sources:
     resource: repo://apps/api/src/worker.ts
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
     resource: repo://package.json
+  - id: openwiki-source-9729f3c06d9756cd56fce46d
+    resource: repo://packages/connectors/src/secret-resolver.ts
+  - id: openwiki-source-b01d426ccf7fd814ec914093
+    resource: repo://packages/contracts/src/primitives.ts
   - id: openwiki-source-7d67a3ed2e106b2711320fcb
     resource: repo://packages/ledger/src/consolidation.service.ts
   - id: openwiki-source-451b3fadbf59c99d5bbc625c
@@ -29,6 +33,8 @@ sources:
     resource: repo://packages/mcp/test/mcp-security.test.ts
   - id: openwiki-source-e2b74bfbc63b283e3c9e512c
     resource: repo://packages/module-sdk/src/builders.ts
+  - id: openwiki-source-68d2fb545712eb7c24b891e0
+    resource: repo://packages/runtime/src/connector-sync.service.ts
   - id: openwiki-source-cb48c7ca6ed62a53617dd305
     resource: repo://packages/runtime/src/index.ts
   - id: openwiki-source-0ab7fb037ba03d219814f1a3
@@ -39,7 +45,7 @@ sources:
     resource: repo://scripts/check-financial-math.ts
   - id: openwiki-source-0c22a3a0b774bcb390c764b2
     resource: repo://scripts/check-spa-purity.ts
-generated: { by: "hermes", at: "2026-12-28T23:02:17.561Z" }
+generated: { by: "hermes", at: "2026-12-30T22:24:04.379Z" }
 ---
 
 # Monorepo architecture
@@ -102,4 +108,5 @@ Default PDF rendering is `TypstPdfRenderer`; every port is swappable by the host
 
 - **Modules**: implement `ZeroErpModule` (`moduleApiVersion: 1`) via `@zeroerp/module-sdk`; `defineModule` validates slug, semver, permissions, and Tier-1 UI schemas at load time. Capabilities: scoped storage (`ops.module_records` under FORCE RLS), API routes mounted at `/api/v1/m/<moduleId>/*` only when enabled in `sys.org_modules` and behind `requireHuman()`, Tier-1 declarative UI, MCP tools, CLI commands, agent skills. Built-in graph: `CORE_BUILTIN_MODULES` (core.parties/invoicing/expenses/settlements) plus optional budgets/people/reimbursements/payroll registered by `apps/api`.
 - **Packs**: implement `LocalizationPack` and inject via `packs`; the runtime never imports packs (dependency-cruiser `runtime-no-packs-or-adapters`).
+- **Connector secrets**: connector config may only reference env vars whose names match the single canonical allowlist `CONNECTOR_ENV_VAR_PATTERN` (`/^ZEROERP_CONN_[A-Z0-9_]+$/`, exported from `@zeroerp/contracts`) — shared by `@zeroerp/runtime`'s connector-sync validation and `@zeroerp/connectors` config schemas (`ConnectorEnvVarNameSchema`) + secret resolver, so no connector can drift into reading arbitrary env vars (e.g. `DATABASE_URL`).
 - **Agents never post**: `buildZeroErpMcpTools` registers entity-scoped read queries, draft staging/reject/restore, and reversible master-data CRUD — it *never registers approve, post, period-lock, or hard-delete tools*. MCP sessions run on the `zeroerp_mcp_ro_draft` role (zero ledger writes, draft writes guarded to `status='pending'`, restrictive per-entity RLS), and approval paths sit behind `requireHuman()`, which rejects `agent_mcp`/`service` actors. The MCP server creates a fresh stateless `Server` per HTTP request, bound to one `(orgId, entityId)` gateway; the per-request `WebStandardStreamableHTTPServerTransport` is constructed with `enableJsonResponse: true`, so `POST /mcp` answers with a complete JSON-RPC response in a single JSON body instead of an SSE stream.
