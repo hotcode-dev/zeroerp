@@ -4,6 +4,7 @@
   import { sendProcurementEmailPdf } from "#lib/send-email-pdf.ts";
   import EmailPdfDialog from "$lib/components/EmailPdfDialog.svelte";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
+  import TableRowsSkeleton from "$lib/components/TableRowsSkeleton.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -13,7 +14,6 @@
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
   import { Separator } from "$lib/components/ui/separator";
-  import { Skeleton } from "$lib/components/ui/skeleton";
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
@@ -497,10 +497,7 @@
 
     <Card.Content>
       {#if loading}
-        <div class="flex flex-col gap-2.5">
-          <Skeleton class="h-10 w-full" />
-          <Skeleton class="h-10 w-full" />
-        </div>
+        <TableRowsSkeleton />
       {:else if filteredOrders.length === 0}
         <EmptyListState icon={ShoppingCartIcon} title={"No purchase orders"} description={"Create your first Purchase Order to track vendor commitments, receiving, and 3-way bill matching."} />
       {:else}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
+  import TableRowsSkeleton from "$lib/components/TableRowsSkeleton.svelte";
   import TaxBorneBySelect from "$lib/components/TaxBorneBySelect.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
@@ -10,7 +11,6 @@
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
-  import { Skeleton } from "$lib/components/ui/skeleton";
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
@@ -287,10 +287,7 @@
 
     <Card.Content>
       {#if loading}
-        <div class="flex flex-col gap-2.5">
-          <Skeleton class="h-10 w-full" />
-          <Skeleton class="h-10 w-full" />
-        </div>
+        <TableRowsSkeleton />
       {:else if payments.length === 0}
         <EmptyListState icon={ArrowLeftRightIcon} title={workspace.t.settlements.emptyTitle} description={workspace.t.settlements.emptyDesc} />
       {:else}

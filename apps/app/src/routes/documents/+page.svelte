@@ -7,6 +7,7 @@
   } from "$lib/components/DocumentActionsDialogs.svelte";
   import EditCorrectDialog from "$lib/components/EditCorrectDialog.svelte";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
+  import TableRowsSkeleton from "$lib/components/TableRowsSkeleton.svelte";
   import NewDocumentDialogHost from "$lib/components/NewDocumentDialogHost.svelte";
   import { Badge, type BadgeVariant } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -14,7 +15,6 @@
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { Input } from "$lib/components/ui/input";
   import { Separator } from "$lib/components/ui/separator";
-  import { Skeleton } from "$lib/components/ui/skeleton";
   import * as Table from "$lib/components/ui/table";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { translateCode } from "#lib/i18n/index.ts";
@@ -277,11 +277,7 @@
 
     <Card.Content>
       {#if loading}
-        <div class="flex flex-col gap-2.5">
-          <Skeleton class="h-10 w-full" />
-          <Skeleton class="h-10 w-full" />
-          <Skeleton class="h-10 w-full" />
-        </div>
+        <TableRowsSkeleton rows={3} />
       {:else if filteredDocs.length === 0}
         <EmptyListState icon={FileTextIcon} title={workspace.t.documents.emptyTitle} description={workspace.t.documents.emptyDesc} />
       {:else}
