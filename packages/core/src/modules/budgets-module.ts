@@ -8,6 +8,7 @@ import {
 } from "@zeroerp/module-sdk";
 import Decimal from "decimal.js";
 import { z } from "zod";
+import { CURRENCY_FIELD } from "./shared-fields.ts";
 
 const BUDGET_RECORD_TYPE = "budget_line";
 
@@ -100,14 +101,7 @@ const budgetsScreen = defineTier1Screen({
             required: true,
             placeholder: "Cloud & Software",
           },
-          {
-            name: "currency",
-            labelEn: "Currency",
-            labelLocal: "สกุลเงิน",
-            type: "currency",
-            required: true,
-            defaultValue: "THB",
-          },
+          CURRENCY_FIELD,
           {
             name: "limitAmount",
             labelEn: "Limit Amount",
