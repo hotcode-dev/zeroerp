@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { apiFetch } from "#lib/api/client.ts";
+  import { sendProcurementEmailPdf } from "#lib/send-email-pdf.ts";
   import EmailPdfDialog from "$lib/components/EmailPdfDialog.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
@@ -409,37 +410,25 @@
   }
 
   async function handleSendEmail() {
-    if (!emailTargetPo || !emailTo.trim() || sendingEmail) return;
-    sendingEmail = true;
-    try {
-      const res = await apiFetch<{
-        poNumber: string;
-        provider: string;
-        delivery: { status: "sent" | "skipped" | "failed"; error?: string };
-      }>(`/api/v1/procurement/purchase-orders/${emailTargetPo.id}/email`, {
-        method: "POST",
-        body: JSON.stringify({
-          to: emailTo.trim(),
-          ...(emailMsg.trim() ? { message: emailMsg.trim() } : {}),
-        }),
-      });
-      if (res.delivery.status === "sent") {
-        toast.success(`Emailed ${res.poNumber} PDF to ${emailTo.trim()}.`);
-        emailOpen = false;
-        await load();
-      } else if (res.delivery.status === "skipped") {
-        toast.info(
+    if (!emailTargetPo) return;
+    await sendProcurementEmailPdf({
+      endpoint: `/api/v1/procurement/purchase-orders/${emailTargetPo.id}/email`,
+      numberField: "poNumber",
+      to: emailTo,
+      message: emailMsg,
+      messages: {
+        skipped:
           "Email provider is set to 'none'. Configure ZEROERP_EMAIL_PROVIDER (smtp/resend) to send outbound emails, or download the PDF directly.",
-        );
+        failed: "Failed to send email.",
+      },
+      setSending: (sending) => {
+        sendingEmail = sending;
+      },
+      closeDialog: () => {
         emailOpen = false;
-      } else {
-        toast.error(`Email failed: ${res.delivery.error ?? "provider error"}`);
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to send email.");
-    } finally {
-      sendingEmail = false;
-    }
+      },
+      onSent: () => load(),
+    });
   }
 
   async function createBillDraft(poId: string) {

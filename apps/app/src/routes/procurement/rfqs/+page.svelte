@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { apiFetch } from "#lib/api/client.ts";
+  import { sendProcurementEmailPdf } from "#lib/send-email-pdf.ts";
   import EmailPdfDialog from "$lib/components/EmailPdfDialog.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
@@ -215,34 +216,24 @@
   }
 
   async function handleSendEmail() {
-    if (!emailTargetRfq || !emailTo.trim() || sendingEmail) return;
-    sendingEmail = true;
-    try {
-      const res = await apiFetch<{
-        rfqNumber: string;
-        delivery: { status: "sent" | "skipped" | "failed"; error?: string };
-      }>(`/api/v1/procurement/rfqs/${emailTargetRfq.id}/email`, {
-        method: "POST",
-        body: JSON.stringify({
-          to: emailTo.trim(),
-          ...(emailMsg.trim() ? { message: emailMsg.trim() } : {}),
-        }),
-      });
-      if (res.delivery.status === "sent") {
-        toast.success(`Emailed ${res.rfqNumber} PDF to ${emailTo.trim()}.`);
+    if (!emailTargetRfq) return;
+    await sendProcurementEmailPdf({
+      endpoint: `/api/v1/procurement/rfqs/${emailTargetRfq.id}/email`,
+      numberField: "rfqNumber",
+      to: emailTo,
+      message: emailMsg,
+      messages: {
+        skipped: "Email provider is 'none'. Configure SMTP/Resend or download the RFQ PDF directly.",
+        failed: "Failed to send RFQ email.",
+      },
+      setSending: (sending) => {
+        sendingEmail = sending;
+      },
+      closeDialog: () => {
         emailOpen = false;
-        await load();
-      } else if (res.delivery.status === "skipped") {
-        toast.info("Email provider is 'none'. Configure SMTP/Resend or download the RFQ PDF directly.");
-        emailOpen = false;
-      } else {
-        toast.error(`Email failed: ${res.delivery.error ?? "provider error"}`);
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to send RFQ email.");
-    } finally {
-      sendingEmail = false;
-    }
+      },
+      onSent: () => load(),
+    });
   }
 
   async function markSent(rfqId: string) {
