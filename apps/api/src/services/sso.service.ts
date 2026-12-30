@@ -728,21 +728,20 @@ export class SsoService {
 
     // Priority 3: Invite-linked SSO onboarding
     if (!resolvedUserId && stateRow.invite_token_hash) {
-      const consumedInvRes = await sql<{
-        id: string;
-        org_id: string;
-        email: string;
-        email_normalized: string;
-        display_name: string;
-        kind: string;
-        target_user_id: string | null;
-        role_assignments_jsonb: unknown;
-      }>`SELECT * FROM sys.consume_invite_token(${stateRow.invite_token_hash})`.execute(this.db);
-      const invite = consumedInvRes.rows[0];
-      if (!invite || invite.org_id !== stateRow.org_id) {
+      // Validate WITHOUT consuming: sys.consume_invite_token is a one-shot
+      // destructive UPDATE. Consuming it before the org/email checks (or
+      // outside the provisioning tx) permanently locks out the invitee on
+      // email mismatch or tx failure. Mirrors acceptInviteToken in
+      // user-role.service.ts: non-destructive resolve preview here, consume
+      // inside the tx below.
+      const resolvedInvRes = await sql<{ org_id: string; email_normalized: string }>`
+        SELECT org_id, email_normalized FROM sys.resolve_invite_token(${stateRow.invite_token_hash})
+      `.execute(this.db);
+      const resolvedInv = resolvedInvRes.rows[0];
+      if (!resolvedInv || resolvedInv.org_id !== stateRow.org_id) {
         throw new SsoError(401, "INVITE_INVALID", "Invite token is invalid or expired.");
       }
-      if (invite.email_normalized !== emailNorm) {
+      if (resolvedInv.email_normalized !== emailNorm) {
         throw new SsoError(
           403,
           "SSO_INVITE_EMAIL_MISMATCH",
@@ -751,6 +750,23 @@ export class SsoService {
       }
 
       resolvedUserId = await runInOrgTx(this.db, stateRow.org_id, async (tx) => {
+        // Consume inside the provisioning tx so the token burn commits
+        // atomically with user/membership creation; any failure rolls it back.
+        const consumedInvRes = await sql<{
+          id: string;
+          org_id: string;
+          email: string;
+          email_normalized: string;
+          display_name: string;
+          kind: string;
+          target_user_id: string | null;
+          role_assignments_jsonb: unknown;
+        }>`SELECT * FROM sys.consume_invite_token(${stateRow.invite_token_hash})`.execute(tx);
+        const invite = consumedInvRes.rows[0];
+        if (!invite) {
+          throw new SsoError(401, "INVITE_INVALID", "Invite token is invalid or expired.");
+        }
+
         let userId = invite.target_user_id;
         if (!userId) {
           const existingUser = await tx
