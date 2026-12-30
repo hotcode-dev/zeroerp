@@ -38,11 +38,6 @@ export class LocalizationPackRegistry {
     return pack;
   }
 
-  /** Alias for `get(id)` preserving compatibility with untouched Phase 1 callers. */
-  getLocalizationPack(id: string): LocalizationPack {
-    return this.get(id);
-  }
-
   list(): readonly LocalizationPack[] {
     return [...this.packs.values()];
   }

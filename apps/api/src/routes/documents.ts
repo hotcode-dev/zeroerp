@@ -23,6 +23,7 @@ import {
   requirePermission,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
+import { resolveEntityActivePack } from "../middleware/entity-pack.ts";
 
 // File-local private helper (Ponytail Rung 2): the e-invoice XML and PDF/A-3
 // download handlers were byte-identical except for the Content-Type header and
@@ -177,12 +178,11 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
       })
       .parse(await c.req.json());
     const res = await runInOrgTx(db, p.orgId, async (tx) => {
-      const entity = await tx
-        .selectFrom("sys.entities")
-        .select(["functional_currency", "functional_currency_scale", "active_pack_id"])
-        .where("id", "=", entityId)
-        .executeTakeFirstOrThrow();
-      const pack = runtime.packRegistry.get(entity.active_pack_id);
+      const { entity, pack } = await resolveEntityActivePack(tx, {
+        entityId,
+        columns: ["functional_currency", "functional_currency_scale", "active_pack_id"],
+        packRegistry: runtime.packRegistry,
+      });
       const attached = await runtime.documents.attachVendorTaxInvoice(tx, {
         orgId: p.orgId,
         entityId,
