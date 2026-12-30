@@ -6,6 +6,7 @@ import {
   type HumanPostingActor,
   type LedgerErrorCode,
   newUuidV7,
+  todayFiscalDate,
   type UUIDv7,
 } from "@zeroerp/contracts";
 import type { StatementImportPreset } from "@zeroerp/contracts/server";
@@ -1176,7 +1177,7 @@ export class BankReconciliationService {
     return runInOrgTx(this.db, orgId, async (tx) => {
       const bankAccount = await this.requireBankAccountInTx(tx, entityId, bankAccountId);
 
-      const effectiveAsOf = (asOfDate ?? new Date().toISOString().slice(0, 10)) as FiscalDate;
+      const effectiveAsOf: FiscalDate = asOfDate ?? todayFiscalDate();
       const summary = await this.computeBankSummaryInTx(tx, entityId, bankAccount, effectiveAsOf);
 
       const entity = await tx

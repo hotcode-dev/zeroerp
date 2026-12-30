@@ -3,6 +3,7 @@ import {
   type FiscalDate,
   type ModuleSlug,
   newUuidV7,
+  todayFiscalDate,
   type UUIDv7,
 } from "@zeroerp/contracts";
 import type {
@@ -1049,7 +1050,7 @@ export class DbMcpGateway implements McpGatewayPort {
     bankAccountId?: UUIDv7;
     asOfDate?: FiscalDate;
   }): Promise<Record<string, unknown>[]> {
-    const asOfDate = (input.asOfDate ?? new Date().toISOString().slice(0, 10)) as FiscalDate;
+    const asOfDate: FiscalDate = input.asOfDate ?? todayFiscalDate();
     return this.inOrgTx(async (tx) => {
       const res = await sql<Record<string, unknown>>`
         SELECT

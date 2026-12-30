@@ -5,6 +5,7 @@ import {
   newUuidV7,
   type SalesQuotationLineInput,
   type SalesQuotationStatus,
+  todayFiscalDate,
   type UUIDv7,
 } from "@zeroerp/contracts";
 import type { DbTx } from "@zeroerp/db";
@@ -721,7 +722,7 @@ export class SalesQuotationService {
       (acc, l) => acc.plus(new Decimal(l.line_amount_tx)),
       new Decimal(0),
     );
-    const docDate = (input.invoiceDate ?? new Date().toISOString().slice(0, 10)) as FiscalDate;
+    const docDate: FiscalDate = input.invoiceDate ?? todayFiscalDate();
 
     return {
       quotationNumber: header.quotation_number,

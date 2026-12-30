@@ -16,6 +16,7 @@ import {
   type PurchaseOrderLineInput,
   type PurchaseOrderStatus,
   type TaxRegime,
+  todayFiscalDate,
   type VendorPriceTier,
 } from "@zeroerp/contracts";
 import type { DbTx } from "@zeroerp/db";
@@ -838,7 +839,7 @@ export class ProcurementService {
       .orderBy("updated_at", "desc")
       .execute();
 
-    const refDate = input.asOfDate ?? (new Date().toISOString().slice(0, 10) as FiscalDate);
+    const refDate: FiscalDate = input.asOfDate ?? todayFiscalDate();
     const valid = candidates.find(
       (c) =>
         (!c.effective_from || c.effective_from <= refDate) &&
