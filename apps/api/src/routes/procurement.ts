@@ -24,8 +24,9 @@ import {
 } from "@zeroerp/contracts";
 import type { EmailDeliveryPort } from "@zeroerp/contracts/server";
 import { ProcurementDomainError } from "@zeroerp/core";
-import { runInOrgTx } from "@zeroerp/db";
+import { type DbTx, runInOrgTx } from "@zeroerp/db";
 import { NoopEmailAdapter, type ZeroErpRuntime } from "@zeroerp/runtime";
+import type { Context } from "hono";
 import {
   type ApiEnv,
   getEntityId,
@@ -45,6 +46,59 @@ export function createProcurementRoutes(
   const app = new OpenAPIHono<ApiEnv>();
   if (!runtime) return app;
   const db = runtime.db.db;
+
+  // ---------------------------------------------------------------------------
+  // Shared route-handler preambles: the getPrincipal + getEntityId +
+  // runInOrgTx + c.json skeleton below, parameterized per handler family.
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Family A preamble — get-by-id-or-404: runs `load` in the org tx and answers
+   * 404 `{ code, message }` when it resolves null/undefined, else the JSON body.
+   */
+  async function getOr404<T extends object>(
+    c: Context<ApiEnv>,
+    load: (tx: DbTx, entityId: string) => Promise<T | null | undefined>,
+    notFound: { code: string; message: string },
+  ): Promise<Response> {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const res = await runInOrgTx(db, p.orgId, (tx) => load(tx, entityId));
+    if (!res) {
+      return c.json({ code: notFound.code, message: notFound.message }, 404);
+    }
+    return c.json(res);
+  }
+
+  /**
+   * Family B preamble — simple action: runs `load` in the org tx and returns its
+   * JSON body. No 404 branch: the service owns any not-found transition error.
+   */
+  async function runAction<T extends object>(
+    c: Context<ApiEnv>,
+    load: (tx: DbTx, entityId: string) => Promise<T>,
+  ): Promise<Response> {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const res = await runInOrgTx(db, p.orgId, (tx) => load(tx, entityId));
+    return c.json(res);
+  }
+
+  /**
+   * Family C preamble — reason-body action: parses an optional `reason` (max
+   * 500) JSON body first, then runs `load` in the org tx with the parsed reason.
+   */
+  async function runActionWithReason<T extends object>(
+    c: Context<ApiEnv>,
+    load: (tx: DbTx, entityId: string, reason: string | undefined) => Promise<T>,
+  ): Promise<Response> {
+    const p = getPrincipal(c);
+    const entityId = getEntityId(c);
+    const raw = await c.req.json().catch(() => ({}));
+    const body = z.object({ reason: z.string().max(500).optional() }).parse(raw);
+    const res = await runInOrgTx(db, p.orgId, (tx) => load(tx, entityId, body.reason));
+    return c.json(res);
+  }
 
   app.onError((err, c) => {
     if (err instanceof ProcurementDomainError) {
@@ -281,17 +335,13 @@ export function createProcurementRoutes(
     return c.json({ items });
   });
 
-  app.get("/purchase-orders/:id", async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const po = await runInOrgTx(db, p.orgId, (tx) =>
-      runtime.procurement.getPurchaseOrder(tx, entityId, c.req.param("id")),
-    );
-    if (!po) {
-      return c.json({ code: "PO_NOT_FOUND", message: "Purchase order not found." }, 404);
-    }
-    return c.json(po);
-  });
+  app.get("/purchase-orders/:id", (c) =>
+    getOr404(
+      c,
+      (tx, entityId) => runtime.procurement.getPurchaseOrder(tx, entityId, c.req.param("id")),
+      { code: "PO_NOT_FOUND", message: "Purchase order not found." },
+    ),
+  );
 
   app.post("/purchase-orders", async (c) => {
     const p = getPrincipal(c);
@@ -359,14 +409,11 @@ export function createProcurementRoutes(
     return c.json(res);
   });
 
-  app.post("/purchase-orders/:id/submit", async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
+  app.post("/purchase-orders/:id/submit", (c) =>
+    runAction(c, (tx, entityId) =>
       runtime.procurement.submitPurchaseOrder(tx, { entityId, poId: c.req.param("id") }),
-    );
-    return c.json(res);
-  });
+    ),
+  );
 
   app.post("/purchase-orders/:id/approve", async (c) => {
     const p = getPrincipal(c);
@@ -383,44 +430,31 @@ export function createProcurementRoutes(
     return c.json(res);
   });
 
-  app.post("/purchase-orders/:id/send", requirePermission("documents:write"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
+  app.post("/purchase-orders/:id/send", requirePermission("documents:write"), (c) =>
+    runAction(c, (tx, entityId) =>
       runtime.procurement.markPurchaseOrderSent(tx, { entityId, poId: c.req.param("id") }),
-    );
-    return c.json(res);
-  });
+    ),
+  );
 
-  app.post("/purchase-orders/:id/close", requirePermission("documents:write"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const raw = await c.req.json().catch(() => ({}));
-    const body = z.object({ reason: z.string().max(500).optional() }).parse(raw);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
+  app.post("/purchase-orders/:id/close", requirePermission("documents:write"), (c) =>
+    runActionWithReason(c, (tx, entityId, reason) =>
       runtime.procurement.closePurchaseOrder(tx, {
         entityId,
         poId: c.req.param("id"),
-        ...(body.reason ? { reason: body.reason } : {}),
+        ...(reason ? { reason } : {}),
       }),
-    );
-    return c.json(res);
-  });
+    ),
+  );
 
-  app.post("/purchase-orders/:id/cancel", requirePermission("documents:write"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const raw = await c.req.json().catch(() => ({}));
-    const body = z.object({ reason: z.string().max(500).optional() }).parse(raw);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
+  app.post("/purchase-orders/:id/cancel", requirePermission("documents:write"), (c) =>
+    runActionWithReason(c, (tx, entityId, reason) =>
       runtime.procurement.cancelPurchaseOrder(tx, {
         entityId,
         poId: c.req.param("id"),
-        ...(body.reason ? { reason: body.reason } : {}),
+        ...(reason ? { reason } : {}),
       }),
-    );
-    return c.json(res);
-  });
+    ),
+  );
 
   app.get("/purchase-orders/:id/pdf", async (c) => {
     const p = getPrincipal(c);
@@ -550,17 +584,13 @@ export function createProcurementRoutes(
     return c.json({ items });
   });
 
-  app.get("/receipts/:id", async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const receipt = await runInOrgTx(db, p.orgId, (tx) =>
-      runtime.procurement.getGoodsReceipt(tx, entityId, c.req.param("id")),
-    );
-    if (!receipt) {
-      return c.json({ code: "RECEIPT_NOT_FOUND", message: "Goods receipt not found." }, 404);
-    }
-    return c.json(receipt);
-  });
+  app.get("/receipts/:id", (c) =>
+    getOr404(
+      c,
+      (tx, entityId) => runtime.procurement.getGoodsReceipt(tx, entityId, c.req.param("id")),
+      { code: "RECEIPT_NOT_FOUND", message: "Goods receipt not found." },
+    ),
+  );
 
   app.post("/receipts", async (c) => {
     const p = getPrincipal(c);
@@ -669,17 +699,13 @@ export function createProcurementRoutes(
     return c.json({ items });
   });
 
-  app.get("/requisitions/:id", async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const pr = await runInOrgTx(db, p.orgId, (tx) =>
-      runtime.procurementSourcing.getRequisition(tx, entityId, c.req.param("id")),
-    );
-    if (!pr) {
-      return c.json({ code: "PR_NOT_FOUND", message: "Purchase requisition not found." }, 404);
-    }
-    return c.json(pr);
-  });
+  app.get("/requisitions/:id", (c) =>
+    getOr404(
+      c,
+      (tx, entityId) => runtime.procurementSourcing.getRequisition(tx, entityId, c.req.param("id")),
+      { code: "PR_NOT_FOUND", message: "Purchase requisition not found." },
+    ),
+  );
 
   app.post("/requisitions", async (c) => {
     const p = getPrincipal(c);
@@ -735,14 +761,11 @@ export function createProcurementRoutes(
     return c.json(res);
   });
 
-  app.post("/requisitions/:id/submit", async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
+  app.post("/requisitions/:id/submit", (c) =>
+    runAction(c, (tx, entityId) =>
       runtime.procurementSourcing.submitRequisition(tx, { entityId, prId: c.req.param("id") }),
-    );
-    return c.json(res);
-  });
+    ),
+  );
 
   app.post("/requisitions/:id/approve", async (c) => {
     const p = getPrincipal(c);
@@ -773,20 +796,15 @@ export function createProcurementRoutes(
     return c.json(res);
   });
 
-  app.post("/requisitions/:id/cancel", async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const raw = await c.req.json().catch(() => ({}));
-    const body = z.object({ reason: z.string().max(500).optional() }).parse(raw);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
+  app.post("/requisitions/:id/cancel", (c) =>
+    runActionWithReason(c, (tx, entityId, reason) =>
       runtime.procurementSourcing.cancelRequisition(tx, {
         entityId,
         prId: c.req.param("id"),
-        ...(body.reason ? { reason: body.reason } : {}),
+        ...(reason ? { reason } : {}),
       }),
-    );
-    return c.json(res);
-  });
+    ),
+  );
 
   app.post("/requisitions/convert-to-po", requirePermission("documents:write"), async (c) => {
     const p = getPrincipal(c);
@@ -836,17 +854,13 @@ export function createProcurementRoutes(
     return c.json({ items });
   });
 
-  app.get("/rfqs/:id", async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const rfq = await runInOrgTx(db, p.orgId, (tx) =>
-      runtime.procurementSourcing.getRfq(tx, entityId, c.req.param("id")),
-    );
-    if (!rfq) {
-      return c.json({ code: "RFQ_NOT_FOUND", message: "RFQ not found." }, 404);
-    }
-    return c.json(rfq);
-  });
+  app.get("/rfqs/:id", (c) =>
+    getOr404(
+      c,
+      (tx, entityId) => runtime.procurementSourcing.getRfq(tx, entityId, c.req.param("id")),
+      { code: "RFQ_NOT_FOUND", message: "RFQ not found." },
+    ),
+  );
 
   app.post("/rfqs", requirePermission("documents:write"), async (c) => {
     const p = getPrincipal(c);
@@ -870,14 +884,11 @@ export function createProcurementRoutes(
     return c.json(created, 201);
   });
 
-  app.post("/rfqs/:id/send", requirePermission("documents:write"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
+  app.post("/rfqs/:id/send", requirePermission("documents:write"), (c) =>
+    runAction(c, (tx, entityId) =>
       runtime.procurementSourcing.markRfqSent(tx, { entityId, rfqId: c.req.param("id") }),
-    );
-    return c.json(res);
-  });
+    ),
+  );
 
   app.post("/rfqs/:id/close", requirePermission("documents:write"), async (c) => {
     const p = getPrincipal(c);
@@ -1002,17 +1013,14 @@ export function createProcurementRoutes(
     return c.json(created, 201);
   });
 
-  app.get("/rfqs/:id/comparison", async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const matrix = await runInOrgTx(db, p.orgId, (tx) =>
-      runtime.procurementSourcing.getRfqComparison(tx, entityId, c.req.param("id")),
-    );
-    if (!matrix) {
-      return c.json({ code: "RFQ_NOT_FOUND", message: "RFQ not found." }, 404);
-    }
-    return c.json(matrix);
-  });
+  app.get("/rfqs/:id/comparison", (c) =>
+    getOr404(
+      c,
+      (tx, entityId) =>
+        runtime.procurementSourcing.getRfqComparison(tx, entityId, c.req.param("id")),
+      { code: "RFQ_NOT_FOUND", message: "RFQ not found." },
+    ),
+  );
 
   app.post("/rfqs/:id/award", requirePermission("documents:write"), async (c) => {
     const p = getPrincipal(c);
