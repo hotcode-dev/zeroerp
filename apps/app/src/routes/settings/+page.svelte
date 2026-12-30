@@ -33,6 +33,7 @@
   import ReceiptPercentIcon from "@lucide/svelte/icons/percent";
   import ShieldIcon from "@lucide/svelte/icons/shield";
   import ShoppingCartIcon from "@lucide/svelte/icons/shopping-cart";
+  import { todayFiscalDate } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -76,7 +77,7 @@
   let confirmChannel = $state<"telegram" | "line">("telegram");
   let confirmExternalUserId = $state("");
   let confirmingPairing = $state(false);
-  let vatDate = $state(new Date().toISOString().slice(0, 10));
+  let vatDate = $state(todayFiscalDate());
   let vatRegime = $state<"vat_registered" | "non_vat">("vat_registered");
   let vatTaxId = $state("");
   let cutoverMsg = $state("");

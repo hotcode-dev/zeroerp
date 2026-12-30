@@ -13,6 +13,7 @@
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
+  import { todayFiscalDate } from "@zeroerp/contracts";
 
   export interface JournalAccountOption {
     id: string;
@@ -77,7 +78,7 @@
   ]);
 
   let nextLineKey = 1;
-  let entryDate = $state(new Date().toISOString().slice(0, 10));
+  let entryDate = $state(todayFiscalDate());
   let entryType = $state<ManualJournalEntryType>("standard");
   let lines = $state<DraftLine[]>([]);
 
@@ -90,7 +91,7 @@
 
   $effect(() => {
     if (open) {
-      entryDate = new Date().toISOString().slice(0, 10);
+      entryDate = todayFiscalDate();
       entryType = "standard";
       lines = [makeEmptyLine(), makeEmptyLine()];
     }

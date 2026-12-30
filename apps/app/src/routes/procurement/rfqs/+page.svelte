@@ -27,6 +27,7 @@
   import ScaleIcon from "@lucide/svelte/icons/scale";
   import SendIcon from "@lucide/svelte/icons/send";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
+  import { todayFiscalDate } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -95,7 +96,7 @@
   let createError = $state("");
   let creating = $state(false);
   let title = $state("");
-  let issueDate = $state(new Date().toISOString().slice(0, 10));
+  let issueDate = $state(todayFiscalDate());
   let dueDate = $state("");
   let currency = $state("THB");
   let notes = $state("");
@@ -112,7 +113,7 @@
   let quoteOpen = $state(false);
   let quoteVendorId = $state("");
   let quoteRef = $state("");
-  let quoteDate = $state(new Date().toISOString().slice(0, 10));
+  let quoteDate = $state(todayFiscalDate());
   let quoteLines = $state<
     Array<{ rfqLineId: string; description: string; qtyOffered: string; unitPriceTx: string; leadTimeDays: string }>
   >([]);
@@ -159,7 +160,7 @@
   function openCreate() {
     createError = "";
     title = "";
-    issueDate = new Date().toISOString().slice(0, 10);
+    issueDate = todayFiscalDate();
     dueDate = "";
     currency = workspace.activeEntity?.functionalCurrency ?? "THB";
     notes = "";
@@ -268,7 +269,7 @@
     quoteError = "";
     quoteVendorId = comparison.vendors[0]?.vendor_id ?? vendors[0]?.id ?? "";
     quoteRef = "";
-    quoteDate = new Date().toISOString().slice(0, 10);
+    quoteDate = todayFiscalDate();
     quoteLines = comparison.lines.map((l) => ({
       rfqLineId: l.rfqLineId,
       description: l.description,
@@ -324,7 +325,7 @@
       }>(`/api/v1/procurement/rfqs/${comparison.rfq.id}/award`, {
         method: "POST",
         body: JSON.stringify({
-          orderDate: new Date().toISOString().slice(0, 10),
+          orderDate: todayFiscalDate(),
           awards: selectedAwardIds.map((quoteLineId) => ({ quoteLineId })),
         }),
       });

@@ -30,6 +30,7 @@
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import SaveIcon from "@lucide/svelte/icons/save";
   import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert";
+  import { todayFiscalDate } from "@zeroerp/contracts";
   import { onMount, tick } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -174,7 +175,7 @@
   let runningCutover = $state(false);
   let incLegalName = $state("");
   let incTaxId = $state("");
-  let incDate = $state(new Date().toISOString().slice(0, 10));
+  let incDate = $state(todayFiscalDate());
   let incVat = $state(true);
 
   // New API Key dialog

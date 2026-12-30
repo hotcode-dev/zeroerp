@@ -22,6 +22,7 @@
   import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
+  import { todayFiscalDate } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -82,7 +83,7 @@
   let contactId = $state("");
   let documentId = $state("");
   let cashAccountId = $state("");
-  let paymentDate = $state(new Date().toISOString().slice(0, 10));
+  let paymentDate = $state(todayFiscalDate());
   let currency = $state("THB");
   let grossAmountTx = $state("");
   let bankFeeTx = $state("0");
@@ -151,7 +152,7 @@
     contactId = contacts[0]?.id ?? "";
     documentId = "";
     cashAccountId = cashAccounts[0]?.glAccountId ?? "";
-    paymentDate = new Date().toISOString().slice(0, 10);
+    paymentDate = todayFiscalDate();
     currency = workspace.activeEntity?.functionalCurrency ?? "THB";
     grossAmountTx = "";
     bankFeeTx = "0";

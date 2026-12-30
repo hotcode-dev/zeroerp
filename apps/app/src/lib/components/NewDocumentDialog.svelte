@@ -29,6 +29,8 @@
     type CounterpartyLegalType,
     CounterpartyLegalTypeSchema,
     type TaxPoint,
+    addDaysToFiscalDate,
+    todayFiscalDate,
   } from "@zeroerp/contracts";
 
   interface Props {
@@ -62,7 +64,7 @@
   let kind = $state<DocumentDraftKind>("core.expense");
   let contactId = $state("");
   let accountId = $state("");
-  let docDate = $state(new Date().toISOString().slice(0, 10));
+  let docDate = $state(todayFiscalDate());
   let dueDate = $state("");
   let currency = $state("THB");
   let fxRate = $state("");
@@ -135,8 +137,8 @@
       kind = "core.expense";
       contactId = contacts[0]?.id ?? "";
       accountId = "";
-      docDate = new Date().toISOString().slice(0, 10);
-      dueDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+      docDate = todayFiscalDate();
+      dueDate = addDaysToFiscalDate(todayFiscalDate(), 30);
       currency = (defaultCurrency || "THB").toUpperCase();
       fxRate = "";
       amount = "";

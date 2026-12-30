@@ -24,6 +24,7 @@
   import ShoppingCartIcon from "@lucide/svelte/icons/shopping-cart";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import XCircleIcon from "@lucide/svelte/icons/x-circle";
+  import { todayFiscalDate } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -103,7 +104,7 @@
   let createOpen = $state(false);
   let formError = $state("");
   let submitting = $state(false);
-  let requestDate = $state(new Date().toISOString().slice(0, 10));
+  let requestDate = $state(todayFiscalDate());
   let neededByDate = $state("");
   let currency = $state("THB");
   let department = $state("");
@@ -179,7 +180,7 @@
 
   function openCreate() {
     formError = "";
-    requestDate = new Date().toISOString().slice(0, 10);
+    requestDate = todayFiscalDate();
     neededByDate = "";
     currency = workspace.activeEntity?.functionalCurrency ?? "THB";
     department = "";
@@ -295,7 +296,7 @@
     convertError = "";
     converting = true;
     try {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayFiscalDate();
       if (convertMode === "po") {
         const res = await apiFetch<{ poNumber: string }>(
           "/api/v1/procurement/requisitions/convert-to-po",
