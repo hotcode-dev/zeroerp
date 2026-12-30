@@ -1,4 +1,5 @@
 import type { ProcurementDomainError } from "@zeroerp/core";
+import { StatementValidationError } from "@zeroerp/runtime";
 import type { Context } from "hono";
 
 /**
@@ -15,4 +16,51 @@ export function procurementDomainErrorResponse(err: ProcurementDomainError, c: C
     },
     err.statusCode as 400 | 403 | 404 | 422,
   );
+}
+
+/**
+ * Maps a StatementValidationError carrying httpStatus 404 to the canonical
+ * not-found JSON shape ({ code, message }, 404). Returns undefined for any
+ * other error so route catch blocks can fall through to `throw err`.
+ */
+export function statementValidationErrorNotFoundResponse(
+  err: unknown,
+  c: Context,
+): Response | undefined {
+  if (err instanceof StatementValidationError && err.httpStatus === 404) {
+    return c.json({ code: err.code, message: err.message }, 404);
+  }
+  return undefined;
+}
+
+/**
+ * Maps a message-prefixed validation Error to the canonical 422 JSON shape,
+ * deriving the code from the text before the first ":" (the message-prefix ->
+ * 422 family). `fallbackCode` preserves the existing `??` fallback for the
+ * noUncheckedIndexedAccess `string | undefined` split result where callers
+ * previously supplied one; other callers keep the bare `string | undefined`.
+ */
+export function messagePrefixValidationResponse(
+  err: Error,
+  c: Context,
+  fallbackCode?: string,
+): Response {
+  return c.json({ code: err.message.split(":")[0] ?? fallbackCode, message: err.message }, 422);
+}
+
+/**
+ * Maps an Error whose message starts with `code` (e.g. "PAYMENT_NOT_FOUND:
+ * <id>") to the canonical not-found JSON shape ({ code, message }, 404) with
+ * the prefix as the hardcoded code. Returns undefined when the message does
+ * not carry the prefix, so route catch blocks can fall through to `throw err`.
+ */
+export function messagePrefixNotFoundResponse(
+  err: unknown,
+  code: string,
+  c: Context,
+): Response | undefined {
+  if (err instanceof Error && err.message.startsWith(code)) {
+    return c.json({ code, message: err.message }, 404);
+  }
+  return undefined;
 }

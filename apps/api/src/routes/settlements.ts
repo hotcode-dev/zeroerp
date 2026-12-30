@@ -17,6 +17,10 @@ import {
   requirePermission,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
+import {
+  messagePrefixNotFoundResponse,
+  messagePrefixValidationResponse,
+} from "../middleware/error-response.ts";
 
 const SettlementAllocationRequestSchema = z.object({
   documentId: z.string().uuid(),
@@ -209,8 +213,7 @@ export function createSettlementRoutes(runtime: ZeroErpRuntime | null, _boss?: P
         err instanceof Error &&
         (err.message.startsWith("SETTLEMENT_") || err.message.startsWith("ALLOCATION_"))
       ) {
-        const code = err.message.split(":")[0] ?? "SETTLEMENT_VALIDATION_ERROR";
-        return c.json({ code, message: err.message }, 422);
+        return messagePrefixValidationResponse(err, c, "SETTLEMENT_VALIDATION_ERROR");
       }
       throw err;
     }
@@ -242,11 +245,10 @@ export function createSettlementRoutes(runtime: ZeroErpRuntime | null, _boss?: P
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);
       }
-      if (err instanceof Error && err.message.startsWith("PAYMENT_NOT_FOUND")) {
-        return c.json({ code: "PAYMENT_NOT_FOUND", message: err.message }, 404);
-      }
+      const notFound = messagePrefixNotFoundResponse(err, "PAYMENT_NOT_FOUND", c);
+      if (notFound) return notFound;
       if (err instanceof Error && err.message.startsWith("PAYMENT_")) {
-        return c.json({ code: err.message.split(":")[0], message: err.message }, 422);
+        return messagePrefixValidationResponse(err, c);
       }
       throw err;
     }
