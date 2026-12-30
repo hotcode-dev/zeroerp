@@ -19,6 +19,7 @@ import {
   requireEntity,
   requirePermission,
 } from "../middleware/auth.ts";
+import { resolveEntityActivePack } from "../middleware/entity-pack.ts";
 import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
 
 const ISO_CURRENCY_ALLOWLIST = new Set<string>([
@@ -300,15 +301,13 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
       );
     }
 
-    const entity = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
-      tx
-        .selectFrom("sys.entities")
-        .select(["functional_currency", "active_pack_id"])
-        .where("id", "=", entityId)
-        .executeTakeFirstOrThrow(),
-    );
+    const { entity, pack } = await resolveEntityActivePack(runtime.db.db, {
+      orgId: p.orgId,
+      entityId,
+      columns: ["functional_currency", "active_pack_id"],
+      packRegistry: runtime.packRegistry,
+    });
 
-    const pack = runtime.packRegistry.get(entity.active_pack_id);
     const rateType =
       pack.resolveDefaultFxRateType?.(side) ??
       (side === "ar" ? "central_bank_buy" : "central_bank_sell");
@@ -360,15 +359,13 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
       return c.json({ code: "EMPTY_CSV", message: "FX CSV content cannot be empty." }, 400);
     }
 
-    const entity = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
-      tx
-        .selectFrom("sys.entities")
-        .select(["active_pack_id"])
-        .where("id", "=", entityId)
-        .executeTakeFirstOrThrow(),
-    );
+    const { entity, pack } = await resolveEntityActivePack(runtime.db.db, {
+      orgId: p.orgId,
+      entityId,
+      columns: ["active_pack_id"],
+      packRegistry: runtime.packRegistry,
+    });
 
-    const pack = runtime.packRegistry.get(entity.active_pack_id);
     if (!pack.fxRateProvider) {
       return c.json(
         {

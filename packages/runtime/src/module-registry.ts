@@ -8,7 +8,6 @@ import {
   type UUIDv7,
 } from "@zeroerp/contracts";
 import type {
-  LocalizationPack,
   ModuleServiceAccessor,
   ReadOnlyModuleStoragePort,
   ZeroErpModule,
@@ -177,17 +176,6 @@ export class ModuleRegistry {
 
   getModule(id: ModuleSlug): ZeroErpModule | undefined {
     return this.modules.get(id);
-  }
-
-  getLocalizationPack(packId: ModuleSlug): LocalizationPack {
-    const mod = this.modules.get(packId);
-    if (mod?.kind !== "localization") {
-      throw new ModuleRegistryError(
-        "MODULE_NOT_FOUND",
-        `Localization pack '${packId}' is not registered`,
-      );
-    }
-    return mod as LocalizationPack;
   }
 
   getAllModules(): ZeroErpModule[] {
@@ -400,7 +388,13 @@ export class ModuleRegistry {
   }
 
   async enableEntityPack(tx: DbTx, orgId: UUIDv7, moduleId: ModuleSlug) {
-    this.getLocalizationPack(moduleId);
+    const mod = this.modules.get(moduleId);
+    if (mod?.kind !== "localization") {
+      throw new ModuleRegistryError(
+        "MODULE_NOT_FOUND",
+        `Localization pack '${moduleId}' is not registered`,
+      );
+    }
     await this.applyChange(tx, { orgId, moduleId, enabled: true, enableWithDependencies: true });
   }
 
