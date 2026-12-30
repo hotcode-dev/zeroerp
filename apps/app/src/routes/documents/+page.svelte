@@ -5,12 +5,12 @@
     type DocumentActionMode,
   } from "$lib/components/DocumentActionsDialogs.svelte";
   import EditCorrectDialog from "$lib/components/EditCorrectDialog.svelte";
+  import EmptyListState from "$lib/components/EmptyListState.svelte";
   import NewDocumentDialogHost from "$lib/components/NewDocumentDialogHost.svelte";
   import { Badge, type BadgeVariant } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
-  import * as Empty from "$lib/components/ui/empty";
   import { Input } from "$lib/components/ui/input";
   import { Separator } from "$lib/components/ui/separator";
   import { Skeleton } from "$lib/components/ui/skeleton";
@@ -293,17 +293,7 @@
           <Skeleton class="h-10 w-full" />
         </div>
       {:else if filteredDocs.length === 0}
-        <Empty.Root class="border border-dashed py-10">
-          <Empty.Header>
-            <Empty.Media variant="icon">
-              <FileTextIcon />
-            </Empty.Media>
-            <Empty.Title>{workspace.t.documents.emptyTitle}</Empty.Title>
-            <Empty.Description>
-              {workspace.t.documents.emptyDesc}
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
+        <EmptyListState icon={FileTextIcon} title={workspace.t.documents.emptyTitle} description={workspace.t.documents.emptyDesc} />
       {:else}
         <div class="overflow-x-auto rounded-lg border">
           <Table.Root>

@@ -2,6 +2,7 @@
   import { StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
   import ActiveStatusBadge from "$lib/components/ActiveStatusBadge.svelte";
   import ActiveToggleButton from "$lib/components/ActiveToggleButton.svelte";
+  import EmptyListState from "$lib/components/EmptyListState.svelte";
   import LedgerAdminDialogs, {
     type LedgerAdminDialogMode,
   } from "$lib/components/LedgerAdminDialogs.svelte";
@@ -628,15 +629,7 @@
           <Skeleton class="h-9 w-full" />
         </div>
       {:else if filteredAccounts.length === 0}
-        <Empty.Root class="border border-dashed py-10">
-          <Empty.Header>
-            <Empty.Media variant="icon">
-              <BookOpenIcon />
-            </Empty.Media>
-            <Empty.Title>{workspace.t.ledger.noAccountsTitle}</Empty.Title>
-            <Empty.Description>{workspace.t.ledger.noAccountsDesc}</Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
+        <EmptyListState icon={BookOpenIcon} title={workspace.t.ledger.noAccountsTitle} description={workspace.t.ledger.noAccountsDesc} />
       {:else}
         <div class="overflow-x-auto rounded-lg border">
           <Table.Root>
