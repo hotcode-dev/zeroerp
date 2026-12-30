@@ -3,6 +3,7 @@
   import { errMessage } from "$lib/utils.js";
   import { page } from "$app/state";
   import { DraftConflictApiError, StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import AccountSelectOptions from "$lib/components/AccountSelectOptions.svelte";
   import ReceiptViewer from "$lib/components/ReceiptViewer.svelte";
   import StructuredErrorRecovery from "$lib/components/StructuredErrorRecovery.svelte";
   import { Badge } from "$lib/components/ui/badge";
@@ -529,16 +530,7 @@
                           : workspace.t.documents.selectAccount}
                       </span>
                     </Select.Trigger>
-                    <Select.Content class="max-h-60">
-                      {#each activeAccounts as acct (acct.id)}
-                        <Select.Item value={acct.id} label={`${acct.code} · ${acct.name_en}`}>
-                          <span class="font-numeric text-muted-foreground mr-2 text-xs">
-                            {acct.code}
-                          </span>
-                          <span class="truncate">{acct.name_en}</span>
-                        </Select.Item>
-                      {/each}
-                    </Select.Content>
+                    <AccountSelectOptions accounts={activeAccounts} contentClass="max-h-60" />
                   </Select.Root>
                 </Field.Field>
               {/if}

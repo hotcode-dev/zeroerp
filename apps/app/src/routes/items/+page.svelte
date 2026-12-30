@@ -1,5 +1,6 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import AccountSelectOptions from "$lib/components/AccountSelectOptions.svelte";
   import ActiveStatusBadge from "$lib/components/ActiveStatusBadge.svelte";
   import ActiveToggleButton from "$lib/components/ActiveToggleButton.svelte";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
@@ -438,14 +439,7 @@
               <Select.Trigger id="item-account" class="w-full">
                 <span class="truncate">{accountLabel(defaultAccountId)}</span>
               </Select.Trigger>
-              <Select.Content class="max-h-64">
-                {#each activeAccounts as acct (acct.id)}
-                  <Select.Item value={acct.id} label={`${acct.code} · ${acct.name_en}`}>
-                    <span class="font-numeric text-muted-foreground mr-2 text-xs">{acct.code}</span>
-                    <span class="truncate">{acct.name_en}</span>
-                  </Select.Item>
-                {/each}
-              </Select.Content>
+              <AccountSelectOptions accounts={activeAccounts} />
             </Select.Root>
           </Field.Field>
 
