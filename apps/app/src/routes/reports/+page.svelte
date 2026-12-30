@@ -1,11 +1,11 @@
 <script lang="ts">
   import { apiDownload, apiFetch } from "#lib/api/client.ts";
   import BalanceSheetCard from "$lib/components/BalanceSheetCard.svelte";
+  import EmptyListState from "$lib/components/EmptyListState.svelte";
   import PnlStatementCard from "$lib/components/PnlStatementCard.svelte";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
-  import * as Empty from "$lib/components/ui/empty";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import * as Select from "$lib/components/ui/select";
@@ -532,17 +532,7 @@
               <Skeleton class="h-9 w-full" />
             </div>
           {:else if tbRows.length === 0}
-            <Empty.Root class="border border-dashed py-10">
-              <Empty.Header>
-                <Empty.Media variant="icon">
-                  <ScaleIcon />
-                </Empty.Media>
-                <Empty.Title>{workspace.t.reports.noTbTitle}</Empty.Title>
-                <Empty.Description>
-                  {workspace.t.reports.noTbDesc}
-                </Empty.Description>
-              </Empty.Header>
-            </Empty.Root>
+            <EmptyListState icon={ScaleIcon} title={workspace.t.reports.noTbTitle} description={workspace.t.reports.noTbDesc} />
           {:else}
             <div class="overflow-x-auto rounded-lg border">
               <Table.Root>

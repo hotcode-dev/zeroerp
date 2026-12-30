@@ -1,12 +1,11 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
-  import { errMessage } from "$lib/utils.js";
+  import EmptyListState from "$lib/components/EmptyListState.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Dialog from "$lib/components/ui/dialog";
-  import * as Empty from "$lib/components/ui/empty";
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
@@ -15,6 +14,7 @@
   import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { errMessage } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import PackageCheckIcon from "@lucide/svelte/icons/package-check";
   import PlusIcon from "@lucide/svelte/icons/plus";
@@ -234,17 +234,7 @@
           <Skeleton class="h-10 w-full" />
         </div>
       {:else if filteredReceipts.length === 0}
-        <Empty.Root class="border border-dashed py-10">
-          <Empty.Header>
-            <Empty.Media variant="icon">
-              <PackageCheckIcon />
-            </Empty.Media>
-            <Empty.Title>No goods receipts yet</Empty.Title>
-            <Empty.Description>
-              Approve or send a Purchase Order, then record received quantities here for 3-way bill matching.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
+        <EmptyListState icon={PackageCheckIcon} title={"No goods receipts yet"} description={"Approve or send a Purchase Order, then record received quantities here for 3-way bill matching."} />
       {:else}
         <div class="overflow-x-auto rounded-lg border">
           <Table.Root>

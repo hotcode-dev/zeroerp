@@ -3,12 +3,12 @@
   import { apiFetch } from "#lib/api/client.ts";
   import { sendProcurementEmailPdf } from "#lib/send-email-pdf.ts";
   import EmailPdfDialog from "$lib/components/EmailPdfDialog.svelte";
+  import EmptyListState from "$lib/components/EmptyListState.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Dialog from "$lib/components/ui/dialog";
-  import * as Empty from "$lib/components/ui/empty";
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
@@ -502,17 +502,7 @@
           <Skeleton class="h-10 w-full" />
         </div>
       {:else if filteredOrders.length === 0}
-        <Empty.Root class="border border-dashed py-10">
-          <Empty.Header>
-            <Empty.Media variant="icon">
-              <ShoppingCartIcon />
-            </Empty.Media>
-            <Empty.Title>No purchase orders</Empty.Title>
-            <Empty.Description>
-              Create your first Purchase Order to track vendor commitments, receiving, and 3-way bill matching.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
+        <EmptyListState icon={ShoppingCartIcon} title={"No purchase orders"} description={"Create your first Purchase Order to track vendor commitments, receiving, and 3-way bill matching."} />
       {:else}
         <div class="overflow-x-auto rounded-lg border">
           <Table.Root>

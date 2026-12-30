@@ -2,12 +2,12 @@
   import { apiFetch } from "#lib/api/client.ts";
   import ActiveStatusBadge from "$lib/components/ActiveStatusBadge.svelte";
   import ActiveToggleButton from "$lib/components/ActiveToggleButton.svelte";
+  import EmptyListState from "$lib/components/EmptyListState.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Dialog from "$lib/components/ui/dialog";
-  import * as Empty from "$lib/components/ui/empty";
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
@@ -247,17 +247,7 @@
           <Skeleton class="h-10 w-full" />
         </div>
       {:else if filteredItems.length === 0}
-        <Empty.Root class="border border-dashed py-10">
-          <Empty.Header>
-            <Empty.Media variant="icon">
-              <PackageIcon />
-            </Empty.Media>
-            <Empty.Title>{workspace.t.items.emptyTitle}</Empty.Title>
-            <Empty.Description>
-              {workspace.t.items.emptyDesc}
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
+        <EmptyListState icon={PackageIcon} title={workspace.t.items.emptyTitle} description={workspace.t.items.emptyDesc} />
       {:else}
         <div class="overflow-x-auto rounded-lg border">
           <Table.Root>

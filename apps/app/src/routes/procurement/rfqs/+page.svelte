@@ -3,12 +3,12 @@
   import { apiFetch } from "#lib/api/client.ts";
   import { sendProcurementEmailPdf } from "#lib/send-email-pdf.ts";
   import EmailPdfDialog from "$lib/components/EmailPdfDialog.svelte";
+  import EmptyListState from "$lib/components/EmptyListState.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Dialog from "$lib/components/ui/dialog";
-  import * as Empty from "$lib/components/ui/empty";
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
@@ -367,17 +367,7 @@
           <Skeleton class="h-10 w-full" />
         </div>
       {:else if rfqs.length === 0}
-        <Empty.Root class="border border-dashed py-10">
-          <Empty.Header>
-            <Empty.Media variant="icon">
-              <FileSpreadsheetIcon />
-            </Empty.Media>
-            <Empty.Title>No RFQs yet</Empty.Title>
-            <Empty.Description>
-              Create an RFQ directly or convert an approved Purchase Requisition to gather competing vendor quotes.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
+        <EmptyListState icon={FileSpreadsheetIcon} title={"No RFQs yet"} description={"Create an RFQ directly or convert an approved Purchase Requisition to gather competing vendor quotes."} />
       {:else}
         <div class="overflow-x-auto rounded-lg border">
           <Table.Root>

@@ -1,11 +1,11 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import EmptyListState from "$lib/components/EmptyListState.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Dialog from "$lib/components/ui/dialog";
-  import * as Empty from "$lib/components/ui/empty";
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
@@ -246,17 +246,7 @@
           <Skeleton class="h-10 w-full" />
         </div>
       {:else if filtered.length === 0}
-        <Empty.Root class="border border-dashed py-10">
-          <Empty.Header>
-            <Empty.Media variant="icon">
-              <TagIcon />
-            </Empty.Media>
-            <Empty.Title>No vendor catalog prices yet</Empty.Title>
-            <Empty.Description>
-              Add negotiated vendor prices to auto-populate Purchase Orders and compare supplier lead times.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
+        <EmptyListState icon={TagIcon} title={"No vendor catalog prices yet"} description={"Add negotiated vendor prices to auto-populate Purchase Orders and compare supplier lead times."} />
       {:else}
         <div class="overflow-x-auto rounded-lg border">
           <Table.Root>
