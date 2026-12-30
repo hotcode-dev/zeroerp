@@ -1,4 +1,5 @@
 import { newUuidV7, type UUIDv7, UuidSchema } from "@zeroerp/contracts";
+import type { ModuleRecord, ModuleRouteContext } from "@zeroerp/contracts/server";
 import {
   createModuleRouter,
   defineModule,
@@ -84,6 +85,26 @@ function toProfileRecord(row: {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+// GET/PUT /me both delegate here so the list+find+404 preamble — and the
+// PROFILE_NOT_FOUND response shape — stay single-sourced (Ponytail Rung 2).
+async function ownProfileRowOr404(ctx: ModuleRouteContext): Promise<ModuleRecord | Response> {
+  const rows = await ctx.storage.list({
+    recordType: EMPLOYEE_PROFILE_RECORD_TYPE,
+    limit: 500,
+  });
+  const match = rows.find((r) => r.data.userId === ctx.principal.userId);
+  if (!match) {
+    return jsonResponse(
+      {
+        code: "PROFILE_NOT_FOUND",
+        message: "No employee profile found for the current user.",
+      },
+      404,
+    );
+  }
+  return match;
 }
 
 const myProfileScreen = defineTier1Screen({
@@ -418,20 +439,8 @@ export const peopleModule = defineModule({
         path: "/me",
         permission: "ext.people:read:own",
         async handler() {
-          const rows = await ctx.storage.list({
-            recordType: EMPLOYEE_PROFILE_RECORD_TYPE,
-            limit: 500,
-          });
-          const match = rows.find((r) => r.data.userId === ctx.principal.userId);
-          if (!match) {
-            return jsonResponse(
-              {
-                code: "PROFILE_NOT_FOUND",
-                message: "No employee profile found for the current user.",
-              },
-              404,
-            );
-          }
+          const match = await ownProfileRowOr404(ctx);
+          if (match instanceof Response) return match;
           return jsonResponse(toProfileRecord(match));
         },
       },
@@ -440,20 +449,8 @@ export const peopleModule = defineModule({
         path: "/me",
         permission: "ext.people:write:own",
         async handler({ request }) {
-          const rows = await ctx.storage.list({
-            recordType: EMPLOYEE_PROFILE_RECORD_TYPE,
-            limit: 500,
-          });
-          const match = rows.find((r) => r.data.userId === ctx.principal.userId);
-          if (!match) {
-            return jsonResponse(
-              {
-                code: "PROFILE_NOT_FOUND",
-                message: "No employee profile found for the current user.",
-              },
-              404,
-            );
-          }
+          const match = await ownProfileRowOr404(ctx);
+          if (match instanceof Response) return match;
           const existing = EmployeeProfileSchema.parse(match.data);
           // Self-service edit strictly restricts updates to self-editable fields.
           const patch = SelfEditProfileSchema.parse(await request.json());
