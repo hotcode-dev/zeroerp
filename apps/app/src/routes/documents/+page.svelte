@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { StructuredLedgerApiError, apiDownload, apiFetch } from "#lib/api/client.ts";
-  import { type NewDocumentSubmitInput, createDocumentDraft } from "#lib/api/documents.ts";
+  import { apiDownload, apiFetch } from "#lib/api/client.ts";
+  import type { NewDocumentSubmitInput } from "#lib/api/documents.ts";
   import DocumentActionsDialogs, {
     type DocumentActionMode,
   } from "$lib/components/DocumentActionsDialogs.svelte";
   import EditCorrectDialog from "$lib/components/EditCorrectDialog.svelte";
-  import NewDocumentDialog from "$lib/components/NewDocumentDialog.svelte";
+  import NewDocumentDialogHost from "$lib/components/NewDocumentDialogHost.svelte";
   import { Badge, type BadgeVariant } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
@@ -123,30 +123,18 @@
     }
   }
 
-  async function submitNewDocument(input: NewDocumentSubmitInput) {
-    newDocumentFlow.error = "";
-    newDocumentFlow.submitting = true;
-    try {
-      const res = await createDocumentDraft(input);
-      newDocumentFlow.open = false;
-      if (res.docNumber) {
-        toast.success(`${workspace.t.toasts.postedPrefix} ${res.docNumber}`);
-        await load();
-      } else {
+  function submitNewDocument(input: NewDocumentSubmitInput) {
+    return newDocumentFlow.submit(input, {
+      fallbackError: "Failed to create document.",
+      onDraftSaved: () => {
         if (workspace.pendingDraftCount !== null) {
           workspace.pendingDraftCount += 1;
         }
-        toast.success(workspace.t.toasts.draftSavedInbox);
-      }
-    } catch (err) {
-      if (err instanceof StructuredLedgerApiError) {
-        newDocumentFlow.error = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
-      } else {
-        newDocumentFlow.error = err instanceof Error ? err.message : "Failed to create document.";
-      }
-    } finally {
-      newDocumentFlow.submitting = false;
-    }
+      },
+      onSettled: (posted) => {
+        if (posted) return load();
+      },
+    });
   }
 
   async function submitEditCorrect(input: { correctedAmountTx: string; reason: string }) {
@@ -480,15 +468,5 @@
     onSuccess={load}
   />
 
-  <NewDocumentDialog
-    open={newDocumentFlow.open}
-    contacts={newDocumentFlow.contacts}
-    accounts={newDocumentFlow.accounts}
-    defaultCurrency={workspace.activeEntity?.functionalCurrency ?? "THB"}
-    submitting={newDocumentFlow.submitting}
-    error={newDocumentFlow.error}
-    onClose={newDocumentFlow.closeDialog}
-    onCreateContact={newDocumentFlow.createContact}
-    onSubmit={submitNewDocument}
-  />
+  <NewDocumentDialogHost onSubmit={submitNewDocument} />
 </div>
