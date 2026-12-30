@@ -19,6 +19,7 @@ import {
   requireEntity,
   requirePermission,
 } from "../middleware/auth.ts";
+import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
 
 const ISO_CURRENCY_ALLOWLIST = new Set<string>([
   "THB",
@@ -216,7 +217,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   }
 
   app.openapi(transitionPeriodStatusRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id: periodId } = c.req.valid("param");
@@ -254,7 +255,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(fxQuoteRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
 
@@ -324,7 +325,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(fxImportCsvRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
 
@@ -403,7 +404,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.get("/accounts", async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const items = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
@@ -418,7 +419,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.post("/accounts", requirePermission("ledger:write"), async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const body = z
@@ -448,7 +449,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.patch("/accounts/:id", requirePermission("ledger:write"), async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const accountId = c.req.param("id");
@@ -482,7 +483,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.get("/entries", async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const limit = Math.min(Number(c.req.query("limit") ?? "50") || 50, 100);
@@ -518,7 +519,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.post("/manual-journals", requirePermission("ledger:write"), async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const body = z
@@ -567,7 +568,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.get("/periods", async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const items = await runInOrgTx(runtime.db.db, p.orgId, async (tx) => {
@@ -593,7 +594,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.post("/periods", requirePermission("ledger:write"), async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const body = z
@@ -617,7 +618,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.get("/fx-rates", async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const items = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
@@ -633,7 +634,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.post("/fx-rates", requirePermission("ledger:write"), async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const body = z
@@ -679,7 +680,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.get("/trial-balance", async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const fromDate = c.req.query("fromDate") ?? `${new Date().getUTCFullYear()}-01-01`;
@@ -691,7 +692,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.get("/pnl", async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const fromDate = c.req.query("fromDate") ?? `${new Date().getUTCFullYear()}-01-01`;
@@ -703,7 +704,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.get("/balance-sheet", async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const asOfDate = c.req.query("asOfDate") ?? todayFiscalDate();

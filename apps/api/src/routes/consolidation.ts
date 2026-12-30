@@ -11,6 +11,7 @@ import { ConsolidationService, LedgerDomainError } from "@zeroerp/ledger";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import type { Context } from "hono";
 import { type ApiEnv, getPrincipal, requireHuman } from "../middleware/auth.ts";
+import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
 import { type AuthenticatedPrincipal, principalHasPermission } from "../services/auth.service.ts";
 
 /** Upper bound on selected entities per consolidation request (bounds the per-entity TB fan-out). */
@@ -351,7 +352,7 @@ function guardConsolidationRequest(
   if (!runtime) {
     return {
       ok: false,
-      response: c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503),
+      response: runtimeUnavailableResponse(c),
     };
   }
   const p = getPrincipal(c);

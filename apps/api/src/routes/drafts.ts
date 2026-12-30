@@ -24,6 +24,7 @@ import {
 import {
   messagePrefixValidationResponse,
   procurementDomainErrorResponse,
+  runtimeUnavailableResponse,
 } from "../middleware/error-response.ts";
 import { principalHasPermission } from "../services/auth.service.ts";
 
@@ -370,7 +371,7 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
   }
   app.openapi(patchDraftRoute, async (c) => {
     if (!runtime) {
-      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+      return runtimeUnavailableResponse(c);
     }
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
