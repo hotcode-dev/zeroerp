@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { errMessage } from "$lib/utils.js";
   import { page } from "$app/state";
   import { DraftConflictApiError, StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
   import ReceiptViewer from "$lib/components/ReceiptViewer.svelte";
@@ -187,7 +188,7 @@
       );
       hydrateFields(d);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -213,7 +214,7 @@
         linkBilledPrice = first.unit_price_tx;
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load PO lines.");
+      toast.error(errMessage(err, "Failed to load PO lines."));
     }
   }
 
@@ -239,7 +240,7 @@
       linkPickerOpen = false;
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to link PO.");
+      toast.error(errMessage(err, "Failed to link PO."));
     } finally {
       linkingPo = false;
     }
@@ -254,7 +255,7 @@
       toast.info("Cleared PO links from bill draft.");
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to clear PO links.");
+      toast.error(errMessage(err, "Failed to clear PO links."));
     }
   }
 
@@ -325,7 +326,7 @@
         conflict = err.conflict;
         toast.warning(workspace.t.toasts.draftConflict);
       } else {
-        toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+        toast.error(errMessage(err, workspace.t.toasts.updateFailed));
       }
     } finally {
       saving = false;
@@ -354,7 +355,7 @@
     } catch (err) {
       if (err instanceof DraftConflictApiError) conflict = err.conflict;
       else if (err instanceof StructuredLedgerApiError) ledgerError = err.structured;
-      else toast.error(err instanceof Error ? err.message : workspace.t.toasts.approvalFailed);
+      else toast.error(errMessage(err, workspace.t.toasts.approvalFailed));
     } finally {
       approving = false;
     }
@@ -367,7 +368,7 @@
       toast.info(workspace.t.inbox.draftRejectedToast);
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.rejectFailed);
+      toast.error(errMessage(err, workspace.t.toasts.rejectFailed));
     }
   }
 
@@ -380,7 +381,7 @@
       hydrateFields(draft);
       toast.success(workspace.t.inbox.draftRestoredToast);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.restoreFailed);
+      toast.error(errMessage(err, workspace.t.toasts.restoreFailed));
     }
   }
 </script>

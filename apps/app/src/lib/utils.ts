@@ -6,6 +6,14 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * Error-message extraction for catch blocks: returns `err.message` when the
+ * thrown value is an Error, otherwise the provided fallback string.
+ */
+export function errMessage(err: unknown, fallback: string): string {
+  return err instanceof Error ? err.message : fallback;
+}
+
+/**
  * Pure membership toggle: returns a new array with `item` removed if present,
  * otherwise appended. Never mutates the input list.
  */

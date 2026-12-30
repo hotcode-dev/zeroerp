@@ -1,5 +1,6 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import { errMessage } from "$lib/utils.js";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Field from "$lib/components/ui/field";
@@ -71,7 +72,7 @@
         requiredRole: r.required_role,
       }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load procurement settings.");
+      toast.error(errMessage(err, "Failed to load procurement settings."));
     } finally {
       loading = false;
     }
@@ -98,7 +99,7 @@
       });
       toast.success("Procurement settings saved.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save settings.");
+      toast.error(errMessage(err, "Failed to save settings."));
     } finally {
       savingSettings = false;
     }
@@ -121,7 +122,7 @@
       toast.success("Approval rules saved.");
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save approval rules.");
+      toast.error(errMessage(err, "Failed to save approval rules."));
     } finally {
       savingRules = false;
     }

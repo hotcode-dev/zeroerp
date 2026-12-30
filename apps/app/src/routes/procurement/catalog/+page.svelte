@@ -14,7 +14,7 @@
   import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import PlusIcon from "@lucide/svelte/icons/plus";
@@ -102,7 +102,7 @@
       vendors = cRes.items.filter((c) => c.contact_type === "vendor" || c.contact_type === "both");
       items = iRes.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -195,7 +195,7 @@
       dialogOpen = false;
       await load();
     } catch (err) {
-      formError = err instanceof Error ? err.message : "Failed to save catalog item.";
+      formError = errMessage(err, "Failed to save catalog item.");
     } finally {
       submitting = false;
     }
@@ -207,7 +207,7 @@
       toast.success("Catalog item deleted.");
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Delete failed.");
+      toast.error(errMessage(err, "Delete failed."));
     }
   }
 </script>

@@ -11,7 +11,7 @@
   import * as Table from "$lib/components/ui/table";
   import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
   import CalendarCheckIcon from "@lucide/svelte/icons/calendar-check";
@@ -120,7 +120,7 @@
       selectedPeriodId = res.activePeriod?.id ?? "";
       nilMonthConfirmed = false;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -155,7 +155,7 @@
         }
         actionError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
       } else {
-        actionError = err instanceof Error ? err.message : workspace.t.toasts.periodTransitionFailed;
+        actionError = errMessage(err, workspace.t.toasts.periodTransitionFailed);
       }
       toast.error(actionError);
     } finally {
@@ -174,7 +174,7 @@
       );
       toast.success(`${workspace.t.toasts.downloadedPrefix} ${filename}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.downloadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.downloadFailed));
     } finally {
       downloadingPack = false;
     }

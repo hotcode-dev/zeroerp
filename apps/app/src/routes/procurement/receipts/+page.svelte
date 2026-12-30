@@ -14,6 +14,7 @@
   import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { errMessage } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import PackageCheckIcon from "@lucide/svelte/icons/package-check";
   import PlusIcon from "@lucide/svelte/icons/plus";
@@ -84,7 +85,7 @@
         ["approved", "sent", "partially_received", "received"].includes(p.status),
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -120,7 +121,7 @@
         rejectionReason: "",
       }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load PO lines.");
+      toast.error(errMessage(err, "Failed to load PO lines."));
     }
   }
 
@@ -179,7 +180,7 @@
       dialogOpen = false;
       await load();
     } catch (err) {
-      formError = err instanceof Error ? err.message : "Failed to record goods receipt.";
+      formError = errMessage(err, "Failed to record goods receipt.");
     } finally {
       submitting = false;
     }

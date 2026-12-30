@@ -6,7 +6,7 @@
   import { Skeleton } from "$lib/components/ui/skeleton";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import AlertTriangleIcon from "@lucide/svelte/icons/alert-triangle";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ClipboardListIcon from "@lucide/svelte/icons/clipboard-list";
@@ -63,7 +63,7 @@
     try {
       data = await apiFetch<OverviewData>("/api/v1/procurement/overview");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -80,7 +80,7 @@
       toast.success("Requisition approved.");
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Approval failed.");
+      toast.error(errMessage(err, "Approval failed."));
     } finally {
       busyId = "";
     }
@@ -93,7 +93,7 @@
       toast.success("Purchase Order approved.");
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Approval failed.");
+      toast.error(errMessage(err, "Approval failed."));
     } finally {
       busyId = "";
     }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import { errMessage } from "$lib/utils.js";
   import * as Alert from "$lib/components/ui/alert";
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
@@ -89,7 +90,7 @@
       onClose();
       await onSuccess();
     } catch (err) {
-      formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+      formError = errMessage(err, workspace.t.toasts.updateFailed);
     } finally {
       submitting = false;
     }
@@ -113,7 +114,7 @@
       onClose();
       await onSuccess();
     } catch (err) {
-      formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+      formError = errMessage(err, workspace.t.toasts.updateFailed);
     } finally {
       submitting = false;
     }
@@ -142,7 +143,7 @@
       onClose();
       await onSuccess();
     } catch (err) {
-      formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+      formError = errMessage(err, workspace.t.toasts.updateFailed);
     } finally {
       submitting = false;
     }

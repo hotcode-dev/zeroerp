@@ -19,7 +19,7 @@
   import { translateCode } from "#lib/i18n/index.ts";
   import { newDocumentFlow } from "$lib/state/new-document-flow.svelte.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import BanIcon from "@lucide/svelte/icons/ban";
   import EyeIcon from "@lucide/svelte/icons/eye";
   import FileMinus2Icon from "@lucide/svelte/icons/file-minus-2";
@@ -81,7 +81,7 @@
       const res = await apiFetch<{ items: DocRow[] }>("/api/v1/documents");
       docs = res.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -100,7 +100,7 @@
       );
       toast.success(`${workspace.t.common.einvoiceGenerated} (${sub.format} · ${sub.status})`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.common.einvoiceFailed);
+      toast.error(errMessage(err, workspace.t.common.einvoiceFailed));
     }
   }
 
@@ -108,7 +108,7 @@
     try {
       await apiDownload(`/api/v1/documents/${doc.id}/einvoice/xml`, `${doc.doc_number}.xml`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.common.einvoiceFailed);
+      toast.error(errMessage(err, workspace.t.common.einvoiceFailed));
     }
   }
 
@@ -119,7 +119,7 @@
         `${doc.doc_number}-pdfa3.pdf`,
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.common.einvoiceFailed);
+      toast.error(errMessage(err, workspace.t.common.einvoiceFailed));
     }
   }
 
@@ -149,7 +149,7 @@
       editingDoc = null;
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.editCorrectFailed);
+      toast.error(errMessage(err, workspace.t.toasts.editCorrectFailed));
     } finally {
       submittingCorrection = false;
     }

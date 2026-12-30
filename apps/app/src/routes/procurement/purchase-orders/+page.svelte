@@ -17,7 +17,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import CheckIcon from "@lucide/svelte/icons/check";
   import EyeIcon from "@lucide/svelte/icons/eye";
@@ -215,7 +215,7 @@
       items = iRes.items;
       accounts = aRes.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -280,7 +280,7 @@
       }));
       formOpen = true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     }
   }
 
@@ -289,7 +289,7 @@
       selectedDetail = await apiFetch<PoDetail>(`/api/v1/procurement/purchase-orders/${poId}`);
       detailOpen = true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     }
   }
 
@@ -377,7 +377,7 @@
       formOpen = false;
       await load();
     } catch (err) {
-      formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+      formError = errMessage(err, workspace.t.toasts.updateFailed);
     } finally {
       submitting = false;
     }
@@ -396,7 +396,7 @@
         await openDetail(poId);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Action failed.");
+      toast.error(errMessage(err, "Action failed."));
     } finally {
       busyId = "";
     }
@@ -444,7 +444,7 @@
       toast.success("Vendor Bill draft created and matched to PO.");
       await goto(`/drafts/${res.draftId}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to create bill draft.");
+      toast.error(errMessage(err, "Failed to create bill draft."));
     } finally {
       busyId = "";
     }

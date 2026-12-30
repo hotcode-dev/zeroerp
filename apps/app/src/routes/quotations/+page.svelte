@@ -23,7 +23,7 @@
   import { Skeleton } from "$lib/components/ui/skeleton";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
   import CheckIcon from "@lucide/svelte/icons/check";
   import EyeIcon from "@lucide/svelte/icons/eye";
@@ -139,7 +139,7 @@
       items = iRes.items ?? [];
       accounts = aRes.items ?? [];
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load quotations.");
+      toast.error(errMessage(err, "Failed to load quotations."));
     } finally {
       loading = false;
     }
@@ -191,7 +191,7 @@
         await openDetail(editingQuotation.header.id);
       }
     } catch (err) {
-      formError = err instanceof Error ? err.message : "Failed to save quotation.";
+      formError = errMessage(err, "Failed to save quotation.");
     } finally {
       submitting = false;
     }
@@ -205,7 +205,7 @@
       const res = await apiFetch<{ quotation: QuotationDetail }>(`/api/v1/quotations/${id}`);
       selectedQuotation = res.quotation;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load quotation detail.");
+      toast.error(errMessage(err, "Failed to load quotation detail."));
       detailOpen = false;
     } finally {
       loadingDetail = false;
@@ -217,7 +217,7 @@
       const res = await apiFetch<{ quotation: QuotationDetail }>(`/api/v1/quotations/${id}`);
       openEditDialog(res.quotation);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load quotation for editing.");
+      toast.error(errMessage(err, "Failed to load quotation for editing."));
     }
   }
 
@@ -238,7 +238,7 @@
         await openDetail(id);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Action failed.");
+      toast.error(errMessage(err, "Action failed."));
     } finally {
       busyId = "";
     }
@@ -259,7 +259,7 @@
       await loadAll();
       await goto(`/drafts/${res.draftId}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not convert quotation to invoice.");
+      toast.error(errMessage(err, "Could not convert quotation to invoice."));
     } finally {
       busyId = "";
     }
@@ -275,7 +275,7 @@
       );
       toast.success(`${workspace.t.toasts.downloadedPrefix} ${filename}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not render quotation PDF.");
+      toast.error(errMessage(err, "Could not render quotation PDF."));
     }
   }
 
@@ -318,7 +318,7 @@
         await openDetail(emailTarget.id);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to email quotation.");
+      toast.error(errMessage(err, "Failed to email quotation."));
     } finally {
       sendingEmail = false;
     }

@@ -9,6 +9,7 @@ import {
   type NewDocumentSubmitInput,
   quickCreateContact,
 } from "#lib/api/documents.ts";
+import { errMessage } from "#lib/utils.ts";
 import { workspace } from "./workspace.svelte.ts";
 
 interface QuickContactInput {
@@ -37,7 +38,7 @@ class NewDocumentFlowState {
       this.accounts = refs.accounts;
       this.refsLoaded = true;
     } catch (err) {
-      this.error = err instanceof Error ? err.message : "Failed to load contacts and accounts.";
+      this.error = errMessage(err, "Failed to load contacts and accounts.");
     }
   };
 
@@ -49,7 +50,7 @@ class NewDocumentFlowState {
       toast.success(`${workspace.t.toasts.contactAddedPrefix} ${created.name}`);
       return created.id;
     } catch (err) {
-      this.error = err instanceof Error ? err.message : "Failed to create contact.";
+      this.error = errMessage(err, "Failed to create contact.");
       return null;
     }
   };
@@ -101,7 +102,7 @@ class NewDocumentFlowState {
       if (err instanceof StructuredLedgerApiError) {
         this.error = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
       } else {
-        this.error = err instanceof Error ? err.message : opts.fallbackError;
+        this.error = errMessage(err, opts.fallbackError);
       }
     } finally {
       this.submitting = false;

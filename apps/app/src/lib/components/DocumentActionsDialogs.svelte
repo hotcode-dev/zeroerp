@@ -12,7 +12,7 @@
   import * as Table from "$lib/components/ui/table";
   import { translateCode } from "#lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import BanIcon from "@lucide/svelte/icons/ban";
   import DownloadIcon from "@lucide/svelte/icons/download";
@@ -97,7 +97,7 @@
           detail = res;
         })
         .catch((err) => {
-          actionError = err instanceof Error ? err.message : "Failed to load document details.";
+          actionError = errMessage(err, "Failed to load document details.");
         })
         .finally(() => {
           loadingDetail = false;
@@ -125,7 +125,7 @@
       );
       toast.success(`${workspace.t.toasts.downloadedPrefix} ${filename}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.downloadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.downloadFailed));
     }
   }
 

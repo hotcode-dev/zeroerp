@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { errMessage } from "$lib/utils.js";
   import { DraftConflictApiError, StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
   import { captureReceiptPhoto, isNativePlatform } from "#lib/platform/bridge.ts";
   import type { NewDocumentSubmitInput } from "#lib/api/documents.ts";
@@ -66,7 +67,7 @@
         focusedIndex = needsAttention.length - 1;
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
       refreshing = false;
@@ -106,7 +107,7 @@
         ledgerError = err.structured;
         toast.error(err.structured.userMessage);
       } else {
-        toast.error(err instanceof Error ? err.message : workspace.t.toasts.approvalFailed);
+        toast.error(errMessage(err, workspace.t.toasts.approvalFailed));
       }
     }
   }
@@ -143,7 +144,7 @@
       }
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.bulkApprovalFailed);
+      toast.error(errMessage(err, workspace.t.toasts.bulkApprovalFailed));
     }
   }
 
@@ -153,7 +154,7 @@
       toast.info(workspace.t.inbox.draftRejectedToast);
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.rejectFailed);
+      toast.error(errMessage(err, workspace.t.toasts.rejectFailed));
     }
   }
 
@@ -163,7 +164,7 @@
       toast.success(workspace.t.inbox.draftRestoredToast);
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.restoreFailed);
+      toast.error(errMessage(err, workspace.t.toasts.restoreFailed));
     }
   }
 
@@ -180,7 +181,7 @@
       toast.success(workspace.t.toasts.uploadedAndQueued);
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.uploadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.uploadFailed));
     } finally {
       uploading = false;
     }
@@ -204,7 +205,7 @@
       uploadFile = null;
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.uploadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.uploadFailed));
     } finally {
       uploading = false;
     }

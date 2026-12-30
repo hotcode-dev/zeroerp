@@ -13,7 +13,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import BanIcon from "@lucide/svelte/icons/ban";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
@@ -264,7 +264,7 @@
         await loadReconciliation(selectedBankId);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -287,7 +287,7 @@
       proposals = recRes.proposals;
       imports = impRes.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       refreshing = false;
     }
@@ -326,7 +326,7 @@
       if (err instanceof StructuredLedgerApiError) {
         bankFormError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
       } else {
-        bankFormError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+        bankFormError = errMessage(err, workspace.t.toasts.updateFailed);
       }
     } finally {
       creatingBank = false;
@@ -371,7 +371,7 @@
         },
       );
     } catch (err) {
-      importError = err instanceof Error ? err.message : workspace.t.toasts.csvImportFailed;
+      importError = errMessage(err, workspace.t.toasts.csvImportFailed);
     } finally {
       previewing = false;
     }
@@ -402,7 +402,7 @@
       if (err instanceof StructuredLedgerApiError) {
         importError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
       } else {
-        importError = err instanceof Error ? err.message : workspace.t.toasts.csvImportFailed;
+        importError = errMessage(err, workspace.t.toasts.csvImportFailed);
       }
     } finally {
       committing = false;
@@ -420,7 +420,7 @@
       toast.success(workspace.t.toasts.statementRolledBack);
       await loadReconciliation(selectedBankId);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       actionBusy = false;
     }
@@ -484,7 +484,7 @@
       }
       await loadReconciliation(selectedBankId);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       actionBusy = false;
     }
@@ -522,7 +522,7 @@
       bookTarget = null;
       await loadReconciliation(selectedBankId);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       booking = false;
     }
@@ -545,7 +545,7 @@
       ignoreReason = "";
       await loadReconciliation(selectedBankId);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       ignoring = false;
     }
@@ -584,7 +584,7 @@
       newConnectorName = "";
       await refreshConnectors();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.saveFailed);
+      toast.error(errMessage(err, workspace.t.toasts.saveFailed));
     } finally {
       creatingConnector = false;
     }
@@ -610,7 +610,7 @@
         await loadReconciliation(selectedBankId);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       syncingConnectorId = null;
     }
@@ -623,7 +623,7 @@
       toast.success(workspace.t.reconciliation.connectorRemovedToast);
       await refreshConnectors();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.saveFailed);
+      toast.error(errMessage(err, workspace.t.toasts.saveFailed));
     } finally {
       actionBusy = false;
     }

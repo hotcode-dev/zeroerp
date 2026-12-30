@@ -18,7 +18,7 @@
   import { translateCode } from "#lib/i18n/index.ts";
   import { toggleActiveFlag } from "#lib/toggle-active.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import PackageIcon from "@lucide/svelte/icons/package";
   import PencilIcon from "@lucide/svelte/icons/pencil";
@@ -95,7 +95,7 @@
       items = itemsRes.items;
       accounts = acctsRes.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -176,7 +176,7 @@
       dialogOpen = false;
       await load();
     } catch (err) {
-      formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+      formError = errMessage(err, workspace.t.toasts.updateFailed);
     } finally {
       submitting = false;
     }

@@ -1,5 +1,6 @@
 import { toast } from "svelte-sonner";
 import { apiFetch } from "#lib/api/client.ts";
+import { errMessage } from "#lib/utils.ts";
 
 /**
  * Shared "email PDF" submit flow for the procurement route pages
@@ -51,7 +52,7 @@ export async function sendProcurementEmailPdf(opts: {
       toast.error(`Email failed: ${res.delivery.error ?? "provider error"}`);
     }
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : messages.failed);
+    toast.error(errMessage(err, messages.failed));
   } finally {
     setSending(false);
   }

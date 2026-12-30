@@ -1,5 +1,6 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import { errMessage } from "$lib/utils.js";
   import ActiveStatusBadge from "$lib/components/ActiveStatusBadge.svelte";
   import ActiveToggleButton from "$lib/components/ActiveToggleButton.svelte";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
@@ -83,7 +84,7 @@
       );
       contacts = res.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -167,7 +168,7 @@
       dialogOpen = false;
       await load();
     } catch (err) {
-      formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+      formError = errMessage(err, workspace.t.toasts.updateFailed);
     } finally {
       submitting = false;
     }
