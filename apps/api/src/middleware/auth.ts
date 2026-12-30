@@ -159,23 +159,34 @@ export function requireAuth(authService: AuthService): MiddlewareHandler<ApiEnv>
 }
 
 /**
+ * Shared preamble for `requireHuman` / `requirePermission`: 401 when no
+ * principal is set, 403 `HUMAN_ACTOR_REQUIRED` for non-human actors.
+ * Returns `undefined` when the request may proceed.
+ */
+function humanActorGuard(c: Context<ApiEnv>): Response | undefined {
+  const principal = c.get("principal");
+  if (!principal) {
+    return c.json({ code: "UNAUTHORIZED", message: "Authentication required." }, 401);
+  }
+  if (principal.actorType !== "human") {
+    return c.json(
+      {
+        code: "HUMAN_ACTOR_REQUIRED",
+        message: "AI agents and service keys are restricted to read and draft endpoints.",
+      },
+      403,
+    );
+  }
+  return undefined;
+}
+
+/**
  * Enforces human-only actor (`actorType === 'human'`), returning 403 for `agent_mcp`/`service`.
  */
 export function requireHuman(): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
-    const principal = c.get("principal");
-    if (!principal) {
-      return c.json({ code: "UNAUTHORIZED", message: "Authentication required." }, 401);
-    }
-    if (principal.actorType !== "human") {
-      return c.json(
-        {
-          code: "HUMAN_ACTOR_REQUIRED",
-          message: "AI agents and service keys are restricted to read and draft endpoints.",
-        },
-        403,
-      );
-    }
+    const denied = humanActorGuard(c);
+    if (denied) return denied;
     await next();
   };
 }
@@ -186,19 +197,9 @@ export function requireHuman(): MiddlewareHandler<ApiEnv> {
  */
 export function requirePermission(permission: PermissionString): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
-    const principal = c.get("principal");
-    if (!principal) {
-      return c.json({ code: "UNAUTHORIZED", message: "Authentication required." }, 401);
-    }
-    if (principal.actorType !== "human") {
-      return c.json(
-        {
-          code: "HUMAN_ACTOR_REQUIRED",
-          message: "AI agents and service keys are restricted to read and draft endpoints.",
-        },
-        403,
-      );
-    }
+    const denied = humanActorGuard(c);
+    if (denied) return denied;
+    const principal = c.get("principal")!;
     const entityId = c.get("entityId");
     if (!principalHasPermission(principal, permission, entityId)) {
       return c.json(
