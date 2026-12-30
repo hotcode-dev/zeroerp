@@ -1,5 +1,7 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import ActiveStatusBadge from "$lib/components/ActiveStatusBadge.svelte";
+  import ActiveToggleButton from "$lib/components/ActiveToggleButton.svelte";
   import McpSetupCard from "$lib/components/McpSetupCard.svelte";
   import McpToolsCard from "$lib/components/McpToolsCard.svelte";
   import * as Alert from "$lib/components/ui/alert";
@@ -665,9 +667,7 @@
                 <Table.Cell class="font-numeric text-xs">{ent.functional_currency}</Table.Cell>
                 <Table.Cell class="font-numeric text-xs">{ent.active_pack_id}</Table.Cell>
                 <Table.Cell>
-                  <Badge variant={ent.is_active ? "success" : "secondary"}>
-                    {ent.is_active ? workspace.t.common.active : workspace.t.common.archived}
-                  </Badge>
+                  <ActiveStatusBadge isActive={ent.is_active} />
                 </Table.Cell>
                 <Table.Cell class="text-right">
                   <div class="flex justify-end gap-1.5">
@@ -679,20 +679,11 @@
                       <PencilIcon data-icon="inline-start" />
                       {workspace.t.common.edit}
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      disabled={busyId === ent.id}
-                      onclick={() => toggleEntityArchive(ent)}
-                    >
-                      {#if ent.is_active}
-                        <ArchiveIcon data-icon="inline-start" />
-                        {workspace.t.common.archive}
-                      {:else}
-                        <RotateCcwIcon data-icon="inline-start" />
-                        {workspace.t.common.restore}
-                      {/if}
-                    </Button>
+                    <ActiveToggleButton
+                      isActive={ent.is_active}
+                      busy={busyId === ent.id}
+                      onToggle={() => toggleEntityArchive(ent)}
+                    />
                   </div>
                 </Table.Cell>
               </Table.Row>
