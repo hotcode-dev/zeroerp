@@ -17,6 +17,7 @@ import {
 import Decimal from "decimal.js";
 import { z } from "zod";
 import type { PeopleModuleService } from "./people-module.ts";
+import { CURRENCY_FIELD } from "./shared-fields.ts";
 import {
   calculatePayrollLine,
   formatPnd1RdPrepTxt,
@@ -545,14 +546,7 @@ const compensationScreen = defineTier1Screen({
             required: true,
             placeholder: "45000.00",
           },
-          {
-            name: "currency",
-            labelEn: "Currency",
-            labelLocal: "สกุลเงิน",
-            type: "currency",
-            required: true,
-            defaultValue: "THB",
-          },
+          CURRENCY_FIELD,
           {
             name: "taxId13",
             labelEn: "Thai National / Tax ID (13 digits)",
