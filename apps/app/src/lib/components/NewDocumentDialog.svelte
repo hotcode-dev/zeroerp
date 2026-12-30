@@ -6,6 +6,7 @@
     DocumentDraftKind,
     NewDocumentSubmitInput,
   } from "#lib/api/documents.ts";
+  import AccountSelectOptions from "$lib/components/AccountSelectOptions.svelte";
   import TaxBorneBySelect from "$lib/components/TaxBorneBySelect.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
@@ -453,14 +454,7 @@
             <Select.Trigger id="doc-account" aria-label={workspace.t.ledger.accountCol} class="w-full">
               <span class="truncate">{selectedAccountLabel()}</span>
             </Select.Trigger>
-            <Select.Content class="max-h-64">
-              {#each activeAccounts as acct (acct.id)}
-                <Select.Item value={acct.id} label={`${acct.code} · ${acct.name_en}`}>
-                  <span class="font-numeric text-muted-foreground mr-2 text-xs">{acct.code}</span>
-                  <span class="truncate">{acct.name_en}</span>
-                </Select.Item>
-              {/each}
-            </Select.Content>
+            <AccountSelectOptions accounts={activeAccounts} />
           </Select.Root>
         </Field.Field>
 
