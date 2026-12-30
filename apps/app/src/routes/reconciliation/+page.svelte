@@ -24,6 +24,7 @@
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
+  import { todayFiscalDate } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -139,7 +140,7 @@
   let presets = $state<StatementPresetItem[]>([]);
   let glAccounts = $state<AccountOption[]>([]);
   let selectedBankId = $state("");
-  let asOfDate = $state(new Date().toISOString().slice(0, 10));
+  let asOfDate = $state(todayFiscalDate());
 
   let summary = $state<ReconSummary | null>(null);
   let unmatchedLines = $state<UnmatchedLineItem[]>([]);
@@ -158,7 +159,7 @@
   let newBankLast4 = $state("");
   let newBankPreset = $state("wise_csv");
   let newBankOpening = $state("0.00");
-  let newBankOpeningDate = $state(new Date().toISOString().slice(0, 10));
+  let newBankOpeningDate = $state(todayFiscalDate());
   let creatingBank = $state(false);
   let bankFormError = $state("");
 

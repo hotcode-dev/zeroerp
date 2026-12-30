@@ -18,6 +18,7 @@
   import DownloadIcon from "@lucide/svelte/icons/download";
   import FileMinus2Icon from "@lucide/svelte/icons/file-minus-2";
   import ReceiptTextIcon from "@lucide/svelte/icons/receipt-text";
+  import { todayFiscalDate } from "@zeroerp/contracts";
   import { toast } from "svelte-sonner";
 
   export type DocumentActionMode = "detail" | "void" | "attach_tax" | "credit_note" | null;
@@ -75,11 +76,11 @@
   let voidReason = $state("");
   // Attach Tax Invoice
   let vendorTaxInvoiceNo = $state("");
-  let claimDate = $state(new Date().toISOString().slice(0, 10));
+  let claimDate = $state(todayFiscalDate());
   let inputVatBase = $state("");
   let taxableBaseBaseCcy = $state("");
   // Credit Note
-  let cnIssueDate = $state(new Date().toISOString().slice(0, 10));
+  let cnIssueDate = $state(todayFiscalDate());
   let cnAmountTx = $state("");
   let cnReasonCode = $state("price_adjustment");
 
@@ -106,11 +107,11 @@
       voidReason = "";
     } else if (mode === "attach_tax") {
       vendorTaxInvoiceNo = "";
-      claimDate = new Date().toISOString().slice(0, 10);
+      claimDate = todayFiscalDate();
       taxableBaseBaseCcy = doc.grand_total_tx;
       inputVatBase = "";
     } else if (mode === "credit_note") {
-      cnIssueDate = new Date().toISOString().slice(0, 10);
+      cnIssueDate = todayFiscalDate();
       cnAmountTx = doc.open_balance_tx || doc.grand_total_tx;
       cnReasonCode = "price_adjustment";
     }

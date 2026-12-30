@@ -11,6 +11,7 @@
   import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
+  import { todayFiscalDate } from "@zeroerp/contracts";
   import { toast } from "svelte-sonner";
 
   export type LedgerAdminDialogMode = "account" | "period" | "fx" | null;
@@ -42,7 +43,7 @@
   // FX fields
   let baseCurrency = $state("USD");
   let quoteCurrency = $state("THB");
-  let rateDate = $state(new Date().toISOString().slice(0, 10));
+  let rateDate = $state(todayFiscalDate());
   let rateType = $state<"central_bank_buy" | "central_bank_sell" | "mid" | "execution">("mid");
   let rate = $state("");
   let source = $state("manual_override");
@@ -63,7 +64,7 @@
     } else if (mode === "fx") {
       baseCurrency = defaultCurrency === "USD" ? "EUR" : "USD";
       quoteCurrency = defaultCurrency || "THB";
-      rateDate = new Date().toISOString().slice(0, 10);
+      rateDate = todayFiscalDate();
       rateType = "central_bank_buy";
       rate = "";
       source = "manual_override";

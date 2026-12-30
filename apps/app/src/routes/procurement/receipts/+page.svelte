@@ -19,6 +19,7 @@
   import PackageCheckIcon from "@lucide/svelte/icons/package-check";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
+  import { todayFiscalDate } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -61,7 +62,7 @@
   let dialogOpen = $state(false);
   let receiptType = $state<"receipt" | "return">("receipt");
   let selectedPoId = $state("");
-  let receiptDate = $state(new Date().toISOString().slice(0, 10));
+  let receiptDate = $state(todayFiscalDate());
   let deliveryNoteNo = $state("");
   let notes = $state("");
   let createCreditNoteDraft = $state(false);
@@ -128,7 +129,7 @@
   function openDialog(mode: "receipt" | "return") {
     receiptType = mode;
     formError = "";
-    receiptDate = new Date().toISOString().slice(0, 10);
+    receiptDate = todayFiscalDate();
     deliveryNoteNo = "";
     notes = "";
     createCreditNoteDraft = false;

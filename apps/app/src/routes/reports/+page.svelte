@@ -24,6 +24,7 @@
   import ScaleIcon from "@lucide/svelte/icons/scale";
   import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert";
   import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
+  import { todayFiscalDate } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -74,7 +75,7 @@
   const currentYear = new Date().getUTCFullYear();
   let fromDate = $state(`${currentYear}-01-01`);
   let toDate = $state(`${currentYear}-12-31`);
-  let asOfDate = $state(new Date().toISOString().slice(0, 10));
+  let asOfDate = $state(todayFiscalDate());
 
   let tbRows = $state<TbRow[]>([]);
   let tbDigest = $state("");

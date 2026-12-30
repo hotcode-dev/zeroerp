@@ -19,7 +19,7 @@
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
-  import type { TaxPoint } from "@zeroerp/contracts";
+  import { type TaxPoint, todayFiscalDate } from "@zeroerp/contracts";
 
   interface DraftLine {
     itemId: string;
@@ -60,7 +60,7 @@
 
   let localError = $state("");
   let customerId = $state("");
-  let issueDate = $state(new Date().toISOString().slice(0, 10));
+  let issueDate = $state(todayFiscalDate());
   let validUntil = $state("");
   let currency = $state("THB");
   let taxRatePct = $state("7");
@@ -155,7 +155,7 @@
         taxPoint: l.tax_point,
       }));
     } else {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayFiscalDate();
       customerId = customers[0]?.id ?? "";
       issueDate = today;
       validUntil = defaultValidUntil(today);

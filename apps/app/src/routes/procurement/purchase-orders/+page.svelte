@@ -31,7 +31,7 @@
   import ShoppingCartIcon from "@lucide/svelte/icons/shopping-cart";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import XCircleIcon from "@lucide/svelte/icons/x-circle";
-  import type { ItemType, MatchMode } from "@zeroerp/contracts";
+  import { type ItemType, type MatchMode, todayFiscalDate } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
@@ -158,7 +158,7 @@
   let formError = $state("");
   let submitting = $state(false);
   let vendorId = $state("");
-  let orderDate = $state(new Date().toISOString().slice(0, 10));
+  let orderDate = $state(todayFiscalDate());
   let expectedDeliveryDate = $state("");
   let currency = $state("THB");
   let paymentTermsDays = $state("");
@@ -242,7 +242,7 @@
     editingPo = null;
     formError = "";
     vendorId = vendors[0]?.id ?? "";
-    orderDate = new Date().toISOString().slice(0, 10);
+    orderDate = todayFiscalDate();
     expectedDeliveryDate = "";
     currency = workspace.activeEntity?.functionalCurrency ?? "THB";
     paymentTermsDays = vendors[0]?.payment_terms_days != null ? String(vendors[0].payment_terms_days) : "30";
@@ -438,7 +438,7 @@
         `/api/v1/procurement/purchase-orders/${poId}/create-bill-draft`,
         {
           method: "POST",
-          body: JSON.stringify({ billDate: new Date().toISOString().slice(0, 10) }),
+          body: JSON.stringify({ billDate: todayFiscalDate() }),
         },
       );
       toast.success("Vendor Bill draft created and matched to PO.");
