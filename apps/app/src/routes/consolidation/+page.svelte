@@ -1,12 +1,12 @@
 <script lang="ts">
   import { apiFetch, StructuredLedgerApiError } from "#lib/api/client.ts";
   import BalanceSheetCard from "$lib/components/BalanceSheetCard.svelte";
+  import EmptyListState from "$lib/components/EmptyListState.svelte";
   import PnlStatementCard from "$lib/components/PnlStatementCard.svelte";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import { Checkbox } from "$lib/components/ui/checkbox";
-  import * as Empty from "$lib/components/ui/empty";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import * as Table from "$lib/components/ui/table";
@@ -356,15 +356,7 @@
 
           <Card.Content>
             {#if tb.rows.length === 0}
-              <Empty.Root class="border border-dashed py-10">
-                <Empty.Header>
-                  <Empty.Media variant="icon">
-                    <NetworkIcon />
-                  </Empty.Media>
-                  <Empty.Title>{workspace.t.reports.noTbTitle}</Empty.Title>
-                  <Empty.Description>{workspace.t.reports.noTbDesc}</Empty.Description>
-                </Empty.Header>
-              </Empty.Root>
+              <EmptyListState icon={NetworkIcon} title={workspace.t.reports.noTbTitle} description={workspace.t.reports.noTbDesc} />
             {:else}
               <div class="overflow-x-auto rounded-lg border">
                 <Table.Root>
@@ -456,14 +448,6 @@
       <div class="border-input h-64 animate-pulse rounded-lg border"></div>
     </div>
   {:else}
-    <Empty.Root class="border border-dashed py-10">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <NetworkIcon />
-        </Empty.Media>
-        <Empty.Title>{workspace.t.consolidation.selectAtLeastOne}</Empty.Title>
-        <Empty.Description>{workspace.t.reports.noTbDesc}</Empty.Description>
-      </Empty.Header>
-    </Empty.Root>
+    <EmptyListState icon={NetworkIcon} title={workspace.t.consolidation.selectAtLeastOne} description={workspace.t.reports.noTbDesc} />
   {/if}
 </div>

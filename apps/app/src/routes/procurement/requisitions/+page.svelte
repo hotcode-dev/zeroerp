@@ -1,12 +1,12 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { apiFetch } from "#lib/api/client.ts";
+  import EmptyListState from "$lib/components/EmptyListState.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Dialog from "$lib/components/ui/dialog";
-  import * as Empty from "$lib/components/ui/empty";
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
@@ -393,17 +393,7 @@
           <Skeleton class="h-10 w-full" />
         </div>
       {:else if filteredPrs.length === 0}
-        <Empty.Root class="border border-dashed py-10">
-          <Empty.Header>
-            <Empty.Media variant="icon">
-              <ClipboardListIcon />
-            </Empty.Media>
-            <Empty.Title>No purchase requisitions</Empty.Title>
-            <Empty.Description>
-              Create an internal purchase requisition to start upstream sourcing and approval.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
+        <EmptyListState icon={ClipboardListIcon} title={"No purchase requisitions"} description={"Create an internal purchase requisition to start upstream sourcing and approval."} />
       {:else}
         <div class="overflow-x-auto rounded-lg border">
           <Table.Root>
