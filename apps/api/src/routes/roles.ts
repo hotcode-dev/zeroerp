@@ -4,7 +4,8 @@ import type { ModuleRegistry } from "@zeroerp/runtime";
 import { Hono } from "hono";
 import { z } from "zod";
 import { type ApiEnv, getPrincipal, requirePermission } from "../middleware/auth.ts";
-import { handleUserRoleError, UserRoleService } from "../services/user-role.service.ts";
+import { userRoleErrorResponse } from "../middleware/error-response.ts";
+import { UserRoleService } from "../services/user-role.service.ts";
 
 const CreateRoleBodySchema = z.object({
   slug: z.string().min(2).max(50),
@@ -40,8 +41,7 @@ export function createRoleRoutes(db: ZeroErpKysely | null, moduleRegistry?: Modu
       const role = await service.createRole(p, body);
       return c.json({ role }, 201);
     } catch (err) {
-      const { body, status } = handleUserRoleError(err);
-      return c.json(body, status);
+      return userRoleErrorResponse(err, c);
     }
   });
 
@@ -54,8 +54,7 @@ export function createRoleRoutes(db: ZeroErpKysely | null, moduleRegistry?: Modu
       const role = await service.updateRole(p, roleId, body);
       return c.json({ role }, 200);
     } catch (err) {
-      const { body, status } = handleUserRoleError(err);
-      return c.json(body, status);
+      return userRoleErrorResponse(err, c);
     }
   });
 
@@ -67,8 +66,7 @@ export function createRoleRoutes(db: ZeroErpKysely | null, moduleRegistry?: Modu
       await service.deleteRole(p, roleId);
       return c.json({ ok: true }, 200);
     } catch (err) {
-      const { body, status } = handleUserRoleError(err);
-      return c.json(body, status);
+      return userRoleErrorResponse(err, c);
     }
   });
 

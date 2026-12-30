@@ -11,7 +11,8 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 import { type ApiEnv, getPrincipal, requirePermission } from "../middleware/auth.ts";
-import { handleUserRoleError, UserRoleService } from "../services/user-role.service.ts";
+import { userRoleErrorResponse } from "../middleware/error-response.ts";
+import { UserRoleService } from "../services/user-role.service.ts";
 
 const EMAIL_TEST_WINDOW_MS = 15 * 60 * 1000;
 const EMAIL_TEST_MAX_PER_WINDOW = 5;
@@ -133,8 +134,7 @@ export function createUserRoutes(
         201,
       );
     } catch (err) {
-      const { body, status } = handleUserRoleError(err);
-      return c.json(body, status);
+      return userRoleErrorResponse(err, c);
     }
   });
 
@@ -146,8 +146,7 @@ export function createUserRoutes(
       await service.revokeInvite(p.orgId, inviteId);
       return c.json({ ok: true }, 200);
     } catch (err) {
-      const { body, status } = handleUserRoleError(err);
-      return c.json(body, status);
+      return userRoleErrorResponse(err, c);
     }
   });
 
@@ -214,8 +213,7 @@ export function createUserRoutes(
         200,
       );
     } catch (err) {
-      const { body, status } = handleUserRoleError(err);
-      return c.json(body, status);
+      return userRoleErrorResponse(err, c);
     }
   });
 
@@ -228,8 +226,7 @@ export function createUserRoutes(
       await service.replaceUserRoles(p, targetUserId, body.roleAssignments);
       return c.json({ ok: true }, 200);
     } catch (err) {
-      const { body, status } = handleUserRoleError(err);
-      return c.json(body, status);
+      return userRoleErrorResponse(err, c);
     }
   });
 
@@ -242,8 +239,7 @@ export function createUserRoutes(
       await service.setUserActiveStatus(p, targetUserId, body.isActive);
       return c.json({ ok: true }, 200);
     } catch (err) {
-      const { body, status } = handleUserRoleError(err);
-      return c.json(body, status);
+      return userRoleErrorResponse(err, c);
     }
   });
 
@@ -295,8 +291,7 @@ export function createUserRoutes(
         201,
       );
     } catch (err) {
-      const { body, status } = handleUserRoleError(err);
-      return c.json(body, status);
+      return userRoleErrorResponse(err, c);
     }
   });
 
