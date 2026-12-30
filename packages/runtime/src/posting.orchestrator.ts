@@ -83,6 +83,41 @@ export interface PostSettlementAllocationInput {
   taxBorneBy?: "payee" | "payer_one_time" | "payer_recurring";
 }
 
+/** Entity metadata row resolved by `resolveEntityAndFxPreTx` for the posting flows. */
+export interface ResolvedPostingEntity {
+  legal_name: string;
+  legal_name_local: string | null;
+  tax_id: string | null;
+  branch_code: string;
+  functional_currency: string;
+  functional_currency_scale: number;
+  active_pack_id: string;
+}
+
+/** Pre-TX FX quartet (rate, type, date, source) resolved for the posting flows. */
+export interface ResolvedFxContext {
+  fxRate: DecimalString;
+  fxType: FxRateType;
+  fxDate: FiscalDate;
+  fxSource: string;
+}
+
+/**
+ * Full resolved posting context: entity metadata + pre-TX FX quartet. Shared
+ * by `postSettlement`, `postBankTransaction`, and `BankReconciliationService`
+ * (single source of truth; previously inlined 3x in this module).
+ */
+export type ResolvedPostingContext = { entity: ResolvedPostingEntity } & ResolvedFxContext;
+
+/**
+ * Narrow bank-transaction posting context: only the functional-currency fields
+ * `postBankTransactionInTx` needs (the legal/tax identity fields are unused
+ * there), so it must not be widened to the full entity.
+ */
+export type ResolvedBankPostingContext = {
+  entity: Omit<ResolvedPostingEntity, "legal_name" | "legal_name_local" | "tax_id" | "branch_code">;
+} & ResolvedFxContext;
+
 export interface PostSettlementInput {
   orgId: UUIDv7;
   entityId: UUIDv7;
@@ -1585,21 +1620,7 @@ export class PostingOrchestrator {
   async postSettlementInTx(
     tx: DbTx,
     input: PostSettlementInput,
-    resolved: {
-      entity: {
-        legal_name: string;
-        legal_name_local: string | null;
-        tax_id: string | null;
-        branch_code: string;
-        functional_currency: string;
-        functional_currency_scale: number;
-        active_pack_id: string;
-      };
-      fxRate: DecimalString;
-      fxType: FxRateType;
-      fxDate: FiscalDate;
-      fxSource: string;
-    },
+    resolved: ResolvedPostingContext,
   ): Promise<PostSettlementResult> {
     const { entity, fxRate, fxType, fxDate, fxSource } = resolved;
     const scale = entity.functional_currency_scale;
@@ -2257,21 +2278,7 @@ export class PostingOrchestrator {
     explicitFxType?: FxRateType;
     explicitFxDate?: FiscalDate;
     explicitFxSource?: string;
-  }): Promise<{
-    entity: {
-      legal_name: string;
-      legal_name_local: string | null;
-      tax_id: string | null;
-      branch_code: string;
-      functional_currency: string;
-      functional_currency_scale: number;
-      active_pack_id: string;
-    };
-    fxRate: DecimalString;
-    fxType: FxRateType;
-    fxDate: FiscalDate;
-    fxSource: string;
-  }> {
+  }): Promise<ResolvedPostingContext> {
     const entity = await runInOrgTx(this.db, input.orgId, (tx) =>
       tx
         .selectFrom("sys.entities")
@@ -2386,17 +2393,7 @@ export class PostingOrchestrator {
   async postBankTransactionInTx(
     tx: DbTx,
     input: PostBankTransactionInput,
-    resolved: {
-      entity: {
-        functional_currency: string;
-        functional_currency_scale: number;
-        active_pack_id: string;
-      };
-      fxRate: DecimalString;
-      fxType: FxRateType;
-      fxDate: FiscalDate;
-      fxSource: string;
-    },
+    resolved: ResolvedBankPostingContext,
   ): Promise<PostBankTransactionResult> {
     const bankAccount = await tx
       .selectFrom("ops.bank_accounts")
