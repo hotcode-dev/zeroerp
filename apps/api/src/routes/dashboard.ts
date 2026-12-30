@@ -7,6 +7,7 @@ import {
   requireEntity,
   requirePermission,
 } from "../middleware/auth.ts";
+import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
 
 const AgingBucketsSchema = z.object({
   current: z.string(),
@@ -109,7 +110,7 @@ export function createDashboardRoutes(runtime: ZeroErpRuntime | null) {
 
   app.openapi(dashboardSummaryRoute, async (c) => {
     if (!runtime) {
-      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+      return runtimeUnavailableResponse(c);
     }
     const p = getPrincipal(c);
     const entityId = getEntityId(c);

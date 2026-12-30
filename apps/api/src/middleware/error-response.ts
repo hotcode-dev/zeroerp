@@ -64,3 +64,13 @@ export function messagePrefixNotFoundResponse(
   }
   return undefined;
 }
+
+/**
+ * Builds the canonical runtime-unavailable 503 JSON shape
+ * ({ code: "UNAVAILABLE", message: "Runtime unavailable." }). Route factories
+ * accept `runtime: ZeroErpRuntime | null` and guard every handler with the
+ * same inline c.json(...) literal; this keeps the wire format in one place.
+ */
+export function runtimeUnavailableResponse(c: Context): Response {
+  return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+}

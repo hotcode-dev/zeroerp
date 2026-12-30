@@ -9,6 +9,7 @@ import {
   requireEntity,
   requirePermission,
 } from "../middleware/auth.ts";
+import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
 import { loadTaxDocumentPdfPayload } from "../services/statutory-pdf.service.ts";
 
 const IntegrityReportResponseSchema = z
@@ -175,7 +176,7 @@ export function createTaxDocumentPdfRoutes(runtime: ZeroErpRuntime | null) {
 
   app.get("/:id/pdf", async (c) => {
     if (!runtime) {
-      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+      return runtimeUnavailableResponse(c);
     }
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
@@ -195,7 +196,7 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
 
   app.openapi(integrityRoute, async (c) => {
     if (!runtime) {
-      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+      return runtimeUnavailableResponse(c);
     }
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
@@ -207,7 +208,7 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
 
   app.openapi(cpaPackRoute, async (c) => {
     if (!runtime) {
-      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+      return runtimeUnavailableResponse(c);
     }
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
@@ -233,7 +234,7 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
 
   app.openapi(listStatutoryReportsRoute, async (c) => {
     if (!runtime) {
-      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+      return runtimeUnavailableResponse(c);
     }
     const db = runtime.db.db;
     const p = getPrincipal(c);
@@ -266,7 +267,7 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
    */
   app.get("/statutory/:reportId", async (c) => {
     if (!runtime) {
-      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+      return runtimeUnavailableResponse(c);
     }
     const db = runtime.db.db;
     const p = getPrincipal(c);
@@ -352,7 +353,7 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
    */
   app.get("/tax-documents/:id/pdf", async (c) => {
     if (!runtime) {
-      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+      return runtimeUnavailableResponse(c);
     }
     const p = getPrincipal(c);
     const entityId = getEntityId(c);

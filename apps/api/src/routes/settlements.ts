@@ -20,6 +20,7 @@ import {
 import {
   messagePrefixNotFoundResponse,
   messagePrefixValidationResponse,
+  runtimeUnavailableResponse,
 } from "../middleware/error-response.ts";
 
 const SettlementAllocationRequestSchema = z.object({
@@ -139,7 +140,7 @@ export function createSettlementRoutes(runtime: ZeroErpRuntime | null, _boss?: P
 
   app.openapi(listSettlementsRoute, async (c) => {
     if (!runtime) {
-      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+      return runtimeUnavailableResponse(c);
     }
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
@@ -166,7 +167,7 @@ export function createSettlementRoutes(runtime: ZeroErpRuntime | null, _boss?: P
 
   app.openapi(postSettlementRoute, async (c) => {
     if (!runtime) {
-      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+      return runtimeUnavailableResponse(c);
     }
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
@@ -225,7 +226,7 @@ export function createSettlementRoutes(runtime: ZeroErpRuntime | null, _boss?: P
 
   app.openapi(reverseSettlementRoute, async (c) => {
     if (!runtime) {
-      return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+      return runtimeUnavailableResponse(c);
     }
     const p = getPrincipal(c);
     const entityId = getEntityId(c);

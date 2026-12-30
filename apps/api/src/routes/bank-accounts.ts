@@ -21,6 +21,7 @@ import {
 import {
   messagePrefixNotFoundResponse,
   messagePrefixValidationResponse,
+  runtimeUnavailableResponse,
   statementValidationErrorNotFoundResponse,
 } from "../middleware/error-response.ts";
 import { principalHasPermission } from "../services/auth.service.ts";
@@ -576,7 +577,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   }
 
   app.openapi(listBankAccountsRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const [items, entity] = await Promise.all([
@@ -596,7 +597,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(createBankAccountRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const body = c.req.valid("json");
@@ -642,7 +643,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(updateBankAccountRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
@@ -663,7 +664,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(listBankImportsRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
@@ -672,7 +673,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(previewImportRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
@@ -700,7 +701,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(commitImportRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
@@ -736,7 +737,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(getReconciliationRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
@@ -764,7 +765,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(linkReconciliationRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
@@ -787,7 +788,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(settleReconciliationRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
@@ -836,7 +837,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(bankTxnReconciliationRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
@@ -873,7 +874,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(ignoreReconciliationRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
@@ -906,7 +907,7 @@ export function createBankImportRoutes(runtime: ZeroErpRuntime | null) {
   }
 
   app.openapi(rollbackImportRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { importId } = c.req.valid("param");
@@ -940,7 +941,7 @@ export function createBankReconciliationLinkRoutes(runtime: ZeroErpRuntime | nul
   }
 
   app.openapi(unreconcileLinkRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { linkId } = c.req.valid("param");
@@ -973,7 +974,7 @@ export function createBankTransactionRoutes(runtime: ZeroErpRuntime | null) {
   }
 
   app.openapi(reverseBankTransactionRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { entryId } = c.req.valid("param");

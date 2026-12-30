@@ -8,6 +8,7 @@ import {
   requireEntity,
   requirePermission,
 } from "../middleware/auth.ts";
+import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
 
 const ConnectorConnectionSchema = z
   .object({
@@ -188,7 +189,7 @@ export function createConnectorRoutes(runtime: ZeroErpRuntime | null) {
   }
 
   app.openapi(listConnectorsRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const items = await runtime.connectorSync.listConnections(p.orgId, entityId);
@@ -197,7 +198,7 @@ export function createConnectorRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(createConnectorRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const body = c.req.valid("json");
@@ -230,7 +231,7 @@ export function createConnectorRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(updateConnectorRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
@@ -258,7 +259,7 @@ export function createConnectorRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(deleteConnectorRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
@@ -273,7 +274,7 @@ export function createConnectorRoutes(runtime: ZeroErpRuntime | null) {
   });
 
   app.openapi(syncConnectorRoute, async (c) => {
-    if (!runtime) return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+    if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
