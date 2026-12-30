@@ -770,50 +770,21 @@
 
     <!-- 0.00 Variance Status Bar -->
     {#if summary}
+      {@const stats = [
+        { label: workspace.t.reconciliation.statementClosing, value: `${summary.currency} ${formatMoneyDisplay(summary.statementClosingTx)}` },
+        { label: workspace.t.reconciliation.unreconciledLines, value: `${summary.currency} ${formatMoneyDisplay(summary.unreconciledStatementLinesTx)}` },
+        { label: workspace.t.reconciliation.inTransitBook, value: `${summary.currency} ${formatMoneyDisplay(summary.bookClearedLaterTx)}` },
+        { label: workspace.t.reconciliation.ledgerClosing, value: `${summary.currency} ${formatMoneyDisplay(summary.ledgerCashClosingTx)}` },
+      ]}
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Card.Root>
-          <Card.Header class="pb-2">
-            <Card.Description class="text-xs">
-              {workspace.t.reconciliation.statementClosing}
-            </Card.Description>
-            <Card.Title class="font-numeric text-lg">
-              {summary.currency} {formatMoneyDisplay(summary.statementClosingTx)}
-            </Card.Title>
-          </Card.Header>
-        </Card.Root>
-
-        <Card.Root>
-          <Card.Header class="pb-2">
-            <Card.Description class="text-xs">
-              {workspace.t.reconciliation.unreconciledLines}
-            </Card.Description>
-            <Card.Title class="font-numeric text-lg">
-              {summary.currency} {formatMoneyDisplay(summary.unreconciledStatementLinesTx)}
-            </Card.Title>
-          </Card.Header>
-        </Card.Root>
-
-        <Card.Root>
-          <Card.Header class="pb-2">
-            <Card.Description class="text-xs">
-              {workspace.t.reconciliation.inTransitBook}
-            </Card.Description>
-            <Card.Title class="font-numeric text-lg">
-              {summary.currency} {formatMoneyDisplay(summary.bookClearedLaterTx)}
-            </Card.Title>
-          </Card.Header>
-        </Card.Root>
-
-        <Card.Root>
-          <Card.Header class="pb-2">
-            <Card.Description class="text-xs">
-              {workspace.t.reconciliation.ledgerClosing}
-            </Card.Description>
-            <Card.Title class="font-numeric text-lg">
-              {summary.currency} {formatMoneyDisplay(summary.ledgerCashClosingTx)}
-            </Card.Title>
-          </Card.Header>
-        </Card.Root>
+        {#each stats as stat}
+          <Card.Root>
+            <Card.Header class="pb-2">
+              <Card.Description class="text-xs">{stat.label}</Card.Description>
+              <Card.Title class="font-numeric text-lg">{stat.value}</Card.Title>
+            </Card.Header>
+          </Card.Root>
+        {/each}
 
         <Card.Root class={isVarianceZero ? "border-success/40" : "border-warning/60"}>
           <Card.Header class="pb-2">
