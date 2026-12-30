@@ -116,6 +116,17 @@
     }
   });
 
+  /**
+   * Action-error mapping shared by the three submit handlers: structured ledger
+   * errors render as "userMessage recoveryHint"; everything else delegates to
+   * the shared errMessage (Error.message, or the per-action fallback string).
+   */
+  function actionErrorMessage(err: unknown, fallback: string): string {
+    return err instanceof StructuredLedgerApiError
+      ? `${err.structured.userMessage} ${err.structured.recoveryHint}`
+      : errMessage(err, fallback);
+  }
+
   async function downloadTaxPdf(taxDocId: string, docNumber: string) {
     try {
       const filename = await apiDownload(
@@ -145,12 +156,7 @@
       onClose();
       await onSuccess();
     } catch (err) {
-      actionError =
-        err instanceof StructuredLedgerApiError
-          ? `${err.structured.userMessage} ${err.structured.recoveryHint}`
-          : err instanceof Error
-            ? err.message
-            : "Void failed.";
+      actionError = actionErrorMessage(err, "Void failed.");
     } finally {
       submitting = false;
     }
@@ -175,12 +181,7 @@
       onClose();
       await onSuccess();
     } catch (err) {
-      actionError =
-        err instanceof StructuredLedgerApiError
-          ? `${err.structured.userMessage} ${err.structured.recoveryHint}`
-          : err instanceof Error
-            ? err.message
-            : "Failed to attach tax invoice.";
+      actionError = actionErrorMessage(err, "Failed to attach tax invoice.");
     } finally {
       submitting = false;
     }
@@ -204,12 +205,7 @@
       onClose();
       await onSuccess();
     } catch (err) {
-      actionError =
-        err instanceof StructuredLedgerApiError
-          ? `${err.structured.userMessage} ${err.structured.recoveryHint}`
-          : err instanceof Error
-            ? err.message
-            : "Failed to issue credit note.";
+      actionError = actionErrorMessage(err, "Failed to issue credit note.");
     } finally {
       submitting = false;
     }
