@@ -70,6 +70,20 @@ export const ModuleSlugSchema = z
   .meta({ id: "ModuleSlug" });
 export type ModuleSlug = z.infer<typeof ModuleSlugSchema>;
 
+/**
+ * Security boundary (docs/designs/zeroerp_v2a_global_launch_and_plugins.md):
+ * connector config may only reference process env vars whose names match this
+ * allowlist, preventing arbitrary env exfiltration (e.g. `DATABASE_URL`).
+ * Single source of truth shared by @zeroerp/runtime sync-time validation and
+ * @zeroerp/connectors config schemas + secret resolver. No custom zod message
+ * so parse errors stay byte-identical to the former inline regexes.
+ */
+export const CONNECTOR_ENV_VAR_PATTERN = /^ZEROERP_CONN_[A-Z0-9_]+$/;
+export const ConnectorEnvVarNameSchema = z
+  .string()
+  .regex(CONNECTOR_ENV_VAR_PATTERN)
+  .meta({ id: "ConnectorEnvVarName" });
+
 export const FxRateTypeSchema = z
   .enum(["identity", "central_bank_buy", "central_bank_sell", "mid", "execution"])
   .meta({ id: "FxRateType" });

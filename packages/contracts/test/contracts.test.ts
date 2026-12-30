@@ -4,6 +4,8 @@ import * as rootContracts from "../src/index.ts";
 import {
   ActorTypeSchema,
   addDaysToFiscalDate,
+  CONNECTOR_ENV_VAR_PATTERN,
+  ConnectorEnvVarNameSchema,
   CurrencyCodeSchema,
   DecimalStringSchema,
   DraftKindSchema,
@@ -85,6 +87,25 @@ describe("@zeroerp/contracts root (browser-safe) schemas", () => {
     expect(ModuleSlugSchema.safeParse("core.invoicing").success).toBe(true);
     expect(ModuleSlugSchema.safeParse("@zeroerp/pack-th").success).toBe(false);
     expect(ModuleSlugSchema.safeParse("a/b").success).toBe(false);
+  });
+
+  test("ConnectorEnvVarNameSchema + CONNECTOR_ENV_VAR_PATTERN enforce the ZEROERP_CONN_* allowlist", () => {
+    // Canonical pattern source — single source of truth for error messages.
+    // (Regex .source excludes the /.../ delimiters; runtime + secret-resolver
+    // interpolate it raw, so the messages never carried slashes.)
+    expect(CONNECTOR_ENV_VAR_PATTERN.source).toBe("^ZEROERP_CONN_[A-Z0-9_]+$");
+    // Accepts well-formed connector env-var names.
+    expect(ConnectorEnvVarNameSchema.safeParse("ZEROERP_CONN_STRIPE_API_KEY").success).toBe(true);
+    expect(ConnectorEnvVarNameSchema.safeParse("ZEROERP_CONN_WISE_2").success).toBe(true);
+    // Rejects arbitrary env names (exfiltration guard) and malformed shapes.
+    expect(ConnectorEnvVarNameSchema.safeParse("DATABASE_URL").success).toBe(false);
+    expect(ConnectorEnvVarNameSchema.safeParse("zeroerp_conn_stripe").success).toBe(false);
+    expect(ConnectorEnvVarNameSchema.safeParse("ZEROERP_CONN_").success).toBe(false);
+    expect(ConnectorEnvVarNameSchema.safeParse("").success).toBe(false);
+    // zod error stays byte-identical to the former inline regex (no custom message).
+    expect(ConnectorEnvVarNameSchema.safeParse("DATABASE_URL").error?.issues[0]?.message).toBe(
+      "Invalid string: must match pattern /^ZEROERP_CONN_[A-Z0-9_]+$/",
+    );
   });
 
   test("uses country-agnostic FxRateType and canonical ActorType", () => {

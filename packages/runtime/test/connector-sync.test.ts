@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { CONNECTOR_ENV_VAR_PATTERN } from "@zeroerp/contracts";
 import {
+  CONNECTOR_ENV_VAR_REGEX,
   ConnectorSyncError,
   computeConnectorLineFingerprint,
   validateConnectorConfigEnvVars,
@@ -28,5 +30,19 @@ describe("ConnectorSyncService unit helpers", () => {
         apiKeyEnvVar: "DATABASE_URL",
       }),
     ).toThrow(ConnectorSyncError);
+  });
+
+  test("CONNECTOR_ENV_VAR_REGEX is the canonical @zeroerp/contracts pattern (drift gate)", () => {
+    // Identity gate: runtime must reuse the single canonical pattern object,
+    // not a re-declared local copy — a future allowlist change in contracts
+    // propagates here automatically.
+    expect(CONNECTOR_ENV_VAR_REGEX).toBe(CONNECTOR_ENV_VAR_PATTERN);
+    expect(CONNECTOR_ENV_VAR_REGEX.source).toBe("^ZEROERP_CONN_[A-Z0-9_]+$");
+  });
+
+  test("validateConnectorConfigEnvVars error references the canonical pattern source", () => {
+    expect(() => validateConnectorConfigEnvVars({ apiKeyEnvVar: "DATABASE_URL" })).toThrow(
+      "must match ^ZEROERP_CONN_[A-Z0-9_]+$",
+    );
   });
 });

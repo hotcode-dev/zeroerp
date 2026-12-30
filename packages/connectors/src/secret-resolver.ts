@@ -1,4 +1,6 @@
-export const CONNECTOR_ENV_VAR_PATTERN = /^ZEROERP_CONN_[A-Z0-9_]+$/;
+import { CONNECTOR_ENV_VAR_PATTERN } from "@zeroerp/contracts";
+
+export { CONNECTOR_ENV_VAR_PATTERN };
 export const MAX_CONNECTOR_RESPONSE_BYTES = 5 * 1024 * 1024;
 export const CONNECTOR_HTTP_TIMEOUT_MS = 10_000;
 
