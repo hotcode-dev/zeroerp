@@ -36,7 +36,11 @@ import {
 } from "@zeroerp/ledger";
 import Decimal from "decimal.js";
 import type { LocalizationPackRegistry } from "./pack-registry.ts";
-import type { PostingOrchestrator, PostSettlementAllocationInput } from "./posting.orchestrator.ts";
+import type {
+  PostingOrchestrator,
+  PostSettlementAllocationInput,
+  ResolvedPostingContext,
+} from "./posting.orchestrator.ts";
 
 const DEFAULT_WHT_MATCH_RATES: readonly DecimalString[] = ["0.01", "0.02", "0.03", "0.05"];
 const EXACT_MATCH_TOLERANCE = new Decimal("0.01");
@@ -654,7 +658,7 @@ export class BankReconciliationService {
     explicitFxRate?: DecimalString;
   }): Promise<{
     bankAccount: BankAccountRow;
-    resolved: Awaited<ReturnType<PostingOrchestrator["resolveEntityAndFxPreTx"]>>;
+    resolved: ResolvedPostingContext;
   }> {
     const bankAccount = await this.requireBankAccountPreTx(
       input.orgId,
