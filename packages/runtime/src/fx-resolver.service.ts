@@ -1,9 +1,10 @@
-import type {
-  CurrencyCode,
-  DecimalString,
-  FiscalDate,
-  FxRateType,
-  UUIDv7,
+import {
+  type CurrencyCode,
+  type DecimalString,
+  type FiscalDate,
+  type FxRateType,
+  todayFiscalDate,
+  type UUIDv7,
 } from "@zeroerp/contracts";
 import type { FxRateProviderPort } from "@zeroerp/contracts/server";
 import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
@@ -48,12 +49,6 @@ interface MonthPayloadCacheEntry {
 
 const DEFAULT_CURRENT_MONTH_TTL_MS = 30 * 60 * 1000;
 const DEFAULT_OUTAGE_COOLDOWN_MS = 60 * 1000;
-
-function formatBangkokToday(nowMs: number): FiscalDate {
-  // Asia/Bangkok is UTC+7 with no DST
-  const bkk = new Date(nowMs + 7 * 60 * 60 * 1000);
-  return bkk.toISOString().slice(0, 10) as FiscalDate;
-}
 
 function getMonthBounds(
   monthKey: string,
@@ -127,7 +122,7 @@ export class FxResolverService {
     private readonly options: FxResolverOptions = {},
   ) {
     this.nowMs = options.nowMs ?? (() => Date.now());
-    this.todayIso = options.todayIso ?? (() => formatBangkokToday(this.nowMs()));
+    this.todayIso = options.todayIso ?? (() => todayFiscalDate(this.nowMs()));
     this.currentMonthTtlMs = options.currentMonthTtlMs ?? DEFAULT_CURRENT_MONTH_TTL_MS;
     this.outageCooldownMs = options.outageCooldownMs ?? DEFAULT_OUTAGE_COOLDOWN_MS;
   }

@@ -1,4 +1,9 @@
-import type { CommercialDocType, DecimalString, UUIDv7 } from "@zeroerp/contracts";
+import {
+  type CommercialDocType,
+  type DecimalString,
+  todayFiscalDate,
+  type UUIDv7,
+} from "@zeroerp/contracts";
 import type {
   BlobStore,
   ChatBindingRbacPort,
@@ -217,7 +222,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
 
   const usageQuota: UsageQuotaPort = {
     async checkAndConsume(req) {
-      const periodMonth = new Date().toISOString().slice(0, 7);
+      const periodMonth = todayFiscalDate().slice(0, 7);
       const targetDb = input.db.workerDb ?? input.db.db;
       return runInOrgTx(targetDb, req.orgId, async (tx) => {
         const usedRes = await sql<{ total: string }>`

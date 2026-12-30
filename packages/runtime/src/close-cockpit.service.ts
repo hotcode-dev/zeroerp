@@ -1,10 +1,11 @@
-import type {
-  CurrencyCode,
-  DecimalString,
-  FiscalDate,
-  FiscalPeriodStatus,
-  TaxRegime,
-  UUIDv7,
+import {
+  type CurrencyCode,
+  type DecimalString,
+  type FiscalDate,
+  type FiscalPeriodStatus,
+  type TaxRegime,
+  todayFiscalDate,
+  type UUIDv7,
 } from "@zeroerp/contracts";
 import type { PersistedTaxLineSnapshot, TaxReminderItem } from "@zeroerp/contracts/server";
 import type { BankAccountsService, TaxRegistrationService } from "@zeroerp/core";
@@ -411,8 +412,8 @@ export class CloseCockpitService {
         periods[0] ??
         null;
 
-      const todayIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      const asOfDate: FiscalDate = activePeriod?.endDate ?? (todayIso as FiscalDate);
+      const todayIso = todayFiscalDate();
+      const asOfDate: FiscalDate = activePeriod?.endDate ?? todayIso;
       const taxMonth = (activePeriod?.startDate ?? todayIso).slice(0, 7);
 
       const resolvedRegime = await this.taxRegistrations.resolveRegimeOnDate(

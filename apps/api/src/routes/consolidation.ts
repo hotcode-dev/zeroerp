@@ -1,5 +1,11 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { type CurrencyCode, CurrencyCodeSchema, type UUIDv7, UuidSchema } from "@zeroerp/contracts";
+import {
+  type CurrencyCode,
+  CurrencyCodeSchema,
+  todayFiscalDate,
+  type UUIDv7,
+  UuidSchema,
+} from "@zeroerp/contracts";
 import { runInOrgTx } from "@zeroerp/db";
 import { ConsolidationService, LedgerDomainError } from "@zeroerp/ledger";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
@@ -470,7 +476,7 @@ export function createConsolidationRoutes(runtime: ZeroErpRuntime | null) {
     const guard = guardConsolidationRequest(c, runtime, c.req.valid("query"));
     if (!guard.ok) return guard.response;
 
-    const asOfDate = c.req.valid("query").asOfDate ?? new Date().toISOString().slice(0, 10);
+    const asOfDate = c.req.valid("query").asOfDate ?? todayFiscalDate();
     try {
       const result = await runInOrgTx(guard.runtime.db.db, guard.p.orgId, (tx) =>
         new ConsolidationService(tx).getConsolidatedBalanceSheet(

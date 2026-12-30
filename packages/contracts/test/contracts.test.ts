@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 import { buildCsv, csvCell } from "../src/csv.ts";
 import * as rootContracts from "../src/index.ts";
 import {
@@ -19,6 +19,7 @@ import {
   nextMonthDate,
   OpsEventTypeSchema,
   SystemAccountRoleSchema,
+  todayFiscalDate,
 } from "../src/index.ts";
 
 describe("@zeroerp/contracts root (browser-safe) schemas", () => {
@@ -185,5 +186,42 @@ describe("@zeroerp/contracts/server CSV helpers", () => {
     expect(result).toContain('"has""quote"');
     expect(result).toContain('"has,comma"');
     expect(result).toContain('"has\nnewline"');
+  });
+});
+
+describe("todayFiscalDate (canonical Asia/Bangkok fiscal today)", () => {
+  test("rolls to the next Bangkok day across the UTC 17:00 day boundary", () => {
+    // UTC 2026-12-30T16:59:59 = Bangkok 2026-12-30T23:59:59 — still the same day.
+    expect(todayFiscalDate(Date.UTC(2026, 11, 30, 16, 59, 59))).toBe("2026-12-30");
+    // UTC 2026-12-30T17:00:00 = Bangkok 2026-12-31T00:00 — raw UTC would say
+    // 12-30 here; this is the start of the Bangkok 00:00–06:59 divergence window.
+    expect(todayFiscalDate(Date.UTC(2026, 11, 30, 17, 0, 0))).toBe("2026-12-31");
+    // UTC 2026-12-30T23:59:59 = Bangkok 2026-12-31T06:59:59 — end of the window.
+    expect(todayFiscalDate(Date.UTC(2026, 11, 30, 23, 59, 59))).toBe("2026-12-31");
+    // UTC 2026-12-31T16:00:00 = Bangkok 2026-12-31T23:00 — back in sync.
+    expect(todayFiscalDate(Date.UTC(2026, 11, 31, 16, 0, 0))).toBe("2026-12-31");
+  });
+
+  test("year/month boundary: Bangkok new year lands ahead of raw UTC", () => {
+    // UTC 2026-12-31T17:00:00 = Bangkok 2027-01-01T00:00:00.
+    expect(todayFiscalDate(Date.UTC(2026, 11, 31, 17, 0, 0))).toBe("2027-01-01");
+    // Usage-quota periodMonth variant (YYYY-MM) rolls with the fiscal day:
+    // raw UTC would report 2026-12 for this instant.
+    expect(todayFiscalDate(Date.UTC(2026, 11, 31, 17, 30, 0)).slice(0, 7)).toBe("2027-01");
+  });
+
+  test("defaults to the system clock evaluated in Bangkok time", () => {
+    // UTC 2026-12-30T18:00 = Bangkok 2026-12-31T01:00.
+    setSystemTime(new Date(Date.UTC(2026, 11, 30, 18, 0, 0)));
+    expect(todayFiscalDate()).toBe("2026-12-31");
+    // UTC 2026-12-30T12:00 = Bangkok 2026-12-30T19:00.
+    setSystemTime(new Date(Date.UTC(2026, 11, 30, 12, 0, 0)));
+    expect(todayFiscalDate()).toBe("2026-12-30");
+    setSystemTime(); // restore the real clock for subsequent tests
+  });
+
+  test("every produced value satisfies the FiscalDate schema", () => {
+    const parsed = FiscalDateSchema.safeParse(todayFiscalDate(Date.UTC(2026, 11, 30, 17, 0, 0)));
+    expect(parsed.success).toBe(true);
   });
 });

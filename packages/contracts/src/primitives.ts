@@ -57,6 +57,20 @@ export function addDaysToFiscalDate(date: FiscalDate, days: number): FiscalDate 
   return dt.toISOString().slice(0, 10) as FiscalDate;
 }
 
+/** Asia/Bangkok is UTC+7 year-round (no daylight saving time). */
+const BANGKOK_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/**
+ * Canonical fiscal "today" (`YYYY-MM-DD`) in Asia/Bangkok — the default entity
+ * timezone for pack.th (sys.entities.timezone). Raw-UTC "today" lands one day
+ * early between Bangkok 00:00–06:59 (UTC 17:00–23:59), shifting tax-effective,
+ * bill, price-validity, reconciliation and balance-sheet dates back a day.
+ * Pass `nowMs` only for deterministic testing.
+ */
+export function todayFiscalDate(nowMs: number = Date.now()): FiscalDate {
+  return new Date(nowMs + BANGKOK_UTC_OFFSET_MS).toISOString().slice(0, 10) as FiscalDate;
+}
+
 export const UuidSchema = z.string().regex(UUID_RE, "Expected UUID").meta({ id: "UUIDv7" });
 export type UUIDv7 = z.infer<typeof UuidSchema>;
 

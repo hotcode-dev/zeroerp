@@ -4,6 +4,7 @@ import {
   FiscalDateSchema,
   newUuidV7,
   TaxRegimeSchema,
+  todayFiscalDate,
 } from "@zeroerp/contracts";
 import { TaxRegistrationOverlapError } from "@zeroerp/core";
 import { runInOrgTx } from "@zeroerp/db";
@@ -103,7 +104,7 @@ export function createEntityRoutes(runtime: ZeroErpRuntime | null) {
         taxRegime: initialTaxRegime,
       });
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayFiscalDate();
       await runtime.taxRegistrations.addRegistration(tx, {
         orgId: p.orgId,
         entityId,
