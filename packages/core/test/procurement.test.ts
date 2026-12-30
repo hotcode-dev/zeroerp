@@ -286,6 +286,26 @@ describe("@zeroerp/core Procurement Milestone 1 (Catalog, PO, Revisions, GRN/RTV
       expect(rtv.receiptNumber).toMatch(/^RTV-202612-\d{4}$/);
       expect(rtv.poStatus).toBe("partially_received");
 
+      // Header reads (list + detail) share goodsReceiptHeaderQuery; pin the
+      // joined shapes, the PO/receiptType filters, the desc ordering, and the
+      // additive attachment_sha256 column now present on list rows too.
+      const listed = await procSvc.listGoodsReceipts(tx, entityId, { purchaseOrderId: poId });
+      expect(listed.map((r) => r.receipt_type)).toEqual(["return", "receipt"]); // newest first
+      expect(listed.map((r) => r.receipt_number)).toEqual([rtv.receiptNumber, grn1.receiptNumber]);
+      expect(listed[0]?.po_number).toBeTruthy();
+      expect(listed[0]?.vendor_name).toBeTruthy();
+      expect(listed[0]).toHaveProperty("attachment_sha256");
+      const receiptsOnly = await procSvc.listGoodsReceipts(tx, entityId, {
+        purchaseOrderId: poId,
+        receiptType: "receipt",
+      });
+      expect(receiptsOnly.map((r) => r.id)).toEqual([grn1.id]);
+      const detail = await procSvc.getGoodsReceipt(tx, entityId, grn1.id);
+      expect(detail?.header.id).toBe(grn1.id);
+      expect(detail?.header.delivery_note_no).toBe("DN-100");
+      expect(detail?.header.attachment_sha256).toBeNull();
+      expect(detail?.lines).toHaveLength(1);
+
       // Revision cannot shrink goods line below net received (4)
       await expect(
         procSvc.updateOrRevisePurchaseOrder(tx, {

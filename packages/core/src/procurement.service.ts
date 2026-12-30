@@ -1722,49 +1722,13 @@ export class ProcurementService {
   // 4. Goods Receipts (GRN) & Return to Vendor (RTV)
   // ---------------------------------------------------------------------------
 
-  async listGoodsReceipts(
-    tx: DbTx,
-    entityId: string,
-    opts?: { purchaseOrderId?: string; receiptType?: GoodsReceiptType; limit?: number },
-  ) {
-    let q = tx
-      .selectFrom("ops.goods_receipts as gr")
-      .innerJoin("ops.purchase_orders as po", (join) =>
-        join.onRef("po.id", "=", "gr.purchase_order_id").onRef("po.entity_id", "=", "gr.entity_id"),
-      )
-      .innerJoin("ops.contacts as v", (join) =>
-        join.onRef("v.id", "=", "gr.vendor_id").onRef("v.entity_id", "=", "gr.entity_id"),
-      )
-      .select([
-        "gr.id",
-        "gr.receipt_number",
-        "gr.receipt_type",
-        "gr.purchase_order_id",
-        "po.po_number",
-        "gr.original_receipt_id",
-        "gr.vendor_id",
-        "v.name as vendor_name",
-        "gr.receipt_date",
-        "gr.delivery_note_no",
-        "gr.status",
-        "gr.notes",
-        "gr.received_by_user_id",
-        "gr.created_at",
-      ])
-      .where("gr.entity_id", "=", entityId);
-
-    if (opts?.purchaseOrderId) q = q.where("gr.purchase_order_id", "=", opts.purchaseOrderId);
-    if (opts?.receiptType) q = q.where("gr.receipt_type", "=", opts.receiptType);
-
-    return q
-      .orderBy("gr.receipt_date", "desc")
-      .orderBy("gr.created_at", "desc")
-      .limit(opts?.limit ?? 100)
-      .execute();
-  }
-
-  async getGoodsReceipt(tx: DbTx, entityId: string, receiptId: string) {
-    const header = await tx
+  // Base header query shared by listGoodsReceipts/getGoodsReceipt so the
+  // two innerJoins + select list stay single-sourced (Ponytail Rung 2).
+  // gr.attachment_sha256 is selected in both shapes — a cheap column that
+  // keeps the helper single-shaped; the list endpoint simply ignores it.
+  // Column order follows the canonical ops.goods_receipts table order.
+  private goodsReceiptHeaderQuery(tx: DbTx, entityId: string) {
+    return tx
       .selectFrom("ops.goods_receipts as gr")
       .innerJoin("ops.purchase_orders as po", (join) =>
         join.onRef("po.id", "=", "gr.purchase_order_id").onRef("po.entity_id", "=", "gr.entity_id"),
@@ -1789,7 +1753,28 @@ export class ProcurementService {
         "gr.received_by_user_id",
         "gr.created_at",
       ])
-      .where("gr.entity_id", "=", entityId)
+      .where("gr.entity_id", "=", entityId);
+  }
+
+  async listGoodsReceipts(
+    tx: DbTx,
+    entityId: string,
+    opts?: { purchaseOrderId?: string; receiptType?: GoodsReceiptType; limit?: number },
+  ) {
+    let q = this.goodsReceiptHeaderQuery(tx, entityId);
+
+    if (opts?.purchaseOrderId) q = q.where("gr.purchase_order_id", "=", opts.purchaseOrderId);
+    if (opts?.receiptType) q = q.where("gr.receipt_type", "=", opts.receiptType);
+
+    return q
+      .orderBy("gr.receipt_date", "desc")
+      .orderBy("gr.created_at", "desc")
+      .limit(opts?.limit ?? 100)
+      .execute();
+  }
+
+  async getGoodsReceipt(tx: DbTx, entityId: string, receiptId: string) {
+    const header = await this.goodsReceiptHeaderQuery(tx, entityId)
       .where("gr.id", "=", receiptId)
       .executeTakeFirst();
 
