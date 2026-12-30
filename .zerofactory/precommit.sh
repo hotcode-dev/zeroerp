@@ -62,11 +62,49 @@ run_format() {
 run_build() {
   ensure_bun
   ensure_deps
-  bun run lint        # biome check + SPA purity + financial math guardrails
-  bun run lint:deps   # module dependency DAG (dependency-cruiser)
-  bun run typecheck   # tsc --noEmit across all workspaces
-  bun run build       # static SPA build
-  test -f apps/app/build/index.html
+  # The checks are independent and each under-uses the 4 cores on its own
+  # (biome ~10s, dependency-cruiser ~10s, tsc fan-out ~80s memory-bandwidth-
+  # bound, vite ~22s): run them concurrently so the phase wall is ~max instead
+  # of the ~125s sum. Phases stay strictly serial — measured full-overlap runs
+  # (niced or not) stretch `bun run test` from ~170s to ~270s and burn the
+  # timing-sensitive DB suites' 5s/60s/120s timeouts, so the test phase must
+  # own the machine.
+  # apps/app's typecheck rides INSIDE the build job, after `vite build`:
+  # both run `svelte-kit sync`, and two concurrent syncs racing on
+  # apps/app/.svelte-kit/ is a corruption hazard. Serializing them in one job
+  # keeps the fan-out free of apps/app (no other workspace references it).
+  local pids=() rc=0 p
+  bun run lint & pids+=($!)
+  bun run lint:deps & pids+=($!)
+  run_typecheck_all apps/app & pids+=($!)
+  { bun run build && test -f apps/app/build/index.html && (cd apps/app && bun run typecheck); } & pids+=($!)
+  for p in "${pids[@]}"; do
+    wait "$p" || rc=1
+  done
+  return "$rc"
+}
+
+# `bun --workspaces --if-present run typecheck` runs ~18 workspace tsc's
+# sequentially (~115s on this 4-core host); the dispatcher kills the gate at
+# ZEROFACTORY_PRECOMMIT_TIMEOUT_SECONDS (default 300s) for ALL phases, and the
+# full gate otherwise lands ~345s. Run the exact same per-workspace checks
+# concurrently (bounded by TYPECHECK_JOBS, default 4 = core count) with each
+# child's output prefixed by workspace, so failures stay attributable. xargs
+# exits 123 when any child fails -> `set -e` fails the gate, same as before.
+run_typecheck_all() {
+  local jobs="${TYPECHECK_JOBS:-4}"
+  local skip="${1:-}"
+  local list
+  list=$(for d in apps/*/ packages/*/; do
+    d="${d%/}"
+    [ "$d" = "$skip" ] && continue
+    if [ -f "$d/package.json" ] && grep -q '"typecheck"' "$d/package.json"; then
+      echo "$d"
+    fi
+  done)
+  [ -n "$list" ] || return 0
+  printf '%s\n' "$list" | xargs -P "$jobs" -I{} \
+    bash -c 'cd "$1" && bun run typecheck 2>&1 | sed "s|^|[$1] |"; exit "${PIPESTATUS[0]}"' _ {}
 }
 
 # PostgreSQL must be reachable: the runtime, DB security and conformance suites
@@ -116,8 +154,22 @@ run_test() {
     echo "hint:  docker compose up -d postgres   (or re-run docker/postgres/init-roles.sql as superuser)" >&2
     exit 1
   fi
+  # Component tests (vitest/happy-dom) never touch PostgreSQL, while the bun
+  # suite below is I/O-bound waiting on PG (~0.5x CPU on this host) - overlap
+  # them on the idle cores instead of paying test:app serially. The DB suites
+  # stay strictly exclusive: the backup/benchmark parity checks compare a
+  # pg_dump snapshot against LIVE row counts and flake under concurrent
+  # writers (verified: `bun test --parallel=2` fails phase2-close-benchmark).
+  # Trap kills the background job if `bun run test` fails first (set -e), so
+  # no orphan can hold the gate's stdout pipe open after the script exits.
+  bun run test:app &
+  APP_TESTS_PID=$!
+  trap 'kill "$APP_TESTS_PID" 2>/dev/null || true' EXIT
   bun run test       # unit + conformance suites (bun:test)
-  bun run test:app   # Svelte component tests (vitest)
+  if ! wait "$APP_TESTS_PID"; then
+    echo "ERROR: app component tests (bun run test:app) failed." >&2
+    exit 1
+  fi
   bun run test:db    # DB security / RLS tests
 }
 
@@ -139,6 +191,12 @@ case "${1:-all}" in
   test)         run_test ;;
   install-hook) install_hook ;;
   all|*)
+    # Phases strictly serial: measured full-overlap runs (niced or not) stretch
+    # `bun run test` ~60% and burn the timing-sensitive DB suites' timeouts
+    # (5s/60s/120s), so the test phase must own the machine. The build phase's
+    # internal concurrency (run_build) + this ordering keep the idle-machine
+    # wall ~270s, inside the dispatcher's ZEROFACTORY_PRECOMMIT_TIMEOUT_SECONDS
+    # budget (default 300s).
     run_format
     run_build
     run_test
