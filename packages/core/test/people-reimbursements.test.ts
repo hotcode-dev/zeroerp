@@ -110,6 +110,32 @@ describe("Phase 2D.2 — ext.people & ext.reimbursements unit tests (zero-DB)", 
     expect(getOut.markdown).toContain("Alice W.");
   });
 
+  test("GET and PUT /me return the identical PROFILE_NOT_FOUND 404 when the principal has no profile", async () => {
+    const people = createModuleTestHarness(peopleModule, {
+      permissions: ["*"],
+    });
+    const profilelessUserId = newUuidV7();
+    const expected = {
+      code: "PROFILE_NOT_FOUND",
+      message: "No employee profile found for the current user.",
+    };
+
+    const getRes = await people.request("GET", "/me", {
+      userId: profilelessUserId,
+      permissions: ["ext.people:read:own"],
+    });
+    expect(getRes.status).toBe(404);
+    expect(await getRes.json()).toEqual(expected);
+
+    const putRes = await people.request("PUT", "/me", {
+      userId: profilelessUserId,
+      permissions: ["ext.people:write:own"],
+      body: { displayName: "Should Not Persist" },
+    });
+    expect(putRes.status).toBe(404);
+    expect(await putRes.json()).toEqual(expected);
+  });
+
   test("ext.people auto-generates userId when omitted or blank and formats invalid UUID errors cleanly", async () => {
     const people = createModuleTestHarness(peopleModule, {
       permissions: ["ext.people:read:all", "ext.people:manage:all"],
