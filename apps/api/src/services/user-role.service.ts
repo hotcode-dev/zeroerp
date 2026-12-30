@@ -78,7 +78,7 @@ export interface InviteRecord {
 }
 
 const INVITE_TTL_MS = 72 * 60 * 60 * 1000; // 72 hours
-const RESET_TTL_MS = 60 * 60 * 60 * 1000; // 1 hour
+const RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 /**
  * Serializes org user-mutation endpoints behind a Postgres advisory lock and
