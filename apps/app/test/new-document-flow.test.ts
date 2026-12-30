@@ -1,15 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StructuredLedgerApiError } from "../src/lib/api/client.ts";
+import type { NewDocumentSubmitInput } from "../src/lib/api/documents.ts";
 import { newDocumentFlow } from "../src/lib/state/new-document-flow.svelte.ts";
 
-const { loadDocumentFormRefsMock, quickCreateContactMock, toastSuccessMock } = vi.hoisted(() => ({
+const {
+  loadDocumentFormRefsMock,
+  quickCreateContactMock,
+  createDocumentDraftMock,
+  toastSuccessMock,
+} = vi.hoisted(() => ({
   loadDocumentFormRefsMock: vi.fn(),
   quickCreateContactMock: vi.fn(),
+  createDocumentDraftMock: vi.fn(),
   toastSuccessMock: vi.fn(),
 }));
 
 vi.mock("#lib/api/documents.ts", () => ({
   loadDocumentFormRefs: (...args: unknown[]) => loadDocumentFormRefsMock(...args),
   quickCreateContact: (...args: unknown[]) => quickCreateContactMock(...args),
+  createDocumentDraft: (...args: unknown[]) => createDocumentDraftMock(...args),
 }));
 
 vi.mock("svelte-sonner", () => ({
@@ -162,5 +171,127 @@ describe("newDocumentFlow (shared new-document dialog state)", () => {
     expect(newDocumentFlow.refsLoaded).toBe(true);
     expect(newDocumentFlow.contacts).toEqual(CONTACTS);
     expect(newDocumentFlow.accounts).toEqual(ACCOUNTS);
+  });
+});
+
+const SUBMIT_INPUT: NewDocumentSubmitInput = {
+  moduleId: "core.expenses",
+  kind: "core.expense",
+  postImmediately: true,
+  payload: {
+    contactId: "c1",
+    contactName: "Acme Vendor",
+    accountId: "a1",
+    docDate: "2026-12-30",
+    currency: "THB",
+    amount: "100.00",
+    description: "Test expense",
+  },
+};
+
+describe("newDocumentFlow.submit (shared submit flow)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    hardReset();
+  });
+
+  it("posted: closes the dialog, toasts the doc number, fires onPosted + onSettled(true)", async () => {
+    createDocumentDraftMock.mockResolvedValue({ docNumber: "EXP-2026-0001" });
+    newDocumentFlow.open = true;
+    newDocumentFlow.error = "stale";
+    const onPosted = vi.fn();
+    const onSettled = vi.fn();
+
+    await newDocumentFlow.submit(SUBMIT_INPUT, {
+      fallbackError: "Failed to create draft.",
+      onPosted,
+      onSettled,
+    });
+
+    expect(createDocumentDraftMock).toHaveBeenCalledWith(SUBMIT_INPUT);
+    expect(newDocumentFlow.open).toBe(false);
+    expect(newDocumentFlow.error).toBe("");
+    expect(toastSuccessMock).toHaveBeenCalledWith("Posted EXP-2026-0001");
+    expect(onPosted).toHaveBeenCalledWith("EXP-2026-0001");
+    expect(onSettled).toHaveBeenCalledWith(true);
+    expect(newDocumentFlow.submitting).toBe(false);
+  });
+
+  it("draft: fires onDraftSaved, toasts the inbox-saved copy, onSettled(false), never onPosted", async () => {
+    createDocumentDraftMock.mockResolvedValue({});
+    newDocumentFlow.open = true;
+    const onDraftSaved = vi.fn();
+    const onPosted = vi.fn();
+    const onSettled = vi.fn();
+
+    await newDocumentFlow.submit(SUBMIT_INPUT, {
+      fallbackError: "Failed to create document.",
+      onDraftSaved,
+      onPosted,
+      onSettled,
+    });
+
+    expect(newDocumentFlow.open).toBe(false);
+    expect(onDraftSaved).toHaveBeenCalledTimes(1);
+    expect(onPosted).not.toHaveBeenCalled();
+    expect(toastSuccessMock).toHaveBeenCalledWith("Saved draft to Approval Inbox.");
+    expect(onSettled).toHaveBeenCalledWith(false);
+    expect(newDocumentFlow.submitting).toBe(false);
+  });
+
+  it("maps StructuredLedgerApiError to 'userMessage recoveryHint' and keeps the dialog open for retry", async () => {
+    createDocumentDraftMock.mockRejectedValue(
+      new StructuredLedgerApiError({
+        code: "LEDGER_PERIOD_LOCKED",
+        userMessage: "This fiscal period is locked.",
+        technicalDetail: "Period 2026-12 is locked",
+        recoveryHint: "Open a new period or post an adjustment.",
+        fixTarget: "open_period_picker",
+      }),
+    );
+    newDocumentFlow.open = true;
+    const onSettled = vi.fn();
+
+    await newDocumentFlow.submit(SUBMIT_INPUT, {
+      fallbackError: "Failed to create draft.",
+      onSettled,
+    });
+
+    expect(newDocumentFlow.error).toBe(
+      "This fiscal period is locked. Open a new period or post an adjustment.",
+    );
+    expect(newDocumentFlow.open).toBe(true);
+    expect(toastSuccessMock).not.toHaveBeenCalled();
+    expect(onSettled).not.toHaveBeenCalled();
+    expect(newDocumentFlow.submitting).toBe(false);
+  });
+
+  it("uses the Error message for generic rejections and the page fallback copy otherwise", async () => {
+    createDocumentDraftMock.mockRejectedValue(new Error("network down"));
+    await newDocumentFlow.submit(SUBMIT_INPUT, { fallbackError: "Failed to create document." });
+    expect(newDocumentFlow.error).toBe("network down");
+
+    createDocumentDraftMock.mockRejectedValue("boom");
+    await newDocumentFlow.submit(SUBMIT_INPUT, { fallbackError: "Failed to create draft." });
+    expect(newDocumentFlow.error).toBe("Failed to create draft.");
+    expect(newDocumentFlow.submitting).toBe(false);
+  });
+
+  it("sets submitting synchronously before the request and clears it after settle", async () => {
+    let settleRequest: (value: unknown) => void = () => {};
+    createDocumentDraftMock.mockReturnValue(
+      new Promise((resolve) => {
+        settleRequest = resolve;
+      }),
+    );
+    newDocumentFlow.error = "stale";
+
+    const pending = newDocumentFlow.submit(SUBMIT_INPUT, { fallbackError: "Failed." });
+
+    expect(newDocumentFlow.submitting).toBe(true); // set before any await — dialog disables immediately
+    expect(newDocumentFlow.error).toBe(""); // stale error cleared synchronously
+    settleRequest({ docNumber: "EXP-1" });
+    await pending;
+    expect(newDocumentFlow.submitting).toBe(false);
   });
 });

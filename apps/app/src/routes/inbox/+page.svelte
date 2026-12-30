@@ -2,10 +2,10 @@
   import { goto } from "$app/navigation";
   import { DraftConflictApiError, StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
   import { captureReceiptPhoto, isNativePlatform } from "#lib/platform/bridge.ts";
-  import { type NewDocumentSubmitInput, createDocumentDraft } from "#lib/api/documents.ts";
+  import type { NewDocumentSubmitInput } from "#lib/api/documents.ts";
   import BulkApprovalTable from "$lib/components/BulkApprovalTable.svelte";
   import DraftCard from "$lib/components/DraftCard.svelte";
-  import NewDocumentDialog from "$lib/components/NewDocumentDialog.svelte";
+  import NewDocumentDialogHost from "$lib/components/NewDocumentDialogHost.svelte";
   import StructuredErrorRecovery from "$lib/components/StructuredErrorRecovery.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
@@ -210,28 +210,14 @@
     }
   }
 
-  async function submitNewDocument(input: NewDocumentSubmitInput) {
-    newDocumentFlow.error = "";
-    newDocumentFlow.submitting = true;
-    try {
-      const res = await createDocumentDraft(input);
-      newDocumentFlow.open = false;
-      if (res.docNumber) {
-        statusBanner = `${workspace.t.toasts.postedPrefix} ${res.docNumber}`;
-        toast.success(`${workspace.t.toasts.postedPrefix} ${res.docNumber}`);
-      } else {
-        toast.success(workspace.t.toasts.draftSavedInbox);
-      }
-      await refresh();
-    } catch (err) {
-      if (err instanceof StructuredLedgerApiError) {
-        newDocumentFlow.error = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
-      } else {
-        newDocumentFlow.error = err instanceof Error ? err.message : "Failed to create draft.";
-      }
-    } finally {
-      newDocumentFlow.submitting = false;
-    }
+  function submitNewDocument(input: NewDocumentSubmitInput) {
+    return newDocumentFlow.submit(input, {
+      fallbackError: "Failed to create draft.",
+      onPosted: (docNumber) => {
+        statusBanner = `${workspace.t.toasts.postedPrefix} ${docNumber}`;
+      },
+      onSettled: () => refresh(),
+    });
   }
 
   function handleKeydown(e: KeyboardEvent) {
@@ -558,15 +544,5 @@
     </Dialog.Content>
   </Dialog.Root>
 
-  <NewDocumentDialog
-    open={newDocumentFlow.open}
-    contacts={newDocumentFlow.contacts}
-    accounts={newDocumentFlow.accounts}
-    defaultCurrency={workspace.activeEntity?.functionalCurrency ?? "THB"}
-    submitting={newDocumentFlow.submitting}
-    error={newDocumentFlow.error}
-    onClose={newDocumentFlow.closeDialog}
-    onCreateContact={newDocumentFlow.createContact}
-    onSubmit={submitNewDocument}
-  />
+  <NewDocumentDialogHost onSubmit={submitNewDocument} />
 </div>
