@@ -317,36 +317,48 @@ export class DraftService {
     });
   }
 
+  async rejectDraftInTx(tx: DbTx, entityId: UUIDv7, draftId: UUIDv7): Promise<void> {
+    await tx
+      .updateTable("sys.drafts")
+      .set({ status: "rejected", updated_at: new Date() })
+      .where("entity_id", "=", entityId)
+      .where("id", "=", draftId)
+      .where("status", "=", "pending")
+      .execute();
+  }
+
   async rejectDraft(
     db: ZeroErpKysely,
     input: { orgId: UUIDv7; entityId: UUIDv7; draftId: UUIDv7 },
   ): Promise<void> {
-    await runInOrgTx(db, input.orgId, async (tx) => {
-      await tx
-        .updateTable("sys.drafts")
-        .set({ status: "rejected", updated_at: new Date() })
-        .where("entity_id", "=", input.entityId)
-        .where("id", "=", input.draftId)
-        .where("status", "=", "pending")
-        .execute();
-    });
+    await runInOrgTx(db, input.orgId, (tx) =>
+      this.rejectDraftInTx(tx, input.entityId, input.draftId),
+    );
+  }
+
+  async restoreDraftInTx(
+    tx: DbTx,
+    entityId: UUIDv7,
+    draftId: UUIDv7,
+  ): Promise<DraftEnvelope | null> {
+    const row = await tx
+      .updateTable("sys.drafts")
+      .set({ status: "pending", updated_at: new Date() })
+      .where("entity_id", "=", entityId)
+      .where("id", "=", draftId)
+      .where("status", "=", "rejected")
+      .returningAll()
+      .executeTakeFirst();
+    return row ? this.toEnvelope(row) : null;
   }
 
   async restoreDraft(
     db: ZeroErpKysely,
     input: { orgId: UUIDv7; entityId: UUIDv7; draftId: UUIDv7 },
   ): Promise<DraftEnvelope | null> {
-    return runInOrgTx(db, input.orgId, async (tx) => {
-      const row = await tx
-        .updateTable("sys.drafts")
-        .set({ status: "pending", updated_at: new Date() })
-        .where("entity_id", "=", input.entityId)
-        .where("id", "=", input.draftId)
-        .where("status", "=", "rejected")
-        .returningAll()
-        .executeTakeFirst();
-      return row ? this.toEnvelope(row) : null;
-    });
+    return runInOrgTx(db, input.orgId, (tx) =>
+      this.restoreDraftInTx(tx, input.entityId, input.draftId),
+    );
   }
 
   async listInbox(
@@ -380,21 +392,23 @@ export class DraftService {
     };
   }
 
+  async getDraftInTx(tx: DbTx, entityId: UUIDv7, draftId: UUIDv7): Promise<DraftEnvelope | null> {
+    const row = await tx
+      .selectFrom("sys.drafts")
+      .selectAll()
+      .where("entity_id", "=", entityId)
+      .where("id", "=", draftId)
+      .executeTakeFirst();
+    return row ? this.toEnvelope(row) : null;
+  }
+
   async getDraft(
     db: ZeroErpKysely,
     orgId: UUIDv7,
     entityId: UUIDv7,
     draftId: UUIDv7,
   ): Promise<DraftEnvelope | null> {
-    const row = await runInOrgTx(db, orgId, (tx) =>
-      tx
-        .selectFrom("sys.drafts")
-        .selectAll()
-        .where("entity_id", "=", entityId)
-        .where("id", "=", draftId)
-        .executeTakeFirst(),
-    );
-    return row ? this.toEnvelope(row) : null;
+    return runInOrgTx(db, orgId, (tx) => this.getDraftInTx(tx, entityId, draftId));
   }
 
   private parseJsonObject(val: unknown): Record<string, unknown> {
