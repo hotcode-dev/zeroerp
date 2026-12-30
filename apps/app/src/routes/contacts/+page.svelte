@@ -1,5 +1,7 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import ActiveStatusBadge from "$lib/components/ActiveStatusBadge.svelte";
+  import ActiveToggleButton from "$lib/components/ActiveToggleButton.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -18,10 +20,8 @@
   import { toggleActiveFlag } from "#lib/toggle-active.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
-  import ArchiveIcon from "@lucide/svelte/icons/archive";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import PlusIcon from "@lucide/svelte/icons/plus";
-  import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import SearchIcon from "@lucide/svelte/icons/search";
   import UsersIcon from "@lucide/svelte/icons/users";
   import { type CounterpartyLegalType, CounterpartyLegalTypeSchema } from "@zeroerp/contracts";
@@ -309,9 +309,7 @@
                     {c.bank_code ? `${c.bank_code} ·•••${c.bank_account_last4 ?? ""}` : "—"}
                   </Table.Cell>
                   <Table.Cell>
-                    <Badge variant={c.is_active ? "success" : "secondary"}>
-                      {c.is_active ? workspace.t.common.active : workspace.t.common.archived}
-                    </Badge>
+                    <ActiveStatusBadge isActive={c.is_active} />
                   </Table.Cell>
                   <Table.Cell class="text-right">
                     <div class="flex justify-end gap-1.5">
@@ -325,22 +323,13 @@
                         <PencilIcon data-icon="inline-start" />
                         {workspace.t.common.edit}
                       </Button>
-                      <Button
+                      <ActiveToggleButton
+                        isActive={c.is_active}
+                        busy={togglingId === c.id}
+                        onToggle={() => toggleArchive(c)}
                         data-testid="contacts-archive-btn"
                         data-contact-id={c.id}
-                        variant="outline"
-                        size="xs"
-                        disabled={togglingId === c.id}
-                        onclick={() => toggleArchive(c)}
-                      >
-                        {#if c.is_active}
-                          <ArchiveIcon data-icon="inline-start" />
-                          {workspace.t.common.archive}
-                        {:else}
-                          <RotateCcwIcon data-icon="inline-start" />
-                          {workspace.t.common.restore}
-                        {/if}
-                      </Button>
+                      />
                     </div>
                   </Table.Cell>
                 </Table.Row>
