@@ -1,6 +1,8 @@
 import type { ProcurementDomainError } from "@zeroerp/core";
 import { StatementValidationError } from "@zeroerp/runtime";
 import type { Context } from "hono";
+import { z } from "zod";
+import { UserRoleError } from "../services/user-role.service.ts";
 
 /**
  * Maps a ProcurementDomainError to the canonical JSON error response shape
@@ -73,4 +75,21 @@ export function messagePrefixNotFoundResponse(
  */
 export function runtimeUnavailableResponse(c: Context): Response {
   return c.json({ code: "UNAVAILABLE", message: "Runtime unavailable." }, 503);
+}
+
+/**
+ * Maps a UserRoleError/ZodError failure from the user-role route family to
+ * the canonical JSON error shape ({ code, message } + status): UserRoleError
+ * carries its own code/status; ZodError becomes VALIDATION_ERROR/400 with the
+ * message passthrough. Anything else is rethrown so Hono's onError applies
+ * its own fallback — mirrors the removed handleUserRoleError destructure.
+ */
+export function userRoleErrorResponse(err: unknown, c: Context): Response {
+  if (err instanceof UserRoleError) {
+    return c.json({ code: err.code, message: err.message }, err.status);
+  }
+  if (err instanceof z.ZodError) {
+    return c.json({ code: "VALIDATION_ERROR", message: err.message }, 400);
+  }
+  throw err;
 }
