@@ -202,41 +202,27 @@ export class ProcurementService {
 
   async upsertSettings(
     tx: DbTx,
-    input: {
-      orgId: string;
-      entityId: string;
-      priceVariancePct: DecimalString;
-      priceVarianceAbsBase: DecimalString;
-      qtyVariancePct: DecimalString;
-      maxOverReceiptPct: DecimalString;
-      requireSod: boolean;
-      budgetOverrunPolicy: BudgetOverrunPolicy;
-    },
+    input: ProcurementSettingsView & { orgId: string },
   ): Promise<ProcurementSettingsView> {
+    // Single source for the 7 column mappings shared by the INSERT and the
+    // ON CONFLICT update path (Ponytail Rung 2).
+    const settingsFields = {
+      price_variance_pct: new Decimal(input.priceVariancePct).toFixed(4),
+      price_variance_abs_base: toDec6(input.priceVarianceAbsBase),
+      qty_variance_pct: new Decimal(input.qtyVariancePct).toFixed(4),
+      max_over_receipt_pct: new Decimal(input.maxOverReceiptPct).toFixed(4),
+      require_sod: input.requireSod,
+      budget_overrun_policy: input.budgetOverrunPolicy,
+      updated_at: new Date(),
+    };
     await tx
       .insertInto("ops.procurement_settings")
       .values({
         org_id: input.orgId,
         entity_id: input.entityId,
-        price_variance_pct: new Decimal(input.priceVariancePct).toFixed(4),
-        price_variance_abs_base: toDec6(input.priceVarianceAbsBase),
-        qty_variance_pct: new Decimal(input.qtyVariancePct).toFixed(4),
-        max_over_receipt_pct: new Decimal(input.maxOverReceiptPct).toFixed(4),
-        require_sod: input.requireSod,
-        budget_overrun_policy: input.budgetOverrunPolicy,
-        updated_at: new Date(),
+        ...settingsFields,
       })
-      .onConflict((oc) =>
-        oc.column("entity_id").doUpdateSet({
-          price_variance_pct: new Decimal(input.priceVariancePct).toFixed(4),
-          price_variance_abs_base: toDec6(input.priceVarianceAbsBase),
-          qty_variance_pct: new Decimal(input.qtyVariancePct).toFixed(4),
-          max_over_receipt_pct: new Decimal(input.maxOverReceiptPct).toFixed(4),
-          require_sod: input.requireSod,
-          budget_overrun_policy: input.budgetOverrunPolicy,
-          updated_at: new Date(),
-        }),
-      )
+      .onConflict((oc) => oc.column("entity_id").doUpdateSet({ ...settingsFields }))
       .execute();
 
     return this.getSettings(tx, input.entityId);
@@ -368,16 +354,19 @@ export class ProcurementService {
       .executeTakeFirst();
 
     const proposed = new Decimal(input.proposedAmountBase);
+    // Shared early-return shape for the two "no overrun signal" paths — module
+    // disabled vs. enabled-but-no-matching-budget-line (Ponytail Rung 2).
+    const notMatched = (enabled: boolean) => ({
+      enabled,
+      matched: false,
+      periodMonth: input.periodMonth,
+      category: input.category,
+      proposedBase: toDec2(proposed),
+      exceeded: false,
+      overrunPolicy: settings.budgetOverrunPolicy,
+    });
     if (!modRow?.enabled) {
-      return {
-        enabled: false,
-        matched: false,
-        periodMonth: input.periodMonth,
-        category: input.category,
-        proposedBase: toDec2(proposed),
-        exceeded: false,
-        overrunPolicy: settings.budgetOverrunPolicy,
-      };
+      return notMatched(false);
     }
 
     const normalizedCat = input.category.trim().toLowerCase();
@@ -410,15 +399,7 @@ export class ProcurementService {
     }
 
     if (!matchedBudget) {
-      return {
-        enabled: true,
-        matched: false,
-        periodMonth: input.periodMonth,
-        category: input.category,
-        proposedBase: toDec2(proposed),
-        exceeded: false,
-        overrunPolicy: settings.budgetOverrunPolicy,
-      };
+      return notMatched(true);
     }
 
     const periodStart = `${input.periodMonth}-01`;
