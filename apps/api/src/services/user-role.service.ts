@@ -78,7 +78,30 @@ export interface InviteRecord {
 }
 
 const INVITE_TTL_MS = 72 * 60 * 60 * 1000; // 72 hours
-const RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
+const RESET_TTL_MS = 60 * 60 * 60 * 1000; // 1 hour
+
+/**
+ * Serializes org user-mutation endpoints behind a Postgres advisory lock and
+ * asserts the target user holds a membership before role/active-status changes.
+ * Shared by replaceUserRoles and setUserActiveStatus so the security guard
+ * cannot drift between the two mutation endpoints.
+ */
+async function lockOrgAndRequireMembershipId(
+  tx: Parameters<Parameters<typeof runInOrgTx>[2]>[0],
+  orgId: string,
+  targetUserId: string,
+): Promise<string> {
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${orgId}, 7))`.execute(tx);
+  const membership = await tx
+    .selectFrom("sys.org_memberships")
+    .select(["id"])
+    .where("user_id", "=", targetUserId)
+    .executeTakeFirst();
+  if (!membership) {
+    throw new UserRoleError("USER_NOT_FOUND", "User membership not found.", 404);
+  }
+  return membership.id;
+}
 
 export class UserRoleService {
   constructor(
@@ -514,20 +537,12 @@ export class UserRoleService {
     assignments: readonly { roleId: UUIDv7; entityId?: UUIDv7 | null | undefined }[],
   ): Promise<void> {
     await runInOrgTx(this.db, caller.orgId, async (tx) => {
-      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${caller.orgId}, 7))`.execute(tx);
-      const membership = await tx
-        .selectFrom("sys.org_memberships")
-        .select(["id"])
-        .where("user_id", "=", targetUserId)
-        .executeTakeFirst();
-      if (!membership) {
-        throw new UserRoleError("USER_NOT_FOUND", "User membership not found.", 404);
-      }
+      const membershipId = await lockOrgAndRequireMembershipId(tx, caller.orgId, targetUserId);
 
       const normalized = await this.validateRoleAssignmentsInTx(tx, caller, assignments);
       await tx
         .deleteFrom("sys.org_membership_roles")
-        .where("membership_id", "=", membership.id)
+        .where("membership_id", "=", membershipId)
         .execute();
 
       for (const a of normalized) {
@@ -536,7 +551,7 @@ export class UserRoleService {
           .values({
             id: newUuidV7(),
             org_id: caller.orgId,
-            membership_id: membership.id,
+            membership_id: membershipId,
             role_id: a.roleId,
             entity_id: a.entityId,
           })
@@ -553,20 +568,12 @@ export class UserRoleService {
     isActive: boolean,
   ): Promise<void> {
     await runInOrgTx(this.db, caller.orgId, async (tx) => {
-      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${caller.orgId}, 7))`.execute(tx);
-      const membership = await tx
-        .selectFrom("sys.org_memberships")
-        .select(["id"])
-        .where("user_id", "=", targetUserId)
-        .executeTakeFirst();
-      if (!membership) {
-        throw new UserRoleError("USER_NOT_FOUND", "User membership not found.", 404);
-      }
+      const membershipId = await lockOrgAndRequireMembershipId(tx, caller.orgId, targetUserId);
 
       await tx
         .updateTable("sys.org_memberships")
         .set({ is_active: isActive })
-        .where("id", "=", membership.id)
+        .where("id", "=", membershipId)
         .execute();
 
       if (!isActive) {
