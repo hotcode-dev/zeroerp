@@ -1,5 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { CurrencyCode, DecimalString, FiscalDate } from "@zeroerp/contracts";
+import {
+  ConnectorEnvVarNameSchema,
+  type CurrencyCode,
+  type DecimalString,
+  type FiscalDate,
+} from "@zeroerp/contracts";
 import type { ExternalConnector, NormalizedConnectorEvent } from "@zeroerp/contracts/server";
 import Decimal from "decimal.js";
 import { z } from "zod";
@@ -27,14 +32,8 @@ function unixSecondsToFiscalDate(ts: number): FiscalDate {
 
 export const StripeConnectorConfigSchema = z.object({
   mode: z.enum(["live", "mock"]).optional(),
-  apiKeyEnvVar: z
-    .string()
-    .regex(/^ZEROERP_CONN_[A-Z0-9_]+$/)
-    .optional(),
-  webhookSecretEnvVar: z
-    .string()
-    .regex(/^ZEROERP_CONN_[A-Z0-9_]+$/)
-    .optional(),
+  apiKeyEnvVar: ConnectorEnvVarNameSchema.optional(),
+  webhookSecretEnvVar: ConnectorEnvVarNameSchema.optional(),
   currency: z.string().length(3).optional(),
 });
 

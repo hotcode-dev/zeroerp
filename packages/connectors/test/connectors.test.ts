@@ -1,13 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
+import { CONNECTOR_ENV_VAR_PATTERN } from "@zeroerp/contracts";
 import {
   assertAllowedEnvVarName,
+  CONNECTOR_ENV_VAR_PATTERN as CONNECTORS_ENV_VAR_PATTERN,
   ConnectorSecurityError,
   fetchPinnedJson,
   resolveConnectorSecrets,
+  StripeConnectorConfigSchema,
   stripeConnector,
   stripeMinorToDecimal,
   verifyStripeWebhookSignature,
+  WiseConnectorConfigSchema,
   wiseConnector,
 } from "../src/index.ts";
 
@@ -24,6 +28,32 @@ describe("@zeroerp/connectors", () => {
         { DATABASE_URL: "postgres://secret" },
       ),
     ).toThrow(ConnectorSecurityError);
+  });
+
+  test("config schemas + re-export reuse the canonical @zeroerp/contracts pattern (drift gate)", () => {
+    // The connectors package re-exports the SAME canonical pattern object from
+    // @zeroerp/contracts — a local copy could not drift silently.
+    expect(CONNECTORS_ENV_VAR_PATTERN).toBe(CONNECTOR_ENV_VAR_PATTERN);
+    // Stripe/Wise config env-var fields reject arbitrary names with a
+    // byte-identical zod message (no custom message on the shared schema).
+    const stripeRes = StripeConnectorConfigSchema.safeParse({ apiKeyEnvVar: "DATABASE_URL" });
+    expect(stripeRes.success).toBe(false);
+    expect(stripeRes.error?.issues[0]?.message).toBe(
+      "Invalid string: must match pattern /^ZEROERP_CONN_[A-Z0-9_]+$/",
+    );
+    const wiseRes = WiseConnectorConfigSchema.safeParse({ apiKeyEnvVar: "DATABASE_URL" });
+    expect(wiseRes.success).toBe(false);
+    expect(wiseRes.error?.issues[0]?.message).toBe(
+      "Invalid string: must match pattern /^ZEROERP_CONN_[A-Z0-9_]+$/",
+    );
+    // Well-formed names still parse.
+    expect(
+      StripeConnectorConfigSchema.safeParse({ apiKeyEnvVar: "ZEROERP_CONN_STRIPE_API_KEY" })
+        .success,
+    ).toBe(true);
+    expect(
+      WiseConnectorConfigSchema.safeParse({ apiKeyEnvVar: "ZEROERP_CONN_WISE_API_KEY" }).success,
+    ).toBe(true);
   });
 
   test("fetchPinnedJson blocks unpinned origins (SSRF guard)", async () => {
