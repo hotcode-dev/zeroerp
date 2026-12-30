@@ -63,6 +63,35 @@ async function resolveOrgName(db: ZeroErpKysely, orgId: string): Promise<string>
   }
 }
 
+async function sendDeliveryEmail(
+  emailDelivery: EmailDeliveryPort,
+  db: ZeroErpKysely,
+  orgId: string,
+  to: string,
+  render: (orgName: string) => { subject: string; text: string; html: string },
+): Promise<{ deliveryStatus: "sent" | "skipped" | "failed"; deliveryError: string | undefined }> {
+  let deliveryStatus: "sent" | "skipped" | "failed" = "skipped";
+  let deliveryError: string | undefined;
+  if (emailDelivery.provider !== "none") {
+    const orgName = await resolveOrgName(db, orgId);
+    const rendered = render(orgName);
+    try {
+      const result = await emailDelivery.send({
+        to,
+        subject: rendered.subject,
+        text: rendered.text,
+        html: rendered.html,
+      });
+      deliveryStatus = result.status;
+      deliveryError = result.error;
+    } catch {
+      deliveryStatus = "failed";
+      deliveryError = "EMAIL_PROVIDER_ERROR";
+    }
+  }
+  return { deliveryStatus, deliveryError };
+}
+
 export function createUserRoutes(
   db: ZeroErpKysely | null,
   publicOrigin: string,
@@ -97,31 +126,20 @@ export function createUserRoutes(
       const baseOrigin = publicOrigin.replace(/\/+$/, "");
       const inviteUrl = `${baseOrigin}/invite/${token}`;
 
-      let deliveryStatus: "sent" | "skipped" | "failed" = "skipped";
-      let deliveryError: string | undefined;
-      if (emailDelivery.provider !== "none") {
-        const orgName = await resolveOrgName(db, p.orgId);
-        const rendered = renderInviteEmail({
-          orgName,
-          ...(body.displayName ? { displayName: body.displayName } : {}),
-          inviteUrl,
-          expiresHours: INVITE_TTL_HOURS,
-          locale: (body.locale ?? "en") as EmailLocale,
-        });
-        try {
-          const result = await emailDelivery.send({
-            to: body.email,
-            subject: rendered.subject,
-            text: rendered.text,
-            html: rendered.html,
-          });
-          deliveryStatus = result.status;
-          deliveryError = result.error;
-        } catch {
-          deliveryStatus = "failed";
-          deliveryError = "EMAIL_PROVIDER_ERROR";
-        }
-      }
+      const { deliveryStatus, deliveryError } = await sendDeliveryEmail(
+        emailDelivery,
+        db,
+        p.orgId,
+        body.email,
+        (orgName) =>
+          renderInviteEmail({
+            orgName,
+            ...(body.displayName ? { displayName: body.displayName } : {}),
+            inviteUrl,
+            expiresHours: INVITE_TTL_HOURS,
+            locale: (body.locale ?? "en") as EmailLocale,
+          }),
+      );
 
       return c.json(
         {
@@ -254,31 +272,20 @@ export function createUserRoutes(
       const baseOrigin = publicOrigin.replace(/\/+$/, "");
       const resetUrl = `${baseOrigin}/invite/${token}`;
 
-      let deliveryStatus: "sent" | "skipped" | "failed" = "skipped";
-      let deliveryError: string | undefined;
-      if (emailDelivery.provider !== "none") {
-        const orgName = await resolveOrgName(db, p.orgId);
-        const rendered = renderPasswordResetEmail({
-          orgName,
-          ...(invite.displayName ? { displayName: invite.displayName } : {}),
-          resetUrl,
-          expiresHours: RESET_TTL_HOURS,
-          locale: (body?.locale ?? "en") as EmailLocale,
-        });
-        try {
-          const result = await emailDelivery.send({
-            to: invite.email,
-            subject: rendered.subject,
-            text: rendered.text,
-            html: rendered.html,
-          });
-          deliveryStatus = result.status;
-          deliveryError = result.error;
-        } catch {
-          deliveryStatus = "failed";
-          deliveryError = "EMAIL_PROVIDER_ERROR";
-        }
-      }
+      const { deliveryStatus, deliveryError } = await sendDeliveryEmail(
+        emailDelivery,
+        db,
+        p.orgId,
+        invite.email,
+        (orgName) =>
+          renderPasswordResetEmail({
+            orgName,
+            ...(invite.displayName ? { displayName: invite.displayName } : {}),
+            resetUrl,
+            expiresHours: RESET_TTL_HOURS,
+            locale: (body?.locale ?? "en") as EmailLocale,
+          }),
+      );
 
       return c.json(
         {
