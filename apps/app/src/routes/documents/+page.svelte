@@ -3,6 +3,7 @@
   import type { NewDocumentSubmitInput } from "#lib/api/documents.ts";
   import DocumentActionsDialogs, {
     type DocumentActionMode,
+    type DocSummaryRow,
   } from "$lib/components/DocumentActionsDialogs.svelte";
   import EditCorrectDialog from "$lib/components/EditCorrectDialog.svelte";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
@@ -34,24 +35,13 @@
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
 
-  interface DocRow {
-    id: string;
-    doc_type: string;
-    doc_number: string;
-    status: string;
-    issue_date: string;
-    currency: string;
-    grand_total_tx: string;
-    open_balance_tx: string;
-  }
-
-  let docs = $state<DocRow[]>([]);
+  let docs = $state<DocSummaryRow[]>([]);
   let loading = $state(true);
   let query = $state("");
   let statusFilter = $state("all");
-  let printDoc = $state<DocRow | null>(null);
-  let editingDoc = $state<DocRow | null>(null);
-  let actionDoc = $state<DocRow | null>(null);
+  let printDoc = $state<DocSummaryRow | null>(null);
+  let editingDoc = $state<DocSummaryRow | null>(null);
+  let actionDoc = $state<DocSummaryRow | null>(null);
   let actionMode = $state<DocumentActionMode>(null);
   let submittingCorrection = $state(false);
 
@@ -78,7 +68,7 @@
   async function load() {
     loading = true;
     try {
-      const res = await apiFetch<{ items: DocRow[] }>("/api/v1/documents");
+      const res = await apiFetch<{ items: DocSummaryRow[] }>("/api/v1/documents");
       docs = res.items;
     } catch (err) {
       toast.error(errMessage(err, workspace.t.toasts.loadFailed));
