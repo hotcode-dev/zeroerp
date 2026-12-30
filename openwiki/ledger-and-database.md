@@ -5,7 +5,7 @@ description: "ZeroERP's trust core: integer-minor-unit money, five least-privile
 tags: [ledger, postgresql, rls, migrations, double-entry, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-29T22:23:04.772Z
+    at: 2026-12-30T22:24:04.379Z
 sources:
   - id: openwiki-source-845f9b94c2a1acd1413b78ae
     resource: repo://apps/api/src/routes/consolidation.ts
@@ -15,6 +15,10 @@ sources:
     resource: repo://packages/contracts/src/coa-templates.ts
   - id: openwiki-source-a1044c6b6eb06739dac6bb7d
     resource: repo://packages/contracts/src/consolidation-tree.ts
+  - id: openwiki-source-b01d426ccf7fd814ec914093
+    resource: repo://packages/contracts/src/primitives.ts
+  - id: openwiki-source-364ce491a12d4235636fdc18
+    resource: repo://packages/core/src/procurement.service.ts
   - id: openwiki-source-939914b73cf21e7519efe6e1
     resource: repo://packages/db/migrations/0003_ledger_schema.sql
   - id: openwiki-source-dc7383b8680e1a24d58c9cee
@@ -35,9 +39,11 @@ sources:
     resource: repo://packages/ledger/src/posting.service.ts
   - id: openwiki-source-6d6f9bfa4e48060042ae049c
     resource: repo://packages/ledger/src/query.service.ts
+  - id: openwiki-source-cb48c7ca6ed62a53617dd305
+    resource: repo://packages/runtime/src/index.ts
   - id: openwiki-source-8179a95e2bebe130d67ec93f
     resource: repo://tests/conformance/coa-templates-single-source.test.ts
-generated: { by: "hermes", at: "2026-12-29T22:23:04.772Z" }
+generated: { by: "hermes", at: "2026-12-30T22:24:04.379Z" }
 ---
 
 # Ledger core and database security
@@ -106,6 +112,7 @@ The default CoA templates are **single-sourced** in `packages/contracts/src/coa-
 - A trigger (`ledger.guard_fiscal_period_transition`) makes `locked` irreversible — never back to open or soft_closed.
 - `transitionStatus` (`packages/ledger/src/periods.service.ts`) acquires a `FOR UPDATE` row lock and verifies an optimistic **snapshot token** (`COUNT(*) : MAX(id)` over the append-only journals in range), so concurrent postings cannot slip in during a close.
 - `soft_closed` blocks operational postings but allows CPA adjustments; posting into a missing/locked period fails with structured errors.
+- Fiscal "today" is single-sourced in `todayFiscalDate()` (`packages/contracts/src/primitives.ts`): the canonical `YYYY-MM-DD` in Asia/Bangkok (the default entity timezone for pack.th), used across core/runtime/api date defaults — a raw-UTC default lands one day early between Bangkok 00:00–06:59, shifting tax-effective, bill, price-validity, reconciliation, and balance-sheet dates.
 
 ## Integrity auditing
 
