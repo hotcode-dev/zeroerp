@@ -17,6 +17,7 @@ import Decimal from "decimal.js";
 import { z } from "zod";
 import { MAX_ATTACHMENT_BYTES } from "../attachments.service.ts";
 import type { PeopleModuleService } from "./people-module.ts";
+import { CURRENCY_FIELD } from "./shared-fields.ts";
 
 export const REIMBURSEMENT_CLAIM_RECORD_TYPE = "reimbursement_claim";
 
@@ -167,14 +168,7 @@ const myClaimsScreen = defineTier1Screen({
               { value: "Other", labelEn: "Other", labelLocal: "อื่นๆ" },
             ],
           },
-          {
-            name: "currency",
-            labelEn: "Currency",
-            labelLocal: "สกุลเงิน",
-            type: "currency",
-            required: true,
-            defaultValue: "THB",
-          },
+          CURRENCY_FIELD,
           {
             name: "amountTx",
             labelEn: "Amount",
