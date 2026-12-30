@@ -9,6 +9,7 @@ import {
   requireEntity,
   requirePermission,
 } from "../middleware/auth.ts";
+import { resolveEntityActivePack } from "../middleware/entity-pack.ts";
 import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
 import { loadTaxDocumentPdfPayload } from "../services/statutory-pdf.service.ts";
 
@@ -239,14 +240,12 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
     const db = runtime.db.db;
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
-    const entity = await runInOrgTx(db, p.orgId, (tx) =>
-      tx
-        .selectFrom("sys.entities")
-        .select(["active_pack_id"])
-        .where("id", "=", entityId)
-        .executeTakeFirstOrThrow(),
-    );
-    const pack = runtime.packRegistry.get(entity.active_pack_id);
+    const { pack } = await resolveEntityActivePack(db, {
+      orgId: p.orgId,
+      entityId,
+      columns: ["active_pack_id"],
+      packRegistry: runtime.packRegistry,
+    });
     return c.json(
       {
         packId: pack.id,
@@ -279,14 +278,12 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
     const includeAmendments =
       c.req.query("includeAmendments") === "true" || reportId === "amendments";
 
-    const entity = await runInOrgTx(db, p.orgId, (tx) =>
-      tx
-        .selectFrom("sys.entities")
-        .select(["active_pack_id", "tax_id", "branch_code", "legal_name"])
-        .where("id", "=", entityId)
-        .executeTakeFirstOrThrow(),
-    );
-    const pack = runtime.packRegistry.get(entity.active_pack_id);
+    const { entity, pack } = await resolveEntityActivePack(db, {
+      orgId: p.orgId,
+      entityId,
+      columns: ["active_pack_id", "tax_id", "branch_code", "legal_name"],
+      packRegistry: runtime.packRegistry,
+    });
     const report = pack.statutoryReports.find((r) => r.id === reportId);
     if (!report) {
       return c.json(

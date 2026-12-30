@@ -9,6 +9,7 @@ import {
   requireEntity,
   requirePermission,
 } from "../middleware/auth.ts";
+import { resolveEntityActivePack } from "../middleware/entity-pack.ts";
 
 export function createContactRoutes(runtime: ZeroErpRuntime | null) {
   const app = new OpenAPIHono<ApiEnv>();
@@ -59,12 +60,11 @@ export function createContactRoutes(runtime: ZeroErpRuntime | null) {
       .parse(await c.req.json());
 
     const created = await runInOrgTx(db, p.orgId, async (tx) => {
-      const ent = await tx
-        .selectFrom("sys.entities")
-        .select(["active_pack_id"])
-        .where("id", "=", entityId)
-        .executeTakeFirstOrThrow();
-      const pack = runtime.moduleRegistry.getLocalizationPack(ent.active_pack_id);
+      const { pack } = await resolveEntityActivePack(tx, {
+        entityId,
+        columns: ["active_pack_id"],
+        packRegistry: runtime.packRegistry,
+      });
       return runtime.contacts.createContact(tx, {
         orgId: p.orgId,
         entityId,
