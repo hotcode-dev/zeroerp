@@ -2,6 +2,7 @@
   import { goto } from "$app/navigation";
   import { apiFetch } from "#lib/api/client.ts";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
+  import TableRowsSkeleton from "$lib/components/TableRowsSkeleton.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -11,7 +12,6 @@
   import { Input } from "$lib/components/ui/input";
   import * as Select from "$lib/components/ui/select";
   import { Separator } from "$lib/components/ui/separator";
-  import { Skeleton } from "$lib/components/ui/skeleton";
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
@@ -388,10 +388,7 @@
 
     <Card.Content>
       {#if loading}
-        <div class="flex flex-col gap-2.5">
-          <Skeleton class="h-10 w-full" />
-          <Skeleton class="h-10 w-full" />
-        </div>
+        <TableRowsSkeleton />
       {:else if filteredPrs.length === 0}
         <EmptyListState icon={ClipboardListIcon} title={"No purchase requisitions"} description={"Create an internal purchase requisition to start upstream sourcing and approval."} />
       {:else}
