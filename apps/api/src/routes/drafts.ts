@@ -21,7 +21,10 @@ import {
   resolvePrincipalRbacRole,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
-import { procurementDomainErrorResponse } from "../middleware/error-response.ts";
+import {
+  messagePrefixValidationResponse,
+  procurementDomainErrorResponse,
+} from "../middleware/error-response.ts";
 import { principalHasPermission } from "../services/auth.service.ts";
 
 const OptionalUuid = z.union([z.string().uuid(), z.literal("")]).optional();
@@ -442,7 +445,7 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
           err.message.startsWith("SETTLEMENT_") ||
           err.message.startsWith("ALLOCATION_"))
       ) {
-        return c.json({ code: err.message.split(":")[0], message: err.message }, 422);
+        return messagePrefixValidationResponse(err, c);
       }
       throw err;
     }

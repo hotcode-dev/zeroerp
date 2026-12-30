@@ -18,6 +18,11 @@ import {
   requirePermission,
   toHumanPostingActor,
 } from "../middleware/auth.ts";
+import {
+  messagePrefixNotFoundResponse,
+  messagePrefixValidationResponse,
+  statementValidationErrorNotFoundResponse,
+} from "../middleware/error-response.ts";
 import { principalHasPermission } from "../services/auth.service.ts";
 
 // Derive from the canonical @zeroerp/core schema (Ponytail Rung 2) so the
@@ -752,9 +757,8 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
         200,
       );
     } catch (err) {
-      if (err instanceof StatementValidationError && err.httpStatus === 404) {
-        return c.json({ code: err.code, message: err.message }, 404);
-      }
+      const notFound = statementValidationErrorNotFoundResponse(err, c);
+      if (notFound) return notFound;
       throw err;
     }
   });
@@ -819,14 +823,13 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);
       }
-      if (err instanceof StatementValidationError && err.httpStatus === 404) {
-        return c.json({ code: err.code, message: err.message }, 404);
-      }
+      const notFound = statementValidationErrorNotFoundResponse(err, c);
+      if (notFound) return notFound;
       if (
         err instanceof Error &&
         (err.message.startsWith("SETTLEMENT_") || err.message.startsWith("ALLOCATION_"))
       ) {
-        return c.json({ code: err.message.split(":")[0], message: err.message }, 422);
+        return messagePrefixValidationResponse(err, c);
       }
       throw err;
     }
@@ -860,11 +863,10 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);
       }
-      if (err instanceof StatementValidationError && err.httpStatus === 404) {
-        return c.json({ code: err.code, message: err.message }, 404);
-      }
+      const notFound = statementValidationErrorNotFoundResponse(err, c);
+      if (notFound) return notFound;
       if (err instanceof Error && err.message.startsWith("CLEARING_LOT_")) {
-        return c.json({ code: err.message.split(":")[0], message: err.message }, 422);
+        return messagePrefixValidationResponse(err, c);
       }
       throw err;
     }
@@ -886,9 +888,8 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       });
       return c.json(res, 200);
     } catch (err) {
-      if (err instanceof StatementValidationError && err.httpStatus === 404) {
-        return c.json({ code: err.code, message: err.message }, 404);
-      }
+      const notFound = statementValidationErrorNotFoundResponse(err, c);
+      if (notFound) return notFound;
       throw err;
     }
   });
@@ -954,9 +955,8 @@ export function createBankReconciliationLinkRoutes(runtime: ZeroErpRuntime | nul
       });
       return c.json(res, 200);
     } catch (err) {
-      if (err instanceof StatementValidationError && err.httpStatus === 404) {
-        return c.json({ code: err.code, message: err.message }, 404);
-      }
+      const notFound = statementValidationErrorNotFoundResponse(err, c);
+      if (notFound) return notFound;
       throw err;
     }
   });
@@ -992,11 +992,10 @@ export function createBankTransactionRoutes(runtime: ZeroErpRuntime | null) {
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);
       }
-      if (err instanceof Error && err.message.startsWith("BANK_TRANSACTION_NOT_FOUND")) {
-        return c.json({ code: "BANK_TRANSACTION_NOT_FOUND", message: err.message }, 404);
-      }
+      const notFound = messagePrefixNotFoundResponse(err, "BANK_TRANSACTION_NOT_FOUND", c);
+      if (notFound) return notFound;
       if (err instanceof Error && err.message.startsWith("BANK_TRANSACTION_")) {
-        return c.json({ code: err.message.split(":")[0], message: err.message }, 422);
+        return messagePrefixValidationResponse(err, c);
       }
       throw err;
     }
