@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiClientError, apiFetch } from "#lib/api/client.ts";
+  import { errMessage } from "$lib/utils.js";
   import ProcurementSettingsTab from "$lib/components/ProcurementSettingsTab.svelte";
   import SettingsSystemTabs from "$lib/components/SettingsSystemTabs.svelte";
   import SsoSettings from "$lib/components/SsoSettings.svelte";
@@ -101,7 +102,7 @@
       entities = entRes.items ?? [];
       taxRegs = taxRes.items ?? [];
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     }
   }
 
@@ -112,7 +113,7 @@
       );
       modules = res.items;
     } catch (err) {
-      moduleError = err instanceof Error ? err.message : workspace.t.toasts.loadFailed;
+      moduleError = errMessage(err, workspace.t.toasts.loadFailed);
     } finally {
       loadingModules = false;
     }
@@ -150,7 +151,7 @@
         const prefix = `${err.code}: `;
         moduleError = err.message.startsWith(prefix) ? err.message : `${prefix}${err.message}`;
       } else {
-        moduleError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+        moduleError = errMessage(err, workspace.t.toasts.updateFailed);
       }
     } finally {
       togglingModuleId = "";
@@ -166,7 +167,7 @@
       pairingToken = res.token;
       toast.success(workspace.t.toasts.pairingTokenGenerated);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       issuingToken = false;
     }
@@ -205,7 +206,7 @@
       confirmToken = "";
       confirmExternalUserId = "";
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       confirmingPairing = false;
     }
@@ -231,7 +232,7 @@
       await loadSettingsData();
     } catch (err) {
       cutoverIsError = true;
-      cutoverMsg = err instanceof Error ? err.message : workspace.t.settings.cutoverFailed;
+      cutoverMsg = errMessage(err, workspace.t.settings.cutoverFailed);
     } finally {
       submittingVat = false;
     }

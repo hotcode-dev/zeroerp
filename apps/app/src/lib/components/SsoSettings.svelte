@@ -1,5 +1,6 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import { errMessage } from "$lib/utils.js";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
@@ -123,7 +124,7 @@
         populateForm(selectedProviderId);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load SSO settings.");
+      toast.error(errMessage(err, "Failed to load SSO settings."));
     } finally {
       loading = false;
     }
@@ -165,7 +166,7 @@
       toast.success(`Saved SSO configuration for ${displayName}.`);
       await refreshAll();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save SSO provider.");
+      toast.error(errMessage(err, "Failed to save SSO provider."));
     } finally {
       saving = false;
     }
@@ -177,7 +178,7 @@
       toast.success(`Removed ${pid}.`);
       await refreshAll();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete provider.");
+      toast.error(errMessage(err, "Failed to delete provider."));
     }
   }
 
@@ -188,7 +189,7 @@
       });
       window.location.href = res.authorizeUrl;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to start SSO linking.");
+      toast.error(errMessage(err, "Failed to start SSO linking."));
     }
   }
 
@@ -198,7 +199,7 @@
       toast.success("Unlinked SSO identity.");
       await refreshAll();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to unlink identity.");
+      toast.error(errMessage(err, "Failed to unlink identity."));
     }
   }
 </script>

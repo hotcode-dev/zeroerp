@@ -14,7 +14,7 @@
   import * as Tabs from "$lib/components/ui/tabs";
   import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import CheckIcon from "@lucide/svelte/icons/check";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import DownloadIcon from "@lucide/svelte/icons/download";
@@ -125,7 +125,7 @@
       );
       toast.success(`${workspace.t.toasts.downloadedPrefix} ${filename}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.downloadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.downloadFailed));
     } finally {
       downloadingCpaPack = false;
     }
@@ -138,7 +138,7 @@
         `/api/v1/reports/integrity?checkBlobs=${checkBlobs ? "true" : "false"}`,
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       checkingWatchdog = false;
     }
@@ -155,7 +155,7 @@
       );
       toast.success(`${workspace.t.toasts.downloadedPrefix} ${filename}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.downloadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.downloadFailed));
     } finally {
       downloadingKey = null;
     }
@@ -203,7 +203,7 @@
       watchdog = wdRes;
       statutoryReports = statRes.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }

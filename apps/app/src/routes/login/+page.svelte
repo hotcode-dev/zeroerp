@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { errMessage } from "$lib/utils.js";
   import { isSemverGte } from "@zeroerp/contracts";
   import { apiFetch, setActiveEntityId, signOutClient } from "#lib/api/client.ts";
   import type { Locale, ViewMode } from "#lib/i18n/index.ts";
@@ -92,7 +93,7 @@
         toast.success(workspace.t.login.signedInToast);
         await goto("/");
       } catch (err) {
-        errorMsg = err instanceof Error ? err.message : workspace.t.login.signInFailed;
+        errorMsg = errMessage(err, workspace.t.login.signInFailed);
       }
     });
     return cleanup;
@@ -222,7 +223,7 @@
         nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
       await goto(safeNext);
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : workspace.t.login.signInFailed;
+      errorMsg = errMessage(err, workspace.t.login.signInFailed);
     } finally {
       submitting = false;
     }

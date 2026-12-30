@@ -12,7 +12,7 @@
   import * as Table from "$lib/components/ui/table";
   import * as Tabs from "$lib/components/ui/tabs";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import CheckIcon from "@lucide/svelte/icons/check";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import NetworkIcon from "@lucide/svelte/icons/network";
@@ -188,7 +188,7 @@
         const ctx = err.structured.context as { exclusions?: ScopeExclusion[] } | undefined;
         serverExclusions = ctx?.exclusions ?? [];
       } else {
-        toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+        toast.error(errMessage(err, workspace.t.toasts.loadFailed));
       }
     } finally {
       loading = false;

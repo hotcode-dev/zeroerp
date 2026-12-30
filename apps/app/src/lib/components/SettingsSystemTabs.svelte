@@ -1,5 +1,6 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import { errMessage } from "$lib/utils.js";
   import ActiveStatusBadge from "$lib/components/ActiveStatusBadge.svelte";
   import ActiveToggleButton from "$lib/components/ActiveToggleButton.svelte";
   import McpSetupCard from "$lib/components/McpSetupCard.svelte";
@@ -201,7 +202,7 @@
         populateEntityEditor(target);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     }
   }
 
@@ -236,7 +237,7 @@
       toast.success(`${workspace.t.toasts.entityUpdatedPrefix} ${editLegalName.trim()}`);
       await loadSystem();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       savingSettings = false;
     }
@@ -270,7 +271,7 @@
       taxId = "";
       await loadSystem();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       creatingEntity = false;
     }
@@ -294,7 +295,7 @@
       cutoverDialogOpen = false;
       await loadSystem();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       runningCutover = false;
     }
@@ -314,7 +315,7 @@
       );
       await loadSystem();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       busyId = "";
     }
@@ -335,7 +336,7 @@
       toast.success(workspace.t.toasts.apiKeyCreated);
       await loadSystem();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       creatingKey = false;
     }
@@ -353,7 +354,7 @@
       }
       await loadSystem();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       busyId = "";
     }

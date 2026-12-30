@@ -1,5 +1,6 @@
 <script lang="ts">
   import { apiDownload, apiFetch } from "#lib/api/client.ts";
+  import { errMessage } from "$lib/utils.js";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
@@ -169,7 +170,7 @@
         void loadDynamicOptionsForFields(block.fields);
       }
     } catch (err) {
-      blockErrors[block.id] = err instanceof Error ? err.message : workspace.t.common.error;
+      blockErrors[block.id] = errMessage(err, workspace.t.common.error);
     } finally {
       blockLoading[block.id] = false;
     }
@@ -215,7 +216,7 @@
       onSuccess(res.sha256);
       toast.success(labelFor("File uploaded", "อัปโหลดไฟล์สำเร็จ"));
     } catch (err) {
-      onError(err instanceof Error ? err.message : workspace.t.common.error);
+      onError(errMessage(err, workspace.t.common.error));
     } finally {
       uploadingField = null;
     }
@@ -237,7 +238,7 @@
       toast.success(workspace.t.common.create);
       await loadAllBlocks();
     } catch (err) {
-      formError = err instanceof Error ? err.message : workspace.t.common.error;
+      formError = errMessage(err, workspace.t.common.error);
     } finally {
       submitting = false;
     }
@@ -260,7 +261,7 @@
       await loadAllBlocks();
     } catch (err) {
       singletonFormErrors[block.id] =
-        err instanceof Error ? err.message : workspace.t.common.error;
+        errMessage(err, workspace.t.common.error);
     } finally {
       singletonFormSaving[block.id] = false;
     }
@@ -307,7 +308,7 @@
         await loadAllBlocks();
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.common.error);
+      toast.error(errMessage(err, workspace.t.common.error));
     } finally {
       runningActionKey = null;
     }
@@ -347,7 +348,7 @@
       await executeRowAction(block, action, row, { [field.name]: trimmed });
       activePromptAction = null;
     } catch (err) {
-      promptError = err instanceof Error ? err.message : workspace.t.common.error;
+      promptError = errMessage(err, workspace.t.common.error);
     } finally {
       promptSubmitting = false;
     }
@@ -371,7 +372,7 @@
       toast.success(workspace.t.common.archive);
       await loadAllBlocks();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.common.error);
+      toast.error(errMessage(err, workspace.t.common.error));
     } finally {
       deletingKey = null;
     }

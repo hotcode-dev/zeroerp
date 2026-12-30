@@ -15,7 +15,7 @@
   import * as Table from "$lib/components/ui/table";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "$lib/utils.js";
+  import { errMessage, formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import ArrowDownLeftIcon from "@lucide/svelte/icons/arrow-down-left";
   import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
@@ -135,7 +135,7 @@
       bankAccounts = bRes.items;
       openDocs = dRes.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -211,7 +211,7 @@
       if (err instanceof StructuredLedgerApiError) {
         formError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
       } else {
-        formError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+        formError = errMessage(err, workspace.t.toasts.updateFailed);
       }
     } finally {
       submitting = false;
@@ -241,7 +241,7 @@
       if (err instanceof StructuredLedgerApiError) {
         reverseError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
       } else {
-        reverseError = err instanceof Error ? err.message : workspace.t.toasts.updateFailed;
+        reverseError = errMessage(err, workspace.t.toasts.updateFailed);
       }
     } finally {
       reversing = false;

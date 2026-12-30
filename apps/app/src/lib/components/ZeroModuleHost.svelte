@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Tier2HtmlJsPage } from "@zeroerp/contracts";
+  import { errMessage } from "$lib/utils.js";
   import { authorizedFetch, getActiveEntityId } from "#lib/api/client.ts";
   import { isNativePlatform } from "#lib/platform/bridge.ts";
   import * as Alert from "$lib/components/ui/alert";
@@ -135,7 +136,7 @@
       try {
         safeEsmUrl = assertSafeModuleSubpath(modulePrefix, page.esmUrl);
       } catch (err) {
-        errorMsg = err instanceof Error ? err.message : "Invalid Tier-2 esmUrl.";
+        errorMsg = errMessage(err, "Invalid Tier-2 esmUrl.");
         loading = false;
         return;
       }
@@ -208,7 +209,7 @@
         }
       } catch (err) {
         if (!cancelled) {
-          errorMsg = err instanceof Error ? err.message : "Tier-2 module failed to load.";
+          errorMsg = errMessage(err, "Tier-2 module failed to load.");
         }
       } finally {
         if (!cancelled) loading = false;

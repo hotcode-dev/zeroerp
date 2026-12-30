@@ -1,5 +1,6 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import { errMessage } from "$lib/utils.js";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -84,7 +85,7 @@
         ["approved", "sent", "partially_received", "received"].includes(p.status),
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -120,7 +121,7 @@
         rejectionReason: "",
       }));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load PO lines.");
+      toast.error(errMessage(err, "Failed to load PO lines."));
     }
   }
 
@@ -179,7 +180,7 @@
       dialogOpen = false;
       await load();
     } catch (err) {
-      formError = err instanceof Error ? err.message : "Failed to record goods receipt.";
+      formError = errMessage(err, "Failed to record goods receipt.");
     } finally {
       submitting = false;
     }

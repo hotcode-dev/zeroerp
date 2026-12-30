@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { errMessage } from "$lib/utils.js";
   import { page } from "$app/state";
   import { apiFetch } from "#lib/api/client.ts";
   import ZeroLogo from "$lib/components/ZeroLogo.svelte";
@@ -52,7 +53,7 @@
           ssoProviders = ssoRes.providers ?? [];
         }
       } catch (err) {
-        errorMsg = err instanceof Error ? err.message : "Invite link is invalid or expired.";
+        errorMsg = errMessage(err, "Invite link is invalid or expired.");
       } finally {
         loading = false;
       }
@@ -72,7 +73,7 @@
       );
       window.location.href = res.authorizeUrl;
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : "Unable to start SSO sign-in.";
+      errorMsg = errMessage(err, "Unable to start SSO sign-in.");
       submitting = false;
     }
   }
@@ -114,7 +115,7 @@
         window.location.href = "/";
       }
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : "Unable to complete request.";
+      errorMsg = errMessage(err, "Unable to complete request.");
     } finally {
       submitting = false;
     }

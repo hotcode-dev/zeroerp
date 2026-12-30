@@ -17,7 +17,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay, toggleInList } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay, toggleInList } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import AwardIcon from "@lucide/svelte/icons/award";
   import FileDownIcon from "@lucide/svelte/icons/file-down";
@@ -146,7 +146,7 @@
       rfqs = rfqRes.items;
       vendors = cRes.items.filter((c) => c.contact_type === "vendor" || c.contact_type === "both");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -202,7 +202,7 @@
       createOpen = false;
       await load();
     } catch (err) {
-      createError = err instanceof Error ? err.message : "Failed to create RFQ.";
+      createError = errMessage(err, "Failed to create RFQ.");
     } finally {
       creating = false;
     }
@@ -243,7 +243,7 @@
       toast.success("RFQ marked as sent.");
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Action failed.");
+      toast.error(errMessage(err, "Action failed."));
     } finally {
       busyId = "";
     }
@@ -259,7 +259,7 @@
         .filter((x): x is string => Boolean(x));
       compareOpen = true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load quote comparison.");
+      toast.error(errMessage(err, "Failed to load quote comparison."));
     }
   }
 
@@ -305,7 +305,7 @@
       await openComparison(comparison.rfq.id);
       await load();
     } catch (err) {
-      quoteError = err instanceof Error ? err.message : "Failed to record quote.";
+      quoteError = errMessage(err, "Failed to record quote.");
     } finally {
       savingQuote = false;
     }
@@ -333,7 +333,7 @@
       compareOpen = false;
       await goto("/procurement/purchase-orders");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to award RFQ.");
+      toast.error(errMessage(err, "Failed to award RFQ."));
     } finally {
       awarding = false;
     }

@@ -7,7 +7,7 @@
   import * as Field from "$lib/components/ui/field";
   import { Input } from "$lib/components/ui/input";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { toggleInList } from "$lib/utils.js";
+  import { errMessage, toggleInList } from "$lib/utils.js";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import KeyRoundIcon from "@lucide/svelte/icons/key-round";
   import MailIcon from "@lucide/svelte/icons/mail";
@@ -125,7 +125,7 @@
       }
       await Promise.all(promises);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load team & roles.");
+      toast.error(errMessage(err, "Failed to load team & roles."));
     } finally {
       loading = false;
     }
@@ -172,7 +172,7 @@
       }
       await refreshAll();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to create invite.");
+      toast.error(errMessage(err, "Failed to create invite."));
     } finally {
       inviteBusy = false;
     }
@@ -187,7 +187,7 @@
       toast.success(u.isActive ? `Deactivated ${u.email}` : `Reactivated ${u.email}`);
       await refreshAll();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update user status.");
+      toast.error(errMessage(err, "Failed to update user status."));
     }
   }
 
@@ -212,7 +212,7 @@
       }
       await refreshAll();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to generate reset link.");
+      toast.error(errMessage(err, "Failed to generate reset link."));
     }
   }
 
@@ -236,7 +236,7 @@
         toast.error(`Test email failed (${res.error ?? "EMAIL_PROVIDER_ERROR"}).`);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to send test email.");
+      toast.error(errMessage(err, "Failed to send test email."));
     } finally {
       testEmailBusy = false;
     }
@@ -248,7 +248,7 @@
       toast.success("Invite revoked.");
       await refreshAll();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to revoke invite.");
+      toast.error(errMessage(err, "Failed to revoke invite."));
     }
   }
 
@@ -301,7 +301,7 @@
       }
       await refreshAll();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save role.");
+      toast.error(errMessage(err, "Failed to save role."));
     } finally {
       roleBusy = false;
     }
@@ -314,7 +314,7 @@
       if (editingRoleId === role.id) startNewRole();
       await refreshAll();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete role.");
+      toast.error(errMessage(err, "Failed to delete role."));
     }
   }
 

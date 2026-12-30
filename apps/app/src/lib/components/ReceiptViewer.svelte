@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Alert from "$lib/components/ui/alert";
+  import { errMessage } from "$lib/utils.js";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Empty from "$lib/components/ui/empty";
@@ -38,7 +39,7 @@
           await page.render({ canvasContext: ctx, viewport }).promise;
         }
       } catch (err) {
-        pdfError = err instanceof Error ? err.message : "Failed to render PDF preview";
+        pdfError = errMessage(err, "Failed to render PDF preview");
       }
     })();
     return () => {

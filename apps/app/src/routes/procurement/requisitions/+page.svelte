@@ -15,7 +15,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay, toggleInList } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay, toggleInList } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ClipboardListIcon from "@lucide/svelte/icons/clipboard-list";
@@ -156,7 +156,7 @@
       vendors = cRes.items.filter((c) => c.contact_type === "vendor" || c.contact_type === "both");
       items = iRes.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -225,7 +225,7 @@
       createOpen = false;
       await load();
     } catch (err) {
-      formError = err instanceof Error ? err.message : "Failed to create requisition.";
+      formError = errMessage(err, "Failed to create requisition.");
     } finally {
       submitting = false;
     }
@@ -241,7 +241,7 @@
       toast.success(`Requisition ${action} succeeded.`);
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Action failed.");
+      toast.error(errMessage(err, "Action failed."));
     } finally {
       busyId = "";
     }
@@ -275,7 +275,7 @@
         .filter((x) => Number(x.remainingQty) > 0);
       convertOpen = true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load requisition.");
+      toast.error(errMessage(err, "Failed to load requisition."));
     }
   }
 
@@ -345,7 +345,7 @@
         await goto("/procurement/rfqs");
       }
     } catch (err) {
-      convertError = err instanceof Error ? err.message : "Conversion failed.";
+      convertError = errMessage(err, "Conversion failed.");
     } finally {
       converting = false;
     }

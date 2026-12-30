@@ -1,6 +1,7 @@
 import { toast } from "svelte-sonner";
 import { apiFetch } from "#lib/api/client.ts";
 import { workspace } from "#lib/state/workspace.svelte.ts";
+import { errMessage } from "#lib/utils.ts";
 
 export interface ActiveToggleRow {
   id: string;
@@ -36,7 +37,7 @@ export async function toggleActiveFlag(opts: {
     );
     await reload();
   } catch (err) {
-    toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+    toast.error(errMessage(err, workspace.t.toasts.updateFailed));
   } finally {
     setBusy("");
   }

@@ -22,7 +22,7 @@
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "$lib/utils.js";
+  import { errMessage, formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "$lib/utils.js";
   import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import CalendarRangeIcon from "@lucide/svelte/icons/calendar-range";
   import CoinsIcon from "@lucide/svelte/icons/coins";
@@ -151,7 +151,7 @@
       entries = eRes.items;
       fxRates = fxRes.items;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.loadFailed);
+      toast.error(errMessage(err, workspace.t.toasts.loadFailed));
     } finally {
       loading = false;
     }
@@ -172,7 +172,7 @@
       );
       await loadLedger();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.updateFailed);
+      toast.error(errMessage(err, workspace.t.toasts.updateFailed));
     } finally {
       busyId = "";
     }
@@ -196,7 +196,7 @@
       toast.success(`${period.name}: ${translateCode(workspace.t, nextStatus)}`);
       await loadLedger();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : workspace.t.toasts.periodTransitionFailed);
+      toast.error(errMessage(err, workspace.t.toasts.periodTransitionFailed));
     } finally {
       busyId = "";
     }
@@ -217,7 +217,7 @@
       if (err instanceof StructuredLedgerApiError) {
         journalError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
       } else {
-        journalError = err instanceof Error ? err.message : "Failed to post journal entry.";
+        journalError = errMessage(err, "Failed to post journal entry.");
       }
     } finally {
       postingJournal = false;
@@ -262,7 +262,7 @@
       fxCsvText = "";
       await loadLedger();
     } catch (err) {
-      fxCsvError = err instanceof Error ? err.message : workspace.t.toasts.fxCsvImportFailed;
+      fxCsvError = errMessage(err, workspace.t.toasts.fxCsvImportFailed);
     } finally {
       importingFxCsv = false;
     }

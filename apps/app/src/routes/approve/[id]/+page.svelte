@@ -12,7 +12,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import AlertTriangleIcon from "@lucide/svelte/icons/alert-triangle";
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
@@ -90,7 +90,7 @@
         workspace.selectEntity(data.challenge.entityId);
       }
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : "Failed to load confirmation request.";
+      errorMsg = errMessage(err, "Failed to load confirmation request.");
       data = null;
     } finally {
       loading = false;
@@ -119,7 +119,7 @@
       toast.success("Action confirmed and logged.");
       await loadChallenge();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Confirmation failed.";
+      const msg = errMessage(err, "Confirmation failed.");
       errorMsg = msg;
       toast.error(msg);
     } finally {
@@ -146,7 +146,7 @@
       toast.info("Confirmation request rejected and logged.");
       await loadChallenge();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not reject request.";
+      const msg = errMessage(err, "Could not reject request.");
       errorMsg = msg;
       toast.error(msg);
     } finally {
@@ -160,7 +160,7 @@
       const downloaded = await apiDownload(pdfUrl, filename, { entityId });
       toast.success(`${workspace.t.toasts.downloadedPrefix} ${downloaded}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to download PDF.");
+      toast.error(errMessage(err, "Failed to download PDF."));
     } finally {
       downloadingPdf = false;
     }
