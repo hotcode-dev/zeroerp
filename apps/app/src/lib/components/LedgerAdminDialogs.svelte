@@ -57,7 +57,7 @@
       acctType = "expense";
       normalBalance = "debit";
     } else if (mode === "period") {
-      const ym = new Date().toISOString().slice(0, 7);
+      const ym = todayFiscalDate().slice(0, 7);
       periodName = ym;
       startDate = `${ym}-01`;
       endDate = `${ym}-28`;

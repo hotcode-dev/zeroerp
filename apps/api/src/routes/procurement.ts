@@ -165,7 +165,7 @@ export function createProcurementRoutes(
   app.get("/budget-check", async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
-    const periodMonth = c.req.query("periodMonth") ?? new Date().toISOString().slice(0, 7);
+    const periodMonth = c.req.query("periodMonth") ?? todayFiscalDate().slice(0, 7);
     const category = c.req.query("category") ?? "";
     const amountBase = c.req.query("amountBase") ?? "0";
     if (!/^\d{4}-\d{2}$/.test(periodMonth) || !category.trim()) {
