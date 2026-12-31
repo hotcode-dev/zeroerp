@@ -5,7 +5,7 @@ description: "ZeroERP Bun monorepo topology, the machine-enforced dependency DAG
 tags: [architecture, monorepo, runtime, dependency-graph, module-system, agent-safety]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T22:24:04.379Z
+    at: 2026-12-31T22:32:01.955Z
 sources:
   - id: openwiki-source-739d3ff1d3f2cc6c1de83f4b
     resource: repo://.dependency-cruiser.cjs
@@ -13,8 +13,14 @@ sources:
     resource: repo://apps/api/src/app.ts
   - id: openwiki-source-d04d22ac02c0c45a07baad16
     resource: repo://apps/api/src/index.ts
+  - id: openwiki-source-3675fd9968fb91b517324150
+    resource: repo://apps/api/src/middleware/error-response.ts
+  - id: openwiki-source-84f1ffcd61478d7f36396d4b
+    resource: repo://apps/api/src/routes/bank-accounts.ts
   - id: openwiki-source-845f9b94c2a1acd1413b78ae
     resource: repo://apps/api/src/routes/consolidation.ts
+  - id: openwiki-source-b4aabae48742ef055b8648bb
+    resource: repo://apps/api/src/routes/quotations.ts
   - id: openwiki-source-10f08283e46121fb17e90f14
     resource: repo://apps/api/src/worker.ts
   - id: openwiki-source-5b54a58d1b51cd490b0e7162
@@ -45,7 +51,7 @@ sources:
     resource: repo://scripts/check-financial-math.ts
   - id: openwiki-source-0c22a3a0b774bcb390c764b2
     resource: repo://scripts/check-spa-purity.ts
-generated: { by: "hermes", at: "2026-12-30T22:24:04.379Z" }
+generated: { by: "hermes", at: "2026-12-31T22:32:01.955Z" }
 ---
 
 # Monorepo architecture
@@ -95,7 +101,7 @@ Default PDF rendering is `TypstPdfRenderer`; every port is swappable by the host
 
 - **API server** (`apps/api/src/index.ts`): composes the runtime with both packs, core modules, and `BUILTIN_CONNECTORS`, serves via `Bun.serve`; pg-boss runs **enqueue-only** (`noSupervisor: true`) so job execution belongs to the worker; asserts production security config at boot; graceful SIGINT/SIGTERM shutdown.
 - **Worker** (`apps/api/src/worker.ts`): separate process connecting strictly as `zeroerp_worker_ro_draft` (zero ledger writes); executes OCR, PDF render, and channel-notify jobs; Telegram polling updates are forwarded to the API webhook endpoint, never acted on locally.
-- **HTTP app** (`apps/api/src/app.ts`): auth (`requireAuth`/`requireEntity`/`requireHuman`), CSRF origin guard, security headers, rate limiting, client-version guards; one global `onError` maps domain failures to structured JSON exactly once (`ZodError`→400, `LedgerDomainError`→422 with its `fixTarget` hints, missing Typst→503 `PDF_RENDERER_UNAVAILABLE`) so route handlers re-throw instead of repeating mapping branches; mounts the stateless MCP HTTP endpoint (`POST /mcp`), the read-only multi-entity consolidation group `/api/v1/ledger/consolidation` (trial-balance, P&L, balance sheet — registered **before** `/api/v1/ledger` because Hono merges sub-app middleware in registration order, and gated by `requireHuman` plus per-entity `ledger:read`), OTA routes, and serves the built SPA with a path-traversal-guarded `index.html` fallback.
+- **HTTP app** (`apps/api/src/app.ts`): auth (`requireAuth`/`requireEntity`/`requireHuman`), CSRF origin guard, security headers, rate limiting, client-version guards; one global `onError` maps cross-cutting domain failures to structured JSON exactly once (`ZodError`→400, `LedgerDomainError`→422 with its `fixTarget` hints, missing Typst→503 `PDF_RENDERER_UNAVAILABLE`) so route handlers re-throw instead of repeating mapping branches, while factory-owned error classes are mapped exactly once by a per-factory `onError` (the `quotations.ts` precedent, now extended to the three bank-accounts statement factories: `StatementValidationError` → canonical wire shape via the shared `statementValidationErrorErrorResponse` helper, everything else rethrown); mounts the stateless MCP HTTP endpoint (`POST /mcp`), the read-only multi-entity consolidation group `/api/v1/ledger/consolidation` (trial-balance, P&L, balance sheet — registered **before** `/api/v1/ledger` because Hono merges sub-app middleware in registration order, and gated by `requireHuman` plus per-entity `ledger:read`), OTA routes, and serves the built SPA with a path-traversal-guarded `index.html` fallback.
 - **CLI** (`apps/cli`): operational commands including `doctor`, which verifies the five PostgreSQL roles exist and that only `zeroerp_migrator` holds `BYPASSRLS`.
 
 ## Guardrails that define "done"

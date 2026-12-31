@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:507193dea2edfd13f8689772e0b86753ccd77eb41bf052dec64bacdc6a1646b9",
+  "pageVersion": "sha256:16525e20ed4e4d5a9a3d7ed73b0e99a44e7bc1b280ae3acebe5c6a19f25fb43b",
   "claims": [
     {
       "id": "claim_b0b99c4d64ac4a5792f66da6e56f38cf",
@@ -148,11 +148,19 @@
     },
     {
       "id": "claim_cb4cdf7b16834e50b7921ea29e776f73",
-      "statement": "Fiscal \"today\" is single-sourced in todayFiscalDate() (packages/contracts/src/primitives.ts): the canonical YYYY-MM-DD in Asia/Bangkok (the default entity timezone for pack.th), used across core/runtime/api date defaults; a raw-UTC default lands one day early between Bangkok 00:00–06:59, shifting tax-effective, bill, price-validity, reconciliation, and balance-sheet dates.",
+      "statement": "Fiscal \"today\" is single-sourced in todayFiscalDate()/addDaysToFiscalDate() (packages/contracts/src/primitives.ts): the canonical YYYY-MM-DD in Asia/Bangkok (the default entity timezone for pack.th), used across core/runtime/api/app date defaults — the SPA imports the same helpers, and apps/app/test/fiscal-today.test.ts is a source guard that fails if raw-UTC date fabrication re-enters apps/app/src; a raw-UTC default lands one day early between Bangkok 00:00–06:59, shifting tax-effective, bill, price-validity, reconciliation, and balance-sheet dates.",
       "evidence": [
         {
-          "resource": "repo://packages/contracts/src/primitives.ts",
-          "version": "repo-file-v1:sha256:d072cca016fdd10bf62d01958a282e7c1e7644d7def2d98a81082b4fd994f466"
+          "resource": "repo://apps/app/src/lib/components/NewDocumentDialog.svelte#L140-L141",
+          "version": "repo-lines-v1:sha256:2be80c1315d2d86abef4515fe67b71836b5fb0f2a236a592f68bb1e5dfc1338a:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzIwMGE0ZWMyYmQwZjc4OWY1ZGQ5NGZlZThmMGZmN2ZjOTYxZDE3YjE4YjlkZDllZDU2ZjdkMjYxMGU4ZWQyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFkNjA4MTYxNjkzYTgxOGFlNjk5YWMxOWEyYWQzYjMxMzc1N2JlOTEzZWI4NDFlZjE2MTQyNjMxNTg1MzljNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGViN2NmYjg1ZDYyNzg0NWU4MDViODM1MTM4ZmZhNTNmYTM5ODVhYTQ5NjUxOWE0MmYzOGZhZDBlNDViM2VhZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2EyNGNjM2UyZDcxNThkOWIzZWEyMWExYTQwMzM0YTAxZTIzMGUxNzE2NTI4NjZlNmM1NGJkMTViNmI4YTg1MyJ9"
+        },
+        {
+          "resource": "repo://apps/app/test/fiscal-today.test.ts#L69-L86",
+          "version": "repo-lines-v1:sha256:fab5c3f1372870c8497d17b8891ac278b563fb4f35701817f3d7e0646cb907f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxZmNjMjRkMDI0YTM5ZTY3ZTFlYTM5ZDhiNzFiZTlkNGQyOGVlM2ExODQ1ZjVjYjlkMzhiOGFkNzY0ZDc2ZTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0NmIzN2JmMjE2NzQyOWE2MjEyNmM5NGE2MjYyN2U4YzdlMjI4M2I0MjcyMTdjNzNjYzk5Mzc0MTdjYjQ5ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2ZjViNDBiMTU4NDU3ZDE3ODY0ZjIxNzkwNzg2ZGQ1YTJlY2RiNjRiNjZhNjUxZjc4OGQ0ZTI1Y2QzMzAzZDIifQ"
+        },
+        {
+          "resource": "repo://packages/contracts/src/primitives.ts#L54-L72",
+          "version": "repo-lines-v1:sha256:c24dbe81a818e495aa1d4559100e5c0d9a68d5c2f700f7e6e47d76d4057f7f11:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzMmM5MDkwNmEzMjdiYThkODU4ZTlkYTdhNWZjOGUxZGI0ZTVlMzM3ZjA0ZjM0NDlmYzMxMTYzMWY0MGNjZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzZTU0ZTVlZDkwNDkxMTJmNmQxNjA5ZWM1ZjdlMzBjODA2MzNmODg1ZWZmMTg2Mjc3OTc4YzE3MGUzMTczMWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwZWY0YTE2NDAwZTM0MjE3ZmU2ODY1NTUwODM3MzRhODQwZmU4ODNhNTYyYTg1NDg3NjEzMDFlZGMyMGZkYjIifQ"
         },
         {
           "resource": "repo://packages/core/src/procurement.service.ts",
@@ -167,6 +175,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-30T22:24:04.379Z"
+    "at": "2026-12-31T22:32:01.955Z"
   }
 }
