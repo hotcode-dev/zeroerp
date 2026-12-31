@@ -392,6 +392,27 @@ const stubPack: LocalizationPack = {
           baseCredit: "0",
           isFunctionalAdjustment: false,
         });
+        if (whtTx.gt(0)) {
+          // Mirror production SettlementPosted inbound (contracts posting-plan): the withheld
+          // amount is a receivable from the government (WHT_RECEIVABLE debit) so the entry
+          // stays balanced when a customer pays net of WHT.
+          lines.push({
+            accountId: accounts.WHT_RECEIVABLE,
+            txCurrency: p.currency,
+            txDebit: whtTx.toFixed(scale),
+            txCredit: "0",
+            fxRate: p.settlementFxRate,
+            fxRateType: p.settlementFxType,
+            fxRateSource: p.settlementFxSource,
+            fxRateDate: p.settlementFxDate,
+            baseDebit: whtTx
+              .mul(settleFx)
+              .toDecimalPlaces(scale, Decimal.ROUND_HALF_UP)
+              .toFixed(scale),
+            baseCredit: "0",
+            isFunctionalAdjustment: false,
+          });
+        }
         lines.push({
           accountId: accounts.AR_CONTROL,
           txCurrency: p.currency,
@@ -995,12 +1016,189 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
     expect(whtDoc.commercial_document_id).toBe(svcBill.documentId!);
     expect(domainEvt?.event_type).toBe("SettlementPosted");
 
+    // Field-level guard on the deduped WHT payable tax line (Rung-2 shared-base contract):
+    // all ten shared fields must land on the row linked to the issued certificate.
+    const payableLines = await runInOrgTx(zdb.db, org2, (tx) =>
+      tx
+        .selectFrom("ops.document_tax_lines")
+        .selectAll()
+        .where("payment_id", "=", settled.paymentId)
+        .where("tax_type", "=", "wht_payable")
+        .execute(),
+    );
+    expect(payableLines).toHaveLength(1);
+    const payable = payableLines[0]!;
+    expect(payable.document_id).toBe(svcBill.documentId!);
+    expect(payable.tax_document_id).toBe(settled.taxDocumentIds![0]!);
+    expect(payable.tax_rate).toBe("0.030000");
+    expect(payable.taxable_base_tx).toBe("10000.000000");
+    expect(payable.tax_amount_tx).toBe("300.000000");
+    expect(payable.taxable_base_base_ccy).toBe("10000.000000");
+    expect(payable.tax_amount_base_ccy).toBe("300.000000");
+    expect(payable.wht_income_type).toBe("service_professional");
+    expect(payable.pnd_form).toBe("pnd53");
+    expect(payable.pack_id).toBe("pack.stub");
+    expect(payable.pack_version).toBe("1.0.0");
+    expect(payable.tax_point_date).toBe("2026-12-12");
+    expect(payable.tax_month).toBe("2026-12");
+
     // IntegrityWatchdogService passes Month-1 + Month-2 sequences + inbound vendor tax invoice + 0.00 AR/AP variance!
     const report = await rt.watchdog.verifyEntity(org2, ent2);
     expect(report.sequenceGaps).toEqual([]);
     expect(report.arVariance).toBe("0.00");
     expect(report.apVariance).toBe("0.00");
     expect(report.ok).toBe(true);
+  });
+
+  test("postSettlement inbound WHT records a wht_receivable tax line with NULL tax_document_id and issues no certificate", async () => {
+    const org3 = newUuidV7();
+    const ent3 = newUuidV7();
+    const rt = createZeroErpRuntime({
+      db: zdb,
+      blobStore: new LocalFsBlobStore(blobDir),
+      packs: [stubPack],
+    });
+    const actor = { type: "human" as const, userId, authSurface: "web_cookie" as const };
+
+    await sql`INSERT INTO sys.orgs (id, slug, name) VALUES (${org3}, ${`rt3-${org3.slice(-12)}`}, 'Runtime Org 3')`.execute(
+      migratorDb.db,
+    );
+    await sql`
+      INSERT INTO sys.entities (id, org_id, legal_name, legal_type, timezone, functional_currency, functional_currency_scale, active_pack_id, branch_code)
+      VALUES (${ent3}, ${org3}, 'Runtime Entity 3', 'thai_co_ltd', 'Asia/Bangkok', 'THB', 2, 'pack.stub', '00000')
+    `.execute(migratorDb.db);
+
+    let ent3Rev = "";
+    let ent3Cash = "";
+    let ent3Cust = "";
+    await runInOrgTx(zdb.db, org3, async (tx) => {
+      const seeded = await rt.accounts.seedCoa(tx, {
+        orgId: org3,
+        entityId: ent3,
+        plan: stubPack.coaTemplate(),
+        isVatRegistered: false,
+      });
+      ent3Rev = seeded["4100"]!;
+      ent3Cash = seeded["1110"]!;
+      await rt.periods.createPeriod(tx, {
+        orgId: org3,
+        entityId: ent3,
+        name: "2026-12",
+        startDate: "2026-12-01",
+        endDate: "2026-12-31",
+      });
+      ent3Cust = (
+        await rt.contacts.createContact(tx, {
+          orgId: org3,
+          entityId: ent3,
+          contactType: "customer",
+          legalType: "corporate",
+          name: "Withholding Customer Co.",
+          taxId: "0105562222222",
+        })
+      ).id;
+    });
+
+    // Non-VAT entity -> invoice posts with tax_total_tx 0.00, so the full allocation is pre-VAT base.
+    const invDraft = await rt.drafts.createDraft(zdb.db, {
+      orgId: org3,
+      entityId: ent3,
+      moduleId: "core.invoicing",
+      kind: "core.invoice",
+      payload: {
+        contactId: ent3Cust,
+        accountId: ent3Rev,
+        docDate: "2026-12-05",
+        currency: "THB",
+        amount: "1000.00",
+        description: "Consulting invoice (customer withholds 3%)",
+      },
+      sourceActor: "human",
+      actorId: userId,
+      sourceChannel: "web",
+    });
+    const inv = await rt.orchestrator.approveAndPostDraft({
+      orgId: org3,
+      entityId: ent3,
+      draftId: invDraft.id,
+      expectedVersion: 1,
+      contentSha256OrPrefix: invDraft.contentSha256,
+      actor,
+      correlationId: "inbound-wht-inv",
+    });
+
+    // Customer pays 970.00 cash and remits 30.00 WHT: inbound settlement, explicit per-alloc WHT.
+    const settled = await rt.orchestrator.postSettlement({
+      orgId: org3,
+      entityId: ent3,
+      direction: "inbound",
+      contactId: ent3Cust,
+      paymentDate: "2026-12-12",
+      currency: "THB",
+      grossAmountTx: "1000.00",
+      bankFeeTx: "0.00",
+      whtDeductedTx: "30.00",
+      netCashTx: "970.00",
+      cashAccountId: ent3Cash,
+      allocations: [
+        {
+          documentId: inv.documentId!,
+          allocatedDocCcy: "1000.00",
+          whtDeductedTx: "30.00",
+          whtIncomeType: "service_professional",
+        },
+      ],
+      actor,
+      correlationId: "inbound-wht-settle",
+    });
+
+    // Receivable branch issues no statutory certificate (unlike the outbound wht_payable branch).
+    expect(settled.taxDocumentIds).toBeUndefined();
+    expect(settled.cashJournalLineId).toBeTruthy();
+
+    // Field-level guard on the deduped WHT receivable tax line: the ten shared fields must
+    // match the payable branch contract field-for-field; only tax_document_id/tax_type differ.
+    const receivableLines = await runInOrgTx(zdb.db, org3, (tx) =>
+      tx
+        .selectFrom("ops.document_tax_lines")
+        .selectAll()
+        .where("payment_id", "=", settled.paymentId)
+        .where("tax_type", "=", "wht_receivable")
+        .execute(),
+    );
+    expect(receivableLines).toHaveLength(1);
+    const receivable = receivableLines[0]!;
+    expect(receivable.document_id).toBe(inv.documentId!);
+    expect(receivable.tax_document_id).toBeNull();
+    expect(receivable.tax_rate).toBe("0.030000");
+    expect(receivable.taxable_base_tx).toBe("1000.000000");
+    expect(receivable.tax_amount_tx).toBe("30.000000");
+    expect(receivable.taxable_base_base_ccy).toBe("1000.000000");
+    expect(receivable.tax_amount_base_ccy).toBe("30.000000");
+    expect(receivable.wht_income_type).toBe("service_professional");
+    expect(receivable.pnd_form).toBe("pnd53");
+    expect(receivable.pack_id).toBe("pack.stub");
+    expect(receivable.pack_version).toBe("1.0.0");
+    expect(receivable.tax_point_date).toBe("2026-12-12");
+    expect(receivable.tax_month).toBe("2026-12");
+
+    // The payment row itself links to the settled invoice and decrements its open balance.
+    const [allocRow, invRow] = await runInOrgTx(zdb.db, org3, async (tx) => {
+      const alloc = await tx
+        .selectFrom("ops.payment_allocations")
+        .select(["document_id", "tax_document_id"])
+        .where("payment_id", "=", settled.paymentId)
+        .executeTakeFirstOrThrow();
+      const doc = await tx
+        .selectFrom("ops.commercial_documents")
+        .select(["open_balance_tx"])
+        .where("id", "=", inv.documentId!)
+        .executeTakeFirstOrThrow();
+      return [alloc, doc] as const;
+    });
+    expect(allocRow.document_id).toBe(inv.documentId!);
+    expect(allocRow.tax_document_id).toBeNull();
+    expect(invRow.open_balance_tx).toBe("0.000000");
   });
 
   test("voidDocument posts an offsetting reversal mirror entry, links it to the voided document, and rejects double-void", async () => {
