@@ -1,5 +1,7 @@
 import {
+  type AccountType,
   type CurrencyCode,
+  type NormalBalance,
   newUuidV7,
   type SystemAccountRole,
   type TaxRegime,
@@ -107,8 +109,8 @@ export class AccountService {
       code: string;
       nameEn: string;
       nameLocal?: string;
-      accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
-      normalBalance: "debit" | "credit";
+      accountType: AccountType;
+      normalBalance: NormalBalance;
       isControlAccount?: boolean;
       lockedCurrency?: CurrencyCode;
     },
