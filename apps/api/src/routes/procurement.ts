@@ -885,37 +885,35 @@ export function createProcurementRoutes(
     return c.json(created, 201);
   });
 
+  // Two status-transition routes share one handler body;
+  // each route stays explicitly registered so it remains visible here.
+  const rfqTransitionHandler =
+    (status: "closed" | "cancelled") =>
+    async (c: Context<ApiEnv, "/rfqs/:id/close" | "/rfqs/:id/cancel">) => {
+      const p = getPrincipal(c);
+      const entityId = getEntityId(c);
+      const res = await runInOrgTx(db, p.orgId, (tx) =>
+        runtime.procurementSourcing.closeOrCancelRfq(tx, {
+          entityId,
+          rfqId: c.req.param("id"),
+          status,
+        }),
+      );
+      return c.json(res);
+    };
+
   app.post("/rfqs/:id/send", requirePermission("documents:write"), (c) =>
     runAction(c, (tx, entityId) =>
       runtime.procurementSourcing.markRfqSent(tx, { entityId, rfqId: c.req.param("id") }),
     ),
   );
 
-  app.post("/rfqs/:id/close", requirePermission("documents:write"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
-      runtime.procurementSourcing.closeOrCancelRfq(tx, {
-        entityId,
-        rfqId: c.req.param("id"),
-        status: "closed",
-      }),
-    );
-    return c.json(res);
-  });
-
-  app.post("/rfqs/:id/cancel", requirePermission("documents:write"), async (c) => {
-    const p = getPrincipal(c);
-    const entityId = getEntityId(c);
-    const res = await runInOrgTx(db, p.orgId, (tx) =>
-      runtime.procurementSourcing.closeOrCancelRfq(tx, {
-        entityId,
-        rfqId: c.req.param("id"),
-        status: "cancelled",
-      }),
-    );
-    return c.json(res);
-  });
+  app.post("/rfqs/:id/close", requirePermission("documents:write"), rfqTransitionHandler("closed"));
+  app.post(
+    "/rfqs/:id/cancel",
+    requirePermission("documents:write"),
+    rfqTransitionHandler("cancelled"),
+  );
 
   app.get("/rfqs/:id/pdf", async (c) => {
     const p = getPrincipal(c);
