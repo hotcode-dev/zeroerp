@@ -243,6 +243,27 @@
   </Sidebar.MenuItem>
 {/snippet}
 
+{#snippet moduleNavItem(items, idPrefix, keyPrefix = "")}
+  {#each items as item (`${keyPrefix}${item.moduleId}:${item.id}`)}
+    {@const label = workspace.locale !== "en" && item.labelLocal ? item.labelLocal : item.labelEn}
+    <Sidebar.MenuItem>
+      <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
+        {#snippet child({ props })}
+          <a
+            id={`${idPrefix}-${item.moduleId}-${item.id}`}
+            data-testid={`${idPrefix}-${item.moduleId}-${item.id}`}
+            href={item.href}
+            {...props}
+          >
+            <PuzzleIcon />
+            <span>{label}</span>
+          </a>
+        {/snippet}
+      </Sidebar.MenuButton>
+    </Sidebar.MenuItem>
+  {/each}
+{/snippet}
+
 <Sidebar.Root collapsible="icon" variant="inset" class="no-print">
   <Sidebar.Header>
     <Sidebar.Menu>
@@ -364,24 +385,7 @@
                 {/snippet}
               </Sidebar.MenuButton>
             </Sidebar.MenuItem>
-            {#each workspace.employeeModuleNavItems as item (`${item.moduleId}:${item.id}`)}
-              {@const label = workspace.locale !== "en" && item.labelLocal ? item.labelLocal : item.labelEn}
-              <Sidebar.MenuItem>
-                <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
-                  {#snippet child({ props })}
-                    <a
-                      id={`nav-employee-mod-${item.moduleId}-${item.id}`}
-                      data-testid={`nav-employee-mod-${item.moduleId}-${item.id}`}
-                      href={item.href}
-                      {...props}
-                    >
-                      <PuzzleIcon />
-                      <span>{label}</span>
-                    </a>
-                  {/snippet}
-                </Sidebar.MenuButton>
-              </Sidebar.MenuItem>
-            {/each}
+            {@render moduleNavItem(workspace.employeeModuleNavItems, "nav-employee-mod")}
           </Sidebar.Menu>
         </Sidebar.GroupContent>
       </Sidebar.Group>
@@ -453,43 +457,9 @@
         <Sidebar.GroupLabel>{workspace.t.nav.extensions}</Sidebar.GroupLabel>
         <Sidebar.GroupContent>
           <Sidebar.Menu>
-            {#each workspace.erpModuleNavItems as item (`${item.moduleId}:${item.id}`)}
-              {@const label = workspace.locale !== "en" && item.labelLocal ? item.labelLocal : item.labelEn}
-              <Sidebar.MenuItem>
-                <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
-                  {#snippet child({ props })}
-                    <a
-                      id={`nav-erp-mod-${item.moduleId}-${item.id}`}
-                      data-testid={`nav-erp-mod-${item.moduleId}-${item.id}`}
-                      href={item.href}
-                      {...props}
-                    >
-                      <PuzzleIcon />
-                      <span>{label}</span>
-                    </a>
-                  {/snippet}
-                </Sidebar.MenuButton>
-              </Sidebar.MenuItem>
-            {/each}
+            {@render moduleNavItem(workspace.erpModuleNavItems, "nav-erp-mod")}
             {#if !isNativePlatform()}
-              {#each workspace.tier2NavItems as item (`t2:${item.moduleId}:${item.id}`)}
-                {@const label = workspace.locale !== "en" && item.labelLocal ? item.labelLocal : item.labelEn}
-                <Sidebar.MenuItem>
-                  <Sidebar.MenuButton isActive={pathname === item.href} tooltipContent={label}>
-                    {#snippet child({ props })}
-                      <a
-                        id={`nav-tier2-mod-${item.moduleId}-${item.id}`}
-                        data-testid={`nav-tier2-mod-${item.moduleId}-${item.id}`}
-                        href={item.href}
-                        {...props}
-                      >
-                        <PuzzleIcon />
-                        <span>{label}</span>
-                      </a>
-                    {/snippet}
-                  </Sidebar.MenuButton>
-                </Sidebar.MenuItem>
-              {/each}
+              {@render moduleNavItem(workspace.tier2NavItems, "nav-tier2-mod", "t2:")}
             {/if}
           </Sidebar.Menu>
         </Sidebar.GroupContent>
