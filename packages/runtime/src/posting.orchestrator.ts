@@ -2127,6 +2127,19 @@ export class PostingOrchestrator {
         ? allocWht.div(preVatBaseTx).toDecimalPlaces(6, Decimal.ROUND_HALF_UP)
         : new Decimal(0);
 
+      const whtTaxLineBase = {
+        documentId: doc.id,
+        taxRate: effectiveRate.toFixed(6),
+        taxableBaseTx: preVatBaseTx.toFixed(scale),
+        taxAmountTx: allocWht.toFixed(scale),
+        taxableBaseBaseCcy: preVatBaseCcy.toFixed(scale),
+        taxAmountBaseCcy: whtBaseCcy.toFixed(scale),
+        whtIncomeType: allocWhtIncomeType,
+        pndForm,
+        packId: doc.pack_id,
+        packVersion: doc.pack_version,
+      };
+
       if (input.direction === "outbound") {
         const whtSeq = await this.sequences.nextNumber(tx, {
           orgId: input.orgId,
@@ -2157,18 +2170,9 @@ export class PostingOrchestrator {
           .where("tax_document_id", "is", null)
           .execute();
         taxLineInserts.push({
-          documentId: doc.id,
+          ...whtTaxLineBase,
           taxDocumentId: issuedWht.id,
           taxType: "wht_payable",
-          taxRate: effectiveRate.toFixed(6),
-          taxableBaseTx: preVatBaseTx.toFixed(scale),
-          taxAmountTx: allocWht.toFixed(scale),
-          taxableBaseBaseCcy: preVatBaseCcy.toFixed(scale),
-          taxAmountBaseCcy: whtBaseCcy.toFixed(scale),
-          whtIncomeType: allocWhtIncomeType,
-          pndForm,
-          packId: doc.pack_id,
-          packVersion: doc.pack_version,
         });
         pdfJobsToEnqueue.push({
           packId: doc.pack_id,
@@ -2178,18 +2182,9 @@ export class PostingOrchestrator {
         });
       } else {
         taxLineInserts.push({
-          documentId: doc.id,
+          ...whtTaxLineBase,
           taxDocumentId: null,
           taxType: "wht_receivable",
-          taxRate: effectiveRate.toFixed(6),
-          taxableBaseTx: preVatBaseTx.toFixed(scale),
-          taxAmountTx: allocWht.toFixed(scale),
-          taxableBaseBaseCcy: preVatBaseCcy.toFixed(scale),
-          taxAmountBaseCcy: whtBaseCcy.toFixed(scale),
-          whtIncomeType: allocWhtIncomeType,
-          pndForm,
-          packId: doc.pack_id,
-          packVersion: doc.pack_version,
         });
       }
     }
