@@ -56,9 +56,12 @@ describe("both former duplicate sites delegate to the shared helper", () => {
     expect(src.split('? "Due on Receipt"').length - 1).toBe(1);
   });
 
-  test("mcp-gateway draftQuotation path calls the helper, not an inlined ternary", () => {
+  test("mcp-gateway draftQuotation delegates to SalesQuotationService, no inlined copy", () => {
     const src = readFileSync(join(import.meta.dir, "../../runtime/src/mcp-gateway.ts"), "utf8");
-    expect(src).toContain(callSite);
+    // The gateway routes through the single service implementation; the shared
+    // helper (and any payment-terms logic) must never be re-inlined there.
+    expect(src).toContain("this.quotationsSvc.createQuotation(");
+    expect(src).not.toContain("resolvePaymentTerms");
     expect(src).not.toContain("payment_terms_days === 0");
   });
 });
