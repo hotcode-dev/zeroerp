@@ -34,6 +34,7 @@ const NAV_LINKS: Array<[string, string, string]> = [
   ["nav-link-documents", "/documents", "Documents"],
   ["nav-link-settlements", "/settlements", "Settlements"],
   ["nav-link-reconciliation", "/reconciliation", "Bank Reconciliation"],
+  ["nav-link-assistant", "/assistant", "Assistant"],
   ["nav-link-contacts", "/contacts", "Contacts"],
   ["nav-link-items", "/items", "Items"],
   ["nav-link-ledger", "/ledger", "Ledger"],

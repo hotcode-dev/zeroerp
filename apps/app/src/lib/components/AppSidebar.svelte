@@ -13,6 +13,7 @@
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
   import BarChart3Icon from "@lucide/svelte/icons/bar-chart-3";
+  import BotIcon from "@lucide/svelte/icons/bot";
   import BookOpenCheckIcon from "@lucide/svelte/icons/book-open-check";
   import Building2Icon from "@lucide/svelte/icons/building-2";
   import ChevronsUpDownIcon from "@lucide/svelte/icons/chevrons-up-down";
@@ -90,6 +91,14 @@
         active: pathname.startsWith("/reconciliation"),
         badge: null,
         permission: "bank:read",
+      },
+      {
+        href: "/assistant",
+        label: workspace.t.nav.assistant,
+        icon: BotIcon,
+        active: pathname.startsWith("/assistant"),
+        badge: null,
+        permission: "dashboard:read",
       },
     ].filter((item) => workspace.hasPermission(item.permission)),
   );

@@ -491,7 +491,7 @@ export interface UsageQuotaPort {
   checkAndConsume(input: {
     orgId: UUIDv7;
     entityId: UUIDv7;
-    metric: "vision_extract" | "vision_escalate" | "pdf_render";
+    metric: "vision_extract" | "vision_escalate" | "pdf_render" | "assistant_chat";
     units: number;
     inputTokens?: number;
     outputTokens?: number;

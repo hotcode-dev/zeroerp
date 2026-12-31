@@ -320,8 +320,9 @@
         <ClockIcon class="size-4" />
         <Alert.Title>Confirmation Link Expired</Alert.Title>
         <Alert.Description>
-          This link expired at {formatTimestamp(ch.expiresAt)}. Ask your AI assistant to generate a
-          fresh confirmation link.
+          This link expired at {formatTimestamp(ch.expiresAt)}. Ask your{" "}
+          <a href="/assistant" class="underline">AI assistant</a> to generate a fresh
+          confirmation link.
         </Alert.Description>
       </Alert.Root>
     {:else if !ch.hashMatches}
