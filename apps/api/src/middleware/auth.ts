@@ -4,7 +4,7 @@ import type {
   ProcurementActorRole,
   UUIDv7,
 } from "@zeroerp/contracts";
-import { UuidSchema } from "@zeroerp/contracts";
+import { isSemverLt, UuidSchema } from "@zeroerp/contracts";
 import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import type { Context, MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
@@ -15,18 +15,6 @@ import {
   principalCanAccessEntity,
   principalHasPermission,
 } from "../services/auth.service.ts";
-
-function isSemverLt(a: string, b: string): boolean {
-  const pa = a.split(".").map((n) => Number.parseInt(n, 10));
-  const pb = b.split(".").map((n) => Number.parseInt(n, 10));
-  if (pa.length < 3 || pb.length < 3 || pa.some(Number.isNaN) || pb.some(Number.isNaN)) {
-    return false;
-  }
-  for (let i = 0; i < 3; i++) {
-    if (pa[i]! !== pb[i]!) return pa[i]! < pb[i]!;
-  }
-  return false;
-}
 
 export interface ApiEnv {
   Variables: {

@@ -7,6 +7,7 @@ import {
   type AuthenticatedPrincipal,
   type AuthService,
   getEffectivePermissions,
+  sha256Hex,
 } from "./auth.service.ts";
 
 export type SupportedOidcProviderId = "auth.google" | "auth.microsoft" | "auth.oidc";
@@ -68,10 +69,6 @@ export interface PublicSsoProvider {
   providerId: string;
   protocol: string;
   displayName: string;
-}
-
-function sha256Hex(value: string): string {
-  return createHash("sha256").update(value).digest("hex");
 }
 
 function base64UrlEncode(buf: Buffer): string {
