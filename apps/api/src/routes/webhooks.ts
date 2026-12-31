@@ -3,6 +3,7 @@ import {
   decodeTelegramCallback,
   isInlineApproveAllowed,
   LineChannelAdapter,
+  type TelegramCallbackPayload,
   TelegramChannelAdapter,
   verifyPairingToken,
 } from "@zeroerp/channels";
@@ -18,6 +19,68 @@ export interface WebhookRoutesConfig {
   lineChannelSecret?: string;
   lineChannelAccessToken?: string;
   pairingSecret: string;
+}
+
+/**
+ * Shared chat inline approve/reject decision for both Telegram callback and LINE postback
+ * channels (Ponytail Rung 2): identical guard + error semantics per channel.
+ *
+ * Returns `{ status, body }` so each channel renders its own response style — Telegram returns
+ * the single decision as the HTTP response; LINE collects per-event bodies in its batch `results`
+ * array and keeps processing remaining events (a thrown DraftConflictError previously aborted the
+ * whole batch, and LINE retries non-2xx webhooks, compounding the drop).
+ */
+async function runInlineChatDecision(
+  runtime: ZeroErpRuntime,
+  db: ZeroErpRuntime["db"]["db"],
+  input: {
+    auth: { orgId: string; entityId: string; userId: string };
+    decoded: TelegramCallbackPayload;
+    idempotencyKey: string;
+    traceId: string;
+  },
+): Promise<{ status: 200 | 404 | 409 | 422; body: Record<string, unknown> }> {
+  const { auth, decoded, idempotencyKey, traceId } = input;
+
+  if (decoded.action === "reject") {
+    await runtime.drafts.rejectDraft(db, {
+      orgId: auth.orgId,
+      entityId: auth.entityId,
+      draftId: decoded.draftId,
+    });
+    return { status: 200, body: { ok: true, action: "rejected", draftId: decoded.draftId } };
+  }
+
+  // Guard: chat inline approve only allowed for routine drafts
+  const draft = await runtime.drafts.getDraft(db, auth.orgId, auth.entityId, decoded.draftId);
+  if (!draft) {
+    return { status: 404, body: { ok: false, reason: "DRAFT_NOT_FOUND" } };
+  }
+  if (!isInlineApproveAllowed(draft)) {
+    return { status: 422, body: { ok: false, reason: "HIGH_RISK_INLINE_APPROVE_FORBIDDEN" } };
+  }
+
+  try {
+    const posted = await runtime.orchestrator.approveAndPostDraft({
+      orgId: auth.orgId,
+      entityId: auth.entityId,
+      draftId: decoded.draftId,
+      expectedVersion: decoded.expectedVersion,
+      contentSha256OrPrefix: decoded.contentSha256Prefix,
+      actor: { type: "human", userId: auth.userId, authSurface: "chat_paired" },
+      correlationId: traceId,
+      idempotencyKey,
+    });
+    return { status: 200, body: { ok: true, action: "approved", posted } };
+  } catch (err) {
+    if (err instanceof DraftConflictError) {
+      return { status: 409, body: { ok: false, conflict: err.conflict } };
+    }
+    if (err instanceof LedgerDomainError) {
+      return { status: 422, body: { ok: false, error: err.structured } };
+    }
+    throw err;
+  }
 }
 
 export function createWebhookRoutes(
@@ -78,45 +141,13 @@ export function createWebhookRoutes(
         return c.json({ ok: false, reason: "INVALID_CALLBACK_DATA" }, 400);
       }
 
-      if (decoded.action === "reject") {
-        await runtime.drafts.rejectDraft(db, {
-          orgId: auth.orgId,
-          entityId: auth.entityId,
-          draftId: decoded.draftId,
-        });
-        return c.json({ ok: true, action: "rejected", draftId: decoded.draftId });
-      }
-
-      // Guard: Telegram inline approve only allowed for routine drafts
-      const draft = await runtime.drafts.getDraft(db, auth.orgId, auth.entityId, decoded.draftId);
-      if (!draft) {
-        return c.json({ ok: false, reason: "DRAFT_NOT_FOUND" }, 404);
-      }
-      if (!isInlineApproveAllowed(draft)) {
-        return c.json({ ok: false, reason: "HIGH_RISK_INLINE_APPROVE_FORBIDDEN" }, 422);
-      }
-
-      try {
-        const posted = await runtime.orchestrator.approveAndPostDraft({
-          orgId: auth.orgId,
-          entityId: auth.entityId,
-          draftId: decoded.draftId,
-          expectedVersion: decoded.expectedVersion,
-          contentSha256OrPrefix: decoded.contentSha256Prefix,
-          actor: { type: "human", userId: auth.userId, authSurface: "chat_paired" },
-          correlationId: c.get("traceId"),
-          idempotencyKey: `tg-cb:${update.callback_query.id}`,
-        });
-        return c.json({ ok: true, action: "approved", posted });
-      } catch (err) {
-        if (err instanceof DraftConflictError) {
-          return c.json({ ok: false, conflict: err.conflict }, 409);
-        }
-        if (err instanceof LedgerDomainError) {
-          return c.json({ ok: false, error: err.structured }, 422);
-        }
-        throw err;
-      }
+      const decision = await runInlineChatDecision(runtime, db, {
+        auth,
+        decoded,
+        idempotencyKey: `tg-cb:${update.callback_query.id}`,
+        traceId: c.get("traceId"),
+      });
+      return c.json(decision.body, decision.status);
     }
 
     // 2. `/pair <token>` command binding
@@ -275,31 +306,13 @@ export function createWebhookRoutes(
           results.push({ ok: false, reason: "INVALID_POSTBACK_DATA" });
           continue;
         }
-        if (decoded.action === "reject") {
-          await runtime.drafts.rejectDraft(db, {
-            orgId: auth.orgId,
-            entityId: auth.entityId,
-            draftId: decoded.draftId,
-          });
-          results.push({ ok: true, action: "rejected", draftId: decoded.draftId });
-          continue;
-        }
-        const draft = await runtime.drafts.getDraft(db, auth.orgId, auth.entityId, decoded.draftId);
-        if (!draft || !isInlineApproveAllowed(draft)) {
-          results.push({ ok: false, reason: "HIGH_RISK_INLINE_APPROVE_FORBIDDEN" });
-          continue;
-        }
-        const posted = await runtime.orchestrator.approveAndPostDraft({
-          orgId: auth.orgId,
-          entityId: auth.entityId,
-          draftId: decoded.draftId,
-          expectedVersion: decoded.expectedVersion,
-          contentSha256OrPrefix: decoded.contentSha256Prefix,
-          actor: { type: "human", userId: auth.userId, authSurface: "chat_paired" },
-          correlationId: c.get("traceId"),
+        const decision = await runInlineChatDecision(runtime, db, {
+          auth,
+          decoded,
           idempotencyKey: `line-pb:${ev.webhookEventId ?? decoded.draftId}`,
+          traceId: c.get("traceId"),
         });
-        results.push({ ok: true, action: "approved", posted });
+        results.push(decision.body);
         continue;
       }
 
