@@ -802,6 +802,35 @@ describe("shared posting-plan engine (policy parameterization)", () => {
     expect(counter.baseCredit).toBe("100.00");
   });
 
+  test("SalesInvoicePosted pins the AR_CONTROL header + per-line credits (shared builder)", () => {
+    const accounts = makeAccounts();
+    const plan = buildPostingPlanEngine(
+      makeEvent("SalesInvoicePosted", commercialPayload("vat_registered", "accrual")),
+      accounts,
+      FX,
+      GLOBAL_POLICY,
+    );
+
+    // Header: AR_CONTROL debit at grandTotalTx; payload fx fields verbatim.
+    expect(plan.lines[0]!.accountId).toBe(accounts.AR_CONTROL);
+    expect(plan.lines[0]!.txDebit).toBe("1082.50");
+    expect(plan.lines[0]!.txCredit).toBe("0");
+    expect(plan.lines[0]!.baseDebit).toBe("1082.50");
+    expect(plan.lines[0]!.baseCredit).toBe("0");
+    expect(plan.lines[0]!.fxRate).toBe("1");
+    expect(plan.lines[0]!.fxRateSource).toBe("system");
+
+    // One credit line per payload line at lineAmountTx.
+    expect(plan.lines[1]!.txDebit).toBe("0");
+    expect(plan.lines[1]!.txCredit).toBe("1000.00");
+    expect(plan.lines[1]!.baseCredit).toBe("1000.00");
+
+    // Accrual under the global policy -> direct VAT_OUTPUT credit, no deferral.
+    expect(taxLineFor(plan, accounts.VAT_OUTPUT)?.txCredit).toBe("82.50");
+    expect(plan.lines).toHaveLength(3);
+    assertBalanced(plan);
+  });
+
   test("converted lines keep the exact field order and shape (JSON pin)", () => {
     const accounts = makeAccounts();
     const plan = buildPostingPlanEngine(
