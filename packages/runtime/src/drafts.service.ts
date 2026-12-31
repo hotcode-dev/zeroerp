@@ -70,6 +70,33 @@ export function draftVersionConflictError(
   });
 }
 
+interface CreateDraftInput {
+  orgId: UUIDv7;
+  entityId: UUIDv7;
+  moduleId: ModuleSlug;
+  kind: string;
+  schemaVersion?: number;
+  payload: Record<string, unknown>;
+  sourceActor: ActorType;
+  actorId: string;
+  sourceChannel: string;
+  externalMessageId?: string;
+  attachmentSha256?: string;
+  idempotencyKey?: string;
+  confidence?: number;
+  initialWarnings?: readonly DraftWarning[];
+}
+
+interface UpdateDraftInput {
+  orgId: UUIDv7;
+  entityId: UUIDv7;
+  draftId: UUIDv7;
+  expectedVersion: number;
+  payload: Record<string, unknown>;
+  actorType: ActorType;
+  actorId: string;
+}
+
 export class DraftService {
   constructor(private readonly upcasters: UpcasterRegistry) {}
 
@@ -156,165 +183,140 @@ export class DraftService {
     };
   }
 
-  async createDraft(
-    db: ZeroErpKysely,
-    input: {
-      orgId: UUIDv7;
-      entityId: UUIDv7;
-      moduleId: ModuleSlug;
-      kind: string;
-      schemaVersion?: number;
-      payload: Record<string, unknown>;
-      sourceActor: ActorType;
-      actorId: string;
-      sourceChannel: string;
-      externalMessageId?: string;
-      attachmentSha256?: string;
-      idempotencyKey?: string;
-      confidence?: number;
-      initialWarnings?: readonly DraftWarning[];
-    },
-  ): Promise<DraftEnvelope> {
-    return runInOrgTx(db, input.orgId, async (tx) => {
-      if (input.idempotencyKey) {
-        const existing = await tx
-          .selectFrom("sys.drafts")
-          .selectAll()
-          .where("entity_id", "=", input.entityId)
-          .where("idempotency_key", "=", input.idempotencyKey)
-          .executeTakeFirst();
-        if (existing) return this.toEnvelope(existing);
-      }
-
-      const { riskTier, warnings } = await this.evaluateRisk(tx, {
-        entityId: input.entityId,
-        payload: input.payload,
-        ...(input.initialWarnings ? { initialWarnings: input.initialWarnings } : {}),
-        ...(input.confidence !== undefined ? { confidence: input.confidence } : {}),
-        ...(input.attachmentSha256 ? { attachmentSha256: input.attachmentSha256 } : {}),
-      });
-
-      const id = newUuidV7();
-      const contentSha256 = computeDraftContentSha256(input.payload);
-      const schemaVersion = input.schemaVersion ?? 1;
-
-      const row = await tx
-        .insertInto("sys.drafts")
-        .values({
-          id,
-          org_id: input.orgId,
-          entity_id: input.entityId,
-          module_id: input.moduleId,
-          kind: input.kind,
-          schema_version: schemaVersion,
-          version: 1,
-          status: "pending",
-          risk_tier: riskTier,
-          warnings_jsonb: JSON.stringify(warnings),
-          payload_jsonb: JSON.stringify(input.payload),
-          content_sha256: contentSha256,
-          source_actor: input.sourceActor,
-          source_channel: input.sourceChannel,
-          external_message_id: input.externalMessageId ?? null,
-          attachment_sha256: input.attachmentSha256 ?? null,
-          idempotency_key: input.idempotencyKey ?? null,
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      await tx
-        .insertInto("sys.draft_revisions")
-        .values({
-          id: newUuidV7(),
-          org_id: input.orgId,
-          entity_id: input.entityId,
-          draft_id: id,
-          version: 1,
-          actor_type: input.sourceActor,
-          actor_id: input.actorId,
-          payload_jsonb: JSON.stringify(input.payload),
-          content_sha256: contentSha256,
-        })
-        .execute();
-
-      return this.toEnvelope(row);
-    });
-  }
-
-  async updateDraft(
-    db: ZeroErpKysely,
-    input: {
-      orgId: UUIDv7;
-      entityId: UUIDv7;
-      draftId: UUIDv7;
-      expectedVersion: number;
-      payload: Record<string, unknown>;
-      actorType: ActorType;
-      actorId: string;
-    },
-  ): Promise<DraftEnvelope> {
-    return runInOrgTx(db, input.orgId, async (tx) => {
-      const current = await tx
+  async createDraftInTx(tx: DbTx, input: CreateDraftInput): Promise<DraftEnvelope> {
+    if (input.idempotencyKey) {
+      const existing = await tx
         .selectFrom("sys.drafts")
         .selectAll()
         .where("entity_id", "=", input.entityId)
-        .where("id", "=", input.draftId)
-        .forUpdate()
-        .executeTakeFirstOrThrow();
+        .where("idempotency_key", "=", input.idempotencyKey)
+        .executeTakeFirst();
+      if (existing) return this.toEnvelope(existing);
+    }
 
-      const actualPayload = this.parseJsonObject(current.payload_jsonb);
-      if (current.version !== input.expectedVersion || current.status !== "pending") {
-        throw draftVersionConflictError(input, current, actualPayload);
-      }
-
-      const prevWarnings = (
-        typeof current.warnings_jsonb === "string"
-          ? JSON.parse(current.warnings_jsonb)
-          : current.warnings_jsonb
-      ) as DraftWarning[];
-
-      const evaluated = await this.evaluateRisk(tx, {
-        entityId: input.entityId,
-        payload: input.payload,
-        // Human edits can clear OCR warnings; agent_mcp edits never remove existing warnings.
-        initialWarnings: input.actorType === "human" ? [] : prevWarnings,
-      });
-
-      const nextVersion = current.version + 1;
-      const nextSha = computeDraftContentSha256(input.payload);
-      const updated = await tx
-        .updateTable("sys.drafts")
-        .set({
-          version: nextVersion,
-          payload_jsonb: JSON.stringify(input.payload),
-          content_sha256: nextSha,
-          risk_tier: evaluated.riskTier,
-          warnings_jsonb: JSON.stringify(evaluated.warnings),
-          updated_at: new Date(),
-        })
-        .where("id", "=", input.draftId)
-        .where("version", "=", input.expectedVersion)
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      await tx
-        .insertInto("sys.draft_revisions")
-        .values({
-          id: newUuidV7(),
-          org_id: input.orgId,
-          entity_id: input.entityId,
-          draft_id: input.draftId,
-          version: nextVersion,
-          actor_type: input.actorType,
-          actor_id: input.actorId,
-          payload_jsonb: JSON.stringify(input.payload),
-          content_sha256: nextSha,
-          diff_summary_jsonb: JSON.stringify(computeFieldDiffs(actualPayload, input.payload)),
-        })
-        .execute();
-
-      return this.toEnvelope(updated);
+    const { riskTier, warnings } = await this.evaluateRisk(tx, {
+      entityId: input.entityId,
+      payload: input.payload,
+      ...(input.initialWarnings ? { initialWarnings: input.initialWarnings } : {}),
+      ...(input.confidence !== undefined ? { confidence: input.confidence } : {}),
+      ...(input.attachmentSha256 ? { attachmentSha256: input.attachmentSha256 } : {}),
     });
+
+    const id = newUuidV7();
+    const contentSha256 = computeDraftContentSha256(input.payload);
+    const schemaVersion = input.schemaVersion ?? 1;
+
+    const row = await tx
+      .insertInto("sys.drafts")
+      .values({
+        id,
+        org_id: input.orgId,
+        entity_id: input.entityId,
+        module_id: input.moduleId,
+        kind: input.kind,
+        schema_version: schemaVersion,
+        version: 1,
+        status: "pending",
+        risk_tier: riskTier,
+        warnings_jsonb: JSON.stringify(warnings),
+        payload_jsonb: JSON.stringify(input.payload),
+        content_sha256: contentSha256,
+        source_actor: input.sourceActor,
+        source_channel: input.sourceChannel,
+        external_message_id: input.externalMessageId ?? null,
+        attachment_sha256: input.attachmentSha256 ?? null,
+        idempotency_key: input.idempotencyKey ?? null,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    await tx
+      .insertInto("sys.draft_revisions")
+      .values({
+        id: newUuidV7(),
+        org_id: input.orgId,
+        entity_id: input.entityId,
+        draft_id: id,
+        version: 1,
+        actor_type: input.sourceActor,
+        actor_id: input.actorId,
+        payload_jsonb: JSON.stringify(input.payload),
+        content_sha256: contentSha256,
+      })
+      .execute();
+
+    return this.toEnvelope(row);
+  }
+
+  async createDraft(db: ZeroErpKysely, input: CreateDraftInput): Promise<DraftEnvelope> {
+    return runInOrgTx(db, input.orgId, (tx) => this.createDraftInTx(tx, input));
+  }
+
+  async updateDraftInTx(tx: DbTx, input: UpdateDraftInput): Promise<DraftEnvelope> {
+    const current = await tx
+      .selectFrom("sys.drafts")
+      .selectAll()
+      .where("entity_id", "=", input.entityId)
+      .where("id", "=", input.draftId)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+
+    const actualPayload = this.parseJsonObject(current.payload_jsonb);
+    if (current.version !== input.expectedVersion || current.status !== "pending") {
+      throw draftVersionConflictError(input, current, actualPayload);
+    }
+
+    const prevWarnings = (
+      typeof current.warnings_jsonb === "string"
+        ? JSON.parse(current.warnings_jsonb)
+        : current.warnings_jsonb
+    ) as DraftWarning[];
+
+    const evaluated = await this.evaluateRisk(tx, {
+      entityId: input.entityId,
+      payload: input.payload,
+      // Human edits can clear OCR warnings; agent_mcp edits never remove existing warnings.
+      initialWarnings: input.actorType === "human" ? [] : prevWarnings,
+    });
+
+    const nextVersion = current.version + 1;
+    const nextSha = computeDraftContentSha256(input.payload);
+    const updated = await tx
+      .updateTable("sys.drafts")
+      .set({
+        version: nextVersion,
+        payload_jsonb: JSON.stringify(input.payload),
+        content_sha256: nextSha,
+        risk_tier: evaluated.riskTier,
+        warnings_jsonb: JSON.stringify(evaluated.warnings),
+        updated_at: new Date(),
+      })
+      .where("id", "=", input.draftId)
+      .where("version", "=", input.expectedVersion)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    await tx
+      .insertInto("sys.draft_revisions")
+      .values({
+        id: newUuidV7(),
+        org_id: input.orgId,
+        entity_id: input.entityId,
+        draft_id: input.draftId,
+        version: nextVersion,
+        actor_type: input.actorType,
+        actor_id: input.actorId,
+        payload_jsonb: JSON.stringify(input.payload),
+        content_sha256: nextSha,
+        diff_summary_jsonb: JSON.stringify(computeFieldDiffs(actualPayload, input.payload)),
+      })
+      .execute();
+
+    return this.toEnvelope(updated);
+  }
+
+  async updateDraft(db: ZeroErpKysely, input: UpdateDraftInput): Promise<DraftEnvelope> {
+    return runInOrgTx(db, input.orgId, (tx) => this.updateDraftInTx(tx, input));
   }
 
   async rejectDraftInTx(tx: DbTx, entityId: UUIDv7, draftId: UUIDv7): Promise<void> {
