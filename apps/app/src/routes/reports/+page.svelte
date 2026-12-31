@@ -110,7 +110,7 @@
     supportsText: boolean;
   }
 
-  let taxMonth = $state(new Date().toISOString().slice(0, 7));
+  let taxMonth = $state(todayFiscalDate().slice(0, 7));
   let downloadingKey = $state<string | null>(null);
   let statutoryReports = $state<StatutoryReportOption[]>([]);
 
