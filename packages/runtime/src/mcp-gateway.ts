@@ -20,12 +20,10 @@ import type {
 } from "@zeroerp/contracts/server";
 import {
   ContactService,
-  computeQuotationTotals,
   ItemService,
-  insertQuotationLines,
   ProcurementService,
   ProcurementSourcingService,
-  resolvePaymentTerms,
+  QuotationDomainError,
   SalesQuotationService,
   SequenceService,
 } from "@zeroerp/core";
@@ -556,72 +554,33 @@ export class DbMcpGateway implements McpGatewayPort {
 
     draftQuotation: async (input) =>
       this.inOrgTx(async (tx) => {
-        const entity = await tx
-          .selectFrom("sys.entities")
-          .select(["functional_currency_scale"])
-          .where("id", "=", this.entityId)
-          .executeTakeFirstOrThrow();
-
-        const customer = await tx
-          .selectFrom("ops.contacts")
-          .select(["id", "payment_terms_label", "payment_terms_days"])
-          .where("entity_id", "=", this.entityId)
-          .where("id", "=", input.customerId)
-          .where("is_active", "=", true)
-          .executeTakeFirst();
-
-        if (!customer) throw new Error("CUSTOMER_NOT_FOUND");
-
-        const computed = computeQuotationTotals({
-          lines: input.lines.map((l) => ({
-            ...(l.itemId ? { itemId: l.itemId } : {}),
-            ...(l.accountId ? { accountId: l.accountId } : {}),
-            description: l.description,
-            quantity: l.quantity,
-            unitPriceTx: l.unitPriceTx,
-            ...(l.discountTx !== undefined ? { discountTx: l.discountTx } : {}),
-            ...(l.taxPoint ? { taxPoint: l.taxPoint } : {}),
-          })),
-          taxRate: input.taxRate,
-          fxRate: "1",
-          functionalScale: entity.functional_currency_scale,
-        });
-
-        const quotationId = newUuidV7();
-        const quotationNumber = `QT-AI-${quotationId.slice(-8).toUpperCase()}`;
-        const defaultPaymentTerms = resolvePaymentTerms(input.paymentTerms, customer);
-
-        await tx
-          .insertInto("ops.sales_quotations")
-          .values({
-            id: quotationId,
-            org_id: this.orgId,
-            entity_id: this.entityId,
-            quotation_number: quotationNumber,
-            status: "draft",
-            customer_id: input.customerId,
-            issue_date: input.issueDate,
-            valid_until: input.validUntil ?? null,
+        try {
+          return await this.quotationsSvc.createQuotation(tx, {
+            orgId: this.orgId,
+            entityId: this.entityId,
+            customerId: input.customerId,
+            issueDate: input.issueDate,
+            validUntil: input.validUntil,
             currency: input.currency,
-            fx_rate: "1",
-            subtotal_tx: computed.subtotalTx,
-            discount_total_tx: computed.discountTotalTx,
-            tax_rate: computed.taxRate,
-            estimated_tax_tx: computed.estimatedTaxTx,
-            grand_total_tx: computed.grandTotalTx,
-            grand_total_base: computed.grandTotalBase,
-            reference: input.reference ?? null,
-            payment_terms: defaultPaymentTerms,
-            notes: input.notes ?? null,
-            terms_and_conditions: input.termsAndConditions ?? null,
-            created_by_user_id: null,
-            created_by_actor: `agent_mcp:${this.apiKeyId}`,
-          })
-          .execute();
-
-        await insertQuotationLines(tx, this.orgId, this.entityId, quotationId, computed.lines);
-
-        return { id: quotationId, quotationNumber, grandTotalTx: computed.grandTotalTx };
+            taxRate: input.taxRate,
+            reference: input.reference,
+            paymentTerms: input.paymentTerms,
+            notes: input.notes,
+            termsAndConditions: input.termsAndConditions,
+            createdByActor: `agent_mcp:${this.apiKeyId}`,
+            // Agent drafts keep the QT-AI- scheme and must not consume the
+            // gapless SequenceService (documented in core builtin-modules).
+            resolveQuotationNumber: (quotationId) => `QT-AI-${quotationId.slice(-8).toUpperCase()}`,
+            lines: input.lines,
+          });
+        } catch (err) {
+          // WHY: the MCP server surfaces err.message verbatim to the agent;
+          // keep the historical CUSTOMER_NOT_FOUND token for this path.
+          if (err instanceof QuotationDomainError && err.code === "CUSTOMER_NOT_FOUND") {
+            throw new Error("CUSTOMER_NOT_FOUND");
+          }
+          throw err;
+        }
       }),
   };
 
