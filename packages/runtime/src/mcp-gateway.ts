@@ -31,12 +31,7 @@ import { type DbTx, runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import { AccountService, LedgerQueryService } from "@zeroerp/ledger";
 import Decimal from "decimal.js";
 import { buildChallengeSnapshotInTx } from "./approval-challenge.ts";
-import {
-  computeDraftContentSha256,
-  computeFieldDiffs,
-  type DraftService,
-  draftVersionConflictError,
-} from "./drafts.service.ts";
+import { computeDraftContentSha256, type DraftService } from "./drafts.service.ts";
 
 /**
  * Redacts sensitive Thai PII (13-digit National ID, bank account numbers) before
@@ -456,47 +451,17 @@ export class DbMcpGateway implements McpGatewayPort {
           lines: draftLines,
         };
 
-        const evaluated = await this.drafts.evaluateRisk(tx, {
+        const draft = await this.drafts.createDraftInTx(tx, {
+          orgId: this.orgId,
           entityId: this.entityId,
+          moduleId: "core.invoicing",
+          kind: "core.expense",
           payload,
+          sourceActor: "agent_mcp",
+          actorId: this.apiKeyId,
+          sourceChannel: "mcp",
         });
-        const draftId = newUuidV7();
-        const sha = computeDraftContentSha256(payload);
-
-        await tx
-          .insertInto("sys.drafts")
-          .values({
-            id: draftId,
-            org_id: this.orgId,
-            entity_id: this.entityId,
-            module_id: "core.invoicing",
-            kind: "core.expense",
-            schema_version: 1,
-            version: 1,
-            status: "pending",
-            risk_tier: evaluated.riskTier,
-            warnings_jsonb: JSON.stringify(evaluated.warnings),
-            payload_jsonb: JSON.stringify(payload),
-            content_sha256: sha,
-            source_actor: "agent_mcp",
-            source_channel: "mcp",
-          })
-          .execute();
-
-        await tx
-          .insertInto("sys.draft_revisions")
-          .values({
-            id: newUuidV7(),
-            org_id: this.orgId,
-            entity_id: this.entityId,
-            draft_id: draftId,
-            version: 1,
-            actor_type: "agent_mcp",
-            actor_id: this.apiKeyId,
-            payload_jsonb: JSON.stringify(payload),
-            content_sha256: sha,
-          })
-          .execute();
+        const draftId = draft.id;
 
         const matchRes = await this.procurementSvc.evaluateAndLinkBillDraft(tx, {
           orgId: this.orgId,
@@ -512,7 +477,7 @@ export class DbMcpGateway implements McpGatewayPort {
           })),
         });
 
-        const allWarnings = [...evaluated.warnings, ...matchRes.warnings];
+        const allWarnings = [...draft.warnings, ...matchRes.warnings];
         if (matchRes.warnings.length > 0) {
           await tx
             .updateTable("sys.drafts")
@@ -1294,58 +1259,17 @@ export class DbMcpGateway implements McpGatewayPort {
     expectedVersion: number;
     payload: Record<string, unknown>;
   }): Promise<DraftEnvelope> {
-    return this.inOrgTx(async (tx) => {
-      const current = await tx
-        .selectFrom("sys.drafts")
-        .selectAll()
-        .where("entity_id", "=", this.entityId)
-        .where("id", "=", input.draftId)
-        .forUpdate()
-        .executeTakeFirstOrThrow();
-
-      const actualPayload = (
-        typeof current.payload_jsonb === "string"
-          ? JSON.parse(current.payload_jsonb)
-          : current.payload_jsonb
-      ) as Record<string, unknown>;
-
-      if (current.version !== input.expectedVersion || current.status !== "pending") {
-        throw draftVersionConflictError(input, current, actualPayload);
-      }
-
-      const nextVer = current.version + 1;
-      const nextSha = computeDraftContentSha256(input.payload);
-      const updated = await tx
-        .updateTable("sys.drafts")
-        .set({
-          version: nextVer,
-          payload_jsonb: JSON.stringify(input.payload),
-          content_sha256: nextSha,
-          updated_at: new Date(),
-        })
-        .where("id", "=", input.draftId)
-        .where("version", "=", input.expectedVersion)
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      await tx
-        .insertInto("sys.draft_revisions")
-        .values({
-          id: newUuidV7(),
-          org_id: this.orgId,
-          entity_id: this.entityId,
-          draft_id: input.draftId,
-          version: nextVer,
-          actor_type: "agent_mcp",
-          actor_id: this.apiKeyId,
-          payload_jsonb: JSON.stringify(input.payload),
-          content_sha256: nextSha,
-          diff_summary_jsonb: JSON.stringify(computeFieldDiffs(actualPayload, input.payload)),
-        })
-        .execute();
-
-      return this.drafts.toEnvelope(updated);
-    });
+    return this.inOrgTx((tx) =>
+      this.drafts.updateDraftInTx(tx, {
+        orgId: this.orgId,
+        entityId: this.entityId,
+        draftId: input.draftId,
+        expectedVersion: input.expectedVersion,
+        payload: input.payload,
+        actorType: "agent_mcp",
+        actorId: this.apiKeyId,
+      }),
+    );
   }
 
   async rejectDraft(draftId: UUIDv7): Promise<{ ok: true }> {
