@@ -555,6 +555,19 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
   const app = new OpenAPIHono<ApiEnv>();
   const db = runtime?.db.db;
 
+  // Per-factory StatementValidationError → canonical wire-shape mapping via
+  // the shared helper: the bank-reconciliation domain throws it only through
+  // these route factories, so the onError consolidates the identical
+  // per-handler try/catch guards (Ponytail Rung 2; mirrors the quotations.ts
+  // precedent). Non-matching errors are rethrown, preserving Hono's default
+  // error handling.
+  app.onError((err, c) => {
+    if (err instanceof StatementValidationError) {
+      return statementValidationErrorErrorResponse(err, c);
+    }
+    throw err;
+  });
+
   if (db) {
     app.use("*", requireEntity(db), requirePermission("bank:read"));
     app.use("/", async (c, next) => {
@@ -616,30 +629,23 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       );
     }
 
-    try {
-      const created = await runtime.bankReconciliation.createBankAccount({
-        orgId: p.orgId,
-        entityId,
-        name: body.name,
-        institutionCode: body.institutionCode,
-        currency: body.currency,
-        ...(body.accountNumberLast4 ? { accountNumberLast4: body.accountNumberLast4 } : {}),
-        ...(body.presetId ? { presetId: body.presetId } : {}),
-        ...(body.customMapper ? { customMapper: body.customMapper } : {}),
-        openingBalanceTx: body.openingBalanceTx,
-        openingBalanceDate: body.openingBalanceDate,
-        ...(body.openingFxRate ? { openingFxRate: body.openingFxRate } : {}),
-        ...(body.allowOverdraft !== undefined ? { allowOverdraft: body.allowOverdraft } : {}),
-        actor: toHumanPostingActor(p),
-        correlationId: c.get("traceId"),
-      });
-      return c.json(created, 201);
-    } catch (err) {
-      if (err instanceof StatementValidationError) {
-        return statementValidationErrorErrorResponse(err, c);
-      }
-      throw err;
-    }
+    const created = await runtime.bankReconciliation.createBankAccount({
+      orgId: p.orgId,
+      entityId,
+      name: body.name,
+      institutionCode: body.institutionCode,
+      currency: body.currency,
+      ...(body.accountNumberLast4 ? { accountNumberLast4: body.accountNumberLast4 } : {}),
+      ...(body.presetId ? { presetId: body.presetId } : {}),
+      ...(body.customMapper ? { customMapper: body.customMapper } : {}),
+      openingBalanceTx: body.openingBalanceTx,
+      openingBalanceDate: body.openingBalanceDate,
+      ...(body.openingFxRate ? { openingFxRate: body.openingFxRate } : {}),
+      ...(body.allowOverdraft !== undefined ? { allowOverdraft: body.allowOverdraft } : {}),
+      actor: toHumanPostingActor(p),
+      correlationId: c.get("traceId"),
+    });
+    return c.json(created, 201);
   });
 
   app.openapi(updateBankAccountRoute, async (c) => {
@@ -677,24 +683,17 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
-    try {
-      const parsedReq = await parseMultipartStatementRequest(c.req.raw);
-      const preview = await runtime.bankReconciliation.previewStatementImport({
-        orgId: p.orgId,
-        entityId,
-        bankAccountId: id,
-        bytes: parsedReq.bytes,
-        format: parsedReq.format,
-        ...(parsedReq.presetId ? { presetId: parsedReq.presetId } : {}),
-        ...(parsedReq.customMapper ? { customMapper: parsedReq.customMapper } : {}),
-      });
-      return c.json(preview as unknown as Record<string, unknown>, 200);
-    } catch (err) {
-      if (err instanceof StatementValidationError) {
-        return statementValidationErrorErrorResponse(err, c);
-      }
-      throw err;
-    }
+    const parsedReq = await parseMultipartStatementRequest(c.req.raw);
+    const preview = await runtime.bankReconciliation.previewStatementImport({
+      orgId: p.orgId,
+      entityId,
+      bankAccountId: id,
+      bytes: parsedReq.bytes,
+      format: parsedReq.format,
+      ...(parsedReq.presetId ? { presetId: parsedReq.presetId } : {}),
+      ...(parsedReq.customMapper ? { customMapper: parsedReq.customMapper } : {}),
+    });
+    return c.json(preview as unknown as Record<string, unknown>, 200);
   });
 
   app.openapi(commitImportRoute, async (c) => {
@@ -702,32 +701,21 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
-    try {
-      const parsedReq = await parseMultipartStatementRequest(c.req.raw);
-      const committed = await runtime.bankReconciliation.commitStatementImport({
-        orgId: p.orgId,
-        entityId,
-        bankAccountId: id,
-        bytes: parsedReq.bytes,
-        format: parsedReq.format,
-        originalFilename: parsedReq.filename,
-        ...(parsedReq.presetId ? { presetId: parsedReq.presetId } : {}),
-        ...(parsedReq.customMapper ? { customMapper: parsedReq.customMapper } : {}),
-        ...(parsedReq.statementOpeningTx
-          ? { statementOpeningTx: parsedReq.statementOpeningTx }
-          : {}),
-        ...(parsedReq.statementClosingTx
-          ? { statementClosingTx: parsedReq.statementClosingTx }
-          : {}),
-        importedByUserId: p.userId,
-      });
-      return c.json(committed, 201);
-    } catch (err) {
-      if (err instanceof StatementValidationError) {
-        return statementValidationErrorErrorResponse(err, c);
-      }
-      throw err;
-    }
+    const parsedReq = await parseMultipartStatementRequest(c.req.raw);
+    const committed = await runtime.bankReconciliation.commitStatementImport({
+      orgId: p.orgId,
+      entityId,
+      bankAccountId: id,
+      bytes: parsedReq.bytes,
+      format: parsedReq.format,
+      originalFilename: parsedReq.filename,
+      ...(parsedReq.presetId ? { presetId: parsedReq.presetId } : {}),
+      ...(parsedReq.customMapper ? { customMapper: parsedReq.customMapper } : {}),
+      ...(parsedReq.statementOpeningTx ? { statementOpeningTx: parsedReq.statementOpeningTx } : {}),
+      ...(parsedReq.statementClosingTx ? { statementClosingTx: parsedReq.statementClosingTx } : {}),
+      importedByUserId: p.userId,
+    });
+    return c.json(committed, 201);
   });
 
   app.openapi(getReconciliationRoute, async (c) => {
@@ -736,27 +724,20 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
     const { asOfDate } = c.req.valid("query");
-    try {
-      const view = await runtime.bankReconciliation.getReconciliationView(
-        p.orgId,
-        entityId,
-        id,
-        asOfDate,
-      );
-      return c.json(
-        {
-          summary: view.summary as unknown as Record<string, unknown>,
-          unmatchedLines: view.unmatchedLines as unknown as Record<string, unknown>[],
-          proposals: view.proposals as unknown as Record<string, unknown>[],
-        },
-        200,
-      );
-    } catch (err) {
-      if (err instanceof StatementValidationError) {
-        return statementValidationErrorErrorResponse(err, c);
-      }
-      throw err;
-    }
+    const view = await runtime.bankReconciliation.getReconciliationView(
+      p.orgId,
+      entityId,
+      id,
+      asOfDate,
+    );
+    return c.json(
+      {
+        summary: view.summary as unknown as Record<string, unknown>,
+        unmatchedLines: view.unmatchedLines as unknown as Record<string, unknown>[],
+        proposals: view.proposals as unknown as Record<string, unknown>[],
+      },
+      200,
+    );
   });
 
   app.openapi(linkReconciliationRoute, async (c) => {
@@ -765,21 +746,14 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
     const body = c.req.valid("json");
-    try {
-      const res = await runtime.bankReconciliation.linkStatementLines({
-        orgId: p.orgId,
-        entityId,
-        bankAccountId: id,
-        links: body.links,
-        actorUserId: p.userId,
-      });
-      return c.json(res, 201);
-    } catch (err) {
-      if (err instanceof StatementValidationError) {
-        return statementValidationErrorErrorResponse(err, c);
-      }
-      throw err;
-    }
+    const res = await runtime.bankReconciliation.linkStatementLines({
+      orgId: p.orgId,
+      entityId,
+      bankAccountId: id,
+      links: body.links,
+      actorUserId: p.userId,
+    });
+    return c.json(res, 201);
   });
 
   app.openapi(settleReconciliationRoute, async (c) => {
@@ -819,9 +793,6 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);
       }
-      if (err instanceof StatementValidationError) {
-        return statementValidationErrorErrorResponse(err, c);
-      }
       if (
         err instanceof Error &&
         (err.message.startsWith("SETTLEMENT_") || err.message.startsWith("ALLOCATION_"))
@@ -860,9 +831,6 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       if (err instanceof LedgerDomainError) {
         return c.json(err.structured, 422);
       }
-      if (err instanceof StatementValidationError) {
-        return statementValidationErrorErrorResponse(err, c);
-      }
       if (err instanceof Error && err.message.startsWith("CLEARING_LOT_")) {
         return messagePrefixValidationResponse(err, c);
       }
@@ -876,21 +844,14 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
     const entityId = getEntityId(c);
     const { id } = c.req.valid("param");
     const body = c.req.valid("json");
-    try {
-      const res = await runtime.bankReconciliation.ignoreStatementLine({
-        orgId: p.orgId,
-        entityId,
-        bankAccountId: id,
-        statementLineId: body.statementLineId,
-        reason: body.reason,
-      });
-      return c.json(res, 200);
-    } catch (err) {
-      if (err instanceof StatementValidationError) {
-        return statementValidationErrorErrorResponse(err, c);
-      }
-      throw err;
-    }
+    const res = await runtime.bankReconciliation.ignoreStatementLine({
+      orgId: p.orgId,
+      entityId,
+      bankAccountId: id,
+      statementLineId: body.statementLineId,
+      reason: body.reason,
+    });
+    return c.json(res, 200);
   });
 
   return app;
@@ -899,6 +860,16 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
 export function createBankImportRoutes(runtime: ZeroErpRuntime | null) {
   const app = new OpenAPIHono<ApiEnv>();
   const db = runtime?.db.db;
+
+  // Same per-factory StatementValidationError onError as
+  // createBankAccountRoutes: canonical wire shape via the shared helper,
+  // non-matching errors rethrown to Hono's default handling.
+  app.onError((err, c) => {
+    if (err instanceof StatementValidationError) {
+      return statementValidationErrorErrorResponse(err, c);
+    }
+    throw err;
+  });
 
   if (db) {
     app.use("*", requireEntity(db), requirePermission("bank:reconcile"));
@@ -909,19 +880,12 @@ export function createBankImportRoutes(runtime: ZeroErpRuntime | null) {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const { importId } = c.req.valid("param");
-    try {
-      const res = await runtime.bankReconciliation.rollbackStatementImport(
-        p.orgId,
-        entityId,
-        importId,
-      );
-      return c.json(res, 200);
-    } catch (err) {
-      if (err instanceof StatementValidationError) {
-        return statementValidationErrorErrorResponse(err, c);
-      }
-      throw err;
-    }
+    const res = await runtime.bankReconciliation.rollbackStatementImport(
+      p.orgId,
+      entityId,
+      importId,
+    );
+    return c.json(res, 200);
   });
 
   return app;
@@ -930,6 +894,16 @@ export function createBankImportRoutes(runtime: ZeroErpRuntime | null) {
 export function createBankReconciliationLinkRoutes(runtime: ZeroErpRuntime | null) {
   const app = new OpenAPIHono<ApiEnv>();
   const db = runtime?.db.db;
+
+  // Same per-factory StatementValidationError onError as
+  // createBankAccountRoutes: canonical wire shape via the shared helper,
+  // non-matching errors rethrown to Hono's default handling.
+  app.onError((err, c) => {
+    if (err instanceof StatementValidationError) {
+      return statementValidationErrorErrorResponse(err, c);
+    }
+    throw err;
+  });
 
   if (db) {
     app.use("*", requireEntity(db), requirePermission("bank:reconcile"));
@@ -941,21 +915,14 @@ export function createBankReconciliationLinkRoutes(runtime: ZeroErpRuntime | nul
     const entityId = getEntityId(c);
     const { linkId } = c.req.valid("param");
     const body = c.req.valid("json");
-    try {
-      const res = await runtime.bankReconciliation.unreconcileLink({
-        orgId: p.orgId,
-        entityId,
-        linkId,
-        actorUserId: p.userId,
-        reason: body.reason,
-      });
-      return c.json(res, 200);
-    } catch (err) {
-      if (err instanceof StatementValidationError) {
-        return statementValidationErrorErrorResponse(err, c);
-      }
-      throw err;
-    }
+    const res = await runtime.bankReconciliation.unreconcileLink({
+      orgId: p.orgId,
+      entityId,
+      linkId,
+      actorUserId: p.userId,
+      reason: body.reason,
+    });
+    return c.json(res, 200);
   });
 
   return app;
