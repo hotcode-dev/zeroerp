@@ -796,6 +796,232 @@ describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", ()
     expect(xlsxBuf[1]).toBe(0x4b);
   });
 
+  test("Chat inline-approve parity: LINE postback conflict/DRAFT_NOT_FOUND/HIGH_RISK per-event results without aborting the batch; Telegram stale-version 409", async () => {
+    const login = await api.request("/api/v1/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: ownerEmail, password, surface: "jwt_bearer" }),
+    });
+    const { accessToken } = (await login.json()) as { accessToken: string };
+    const authHeaders = {
+      authorization: `Bearer ${accessToken}`,
+      "content-type": "application/json",
+      "X-ZeroERP-Entity-Id": entityId,
+    };
+
+    const pairTokRes = await api.request("/api/v1/auth/chat-pairing/token", {
+      method: "POST",
+      headers: authHeaders,
+    });
+    const { token } = (await pairTokRes.json()) as { token: string };
+
+    const signLine = async (payload: string) => {
+      const rawBuf = new TextEncoder().encode(payload);
+      const key = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode("e2e-line-secret"),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"],
+      );
+      return Buffer.from(await crypto.subtle.sign("HMAC", key, rawBuf)).toString("base64");
+    };
+
+    // Pair a dedicated LINE user (upsert binding; idempotent across runs)
+    const lineUserId = `line-cu-${suffix}`;
+    const pairBody = JSON.stringify({
+      events: [
+        {
+          type: "message",
+          webhookEventId: `pair-ev-${suffix}`,
+          source: { userId: lineUserId },
+          message: { id: `m-pair-${suffix}`, type: "text", text: `/pair ${token}` },
+        },
+      ],
+    });
+    const pairRes = await api.request("/api/v1/webhooks/line", {
+      method: "POST",
+      headers: { "x-line-signature": await signLine(pairBody) },
+      body: pairBody,
+    });
+    expect(pairRes.status).toBe(200);
+    const pairJson = (await pairRes.json()) as { results: Array<{ ok: boolean; action?: string }> };
+    expect(pairJson.results[0]).toMatchObject({ ok: true, action: "paired" });
+
+    const stageExpense = async (description: string, amount: string, attachmentSha256?: string) => {
+      const res = await api.request("/api/v1/drafts", {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({
+          moduleId: "core.expenses",
+          kind: "core.expense",
+          payload: {
+            contactId: vendorId,
+            accountId: expenseAcctId,
+            docDate: "2026-12-12",
+            currency: "THB",
+            amount,
+            description,
+          },
+          ...(attachmentSha256 ? { attachmentSha256 } : {}),
+        }),
+      });
+      expect(res.status).toBe(201);
+      return (await res.json()) as { id: string; version: number; contentSha256: string };
+    };
+
+    // X: routine draft, then edited via PATCH so any inline callback carrying v1 goes stale
+    const draftX = await stageExpense("LINE stale version", "600.00");
+    const patchRes = await api.request(`/api/v1/drafts/${draftX.id}`, {
+      method: "PATCH",
+      headers: authHeaders,
+      body: JSON.stringify({
+        expectedVersion: draftX.version,
+        payload: { description: "edited after staging" },
+      }),
+    });
+    expect(patchRes.status).toBe(200);
+    const draftXv2 = (await patchRes.json()) as { version: number };
+    expect(draftXv2.version).toBe(draftX.version + 1);
+
+    // Y: routine draft approved inline through the shared helper
+    const draftY = await stageExpense("LINE happy path", "750.00");
+
+    // A1/A2: identical attachment sha -> A2 carries DUPLICATE_ATTACHMENT (needs_attention)
+    const dupSha = `${suffix}${"0".repeat(52)}`;
+    await stageExpense("LINE dup attachment A1", "300.00", dupSha);
+    const draftA2 = await stageExpense("LINE dup attachment A2", "300.00", dupSha);
+
+    const missingCb = encodeTelegramCallback("approve", newUuidV7(), 1, "abababababab");
+
+    // Batch: stale-X (conflict) + current-Y (approved) + missing draft + high-risk A2.
+    // Before the fix, the thrown DraftConflictError on event 1 aborted the whole batch.
+    const batchBody = JSON.stringify({
+      events: [
+        {
+          type: "postback",
+          webhookEventId: `ev-stale-${suffix}`,
+          source: { userId: lineUserId },
+          postback: {
+            data: encodeTelegramCallback(
+              "approve",
+              draftX.id,
+              draftX.version,
+              draftX.contentSha256,
+            ),
+          },
+        },
+        {
+          type: "postback",
+          webhookEventId: `ev-happy-${suffix}`,
+          source: { userId: lineUserId },
+          postback: {
+            data: encodeTelegramCallback(
+              "approve",
+              draftY.id,
+              draftY.version,
+              draftY.contentSha256,
+            ),
+          },
+        },
+        {
+          type: "postback",
+          webhookEventId: `ev-missing-${suffix}`,
+          source: { userId: lineUserId },
+          postback: { data: missingCb },
+        },
+        {
+          type: "postback",
+          webhookEventId: `ev-highrisk-${suffix}`,
+          source: { userId: lineUserId },
+          postback: {
+            data: encodeTelegramCallback(
+              "approve",
+              draftA2.id,
+              draftA2.version,
+              draftA2.contentSha256,
+            ),
+          },
+        },
+      ],
+    });
+    const batchRes = await api.request("/api/v1/webhooks/line", {
+      method: "POST",
+      headers: { "x-line-signature": await signLine(batchBody) },
+      body: batchBody,
+    });
+    expect(batchRes.status).toBe(200);
+    const batchJson = (await batchRes.json()) as {
+      ok: boolean;
+      results: Array<Record<string, unknown>>;
+    };
+    expect(batchJson.ok).toBe(true);
+    expect(batchJson.results).toHaveLength(4);
+
+    // Event 2: happy path still approves through the shared helper
+    expect(batchJson.results[1]).toMatchObject({ ok: true, action: "approved" });
+
+    // Event 1: stale expectedVersion -> DraftConflictError mapped to the conflict payload
+    // (409 semantics from the shared helper), instead of aborting the batch
+    const staleResult = batchJson.results[0] as {
+      ok: boolean;
+      conflict?: { code: string; draftId: string; expectedVersion: number; actualVersion: number };
+    };
+    expect(staleResult.ok).toBe(false);
+    expect(staleResult.conflict?.code).toBe("DRAFT_VERSION_CONFLICT");
+    expect(staleResult.conflict?.draftId).toBe(draftX.id);
+    expect(staleResult.conflict?.expectedVersion).toBe(draftX.version);
+    expect(staleResult.conflict?.actualVersion).toBe(draftXv2.version);
+
+    // Event 3: draft-not-found is distinguished from high-risk-forbidden (Telegram parity)
+    expect(batchJson.results[2]).toMatchObject({ ok: false, reason: "DRAFT_NOT_FOUND" });
+
+    // Event 4: needs_attention draft -> high-risk forbidden
+    expect(batchJson.results[3]).toMatchObject({
+      ok: false,
+      reason: "HIGH_RISK_INLINE_APPROVE_FORBIDDEN",
+    });
+
+    // Telegram parity: same stale-version callback -> 409 with conflict payload
+    const tgUserId2 = tgUserId + 1;
+    const pairTgRes = await api.request("/api/v1/webhooks/telegram", {
+      method: "POST",
+      headers: { "x-telegram-bot-api-secret-token": webhookSecret },
+      body: JSON.stringify({
+        update_id: 200,
+        message: {
+          message_id: 20,
+          from: { id: tgUserId2 },
+          chat: { id: tgUserId2 },
+          text: `/pair ${token}`,
+        },
+      }),
+    });
+    expect(pairTgRes.status).toBe(200);
+
+    const tgCbRes = await api.request("/api/v1/webhooks/telegram", {
+      method: "POST",
+      headers: { "x-telegram-bot-api-secret-token": webhookSecret },
+      body: JSON.stringify({
+        update_id: 201,
+        callback_query: {
+          id: `cb-stale-${suffix}`,
+          from: { id: tgUserId2 },
+          data: encodeTelegramCallback("approve", draftX.id, draftX.version, draftX.contentSha256),
+        },
+      }),
+    });
+    expect(tgCbRes.status).toBe(409);
+    const tgBody = (await tgCbRes.json()) as {
+      ok: boolean;
+      conflict?: { code: string; expectedVersion: number; actualVersion: number };
+    };
+    expect(tgBody.ok).toBe(false);
+    expect(tgBody.conflict?.code).toBe("DRAFT_VERSION_CONFLICT");
+    expect(tgBody.conflict?.expectedVersion).toBe(draftX.version);
+    expect(tgBody.conflict?.actualVersion).toBe(draftXv2.version);
+  });
+
   test("Manual journal with unbalanced lines -> 422 structured LEDGER_UNBALANCED_ENTRY via global onError", async () => {
     const login = await api.request("/api/v1/auth/login", {
       method: "POST",
