@@ -89,6 +89,7 @@ export const th: I18nDict = {
     documents: "เอกสารการค้า",
     settlements: "การรับ-จ่ายเงิน",
     reconciliation: "กระทบยอดธนาคาร",
+    assistant: "ผู้ช่วย",
     procurementOverview: "ภาพรวมจัดซื้อ",
     requisitions: "ใบขอซื้อ (PR)",
     rfqs: "ขอเสนอราคา (RFQ)",
@@ -103,6 +104,15 @@ export const th: I18nDict = {
     settings: "ตั้งค่า",
     changePassword: "เปลี่ยนรหัสผ่าน",
     logout: "ออกจากระบบ",
+  },
+  assistant: {
+    title: "ผู้ช่วย AI",
+    subtitle: "ถามคำถามเกี่ยวกับบัญชีของคุณ คำตอบอิงข้อมูลจริงของคุณเท่านั้น และเป็นการอ่านอย่างเดียว",
+    placeholder: "ถามเกี่ยวกับอายุลูกหนี้/เจ้าหนี้ การยื่นภาษี ยอดคงเหลือธนาคาร…",
+    send: "ส่ง",
+    thinking: "กำลังคิด…",
+    emptyHint: 'ลองถามว่า "อายุลูกหนี้และเจ้าหนี้ปัจจุบันเป็นเท่าใด?"',
+    failed: "การส่งคำขอผู้ช่วยล้มเหลว",
   },
   changePassword: {
     title: "เปลี่ยนรหัสผ่าน",

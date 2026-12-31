@@ -55,6 +55,7 @@
     const p = page.url.pathname;
     if (p === "/portal") return { parent: null, current: "Employee Portal" };
     if (p === "/") return { parent: null, current: workspace.t.nav.closeCockpit };
+    if (p.startsWith("/assistant")) return { parent: null, current: workspace.t.nav.assistant };
     if (p === "/inbox") return { parent: null, current: workspace.t.nav.inbox };
     if (p.startsWith("/drafts/")) {
       return {

@@ -97,6 +97,7 @@ export interface CreateRuntimeInput {
   modules?: readonly ZeroErpModule[];
   boss?: PgBoss;
   monthlyVisionCap?: number;
+  monthlyAssistantCap?: number;
   fxTransport?: CentralBankFxTransport;
   fxResolverOptions?: FxResolverOptions;
   pdfRenderer?: PdfRendererPort;
@@ -219,21 +220,32 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
 
   const monthlyCap =
     input.monthlyVisionCap ?? Number(process.env.ZEROERP_MONTHLY_OCR_CAP ?? "1000");
+  // Per-org monthly assistant-turn cap. Read from process env at runtime (not injected via
+  // docker-compose, mirroring ZEROERP_MONTHLY_OCR_CAP which compose also does not pass through).
+  const monthlyAssistantCap =
+    input.monthlyAssistantCap ?? Number(process.env.ZEROERP_MONTHLY_ASSISTANT_CAP ?? "500");
 
   const usageQuota: UsageQuotaPort = {
     async checkAndConsume(req) {
       const periodMonth = todayFiscalDate().slice(0, 7);
       const targetDb = input.db.workerDb ?? input.db.db;
+      const isAssistant = req.metric === "assistant_chat";
+      // Behavior-preserving: the vision path keeps the exact same two-metric IN list;
+      // the assistant branch counts only its own metric (Increment 1 read-only chat).
+      const metricFilter = isAssistant
+        ? sql`metric = ${req.metric}`
+        : sql`metric IN ('vision_extract', 'vision_escalate')`;
+      const cap = isAssistant ? monthlyAssistantCap : monthlyCap;
       return runInOrgTx(targetDb, req.orgId, async (tx) => {
         const usedRes = await sql<{ total: string }>`
           SELECT COALESCE(SUM(units), 0)::text AS total
           FROM sys.org_usage_ledger
           WHERE period_month = ${periodMonth}
-            AND metric IN ('vision_extract', 'vision_escalate')
+            AND ${metricFilter}
         `.execute(tx);
         const used = Number.parseInt(usedRes.rows[0]?.total ?? "0", 10);
-        if (used + req.units > monthlyCap) {
-          return { allowed: false, remaining: Math.max(0, monthlyCap - used) };
+        if (used + req.units > cap) {
+          return { allowed: false, remaining: Math.max(0, cap - used) };
         }
         await tx
           .insertInto("sys.org_usage_ledger")
@@ -248,7 +260,7 @@ export function createZeroErpRuntime(input: CreateRuntimeInput) {
             output_tokens: req.outputTokens ?? 0,
           })
           .execute();
-        return { allowed: true, remaining: Math.max(0, monthlyCap - used - req.units) };
+        return { allowed: true, remaining: Math.max(0, cap - used - req.units) };
       });
     },
   };

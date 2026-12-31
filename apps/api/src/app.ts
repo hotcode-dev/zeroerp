@@ -43,6 +43,7 @@ import {
   securityHeadersMiddleware,
 } from "./middleware/security.ts";
 import { createApprovalRoutes } from "./routes/approvals.ts";
+import { createAssistantRoutes } from "./routes/assistant.ts";
 import { createAttachmentRoutes } from "./routes/attachments.ts";
 import { createAuthRoutes } from "./routes/auth.ts";
 import {
@@ -761,6 +762,15 @@ export function createApiApp(deps: {
   );
   app.route("/api/v1/entities", createEntityRoutes(deps.runtime));
   app.route("/api/v1/dashboard", createDashboardRoutes(deps.runtime));
+  // Built-In AI Assistant (Increment 1): read-only chat grounded in the live
+  // RBAC-scoped tool surface. aiMode flows through config (no second env parse).
+  app.route(
+    "/api/v1/assistant",
+    createAssistantRoutes(deps.runtime, {
+      aiMode: config.aiMode,
+      publicOrigin: config.publicOrigin,
+    }),
+  );
   app.route("/api/v1/contacts", createContactRoutes(deps.runtime));
   app.route("/api/v1/items", createItemRoutes(deps.runtime));
   app.route("/api/v1/attachments", createAttachmentRoutes(deps.runtime, deps.boss));

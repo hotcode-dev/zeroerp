@@ -436,7 +436,8 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(
         {
           code: "CHALLENGE_EXPIRED",
-          message: "This confirmation link has expired. Ask the assistant to generate a new one.",
+          message:
+            "This confirmation link has expired. Open the in-app Assistant (/assistant) to generate a new one.",
         },
         410,
       );
@@ -472,7 +473,7 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
         if (live.contentSha256 !== locked.content_sha256) {
           throw new ApprovalChallengeError(
             "APPROVAL_CONTENT_CHANGED",
-            "The document was modified after this confirmation link was generated. Ask the assistant for a fresh confirmation link.",
+            "The document was modified after this confirmation link was generated. Ask the in-app Assistant (/assistant) for a fresh confirmation link.",
             409,
           );
         }
@@ -561,7 +562,7 @@ export function createApprovalRoutes(runtime: ZeroErpRuntime | null) {
       ) {
         throw new ApprovalChallengeError(
           "APPROVAL_CONTENT_CHANGED",
-          "The draft was modified after this confirmation link was generated. Ask the assistant for a fresh confirmation link.",
+          "The draft was modified after this confirmation link was generated. Ask the in-app Assistant (/assistant) for a fresh confirmation link.",
           409,
         );
       }

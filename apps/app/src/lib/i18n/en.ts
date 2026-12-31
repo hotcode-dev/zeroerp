@@ -88,6 +88,7 @@ export const en = {
     documents: "Documents",
     settlements: "Settlements",
     reconciliation: "Bank Reconciliation",
+    assistant: "Assistant",
     procurementOverview: "Procurement Overview",
     requisitions: "Requisitions",
     rfqs: "RFQs & Quotes",
@@ -102,6 +103,16 @@ export const en = {
     settings: "Settings",
     changePassword: "Change Password",
     logout: "Sign Out",
+  },
+  assistant: {
+    title: "AI Assistant",
+    subtitle:
+      "Ask about your live books. Answers are grounded in your own data and stay read-only.",
+    placeholder: "Ask about AR aging, tax filings, bank balances…",
+    send: "Send",
+    thinking: "Thinking…",
+    emptyHint: 'Try: "What is my current AR/AP aging?"',
+    failed: "Assistant request failed.",
   },
   changePassword: {
     title: "Change Password",
