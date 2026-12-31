@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { todayFiscalDate } from "@zeroerp/contracts";
 import { runInOrgTx } from "@zeroerp/db";
 import { LedgerDomainError } from "@zeroerp/ledger";
 import { TypstPdfRenderer, type ZeroErpRuntime } from "@zeroerp/runtime";
@@ -272,7 +273,7 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
     const reportId = c.req.param("reportId");
-    const taxMonth = c.req.query("taxMonth") ?? new Date().toISOString().slice(0, 7);
+    const taxMonth = c.req.query("taxMonth") ?? todayFiscalDate().slice(0, 7);
     const rawFormat = c.req.query("format");
     const format = rawFormat === "csv" ? "csv" : rawFormat === "txt" ? "txt" : "xlsx";
     const includeAmendments =
