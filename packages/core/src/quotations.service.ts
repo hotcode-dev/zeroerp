@@ -348,6 +348,14 @@ export class SalesQuotationService {
       createdByUserId?: string | undefined;
       createdByActor: string;
       lines: readonly SalesQuotationLineInput[];
+      /**
+       * Optional numbering override. When provided, the quotation number is
+       * derived from the freshly generated quotation id via this callback and
+       * the SequenceService is NOT consumed — e.g. MCP agent drafts use the
+       * `QT-AI-<id-suffix>` scheme (documented in builtin-modules.ts) instead
+       * of the gapless `QT-YYYYMM-NNNN` series.
+       */
+      resolveQuotationNumber?: ((quotationId: string) => string) | undefined;
     },
   ): Promise<{ id: string; quotationNumber: string; grandTotalTx: DecimalString }> {
     const entity = await tx
@@ -376,24 +384,28 @@ export class SalesQuotationService {
       functionalScale: entity.functional_currency_scale,
     });
 
-    const seq = await this.sequences.nextNumber(tx, {
-      orgId: input.orgId,
-      entityId: input.entityId,
-      branchCode: entity.branch_code,
-      docType: "quotation",
-      docDate: input.issueDate,
-    });
+    const quotationId = newUuidV7();
+    const quotationNumber = input.resolveQuotationNumber
+      ? input.resolveQuotationNumber(quotationId)
+      : (
+          await this.sequences.nextNumber(tx, {
+            orgId: input.orgId,
+            entityId: input.entityId,
+            branchCode: entity.branch_code,
+            docType: "quotation",
+            docDate: input.issueDate,
+          })
+        ).formatted;
 
     const defaultPaymentTerms = resolvePaymentTerms(input.paymentTerms, customer);
 
-    const quotationId = newUuidV7();
     await tx
       .insertInto("ops.sales_quotations")
       .values({
         id: quotationId,
         org_id: input.orgId,
         entity_id: input.entityId,
-        quotation_number: seq.formatted,
+        quotation_number: quotationNumber,
         status: "draft",
         customer_id: input.customerId,
         issue_date: input.issueDate,
@@ -419,7 +431,7 @@ export class SalesQuotationService {
 
     return {
       id: quotationId,
-      quotationNumber: seq.formatted,
+      quotationNumber,
       grandTotalTx: computed.grandTotalTx,
     };
   }

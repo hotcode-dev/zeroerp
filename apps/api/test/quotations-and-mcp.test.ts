@@ -260,6 +260,34 @@ describe("Sales Quotations & MCP draft_rfq / draft_quotation", () => {
     expect(idMatch).not.toBeNull();
     const quotationId = idMatch![1]!;
 
+    // Delegation invariants: the MCP draft row keeps the agent actor, a null
+    // user id, fx_rate 1, QT-AI- numbering and draft status — and consumes no
+    // gapless sequence (the numbering override bypasses SequenceService).
+    const rowRes = await sql<{
+      quotation_number: string;
+      status: string;
+      fx_rate: string | number;
+      created_by_actor: string;
+      created_by_user_id: string | null;
+    }>`
+      SELECT quotation_number, status, fx_rate, created_by_actor, created_by_user_id
+      FROM ops.sales_quotations
+      WHERE id = ${quotationId}
+    `.execute(migratorDb.db);
+    const row = rowRes.rows[0]!;
+    expect(row.quotation_number).toMatch(/^QT-AI-[0-9A-F]{8}$/);
+    expect(row.status).toBe("draft");
+    expect(Number(row.fx_rate)).toBe(1);
+    expect(row.created_by_actor).toBe("agent_mcp:mcp-key-qt-test");
+    expect(row.created_by_user_id).toBeNull();
+
+    const seqRes = await sql<{ n: number }>`
+      SELECT count(*)::int AS n
+      FROM ops.document_sequences
+      WHERE entity_id = ${entityId} AND doc_type = 'quotation'
+    `.execute(migratorDb.db);
+    expect(seqRes.rows[0]!.n).toBe(0);
+
     const listed = await listQtTool!.execute({}, mcpCtx);
     expect(listed.markdown).toContain("Acme Client Co., Ltd.");
     expect(listed.markdown).toContain("20330.00");
@@ -292,6 +320,66 @@ describe("Sales Quotations & MCP draft_rfq / draft_quotation", () => {
         { entityId },
       ),
     ).rejects.toThrow(/MCP_QUOTATION_DRAFT_ONLY/);
+  });
+
+  test("MCP draft_quotation surfaces CUSTOMER_NOT_FOUND for an unknown customer", async () => {
+    // The MCP server surfaces err.message verbatim to the agent; the port must
+    // keep the historical CUSTOMER_NOT_FOUND token (not the service's prose
+    // message) for this failure mode.
+    const gateway = runtime.createMcpGateway(orgId, entityId, "mcp-key-qt-test");
+    await expect(
+      gateway.quotations.draftQuotation({
+        customerId: newUuidV7(),
+        issueDate: "2026-12-27",
+        currency: "THB",
+        lines: [{ description: "Unknown-customer probe", quantity: "1", unitPriceTx: "1000.00" }],
+      }),
+    ).rejects.toThrow("CUSTOMER_NOT_FOUND");
+  });
+
+  test("createQuotation resolveQuotationNumber override bypasses the sequence service", async () => {
+    const result = await runInOrgTx(runtime.db.db, orgId, (tx) =>
+      runtime.quotations.createQuotation(tx, {
+        orgId,
+        entityId,
+        customerId,
+        issueDate: "2026-12-27",
+        currency: "THB",
+        createdByActor: "test:override",
+        resolveQuotationNumber: (id) => `QT-OVR-${id.slice(-6).toUpperCase()}`,
+        lines: [
+          {
+            accountId: revAcctId,
+            description: "Override probe line",
+            quantity: "1",
+            unitPriceTx: "1000.00",
+          },
+        ],
+      }),
+    );
+    expect(result.quotationNumber).toMatch(/^QT-OVR-[0-9A-F]{6}$/);
+
+    const rowRes = await sql<{
+      quotation_number: string;
+      created_by_actor: string;
+      created_by_user_id: string | null;
+    }>`
+      SELECT quotation_number, created_by_actor, created_by_user_id
+      FROM ops.sales_quotations
+      WHERE id = ${result.id}
+    `.execute(migratorDb.db);
+    const row = rowRes.rows[0]!;
+    expect(row.quotation_number).toBe(result.quotationNumber);
+    expect(row.created_by_actor).toBe("test:override");
+    expect(row.created_by_user_id).toBeNull();
+
+    // The override path must not consume the gapless quotation sequence.
+    const seqRes = await sql<{ n: number }>`
+      SELECT count(*)::int AS n
+      FROM ops.document_sequences
+      WHERE entity_id = ${entityId} AND doc_type = 'quotation'
+    `.execute(migratorDb.db);
+    expect(seqRes.rows[0]!.n).toBe(0);
   });
 
   test("Sales Quotation HTTP lifecycle: create, edit, PDF, email, accept, convert to invoice draft & post", async () => {
