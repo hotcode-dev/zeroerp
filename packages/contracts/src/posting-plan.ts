@@ -1,5 +1,10 @@
 import Decimal from "decimal.js";
-import type { JournalEntryPlan, JournalLinePlan, OpsDomainEvent } from "./events.ts";
+import type {
+  JournalEntryPlan,
+  JournalLinePlan,
+  OpsDomainEvent,
+  OpsEventPayloadMap,
+} from "./events.ts";
 import type { LockedFxMap, SystemAccountMap } from "./localization.ts";
 import { type FxRateType, newUuidV7 } from "./primitives.ts";
 
@@ -119,38 +124,52 @@ export function buildPostingPlanEngine(
     };
   };
 
-  switch (event.eventType) {
-    case "SalesInvoicePosted": {
-      const p = event.payload;
-      const grandTx = new Decimal(p.grandTotalTx);
-      const lines: JournalLinePlan[] = [
+  /**
+   * Shared AR_CONTROL invoice-line builder for SalesInvoicePosted and
+   * DebitNotePosted: the grand-total debit header plus one credit line per
+   * payload line, all carrying the payload's fx fields verbatim. The two
+   * cases diverge only after this block (their tax/rule tails), which stay
+   * inline in each case.
+   */
+  const invoiceTxLines = (
+    p: OpsEventPayloadMap["SalesInvoicePosted"],
+    accounts: SystemAccountMap,
+  ): JournalLinePlan[] => {
+    const grandTx = new Decimal(p.grandTotalTx);
+    const lines: JournalLinePlan[] = [
+      txLine(
+        accounts.AR_CONTROL,
+        p.currency,
+        "debit",
+        grandTx,
+        p.fxRate,
+        p.fxRateType,
+        p.fxRateSource,
+        p.fxRateDate,
+      ),
+    ];
+    for (const l of p.lines) {
+      const amtTx = new Decimal(l.lineAmountTx);
+      lines.push(
         txLine(
-          accounts.AR_CONTROL,
+          l.accountId,
           p.currency,
-          "debit",
-          grandTx,
+          "credit",
+          amtTx,
           p.fxRate,
           p.fxRateType,
           p.fxRateSource,
           p.fxRateDate,
         ),
-      ];
+      );
+    }
+    return lines;
+  };
 
-      for (const l of p.lines) {
-        const amtTx = new Decimal(l.lineAmountTx);
-        lines.push(
-          txLine(
-            l.accountId,
-            p.currency,
-            "credit",
-            amtTx,
-            p.fxRate,
-            p.fxRateType,
-            p.fxRateSource,
-            p.fxRateDate,
-          ),
-        );
-      }
+  switch (event.eventType) {
+    case "SalesInvoicePosted": {
+      const p = event.payload;
+      const lines = invoiceTxLines(p, accounts);
 
       const taxTx = new Decimal(p.taxTotalTx);
       if (taxTx.gt(0)) {
@@ -724,34 +743,7 @@ export function buildPostingPlanEngine(
     case "DebitNotePosted": {
       const p = event.payload;
       const rate = new Decimal(p.fxRate);
-      const grandTx = new Decimal(p.grandTotalTx);
-      const lines: JournalLinePlan[] = [
-        txLine(
-          accounts.AR_CONTROL,
-          p.currency,
-          "debit",
-          grandTx,
-          p.fxRate,
-          p.fxRateType,
-          p.fxRateSource,
-          p.fxRateDate,
-        ),
-      ];
-      for (const l of p.lines) {
-        const amtTx = new Decimal(l.lineAmountTx);
-        lines.push(
-          txLine(
-            l.accountId,
-            p.currency,
-            "credit",
-            amtTx,
-            p.fxRate,
-            p.fxRateType,
-            p.fxRateSource,
-            p.fxRateDate,
-          ),
-        );
-      }
+      const lines = invoiceTxLines(p, accounts);
       const taxTx = new Decimal(p.taxTotalTx);
       if (taxTx.gt(0)) {
         lines.push(funcLine(accounts.VAT_OUTPUT, new Decimal(0), taxTx.mul(rate)));
