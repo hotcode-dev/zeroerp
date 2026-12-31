@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:be466efb83660a3c26b42ec757d2e016c6729ed67a0fb41a0752654c4ca5af4a",
+  "pageVersion": "sha256:2cbf21ad5e3bb861bb2ae42b98d2b6c7241dc69e2b7c1048ff9973bc775356cf",
   "claims": [
     {
       "id": "claim_2a0a743be756439a9d8e6aedfaf3b314",
@@ -37,7 +37,7 @@
       "statement": "ModuleRegistry validates moduleApiVersion === 1 and valid semver, topologically sorts requires with Kahn's algorithm, and rejects missing dependencies, cycles, and version conflicts.",
       "evidence": [
         {
-          "resource": "repo://packages/runtime/src/module-registry.ts#L73-L96",
+          "resource": "repo://packages/runtime/src/module-registry.ts#L72-L95",
           "version": "repo-lines-v1:sha256:e92bd4befaf692d5bc0e69267aad355e6b2491da7d3b6c55cb9d62c570436e11:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3MTBkYjhiNjVlNjA3OWY1ZGUxNTY3Yjg0N2JmY2Q4NTdmNmE1YTRhZDVlMmU4N2IzNThmZTFlYTU1NWVjZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3NGI4NzEzYzk4YzUwMmI1NzNiMWUxZjg2MzYzNmRkZGI4ZDI1YmFmNWE4NjViZTkwYzA1ZDQ5ZmJlN2ZmNjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiNjNiODM5OGQ2NmMxMjBjY2EwMTNjMWFmMzhlZGNkYjBiY2ZmZGIzZTVkYTVlMjA1ZDExMjhlMzhlNTkwZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhjOTkxMzJhYTlkZDVhYmQwNGI4NDExYjhlYzMxZDk3MzZhNDlhNzU0MjE3NTVlYzJkMGU3YTQ3NDEyNjkzM2UifQ"
         }
       ]
@@ -136,11 +136,23 @@
     },
     {
       "id": "claim_1292105dd9ff4554aafabe41e983ab90",
-      "statement": "A single global onError in apps/api/src/app.ts maps domain failures to structured JSON exactly once — ZodError to 400 VALIDATION_ERROR with issue paths, LedgerDomainError to 422 with its structured payload (code/message/fixTarget), TypstBinUnavailableError to 503 PDF_RENDERER_UNAVAILABLE, anything else to 500 INTERNAL_ERROR with the traceId logged — so route handlers re-throw instead of repeating per-route mapping branches.",
+      "statement": "A single global onError in apps/api/src/app.ts maps cross-cutting domain failures to structured JSON exactly once — ZodError to 400 VALIDATION_ERROR with issue paths, LedgerDomainError to 422 with its structured payload (code/message/fixTarget), TypstBinUnavailableError to 503 PDF_RENDERER_UNAVAILABLE, anything else to 500 INTERNAL_ERROR with the traceId logged — so route handlers re-throw instead of repeating per-route mapping branches; factory-owned error classes are mapped exactly once via a per-factory app.onError (the quotations.ts precedent, now extended to the three bank-accounts statement factories): StatementValidationError is mapped to its canonical wire shape through the shared statementValidationErrorErrorResponse helper, and non-matching errors are rethrown.",
       "evidence": [
         {
           "resource": "repo://apps/api/src/app.ts#L267-L288",
           "version": "repo-lines-v1:sha256:0bf2b54021b64e1cd4fad28701a28ae98915feac7f875553ba050dda53b0c75a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmOTYzY2JkNzViYWVmMjAwN2YzZmU4ZjUyOTIzNWU4YTVmMzFkMWFmYzQzMDRmOTI2OWJhMTg3Y2U2YjczOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMWRlZWU2OTBkODI2NmI3OTQ4YzRmNjI1NTc3MDIwYTFmNDQxZDcxM2EwYjY4YjE1MTZhMTdjMDA0OWY0NTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkNWVlZTE1NmExYTQyOTY1ZWNiMjY1ZmI4MDI0MGZlNDM5OGY5ZjQxZTdkNzRjYTc4ZDc1NGZjOGY0MzZhOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2YzM3MzUyMDUzY2IxMjIxMDJmYmIwODNmMjVmYjE4YmI5ZDBkMjc4MzgxMzJlZWM5YTg4MzBjMjNiZGJmMmYifQ"
+        },
+        {
+          "resource": "repo://apps/api/src/middleware/error-response.ts#L30-L35",
+          "version": "repo-lines-v1:sha256:af96c8bed325fd63de501113d891d2f90e65363d9f65b107847177d02e2bb061:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGFmZmRmNDA2Y2UzMjEyMTQ0N2RlNmI3NWViYTQwNGFlNDNjYTJiZDEyOGUxMTQxZmZmMTMzYmExMzk4MjA4MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjQ3NWE1OTcwYWM0OTU5ZDkwNzNiMmFkYzdhYjdmYjZiN2U4MTZlZmY0NjkyNjU3ZDgxODEwMmFjNGIzNjhlMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTVlNjk2ZGI0YTJiZTQ4ZDcwMzAxNDU0NGI0NDQ3N2FjNDg2ZWEwYmUyZGMzNGI0ZGMyMGQwOGJlN2JmNjU4ZiJ9"
+        },
+        {
+          "resource": "repo://apps/api/src/routes/bank-accounts.ts#L558-L570",
+          "version": "repo-lines-v1:sha256:c7e994e09c4ff29b9434447bcf3431cb8be85f64275536cbf6d045ef9e238130:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2ZGMxMDZkYTYzMmZlM2JlNjAyMjc2ODlhN2Y1ODVlZmNlMTkwNmJlMDZkOTYyNzRiZTM2OGQ4YzRkYmY3MDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZkZGMwZjI2NDM4N2IzZTc0NjkyNDNlYmExYTFjY2FmZThlYjkxOWRlZmM2Yzg0MTEyZjc3YWI3ODQzOTkxMWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3Y2Y0ODQ5ZjFmNjhkYmFjZDE0OWJmYjBiMDE2MGM4YTc3NzlmNjVkNmZiYTIxZTk2YjMxNzgyMWZmYzllOWIifQ"
+        },
+        {
+          "resource": "repo://apps/api/src/routes/quotations.ts#L33-L41",
+          "version": "repo-lines-v1:sha256:f570a1f540ae82d6c6aac927875c2f743337e96512d88cf99e92ec5b98f996e1:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY5NjNjYmQ3NWJhZWYyMDA3ZjNmZThmNTI5MjM1ZThhNWYzMWQxYWZjNDMwNGY5MjY5YmExODdjZTZiNzM4YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2EzZTQ2Zjk0Mjc2YjZmNmY0ZWQxZjAyYWY3OGJlZjZhMmVlMWM0MzlkZDU1ODRiOTczOTQ4MzEzMjE0ZDJiNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODQyMDI0ZWZlMTc2ODc4NTcyNWM4YWY0MmQyMDUyOTk0MzE0ZjExYzBmMmRlYWYwNzhkMzU1OWYwN2ZjYTMwZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDA4YjhjNzU0MDUzZGJhMmNjYTE3MzQ4OGViNDVjZjk2M2M5Y2Q1N2JhMGYwZGE3NzAxMDYwN2NiN2UyNjM1OCJ9"
         }
       ]
     },
@@ -165,6 +177,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-30T22:24:04.379Z"
+    "at": "2026-12-31T22:32:01.955Z"
   }
 }

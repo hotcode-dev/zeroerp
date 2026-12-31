@@ -5,10 +5,14 @@ description: "ZeroERP's trust core: integer-minor-unit money, five least-privile
 tags: [ledger, postgresql, rls, migrations, double-entry, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-30T22:24:04.379Z
+    at: 2026-12-31T22:32:01.955Z
 sources:
   - id: openwiki-source-845f9b94c2a1acd1413b78ae
     resource: repo://apps/api/src/routes/consolidation.ts
+  - id: openwiki-source-7ba12f6b74bea416aaf65f42
+    resource: repo://apps/app/src/lib/components/NewDocumentDialog.svelte
+  - id: openwiki-source-bfcf10691cadee160df0e50c
+    resource: repo://apps/app/test/fiscal-today.test.ts
   - id: openwiki-source-7e9091de2d6558ec69b77d2a
     resource: repo://docker/postgres/init-roles.sql
   - id: openwiki-source-63cb24262d520c69eedb4114
@@ -43,7 +47,7 @@ sources:
     resource: repo://packages/runtime/src/index.ts
   - id: openwiki-source-8179a95e2bebe130d67ec93f
     resource: repo://tests/conformance/coa-templates-single-source.test.ts
-generated: { by: "hermes", at: "2026-12-30T22:24:04.379Z" }
+generated: { by: "hermes", at: "2026-12-31T22:32:01.955Z" }
 ---
 
 # Ledger core and database security
@@ -112,7 +116,7 @@ The default CoA templates are **single-sourced** in `packages/contracts/src/coa-
 - A trigger (`ledger.guard_fiscal_period_transition`) makes `locked` irreversible — never back to open or soft_closed.
 - `transitionStatus` (`packages/ledger/src/periods.service.ts`) acquires a `FOR UPDATE` row lock and verifies an optimistic **snapshot token** (`COUNT(*) : MAX(id)` over the append-only journals in range), so concurrent postings cannot slip in during a close.
 - `soft_closed` blocks operational postings but allows CPA adjustments; posting into a missing/locked period fails with structured errors.
-- Fiscal "today" is single-sourced in `todayFiscalDate()` (`packages/contracts/src/primitives.ts`): the canonical `YYYY-MM-DD` in Asia/Bangkok (the default entity timezone for pack.th), used across core/runtime/api date defaults — a raw-UTC default lands one day early between Bangkok 00:00–06:59, shifting tax-effective, bill, price-validity, reconciliation, and balance-sheet dates.
+- Fiscal "today" is single-sourced in `todayFiscalDate()`/`addDaysToFiscalDate()` (`packages/contracts/src/primitives.ts`): the canonical `YYYY-MM-DD` in Asia/Bangkok (the default entity timezone for pack.th), used across core/runtime/api/app date defaults — the SPA imports the same helpers and `apps/app/test/fiscal-today.test.ts` is a source guard that fails if raw-UTC date fabrication re-enters `apps/app/src` — a raw-UTC default lands one day early between Bangkok 00:00–06:59, shifting tax-effective, bill, price-validity, reconciliation, and balance-sheet dates.
 
 ## Integrity auditing
 
