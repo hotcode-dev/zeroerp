@@ -337,6 +337,19 @@ function parseUpgradeTarget(raw: unknown): UpgradeTarget {
 }
 
 /**
+ * Single construction site for the 426 client-upgrade contract: default
+ * message, `minVersion` string parsing, and `upgradeTarget` parsing live here
+ * so `apiFetch` and `apiDownload` cannot drift apart.
+ */
+function clientUpgradeError(data: Record<string, unknown>): ClientUpgradeRequiredError {
+  return new ClientUpgradeRequiredError(
+    String(data.message ?? "Client upgrade required. Reload page."),
+    typeof data.minVersion === "string" ? data.minVersion : undefined,
+    parseUpgradeTarget(data.upgradeTarget),
+  );
+}
+
+/**
  * General JSON fetch helper backed by `authorizedFetch`
  * with structured 426 / 409 DraftConflictDiff / 422 StructuredLedgerError mapping.
  */
@@ -353,11 +366,7 @@ export async function apiFetch<T>(
 
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (res.status === 426) {
-    throw new ClientUpgradeRequiredError(
-      String(data.message ?? "Client upgrade required. Reload page."),
-      typeof data.minVersion === "string" ? data.minVersion : undefined,
-      parseUpgradeTarget(data.upgradeTarget),
-    );
+    throw clientUpgradeError(data);
   }
   if (res.status === 409 && data.code === "DRAFT_VERSION_CONFLICT") {
     throw new DraftConflictApiError(data as unknown as DraftConflictDiff);
@@ -393,11 +402,7 @@ export async function apiDownload(
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (res.status === 426) {
-      throw new ClientUpgradeRequiredError(
-        String(data.message ?? "Client upgrade required. Reload page."),
-        typeof data.minVersion === "string" ? data.minVersion : undefined,
-        parseUpgradeTarget(data.upgradeTarget),
-      );
+      throw clientUpgradeError(data);
     }
     throw new ApiClientError(
       res.status,

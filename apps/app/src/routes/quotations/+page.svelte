@@ -1,11 +1,11 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { apiDownload, apiFetch } from "#lib/api/client.ts";
+  import type { AccountOption } from "#lib/api/accounts.ts";
   import EmailPdfDialog from "$lib/components/EmailPdfDialog.svelte";
   import QuotationDetailDialog from "$lib/components/quotations/QuotationDetailDialog.svelte";
   import QuotationFormDialog from "$lib/components/quotations/QuotationFormDialog.svelte";
   import {
-    type QuotationAccountOption,
     type QuotationContactOption,
     type QuotationDetail,
     type QuotationItemOption,
@@ -54,7 +54,7 @@
   let quotations = $state<QuotationListRow[]>([]);
   let customers = $state<QuotationContactOption[]>([]);
   let items = $state<QuotationItemOption[]>([]);
-  let accounts = $state<QuotationAccountOption[]>([]);
+  let accounts = $state<AccountOption[]>([]);
   let loading = $state(true);
   let search = $state("");
   let statusFilter = $state<string>("all");
@@ -128,7 +128,7 @@
           items: [],
         })),
         apiFetch<{ items: QuotationItemOption[] }>("/api/v1/items").catch(() => ({ items: [] })),
-        apiFetch<{ items: QuotationAccountOption[] }>("/api/v1/ledger/accounts").catch(() => ({
+        apiFetch<{ items: AccountOption[] }>("/api/v1/ledger/accounts").catch(() => ({
           items: [],
         })),
       ]);

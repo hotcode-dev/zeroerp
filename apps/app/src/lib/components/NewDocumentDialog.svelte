@@ -1,8 +1,8 @@
 <script lang="ts">
+  import type { AccountOption } from "#lib/api/accounts.ts";
   import { apiFetch } from "#lib/api/client.ts";
   import type {
     ContactOption,
-    DocumentAccountOption,
     DocumentDraftKind,
     NewDocumentSubmitInput,
   } from "#lib/api/documents.ts";
@@ -36,7 +36,7 @@
   interface Props {
     open: boolean;
     contacts: ContactOption[];
-    accounts: DocumentAccountOption[];
+    accounts: AccountOption[];
     defaultCurrency: string;
     submitting?: boolean;
     error?: string;

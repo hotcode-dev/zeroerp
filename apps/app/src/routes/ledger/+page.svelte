@@ -35,14 +35,10 @@
   import UploadIcon from "@lucide/svelte/icons/upload";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
+  import type { AccountOption } from "#lib/api/accounts.ts";
 
-  interface AccountRow {
-    id: string;
-    code: string;
-    name_en: string;
+  interface AccountRow extends AccountOption {
     name_local: string | null;
-    account_type: string;
-    is_active: boolean;
   }
 
   interface PeriodRow {

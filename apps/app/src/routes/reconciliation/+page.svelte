@@ -27,6 +27,7 @@
   import { todayFiscalDate } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
+  import type { AccountOption } from "#lib/api/accounts.ts";
 
   interface BankAccountItem {
     id: string;
@@ -127,13 +128,6 @@
     warnings: string[];
     detectedPeriodStart: string | null;
     detectedPeriodEnd: string | null;
-  }
-
-  interface AccountOption {
-    id: string;
-    code: string;
-    name_en: string;
-    is_active: boolean;
   }
 
   let bankAccounts = $state<BankAccountItem[]>([]);

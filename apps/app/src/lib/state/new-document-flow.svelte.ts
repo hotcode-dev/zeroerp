@@ -1,10 +1,10 @@
 import type { CounterpartyLegalType } from "@zeroerp/contracts";
 import { toast } from "svelte-sonner";
+import type { AccountOption } from "#lib/api/accounts.ts";
 import { StructuredLedgerApiError } from "#lib/api/client.ts";
 import {
   type ContactOption,
   createDocumentDraft,
-  type DocumentAccountOption,
   loadDocumentFormRefs,
   type NewDocumentSubmitInput,
   quickCreateContact,
@@ -23,7 +23,7 @@ class NewDocumentFlowState {
   submitting = $state(false);
   error = $state("");
   contacts = $state<ContactOption[]>([]);
-  accounts = $state<DocumentAccountOption[]>([]);
+  accounts = $state<AccountOption[]>([]);
   refsLoaded = $state(false);
 
   // Arrow-function fields: these are handed to Svelte props/event handlers,

@@ -26,18 +26,11 @@
   import type { DraftConflictDiff, DraftEnvelope, MatchMode, StructuredLedgerError } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
+  import type { AccountOption } from "#lib/api/accounts.ts";
 
   interface ContactOption {
     id: string;
     name: string;
-  }
-
-  interface AccountOption {
-    id: string;
-    code: string;
-    name_en: string;
-    account_type: string;
-    is_active: boolean;
   }
 
   interface BankAccountOption {
