@@ -38,6 +38,19 @@ export async function runInOrgTx<T>(
 }
 
 /**
+ * Fetches a `sys.entities` row by primary key inside the caller's org tx,
+ * throwing when missing. Single source of truth for the entity
+ * fetch-or-throw pattern previously inlined across runtime/core/api.
+ */
+export async function fetchEntityRowById(tx: DbTx, entityId: string) {
+  return tx
+    .selectFrom("sys.entities")
+    .selectAll()
+    .where("id", "=", entityId)
+    .executeTakeFirstOrThrow();
+}
+
+/**
  * Assumes `zeroerp_ledger_writer` strictly for the duration of `fn`, restoring
  * the caller role with `RESET ROLE` on success (on error, transaction rollback
  * automatically reverts `SET LOCAL ROLE` without masking the root PG error).

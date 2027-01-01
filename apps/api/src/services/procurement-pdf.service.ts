@@ -1,15 +1,15 @@
 import { ProcurementDomainError } from "@zeroerp/core";
-import { runInOrgTx } from "@zeroerp/db";
+import { fetchEntityRowById, runInOrgTx } from "@zeroerp/db";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
-import { fetchEntity, renderDocPdf } from "./pdf-context.ts";
+import { renderDocPdf } from "./pdf-context.ts";
 
 export async function renderPurchaseOrderPdf(
   runtime: ZeroErpRuntime,
   input: { orgId: string; entityId: string; poId: string },
 ): Promise<{ poNumber: string; revisionNo: number; pdfBytes: Uint8Array }> {
   const payload = await runInOrgTx(runtime.db.db, input.orgId, async (tx) => {
-    const entity = await fetchEntity(tx, input.entityId);
+    const entity = await fetchEntityRowById(tx, input.entityId);
 
     const po = await runtime.procurement.getPurchaseOrder(tx, input.entityId, input.poId);
     if (!po) {
@@ -79,7 +79,7 @@ export async function renderRfqPdf(
   input: { orgId: string; entityId: string; rfqId: string; vendorId?: string },
 ): Promise<{ rfqNumber: string; pdfBytes: Uint8Array }> {
   const payload = await runInOrgTx(runtime.db.db, input.orgId, async (tx) => {
-    const entity = await fetchEntity(tx, input.entityId);
+    const entity = await fetchEntityRowById(tx, input.entityId);
 
     const rfq = await runtime.procurementSourcing.getRfq(tx, input.entityId, input.rfqId);
     if (!rfq) {

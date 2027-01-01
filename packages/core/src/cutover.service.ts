@@ -1,5 +1,5 @@
 import { type CurrencyCode, type FiscalDate, newUuidV7, type TaxRegime } from "@zeroerp/contracts";
-import type { DbTx } from "@zeroerp/db";
+import { type DbTx, fetchEntityRowById } from "@zeroerp/db";
 import type { TaxRegistrationService } from "./tax-registrations.service.ts";
 
 export class TaxRegistrationOverlapError extends Error {
@@ -53,11 +53,7 @@ export class EntityCutoverService {
     clonedContacts: number;
     clonedItems: number;
   }> {
-    const src = await tx
-      .selectFrom("sys.entities")
-      .selectAll()
-      .where("id", "=", input.sourceEntityId)
-      .executeTakeFirstOrThrow();
+    const src = await fetchEntityRowById(tx, input.sourceEntityId);
 
     const newEntityId = newUuidV7();
     const branchCode = input.branchCode ?? "00000";

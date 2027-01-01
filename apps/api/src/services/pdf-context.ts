@@ -1,6 +1,5 @@
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { DbTx } from "@zeroerp/db";
 import { TypstPdfRenderer } from "@zeroerp/runtime";
 
 // Single source of truth for financially-critical PDF render paths
@@ -24,13 +23,4 @@ export async function renderDocPdf(
     fontDirs: [SARABUN_FONT_DIR],
     data,
   });
-}
-
-/** Fetches an issuer entity row by id (throws if missing) inside the caller's org tx. */
-export async function fetchEntity(tx: DbTx, entityId: string) {
-  return tx
-    .selectFrom("sys.entities")
-    .selectAll()
-    .where("id", "=", entityId)
-    .executeTakeFirstOrThrow();
 }
