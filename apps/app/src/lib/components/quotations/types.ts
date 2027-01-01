@@ -66,14 +66,6 @@ export interface QuotationItemOption {
   unit_price: string | null;
 }
 
-export interface QuotationAccountOption {
-  id: string;
-  code: string;
-  name_en: string;
-  account_type: string;
-  is_active: boolean;
-}
-
 export interface QuotationSavePayload {
   customerId: string;
   issueDate: string;

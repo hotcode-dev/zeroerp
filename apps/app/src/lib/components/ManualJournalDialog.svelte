@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { AccountOption } from "#lib/api/accounts.ts";
   import AccountSelectOptions from "$lib/components/AccountSelectOptions.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
@@ -14,14 +15,6 @@
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import { todayFiscalDate } from "@zeroerp/contracts";
-
-  export interface JournalAccountOption {
-    id: string;
-    code: string;
-    name_en: string;
-    account_type: string;
-    is_active: boolean;
-  }
 
   export type ManualJournalEntryType = "standard" | "opening_balance" | "fx_revaluation" | "closing";
 
@@ -52,7 +45,7 @@
 
   interface Props {
     open: boolean;
-    accounts: JournalAccountOption[];
+    accounts: AccountOption[];
     defaultCurrency: string;
     submitting?: boolean;
     error?: string;

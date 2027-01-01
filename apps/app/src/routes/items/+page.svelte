@@ -28,6 +28,7 @@
   import type { ItemType, TaxPoint } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
+  import type { AccountOption } from "#lib/api/accounts.ts";
 
   interface ItemRow {
     id: string;
@@ -39,13 +40,6 @@
     default_account_id: string | null;
     unit_price: string | null;
     currency: string | null;
-    is_active: boolean;
-  }
-
-  interface AccountOption {
-    id: string;
-    code: string;
-    name_en: string;
     is_active: boolean;
   }
 

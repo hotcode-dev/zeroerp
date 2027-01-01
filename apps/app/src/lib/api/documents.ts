@@ -1,4 +1,5 @@
 import type { CounterpartyLegalType, DraftEnvelope, TaxPoint } from "@zeroerp/contracts";
+import type { AccountOption } from "./accounts.ts";
 import { apiFetch } from "./client.ts";
 
 export interface ContactOption {
@@ -6,14 +7,6 @@ export interface ContactOption {
   name: string;
   contact_type: string;
   legal_type: string;
-}
-
-export interface DocumentAccountOption {
-  id: string;
-  code: string;
-  name_en: string;
-  account_type: string;
-  is_active: boolean;
 }
 
 export type DocumentDraftKind = "core.expense" | "core.invoice";
@@ -44,11 +37,11 @@ export interface NewDocumentSubmitInput {
 
 export async function loadDocumentFormRefs(): Promise<{
   contacts: ContactOption[];
-  accounts: DocumentAccountOption[];
+  accounts: AccountOption[];
 }> {
   const [contactsRes, accountsRes] = await Promise.all([
     apiFetch<{ items: ContactOption[] }>("/api/v1/contacts"),
-    apiFetch<{ items: DocumentAccountOption[] }>("/api/v1/ledger/accounts"),
+    apiFetch<{ items: AccountOption[] }>("/api/v1/ledger/accounts"),
   ]);
   return {
     contacts: contactsRes.items,

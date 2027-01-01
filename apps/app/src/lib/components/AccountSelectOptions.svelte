@@ -1,14 +1,13 @@
 <script lang="ts">
+  import type { AccountOption } from "#lib/api/accounts.ts";
   import * as Select from "$lib/components/ui/select";
 
-  interface AccountOption {
-    id: string;
-    code: string;
-    name_en: string;
-  }
+  // Narrow view of the canonical account row — derived from the single source
+  // so field renames break here at compile time too.
+  type AccountOptionView = Pick<AccountOption, "id" | "code" | "name_en">;
 
   interface Props {
-    accounts: AccountOption[];
+    accounts: AccountOptionView[];
     contentClass?: string;
   }
 

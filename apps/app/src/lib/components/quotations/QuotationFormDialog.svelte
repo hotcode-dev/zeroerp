@@ -1,12 +1,12 @@
 <script lang="ts">
   import ModalShell from "$lib/components/ModalShell.svelte";
   import type {
-    QuotationAccountOption,
     QuotationContactOption,
     QuotationDetail,
     QuotationItemOption,
     QuotationSavePayload,
   } from "$lib/components/quotations/types.ts";
+  import type { AccountOption } from "#lib/api/accounts.ts";
   import * as Alert from "$lib/components/ui/alert";
   import { Button } from "$lib/components/ui/button";
   import * as Field from "$lib/components/ui/field";
@@ -36,7 +36,7 @@
     editingQuotation?: QuotationDetail | null;
     customers: QuotationContactOption[];
     items: QuotationItemOption[];
-    accounts: QuotationAccountOption[];
+    accounts: AccountOption[];
     defaultCurrency?: string;
     submitting?: boolean;
     error?: string;

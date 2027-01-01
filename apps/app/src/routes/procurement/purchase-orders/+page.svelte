@@ -34,6 +34,7 @@
   import { type ItemType, type MatchMode, todayFiscalDate } from "@zeroerp/contracts";
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
+  import type { AccountOption } from "#lib/api/accounts.ts";
 
   interface PoListRow {
     id: string;
@@ -109,14 +110,6 @@
     item_type?: ItemType;
     default_account_id: string | null;
     unit_price: string | null;
-  }
-
-  interface AccountOption {
-    id: string;
-    code: string;
-    name_en: string;
-    account_type: string;
-    is_active: boolean;
   }
 
   interface DraftLine {
