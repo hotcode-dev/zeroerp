@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { Tier2HtmlJsPage } from "@zeroerp/contracts";
-  import { errMessage } from "$lib/utils.js";
+  import { errMessage } from "#lib/utils.js";
   import { authorizedFetch, getActiveEntityId } from "#lib/api/client.ts";
   import { isNativePlatform } from "#lib/platform/bridge.ts";
-  import * as Alert from "$lib/components/ui/alert";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import * as Alert from "#lib/components/ui/alert";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import { mode } from "mode-watcher";
   import { onMount } from "svelte";

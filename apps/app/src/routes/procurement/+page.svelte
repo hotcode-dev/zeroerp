@@ -1,12 +1,12 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
-  import { Badge } from "$lib/components/ui/badge";
-  import { Button } from "$lib/components/ui/button";
-  import * as Card from "$lib/components/ui/card";
-  import { Skeleton } from "$lib/components/ui/skeleton";
-  import * as Table from "$lib/components/ui/table";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
+  import { Badge } from "#lib/components/ui/badge";
+  import { Button } from "#lib/components/ui/button";
+  import * as Card from "#lib/components/ui/card";
+  import { Skeleton } from "#lib/components/ui/skeleton";
+  import * as Table from "#lib/components/ui/table";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
+  import { errMessage, formatMoneyDisplay } from "#lib/utils.js";
   import AlertTriangleIcon from "@lucide/svelte/icons/alert-triangle";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ClipboardListIcon from "@lucide/svelte/icons/clipboard-list";

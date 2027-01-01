@@ -1,15 +1,15 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
-  import { errMessage } from "$lib/utils.js";
-  import { Button } from "$lib/components/ui/button";
-  import * as Card from "$lib/components/ui/card";
-  import * as Field from "$lib/components/ui/field";
-  import { Input } from "$lib/components/ui/input";
-  import * as Select from "$lib/components/ui/select";
-  import { Separator } from "$lib/components/ui/separator";
-  import { Skeleton } from "$lib/components/ui/skeleton";
-  import { Spinner } from "$lib/components/ui/spinner";
-  import { Switch } from "$lib/components/ui/switch";
+  import { errMessage } from "#lib/utils.js";
+  import { Button } from "#lib/components/ui/button";
+  import * as Card from "#lib/components/ui/card";
+  import * as Field from "#lib/components/ui/field";
+  import { Input } from "#lib/components/ui/input";
+  import * as Select from "#lib/components/ui/select";
+  import { Separator } from "#lib/components/ui/separator";
+  import { Skeleton } from "#lib/components/ui/skeleton";
+  import { Spinner } from "#lib/components/ui/spinner";
+  import { Switch } from "#lib/components/ui/switch";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import SaveIcon from "@lucide/svelte/icons/save";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";

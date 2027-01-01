@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { errMessage } from "$lib/utils.js";
+  import { errMessage } from "#lib/utils.js";
   import { isSemverGte } from "@zeroerp/contracts";
   import { apiFetch, setActiveEntityId, signOutClient } from "#lib/api/client.ts";
   import type { Locale, ViewMode } from "#lib/i18n/index.ts";
@@ -15,17 +15,17 @@
     tokenStore,
   } from "#lib/platform/bridge.ts";
   import { normalizeAndValidateServerUrl } from "#lib/platform/url.ts";
-  import ZeroLogo from "$lib/components/ZeroLogo.svelte";
-  import * as Alert from "$lib/components/ui/alert";
-  import { Badge } from "$lib/components/ui/badge";
-  import { Button } from "$lib/components/ui/button";
-  import * as Card from "$lib/components/ui/card";
-  import * as Field from "$lib/components/ui/field";
-  import { Input } from "$lib/components/ui/input";
-  import { Separator } from "$lib/components/ui/separator";
-  import { Spinner } from "$lib/components/ui/spinner";
-  import * as ToggleGroup from "$lib/components/ui/toggle-group";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import ZeroLogo from "#lib/components/ZeroLogo.svelte";
+  import * as Alert from "#lib/components/ui/alert";
+  import { Badge } from "#lib/components/ui/badge";
+  import { Button } from "#lib/components/ui/button";
+  import * as Card from "#lib/components/ui/card";
+  import * as Field from "#lib/components/ui/field";
+  import { Input } from "#lib/components/ui/input";
+  import { Separator } from "#lib/components/ui/separator";
+  import { Spinner } from "#lib/components/ui/spinner";
+  import * as ToggleGroup from "#lib/components/ui/toggle-group";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
   import DatabaseIcon from "@lucide/svelte/icons/database";

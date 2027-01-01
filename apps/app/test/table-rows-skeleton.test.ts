@@ -70,7 +70,7 @@ describe("route pages use the shared TableRowsSkeleton (no copy-paste drift)", (
     const src = pageSrc(route);
     expect(src).not.toContain("flex flex-col gap-2.5");
     expect(src).toContain(
-      'import TableRowsSkeleton from "$lib/components/TableRowsSkeleton.svelte"',
+      'import TableRowsSkeleton from "#lib/components/TableRowsSkeleton.svelte"',
     );
     expect(src).toContain("<TableRowsSkeleton />");
     expect(src).not.toContain("<TableRowsSkeleton rows");
@@ -80,7 +80,7 @@ describe("route pages use the shared TableRowsSkeleton (no copy-paste drift)", (
     const src = pageSrc(route);
     expect(src).not.toContain("flex flex-col gap-2.5");
     expect(src).toContain(
-      'import TableRowsSkeleton from "$lib/components/TableRowsSkeleton.svelte"',
+      'import TableRowsSkeleton from "#lib/components/TableRowsSkeleton.svelte"',
     );
     expect(src).toContain("<TableRowsSkeleton rows={3} />");
   });

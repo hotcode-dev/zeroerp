@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { errMessage } from "$lib/utils.js";
+  import { errMessage } from "#lib/utils.js";
   import { apiFetch } from "#lib/api/client.ts";
-  import * as Alert from "$lib/components/ui/alert";
-  import { Button } from "$lib/components/ui/button";
-  import { Input } from "$lib/components/ui/input";
-  import { Spinner } from "$lib/components/ui/spinner";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import * as Alert from "#lib/components/ui/alert";
+  import { Button } from "#lib/components/ui/button";
+  import { Input } from "#lib/components/ui/input";
+  import { Spinner } from "#lib/components/ui/spinner";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
   import BotIcon from "@lucide/svelte/icons/bot";
   import SendIcon from "@lucide/svelte/icons/send";
 

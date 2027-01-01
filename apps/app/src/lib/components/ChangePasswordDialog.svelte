@@ -1,13 +1,13 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
-  import { errMessage } from "$lib/utils.js";
-  import * as Alert from "$lib/components/ui/alert";
-  import { Button } from "$lib/components/ui/button";
-  import * as Dialog from "$lib/components/ui/dialog";
-  import * as Field from "$lib/components/ui/field";
-  import { Input } from "$lib/components/ui/input";
-  import { Spinner } from "$lib/components/ui/spinner";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { errMessage } from "#lib/utils.js";
+  import * as Alert from "#lib/components/ui/alert";
+  import { Button } from "#lib/components/ui/button";
+  import * as Dialog from "#lib/components/ui/dialog";
+  import * as Field from "#lib/components/ui/field";
+  import { Input } from "#lib/components/ui/input";
+  import { Spinner } from "#lib/components/ui/spinner";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import { toast } from "svelte-sonner";
 

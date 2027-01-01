@@ -1,5 +1,5 @@
 import type { TaxPoint } from "@zeroerp/contracts";
-import type { BadgeVariant } from "$lib/components/ui/badge";
+import type { BadgeVariant } from "#lib/components/ui/badge/index.ts";
 
 export interface QuotationListRow {
   id: string;

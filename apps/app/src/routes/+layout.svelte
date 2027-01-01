@@ -21,16 +21,16 @@
     installBootErrorSentinel,
     markBundleReady,
   } from "#lib/platform/ota.ts";
-  import AppSidebar from "$lib/components/AppSidebar.svelte";
-  import * as Alert from "$lib/components/ui/alert";
-  import * as Breadcrumb from "$lib/components/ui/breadcrumb";
-  import { Button } from "$lib/components/ui/button";
-  import { Separator } from "$lib/components/ui/separator";
-  import * as Sidebar from "$lib/components/ui/sidebar";
-  import { Toaster } from "$lib/components/ui/sonner";
-  import * as ToggleGroup from "$lib/components/ui/toggle-group";
-  import * as Tooltip from "$lib/components/ui/tooltip";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import AppSidebar from "#lib/components/AppSidebar.svelte";
+  import * as Alert from "#lib/components/ui/alert";
+  import * as Breadcrumb from "#lib/components/ui/breadcrumb";
+  import { Button } from "#lib/components/ui/button";
+  import { Separator } from "#lib/components/ui/separator";
+  import * as Sidebar from "#lib/components/ui/sidebar";
+  import { Toaster } from "#lib/components/ui/sonner";
+  import * as ToggleGroup from "#lib/components/ui/toggle-group";
+  import * as Tooltip from "#lib/components/ui/tooltip";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
   import AlertTriangleIcon from "@lucide/svelte/icons/alert-triangle";
   import MoonIcon from "@lucide/svelte/icons/moon";
   import SunIcon from "@lucide/svelte/icons/sun";

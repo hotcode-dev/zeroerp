@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { Dialog as DialogPrimitive } from "bits-ui";
 	import XIcon from '@lucide/svelte/icons/x';
-	import { Button } from "$lib/components/ui/button/index.js";
-	import { workspace } from "$lib/state/workspace.svelte.ts";
-	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
+	import { Button } from "#lib/components/ui/button/index.js";
+	import { workspace } from "#lib/state/workspace.svelte.ts";
+	import { cn, type WithoutChildrenOrChild } from "#lib/utils.js";
 	import DialogOverlay from "./dialog-overlay.svelte";
 	import DialogPortal from "./dialog-portal.svelte";
 	import { DIALOG_SIZE_CLASSES, type DialogSize } from "./variants.ts";

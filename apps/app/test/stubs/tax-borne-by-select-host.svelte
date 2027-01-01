@@ -1,5 +1,5 @@
 <script lang="ts">
-  import TaxBorneBySelect from "$lib/components/TaxBorneBySelect.svelte";
+  import TaxBorneBySelect from "#lib/components/TaxBorneBySelect.svelte";
 
   let value = $state<"payee" | "payer_one_time" | "payer_recurring">("payee");
 </script>

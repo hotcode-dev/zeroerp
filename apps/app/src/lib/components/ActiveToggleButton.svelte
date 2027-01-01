@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Button } from "$lib/components/ui/button";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { Button } from "#lib/components/ui/button";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
   import ArchiveIcon from "@lucide/svelte/icons/archive";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 

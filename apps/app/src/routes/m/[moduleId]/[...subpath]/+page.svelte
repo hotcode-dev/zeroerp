@@ -1,8 +1,8 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import ZeroModuleHost from "$lib/components/ZeroModuleHost.svelte";
-  import * as Alert from "$lib/components/ui/alert";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import ZeroModuleHost from "#lib/components/ZeroModuleHost.svelte";
+  import * as Alert from "#lib/components/ui/alert";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
 
   const moduleId = $derived(page.params.moduleId ?? "");

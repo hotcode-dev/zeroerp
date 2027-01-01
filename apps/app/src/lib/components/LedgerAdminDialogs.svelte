@@ -1,15 +1,15 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
-  import { errMessage } from "$lib/utils.js";
-  import * as Alert from "$lib/components/ui/alert";
-  import { Button } from "$lib/components/ui/button";
-  import * as Dialog from "$lib/components/ui/dialog";
-  import * as Field from "$lib/components/ui/field";
-  import { Input } from "$lib/components/ui/input";
-  import * as Select from "$lib/components/ui/select";
-  import { Spinner } from "$lib/components/ui/spinner";
-  import { translateCode } from "$lib/i18n/index.ts";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { errMessage } from "#lib/utils.js";
+  import * as Alert from "#lib/components/ui/alert";
+  import { Button } from "#lib/components/ui/button";
+  import * as Dialog from "#lib/components/ui/dialog";
+  import * as Field from "#lib/components/ui/field";
+  import { Input } from "#lib/components/ui/input";
+  import * as Select from "#lib/components/ui/select";
+  import { Spinner } from "#lib/components/ui/spinner";
+  import { translateCode } from "#lib/i18n/index.ts";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import { type AccountType, type NormalBalance, todayFiscalDate } from "@zeroerp/contracts";
   import { toast } from "svelte-sonner";

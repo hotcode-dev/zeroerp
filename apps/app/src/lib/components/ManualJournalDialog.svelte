@@ -1,16 +1,16 @@
 <script lang="ts">
   import type { AccountOption } from "#lib/api/accounts.ts";
-  import AccountSelectOptions from "$lib/components/AccountSelectOptions.svelte";
-  import * as Alert from "$lib/components/ui/alert";
-  import { Badge } from "$lib/components/ui/badge";
-  import { Button } from "$lib/components/ui/button";
-  import * as Dialog from "$lib/components/ui/dialog";
-  import * as Field from "$lib/components/ui/field";
-  import { Input } from "$lib/components/ui/input";
-  import * as Select from "$lib/components/ui/select";
-  import { Spinner } from "$lib/components/ui/spinner";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "$lib/utils.js";
+  import AccountSelectOptions from "#lib/components/AccountSelectOptions.svelte";
+  import * as Alert from "#lib/components/ui/alert";
+  import { Badge } from "#lib/components/ui/badge";
+  import { Button } from "#lib/components/ui/button";
+  import * as Dialog from "#lib/components/ui/dialog";
+  import * as Field from "#lib/components/ui/field";
+  import { Input } from "#lib/components/ui/input";
+  import * as Select from "#lib/components/ui/select";
+  import { Spinner } from "#lib/components/ui/spinner";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
+  import { formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "#lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";

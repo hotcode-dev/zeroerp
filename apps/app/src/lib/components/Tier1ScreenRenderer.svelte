@@ -1,16 +1,16 @@
 <script lang="ts">
   import { apiDownload, apiFetch } from "#lib/api/client.ts";
-  import { errMessage } from "$lib/utils.js";
-  import { Badge } from "$lib/components/ui/badge";
-  import { Button } from "$lib/components/ui/button";
-  import * as Card from "$lib/components/ui/card";
-  import * as Dialog from "$lib/components/ui/dialog";
-  import { Input } from "$lib/components/ui/input";
-  import { Label } from "$lib/components/ui/label";
-  import { Skeleton } from "$lib/components/ui/skeleton";
-  import * as Table from "$lib/components/ui/table";
-  import { Textarea } from "$lib/components/ui/textarea";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { errMessage } from "#lib/utils.js";
+  import { Badge } from "#lib/components/ui/badge";
+  import { Button } from "#lib/components/ui/button";
+  import * as Card from "#lib/components/ui/card";
+  import * as Dialog from "#lib/components/ui/dialog";
+  import { Input } from "#lib/components/ui/input";
+  import { Label } from "#lib/components/ui/label";
+  import { Skeleton } from "#lib/components/ui/skeleton";
+  import * as Table from "#lib/components/ui/table";
+  import { Textarea } from "#lib/components/ui/textarea";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
   import type {
     Tier1Block,
     Tier1Field,

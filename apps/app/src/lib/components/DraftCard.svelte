@@ -1,12 +1,12 @@
 <script lang="ts">
   import type { ViewMode } from "#lib/i18n/index.ts";
-  import * as Alert from "$lib/components/ui/alert";
-  import { Badge } from "$lib/components/ui/badge";
-  import { Button } from "$lib/components/ui/button";
-  import * as Card from "$lib/components/ui/card";
-  import { Separator } from "$lib/components/ui/separator";
-  import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { cn, formatMoneyDisplay } from "$lib/utils.js";
+  import * as Alert from "#lib/components/ui/alert";
+  import { Badge } from "#lib/components/ui/badge";
+  import { Button } from "#lib/components/ui/button";
+  import * as Card from "#lib/components/ui/card";
+  import { Separator } from "#lib/components/ui/separator";
+  import { workspace } from "#lib/state/workspace.svelte.ts";
+  import { cn, formatMoneyDisplay } from "#lib/utils.js";
   import AlertTriangleIcon from "@lucide/svelte/icons/alert-triangle";
   import CheckIcon from "@lucide/svelte/icons/check";
   import EyeIcon from "@lucide/svelte/icons/eye";
