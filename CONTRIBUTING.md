@@ -105,3 +105,13 @@ By contributing to ZeroERP, you agree that your contributions will be licensed u
 ## Code of Conduct
 
 All contributors and community members are expected to uphold our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Conformance needle tests
+
+Dedupe refactors lock their outcome with literal-count conformance tests (src.split(needle).length - 1). Choose needles so a later, legitimate reuse of the same literal does not force a needle-tightening chore into an unrelated PR:
+
+1. Prefer adjacent-pair context whenever a literal appears in more than one helper — count multi-line adjacent literals; a bare count is acceptable only when the literal is unambiguous.
+2. Pin helper definitions and call sites as separate counts, so re-inlining one call site cannot silently drift the other.
+3. When a later dedupe legitimately reuses a literal, tighten the needle in the same PR rather than weakening the test.
+
+See tests/conformance/pr-line-insert-dedupe.test.ts for a worked example.
