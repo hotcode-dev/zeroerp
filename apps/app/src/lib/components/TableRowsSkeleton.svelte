@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Skeleton } from "#lib/components/ui/skeleton";
+  import { Skeleton } from "$lib/components/ui/skeleton";
 
   /**
    * Shared table loading skeleton (items, contacts, documents, settlements,

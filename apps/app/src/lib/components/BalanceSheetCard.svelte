@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Badge } from "#lib/components/ui/badge";
-  import * as Card from "#lib/components/ui/card";
-  import * as Table from "#lib/components/ui/table";
-  import { translateCode } from "#lib/i18n/index.ts";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay } from "#lib/utils.js";
+  import { Badge } from "$lib/components/ui/badge";
+  import * as Card from "$lib/components/ui/card";
+  import * as Table from "$lib/components/ui/table";
+  import { translateCode } from "$lib/i18n/index.ts";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { formatMoneyDisplay } from "$lib/utils.js";
 
   interface BsRow {
     code: string;

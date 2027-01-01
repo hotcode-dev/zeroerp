@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { render, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import ZeroModuleHost from "#lib/components/ZeroModuleHost.svelte";
 import { __setPlatformTestOverride } from "#lib/platform/bridge.ts";
+import ZeroModuleHost from "$lib/components/ZeroModuleHost.svelte";
 
 describe("Phase 2C.4 — ZeroModuleHost (Tier-2 SRI, Shadow DOM & Mobile Refusal)", () => {
   const originalFetch = globalThis.fetch;

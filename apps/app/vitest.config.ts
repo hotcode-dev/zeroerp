@@ -14,6 +14,7 @@ export default defineConfig({
   resolve: {
     conditions: ["browser"],
     alias: {
+      $lib: fileURLToPath(new URL("./src/lib", import.meta.url)),
       "$app/navigation": fileURLToPath(new URL("./test/stubs/app-navigation.ts", import.meta.url)),
       "$app/state": fileURLToPath(new URL("./test/stubs/app-state.ts", import.meta.url)),
     },

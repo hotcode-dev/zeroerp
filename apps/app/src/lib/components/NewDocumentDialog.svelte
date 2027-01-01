@@ -6,20 +6,20 @@
     DocumentDraftKind,
     NewDocumentSubmitInput,
   } from "#lib/api/documents.ts";
-  import AccountSelectOptions from "#lib/components/AccountSelectOptions.svelte";
-  import TaxBorneBySelect from "#lib/components/TaxBorneBySelect.svelte";
-  import * as Alert from "#lib/components/ui/alert";
-  import { Badge } from "#lib/components/ui/badge";
-  import { Button } from "#lib/components/ui/button";
-  import * as Dialog from "#lib/components/ui/dialog";
-  import * as Field from "#lib/components/ui/field";
-  import { Input } from "#lib/components/ui/input";
-  import * as Select from "#lib/components/ui/select";
-  import { Spinner } from "#lib/components/ui/spinner";
-  import * as ToggleGroup from "#lib/components/ui/toggle-group";
-  import { translateCode } from "#lib/i18n/index.ts";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
-  import { formatDecimalUnits, parseDecimalUnits } from "#lib/utils.js";
+  import AccountSelectOptions from "$lib/components/AccountSelectOptions.svelte";
+  import TaxBorneBySelect from "$lib/components/TaxBorneBySelect.svelte";
+  import * as Alert from "$lib/components/ui/alert";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import * as Field from "$lib/components/ui/field";
+  import { Input } from "$lib/components/ui/input";
+  import * as Select from "$lib/components/ui/select";
+  import { Spinner } from "$lib/components/ui/spinner";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
+  import { translateCode } from "$lib/i18n/index.ts";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { formatDecimalUnits, parseDecimalUnits } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import AlertTriangleIcon from "@lucide/svelte/icons/triangle-alert";
   import CheckIcon from "@lucide/svelte/icons/check";

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
-  import * as Alert from "#lib/components/ui/alert";
-  import { Badge } from "#lib/components/ui/badge";
-  import { Button } from "#lib/components/ui/button";
-  import * as Card from "#lib/components/ui/card";
-  import * as Field from "#lib/components/ui/field";
-  import { Input } from "#lib/components/ui/input";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
-  import { errMessage, toggleInList } from "#lib/utils.js";
+  import * as Alert from "$lib/components/ui/alert";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card";
+  import * as Field from "$lib/components/ui/field";
+  import { Input } from "$lib/components/ui/input";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { errMessage, toggleInList } from "$lib/utils.js";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import KeyRoundIcon from "@lucide/svelte/icons/key-round";
   import MailIcon from "@lucide/svelte/icons/mail";

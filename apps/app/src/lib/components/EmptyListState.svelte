@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Component } from "svelte";
-  import * as Empty from "#lib/components/ui/empty";
+  import * as Empty from "$lib/components/ui/empty";
 
   /**
    * Shared empty-state list block (contacts, items, ledger, settlements,

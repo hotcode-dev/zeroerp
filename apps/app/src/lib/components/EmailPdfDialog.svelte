@@ -1,10 +1,10 @@
 <script lang="ts">
-  import ModalShell from "#lib/components/ModalShell.svelte";
-  import { Button } from "#lib/components/ui/button";
-  import * as Field from "#lib/components/ui/field";
-  import { Input } from "#lib/components/ui/input";
-  import { Spinner } from "#lib/components/ui/spinner";
-  import { Textarea } from "#lib/components/ui/textarea";
+  import ModalShell from "$lib/components/ModalShell.svelte";
+  import { Button } from "$lib/components/ui/button";
+  import * as Field from "$lib/components/ui/field";
+  import { Input } from "$lib/components/ui/input";
+  import { Spinner } from "$lib/components/ui/spinner";
+  import { Textarea } from "$lib/components/ui/textarea";
   import MailIcon from "@lucide/svelte/icons/mail";
 
   interface Props {

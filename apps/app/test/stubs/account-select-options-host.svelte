@@ -1,6 +1,6 @@
 <script lang="ts">
-  import AccountSelectOptions from "#lib/components/AccountSelectOptions.svelte";
-  import * as Select from "#lib/components/ui/select";
+  import AccountSelectOptions from "$lib/components/AccountSelectOptions.svelte";
+  import * as Select from "$lib/components/ui/select";
   import type { ComponentProps } from "svelte";
 
   let { accounts, contentClass }: ComponentProps<AccountSelectOptions> = $props();

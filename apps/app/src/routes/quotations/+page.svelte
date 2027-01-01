@@ -2,9 +2,9 @@
   import { goto } from "$app/navigation";
   import { apiDownload, apiFetch } from "#lib/api/client.ts";
   import type { AccountOption } from "#lib/api/accounts.ts";
-  import EmailPdfDialog from "#lib/components/EmailPdfDialog.svelte";
-  import QuotationDetailDialog from "#lib/components/quotations/QuotationDetailDialog.svelte";
-  import QuotationFormDialog from "#lib/components/quotations/QuotationFormDialog.svelte";
+  import EmailPdfDialog from "$lib/components/EmailPdfDialog.svelte";
+  import QuotationDetailDialog from "$lib/components/quotations/QuotationDetailDialog.svelte";
+  import QuotationFormDialog from "$lib/components/quotations/QuotationFormDialog.svelte";
   import {
     type QuotationContactOption,
     type QuotationDetail,
@@ -13,17 +13,17 @@
     type QuotationSavePayload,
     quotationStatusLabel,
     quotationStatusVariant,
-  } from "#lib/components/quotations/types.ts";
-  import { Badge } from "#lib/components/ui/badge";
-  import { Button } from "#lib/components/ui/button";
-  import * as Card from "#lib/components/ui/card";
-  import * as DropdownMenu from "#lib/components/ui/dropdown-menu";
-  import * as Empty from "#lib/components/ui/empty";
-  import { Input } from "#lib/components/ui/input";
-  import { Skeleton } from "#lib/components/ui/skeleton";
-  import * as Table from "#lib/components/ui/table";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
-  import { errMessage, formatMoneyDisplay } from "#lib/utils.js";
+  } from "$lib/components/quotations/types.ts";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+  import * as Empty from "$lib/components/ui/empty";
+  import { Input } from "$lib/components/ui/input";
+  import { Skeleton } from "$lib/components/ui/skeleton";
+  import * as Table from "$lib/components/ui/table";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
   import CheckIcon from "@lucide/svelte/icons/check";
   import EyeIcon from "@lucide/svelte/icons/eye";

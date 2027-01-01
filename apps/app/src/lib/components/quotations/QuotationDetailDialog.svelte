@@ -1,17 +1,17 @@
 <script lang="ts">
-  import ModalShell from "#lib/components/ModalShell.svelte";
+  import ModalShell from "$lib/components/ModalShell.svelte";
   import {
     type QuotationDetail,
     quotationStatusLabel,
     quotationStatusVariant,
-  } from "#lib/components/quotations/types.ts";
-  import * as Alert from "#lib/components/ui/alert";
-  import { Badge } from "#lib/components/ui/badge";
-  import { Button } from "#lib/components/ui/button";
-  import { Separator } from "#lib/components/ui/separator";
-  import { Skeleton } from "#lib/components/ui/skeleton";
-  import * as Table from "#lib/components/ui/table";
-  import { formatMoneyDisplay } from "#lib/utils.js";
+  } from "$lib/components/quotations/types.ts";
+  import * as Alert from "$lib/components/ui/alert";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import { Separator } from "$lib/components/ui/separator";
+  import { Skeleton } from "$lib/components/ui/skeleton";
+  import * as Table from "$lib/components/ui/table";
+  import { formatMoneyDisplay } from "$lib/utils.js";
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ClockIcon from "@lucide/svelte/icons/clock";

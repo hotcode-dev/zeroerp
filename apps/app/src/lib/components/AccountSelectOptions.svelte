@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { AccountOption } from "#lib/api/accounts.ts";
-  import * as Select from "#lib/components/ui/select";
+  import * as Select from "$lib/components/ui/select";
 
   // Narrow view of the canonical account row — derived from the single source
   // so field renames break here at compile time too.

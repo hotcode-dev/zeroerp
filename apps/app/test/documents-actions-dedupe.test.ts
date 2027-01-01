@@ -126,7 +126,7 @@ describe("documents page: local DocRow deduped onto the component's exported Doc
     expect(src).not.toMatch(/\bDocRow\b/);
     // The type comes from the existing component import...
     expect(src).toContain("type DocSummaryRow,");
-    expect(src).toContain('} from "#lib/components/DocumentActionsDialogs.svelte";');
+    expect(src).toContain('} from "$lib/components/DocumentActionsDialogs.svelte";');
     // ...and is used at exactly the 5 former DocRow sites (docs state,
     // printDoc, editingDoc, actionDoc, apiFetch items) — 1 import + 5 uses.
     expect((src.match(/\bDocSummaryRow\b/g) ?? []).length).toBe(6);

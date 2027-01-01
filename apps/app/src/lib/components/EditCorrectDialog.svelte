@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Button } from "#lib/components/ui/button";
-  import * as Dialog from "#lib/components/ui/dialog";
-  import * as Field from "#lib/components/ui/field";
-  import { Input } from "#lib/components/ui/input";
-  import { Spinner } from "#lib/components/ui/spinner";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
+  import { Button } from "$lib/components/ui/button";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import * as Field from "$lib/components/ui/field";
+  import { Input } from "$lib/components/ui/input";
+  import { Spinner } from "$lib/components/ui/spinner";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 
   interface Props {

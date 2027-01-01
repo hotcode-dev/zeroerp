@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Badge } from "#lib/components/ui/badge";
-  import * as Card from "#lib/components/ui/card";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
+  import { Badge } from "$lib/components/ui/badge";
+  import * as Card from "$lib/components/ui/card";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
   import Building2Icon from "@lucide/svelte/icons/building-2";
   import PuzzleIcon from "@lucide/svelte/icons/puzzle";

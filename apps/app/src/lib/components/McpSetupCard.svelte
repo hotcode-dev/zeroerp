@@ -1,10 +1,10 @@
 <script lang="ts">
   import { loadRuntimeConfig } from "#lib/api/client.ts";
-  import { Badge } from "#lib/components/ui/badge";
-  import { Button } from "#lib/components/ui/button";
-  import * as Card from "#lib/components/ui/card";
-  import * as Tabs from "#lib/components/ui/tabs";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card";
+  import * as Tabs from "$lib/components/ui/tabs";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import CheckIcon from "@lucide/svelte/icons/check";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import TerminalIcon from "@lucide/svelte/icons/terminal";

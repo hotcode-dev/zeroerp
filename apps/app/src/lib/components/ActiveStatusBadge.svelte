@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Badge } from "#lib/components/ui/badge";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
+  import { Badge } from "$lib/components/ui/badge";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
 
   /**
    * Shared is_active status cell for row tables (contacts, items, ledger

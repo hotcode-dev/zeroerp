@@ -1,21 +1,21 @@
 <script lang="ts">
-  import ModalShell from "#lib/components/ModalShell.svelte";
+  import ModalShell from "$lib/components/ModalShell.svelte";
   import type {
     QuotationContactOption,
     QuotationDetail,
     QuotationItemOption,
     QuotationSavePayload,
-  } from "#lib/components/quotations/types.ts";
+  } from "$lib/components/quotations/types.ts";
   import type { AccountOption } from "#lib/api/accounts.ts";
-  import * as Alert from "#lib/components/ui/alert";
-  import { Button } from "#lib/components/ui/button";
-  import * as Field from "#lib/components/ui/field";
-  import { Input } from "#lib/components/ui/input";
-  import * as Select from "#lib/components/ui/select";
-  import { Separator } from "#lib/components/ui/separator";
-  import { Spinner } from "#lib/components/ui/spinner";
-  import { Textarea } from "#lib/components/ui/textarea";
-  import { formatMoneyDisplay } from "#lib/utils.js";
+  import * as Alert from "$lib/components/ui/alert";
+  import { Button } from "$lib/components/ui/button";
+  import * as Field from "$lib/components/ui/field";
+  import { Input } from "$lib/components/ui/input";
+  import * as Select from "$lib/components/ui/select";
+  import { Separator } from "$lib/components/ui/separator";
+  import { Spinner } from "$lib/components/ui/spinner";
+  import { Textarea } from "$lib/components/ui/textarea";
+  import { formatMoneyDisplay } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";

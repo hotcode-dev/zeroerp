@@ -74,7 +74,7 @@ describe("route pages use the shared EmptyListState (no copy-paste drift)", () =
   it.each(ROUTE_FILES)("%s: no inlined empty-state block, uses EmptyListState", (route) => {
     const src = readFileSync(join(process.cwd(), "src/routes", route, "+page.svelte"), "utf8");
     expect(src).not.toContain("border border-dashed py-10");
-    expect(src).toContain('import EmptyListState from "#lib/components/EmptyListState.svelte"');
+    expect(src).toContain('import EmptyListState from "$lib/components/EmptyListState.svelte"');
     expect(src).toContain("<EmptyListState ");
     // The `Empty` namespace import must exist iff the file still renders `Empty.*`
     // markup (ledger keeps py-8/py-6 blocks that are out of dedup scope). Svelte 5

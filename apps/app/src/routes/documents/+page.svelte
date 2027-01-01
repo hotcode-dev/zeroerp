@@ -4,23 +4,23 @@
   import DocumentActionsDialogs, {
     type DocumentActionMode,
     type DocSummaryRow,
-  } from "#lib/components/DocumentActionsDialogs.svelte";
-  import EditCorrectDialog from "#lib/components/EditCorrectDialog.svelte";
-  import EmptyListState from "#lib/components/EmptyListState.svelte";
-  import TableRowsSkeleton from "#lib/components/TableRowsSkeleton.svelte";
-  import NewDocumentDialogHost from "#lib/components/NewDocumentDialogHost.svelte";
-  import { Badge, type BadgeVariant } from "#lib/components/ui/badge";
-  import { Button } from "#lib/components/ui/button";
-  import * as Card from "#lib/components/ui/card";
-  import * as DropdownMenu from "#lib/components/ui/dropdown-menu";
-  import { Input } from "#lib/components/ui/input";
-  import { Separator } from "#lib/components/ui/separator";
-  import * as Table from "#lib/components/ui/table";
-  import * as ToggleGroup from "#lib/components/ui/toggle-group";
+  } from "$lib/components/DocumentActionsDialogs.svelte";
+  import EditCorrectDialog from "$lib/components/EditCorrectDialog.svelte";
+  import EmptyListState from "$lib/components/EmptyListState.svelte";
+  import TableRowsSkeleton from "$lib/components/TableRowsSkeleton.svelte";
+  import NewDocumentDialogHost from "$lib/components/NewDocumentDialogHost.svelte";
+  import { Badge, type BadgeVariant } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+  import { Input } from "$lib/components/ui/input";
+  import { Separator } from "$lib/components/ui/separator";
+  import * as Table from "$lib/components/ui/table";
+  import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { translateCode } from "#lib/i18n/index.ts";
-  import { newDocumentFlow } from "#lib/state/new-document-flow.svelte.ts";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
-  import { errMessage, formatMoneyDisplay } from "#lib/utils.js";
+  import { newDocumentFlow } from "$lib/state/new-document-flow.svelte.ts";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
   import BanIcon from "@lucide/svelte/icons/ban";
   import EyeIcon from "@lucide/svelte/icons/eye";
   import FileMinus2Icon from "@lucide/svelte/icons/file-minus-2";

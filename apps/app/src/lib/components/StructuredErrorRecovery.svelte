@@ -1,8 +1,8 @@
 <script lang="ts">
-  import * as Alert from "#lib/components/ui/alert";
-  import { Badge } from "#lib/components/ui/badge";
-  import { Button } from "#lib/components/ui/button";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
+  import * as Alert from "$lib/components/ui/alert";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertOctagonIcon from "@lucide/svelte/icons/alert-octagon";
   import GitCompareArrowsIcon from "@lucide/svelte/icons/git-compare-arrows";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import * as Field from "#lib/components/ui/field";
-  import * as Select from "#lib/components/ui/select";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
+  import * as Field from "$lib/components/ui/field";
+  import * as Select from "$lib/components/ui/select";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
 
   interface Props {
     id: string;

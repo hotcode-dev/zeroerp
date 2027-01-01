@@ -1,14 +1,14 @@
 <script lang="ts">
   import type { ViewMode } from "#lib/i18n/index.ts";
-  import * as Alert from "#lib/components/ui/alert";
-  import { Badge } from "#lib/components/ui/badge";
-  import { Button } from "#lib/components/ui/button";
-  import * as Card from "#lib/components/ui/card";
-  import { Checkbox } from "#lib/components/ui/checkbox";
-  import * as Empty from "#lib/components/ui/empty";
-  import * as Table from "#lib/components/ui/table";
-  import { workspace } from "#lib/state/workspace.svelte.ts";
-  import { formatMoneyDisplay, toggleInList } from "#lib/utils.js";
+  import * as Alert from "$lib/components/ui/alert";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card";
+  import { Checkbox } from "$lib/components/ui/checkbox";
+  import * as Empty from "$lib/components/ui/empty";
+  import * as Table from "$lib/components/ui/table";
+  import { workspace } from "$lib/state/workspace.svelte.ts";
+  import { formatMoneyDisplay, toggleInList } from "$lib/utils.js";
   import CheckCheckIcon from "@lucide/svelte/icons/check-check";
   import InboxIcon from "@lucide/svelte/icons/inbox";
   import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert";

@@ -1,14 +1,14 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { errMessage } from "#lib/utils.js";
+  import { errMessage } from "$lib/utils.js";
   import { page } from "$app/state";
   import { apiFetch } from "#lib/api/client.ts";
-  import ZeroLogo from "#lib/components/ZeroLogo.svelte";
-  import * as Alert from "#lib/components/ui/alert";
-  import { Button } from "#lib/components/ui/button";
-  import * as Card from "#lib/components/ui/card";
-  import * as Field from "#lib/components/ui/field";
-  import { Input } from "#lib/components/ui/input";
+  import ZeroLogo from "$lib/components/ZeroLogo.svelte";
+  import * as Alert from "$lib/components/ui/alert";
+  import { Button } from "$lib/components/ui/button";
+  import * as Card from "$lib/components/ui/card";
+  import * as Field from "$lib/components/ui/field";
+  import { Input } from "$lib/components/ui/input";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
   import { onMount } from "svelte";
