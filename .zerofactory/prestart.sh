@@ -4,9 +4,10 @@
 # Fast, idempotent, deterministic bootstrap (0 LLM tokens) run by the ZF
 # dispatcher inside each isolated Git worktree right before zf-builder starts.
 # Resolves bun (exit 78 if absent), hydrates gitignored deps from the frozen
-# lockfile, seeds the gitignored .env, runs a fast Biome baseline (no --write),
-# and prints a compact context block. Git-clean: node_modules/ and .env are
-# gitignored and nothing is written, so `git status --porcelain` is unchanged.
+# lockfile, seeds SvelteKit artifacts, seeds the gitignored .env, runs a fast
+# Biome baseline (no --write), and prints a compact context block. Git-clean:
+# node_modules/, .svelte-kit/ and .env are gitignored and nothing is written,
+# so `git status --porcelain` is unchanged.
 #
 # Exit codes: 0 ready | 1 soft warning | 78 hard block (bun missing).
 set -uo pipefail
@@ -53,6 +54,29 @@ else
   warn "dependency hydration failed — run 'bun install --frozen-lockfile' manually"
 fi
 
+# ------------------------------------------------ SvelteKit artifact seed ---
+# apps/app/tsconfig.json extends "$app/tsconfig"; the $app tsconfig's
+# rootDirs/types reference the gitignored .svelte-kit/ tree (.gitignore line
+# 4) that only `svelte-kit sync` generates. Fresh worktrees lacking it hit
+# vite:oxc TSCONFIG_ERROR ("Failed to load tsconfig '$app/tsconfig'") on the
+# first vitest run, before any typecheck/build has synced. Seed the artifact
+# when deps are hydrated as a real directory. `bun x` may fall back to the
+# npm registry when the local bin is missing; that is contained by the
+# warn-only contract below (soft exit 1, never 78). Idempotent: skip when
+# .svelte-kit/ already exists.
+if [ ! -d node_modules ] || [ -L node_modules ]; then
+  SVELTEKIT_STATUS="skipped (node_modules not hydrated)"
+elif [ ! -d apps/app ]; then
+  SVELTEKIT_STATUS="skipped (no apps/app)"
+elif [ -d apps/app/.svelte-kit ]; then
+  SVELTEKIT_STATUS="already present"
+elif (cd apps/app && bun x svelte-kit sync) >/dev/null 2>&1; then
+  SVELTEKIT_STATUS="synced (bun x svelte-kit sync)"
+else
+  SVELTEKIT_STATUS="FAILED"
+  warn "svelte-kit sync failed — run 'bun x svelte-kit sync' in apps/app before running its tests"
+fi
+
 # ----------------------------------------------------- local dev .env ---
 # DB-backed suites need DATABASE_URL etc. .env is gitignored; seed it from the
 # checked-in example only when absent (same behavior as the precommit gate).
@@ -89,6 +113,7 @@ printf 'head     : %s\n' "$HEAD_COMMIT"
 printf 'dirty    : %s tracked file(s)\n' "$DIRTY_COUNT"
 printf 'runtime  : bun %s\n' "$BUN_VERSION"
 printf 'deps     : %s\n' "$DEPS_STATUS"
+printf 'sveltekit: %s\n' "$SVELTEKIT_STATUS"
 printf 'env      : %s\n' "$ENV_STATUS"
 printf 'baseline : %s\n' "$BASELINE_STATUS"
 printf 'verify:\n'
