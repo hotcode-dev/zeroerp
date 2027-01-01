@@ -77,7 +77,12 @@ export const AnnualAllowancesSchema = z
     other: "0.00",
   });
 
-export const PayrollCompensationSchema = z.object({
+// Canonical compensation field set (Ponytail Rung 2): shared by the stored
+// record schema and the create-input schema so a compensation attribute is
+// added once. Field order is preserved: core fields, then annualAllowances,
+// then isActive. PatchCompensationInputSchema stays all-optional (no
+// defaults, no userId) and cannot share this base without changing semantics.
+const CompensationCoreFields = {
   userId: UuidSchema,
   baseSalaryMonthly: NonNegativeDecimalSchema,
   currency: CurrencyCodeSchema.default("THB"),
@@ -86,6 +91,10 @@ export const PayrollCompensationSchema = z.object({
   ssoSection: z.enum(["33", "none"]).default("33"),
   pvdEmployeeRate: RateDecimalSchema.default("0.00"),
   pvdEmployerRate: RateDecimalSchema.default("0.00"),
+} as const;
+
+export const PayrollCompensationSchema = z.object({
+  ...CompensationCoreFields,
   annualAllowances: AnnualAllowancesSchema,
   isActive: z.boolean().default(true),
 });
@@ -137,14 +146,7 @@ export const PayrollRunSchema = z.object({
 export type PayrollRunData = z.infer<typeof PayrollRunSchema>;
 
 const CreateCompensationInputSchema = z.object({
-  userId: UuidSchema,
-  baseSalaryMonthly: NonNegativeDecimalSchema,
-  currency: CurrencyCodeSchema.default("THB"),
-  taxId13: ThaiTaxId13FieldSchema,
-  ssoEnrolled: z.boolean().default(true),
-  ssoSection: z.enum(["33", "none"]).default("33"),
-  pvdEmployeeRate: RateDecimalSchema.default("0.00"),
-  pvdEmployerRate: RateDecimalSchema.default("0.00"),
+  ...CompensationCoreFields,
   annualAllowances: AnnualAllowancesSchema.optional(),
   isActive: z.boolean().default(true),
 });
