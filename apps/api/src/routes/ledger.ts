@@ -75,13 +75,6 @@ const QUOTE_RATE_LIMIT_MAX = 60;
 const QUOTE_RATE_LIMIT_WINDOW_MS = 60_000;
 const MAX_FX_CSV_BYTES = 2 * 1024 * 1024;
 
-function isValidIsoCalendarDate(dateStr: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
-  const [y, m, d] = dateStr.split("-").map((v) => Number.parseInt(v, 10));
-  const dt = new Date(Date.UTC(y!, m! - 1, d!));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m! - 1 && dt.getUTCDate() === d;
-}
-
 function getBangkokDateBounds(): { minDate: string; maxDate: string } {
   // Upper bound is the canonical Bangkok fiscal today; lower bound is two
   // years back, clamped to that month's last day (leap-year safe).
@@ -291,7 +284,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
     }
 
     const { minDate, maxDate } = getBangkokDateBounds();
-    if (!isValidIsoCalendarDate(date) || date < minDate || date > maxDate) {
+    if (!FiscalDateSchema.safeParse(date).success || date < minDate || date > maxDate) {
       return c.json(
         {
           code: "DATE_OUT_OF_RANGE",

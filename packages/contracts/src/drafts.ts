@@ -9,15 +9,6 @@ export const DraftKindSchema = z
   .meta({ id: "DraftKind" });
 export type DraftKind = z.infer<typeof DraftKindSchema>;
 
-export const CoreDraftKinds = [
-  "core.expense",
-  "core.invoice",
-  "core.payment",
-  "core.journal",
-  "core.credit_note",
-  "core.advance_deposit",
-] as const;
-
 export const DraftStatusSchema = z
   .enum(["pending", "posted", "rejected", "superseded", "module_disabled"])
   .meta({ id: "DraftStatus" });
