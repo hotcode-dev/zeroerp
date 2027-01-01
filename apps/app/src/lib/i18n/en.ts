@@ -1041,6 +1041,7 @@ export const en = {
     archivedPrefix: "Archived",
     restoredPrefix: "Restored",
     updateFailed: "Failed to update record.",
+    saveFailed: "Failed to save.",
     reversedAndReplacedPrefix: "Reversed and replaced",
     editCorrectFailed: "Edit & Correct failed.",
     downloadedPrefix: "Downloaded",

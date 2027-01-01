@@ -1001,6 +1001,7 @@ export const th: I18nDict = {
     archivedPrefix: "จัดเก็บแล้ว",
     restoredPrefix: "กู้คืนแล้ว",
     updateFailed: "อัปเดตข้อมูลไม่สำเร็จ",
+    saveFailed: "บันทึกข้อมูลไม่สำเร็จ",
     reversedAndReplacedPrefix: "กลับรายการและออกเอกสารทดแทนแล้ว",
     editCorrectFailed: "แก้ไขและกลับรายการไม่สำเร็จ",
     downloadedPrefix: "ดาวน์โหลดแล้ว",
