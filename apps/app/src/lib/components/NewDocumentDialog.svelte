@@ -96,6 +96,19 @@
   let fxQuoteLoading = $state(false);
   let fxQuoteError = $state("");
 
+  // Single source of truth for the WHT income-type code→label mapping: drives
+  // both the trigger label lookup and the rendered <Select.Item> options.
+  const whtIncomeTypeOptions = $derived([
+    { value: "none", label: workspace.t.documents.whtNone },
+    { value: "transport", label: workspace.t.documents.whtTransport },
+    { value: "advertising", label: workspace.t.documents.whtAdvertising },
+    { value: "service_professional", label: workspace.t.documents.whtService },
+    { value: "contractor", label: workspace.t.documents.whtContractor },
+    { value: "rent_property", label: workspace.t.documents.whtRent },
+    { value: "prize", label: workspace.t.documents.whtPrize },
+    { value: "foreign_service_pnd54", label: workspace.t.documents.whtForeignPnd54 },
+  ]);
+
   const activeAccounts = $derived.by(() => {
     const preferredType = kind === "core.invoice" ? "revenue" : "expense";
     return accounts
@@ -380,11 +393,7 @@
                   }}
                 >
                   <Select.Trigger class="h-8 w-40 text-xs" aria-label={workspace.t.contacts.legalTypeLabel}>
-                    {newContactLegalType === "corporate"
-                      ? workspace.t.statuses.corporate
-                      : newContactLegalType === "foreign_corporate"
-                        ? workspace.t.statuses.foreign_corporate
-                        : workspace.t.statuses.individual}
+                    {translateCode(workspace.t, newContactLegalType)}
                   </Select.Trigger>
                   <Select.Content>
                     <Select.Item value="corporate" label={workspace.t.statuses.corporate}>
@@ -675,54 +684,15 @@
               >
                 <Select.Trigger id="doc-wht-type" class="w-full text-xs">
                   <span class="truncate">
-                    {whtIncomeType === "transport"
-                      ? workspace.t.documents.whtTransport
-                      : whtIncomeType === "advertising"
-                        ? workspace.t.documents.whtAdvertising
-                        : whtIncomeType === "service_professional"
-                          ? workspace.t.documents.whtService
-                          : whtIncomeType === "contractor"
-                            ? workspace.t.documents.whtContractor
-                            : whtIncomeType === "rent_property"
-                              ? workspace.t.documents.whtRent
-                              : whtIncomeType === "prize"
-                                ? workspace.t.documents.whtPrize
-                                : whtIncomeType === "foreign_service_pnd54"
-                                  ? workspace.t.documents.whtForeignPnd54
-                                  : workspace.t.documents.whtNone}
+                    {whtIncomeTypeOptions.find((o) => o.value === whtIncomeType)?.label}
                   </span>
                 </Select.Trigger>
                 <Select.Content>
-                  <Select.Item value="none" label={workspace.t.documents.whtNone}>
-                    {workspace.t.documents.whtNone}
-                  </Select.Item>
-                  <Select.Item value="transport" label={workspace.t.documents.whtTransport}>
-                    {workspace.t.documents.whtTransport}
-                  </Select.Item>
-                  <Select.Item value="advertising" label={workspace.t.documents.whtAdvertising}>
-                    {workspace.t.documents.whtAdvertising}
-                  </Select.Item>
-                  <Select.Item
-                    value="service_professional"
-                    label={workspace.t.documents.whtService}
-                  >
-                    {workspace.t.documents.whtService}
-                  </Select.Item>
-                  <Select.Item value="contractor" label={workspace.t.documents.whtContractor}>
-                    {workspace.t.documents.whtContractor}
-                  </Select.Item>
-                  <Select.Item value="rent_property" label={workspace.t.documents.whtRent}>
-                    {workspace.t.documents.whtRent}
-                  </Select.Item>
-                  <Select.Item value="prize" label={workspace.t.documents.whtPrize}>
-                    {workspace.t.documents.whtPrize}
-                  </Select.Item>
-                  <Select.Item
-                    value="foreign_service_pnd54"
-                    label={workspace.t.documents.whtForeignPnd54}
-                  >
-                    {workspace.t.documents.whtForeignPnd54}
-                  </Select.Item>
+                  {#each whtIncomeTypeOptions as opt (opt.value)}
+                    <Select.Item value={opt.value} label={opt.label}>
+                      {opt.label}
+                    </Select.Item>
+                  {/each}
                 </Select.Content>
               </Select.Root>
             </Field.Field>
