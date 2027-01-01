@@ -231,13 +231,15 @@ describe("dedupe guards — error->HTTP mapping preambles live only in the share
     const bank = src("routes/bank-accounts.ts");
     // The 8 identical per-handler SVE try/catch guards + the 2 compound-guard
     // SVE branches were consolidated onto one per-factory app.onError (3
-    // factories, mirroring the quotations.ts onError precedent), so the helper
-    // is referenced exactly once per factory — inside its onError only.
-    expect((bank.match(/statementValidationErrorErrorResponse\(err, c\)/g) ?? []).length).toBe(3);
-    // Consolidation pins: the SVE → wire mapping lives only in the three
-    // onError registrations; the deleted guards must not creep back in.
-    expect((bank.match(/app\.onError\(/g) ?? []).length).toBe(3);
-    expect((bank.match(/err instanceof StatementValidationError/g) ?? []).length).toBe(3);
+    // factories, mirroring the quotations.ts onError precedent); that onError
+    // body now lives once in the file-local installStatementValidationErrorOnError
+    // helper called by the three factories (zf-hdz-2f3913de), so the wire-shape
+    // helper and the instanceof check each appear exactly once.
+    expect((bank.match(/statementValidationErrorErrorResponse\(err, c\)/g) ?? []).length).toBe(1);
+    // Consolidation pins: the SVE → wire mapping lives only in the single
+    // helper-installed onError; the deleted guards must not creep back in.
+    expect((bank.match(/app\.onError\(/g) ?? []).length).toBe(1);
+    expect((bank.match(/err instanceof StatementValidationError/g) ?? []).length).toBe(1);
     expect((bank.match(/statementValidationErrorNotFoundResponse/g) ?? []).length).toBe(0);
     expect((bank.match(/messagePrefixValidationResponse\(err, c\)/g) ?? []).length).toBe(3);
     expect(
