@@ -268,6 +268,7 @@ describe("Phase 2C — E-Invoicing (ETDA PDF/A-3 + UBL 2.1) & Tier-2 Split-Trust
     });
     expect(genRes.status).toBe(201);
     const sub = (await genRes.json()) as {
+      id: string;
       format: string;
       status: string;
       pdfa3BlobKey: string | null;
@@ -293,6 +294,23 @@ describe("Phase 2C — E-Invoicing (ETDA PDF/A-3 + UBL 2.1) & Tier-2 Split-Trust
     expect(pdfRes.headers.get("content-type")).toBe("application/pdf");
     const pdfRaw = new TextDecoder("latin1").decode(await pdfRes.arrayBuffer());
     expect(pdfRaw).toContain("/AFRelationship /Alternative");
+
+    // Regenerate over the existing "signed" submission -> the update path of
+    // generateOrSubmit (same row updated, 200 created:false), exercising the
+    // shared submissionColumns .set() (zf-hdz-ffb684a5 Rung-2 dedupe guard).
+    const regenRes = await apiTier2Off.request(`/api/v1/documents/${thDocId}/einvoice`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-ZeroERP-Entity-Id": thEntityId,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ regenerate: true }),
+    });
+    expect(regenRes.status).toBe(200);
+    const regenSub = (await regenRes.json()) as { id: string; status: string };
+    expect(regenSub.id).toBe(sub.id);
+    expect(regenSub.status).toBe("signed");
   });
 
   test("generates and transmits UBL 2.1 / PEPPOL on global invoice, then blocks regenerate with 409", async () => {

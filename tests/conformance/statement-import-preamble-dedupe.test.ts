@@ -77,7 +77,7 @@ describe("prepareStatementImportContext single source of truth (zf-hdz-75777056)
   });
 
   test("previewStatementImport delegates; inline preamble absent; warning kept", () => {
-    const body = memberBody(readSource(SERVICE_SOURCE), "async previewStatementImport(input: {");
+    const body = memberBody(readSource(SERVICE_SOURCE), "async previewStatementImport(");
     // The shared helper is called with the tx + full input.
     expect(body).toContain("await this.prepareStatementImportContext(tx, input)");
     // Removed content is absent: no re-inlined preamble step.
@@ -94,7 +94,7 @@ describe("prepareStatementImportContext single source of truth (zf-hdz-75777056)
   });
 
   test("commitStatementImport delegates; inline preamble absent; 422/409 throws kept", () => {
-    const body = memberBody(readSource(SERVICE_SOURCE), "async commitStatementImport(input: {");
+    const body = memberBody(readSource(SERVICE_SOURCE), "async commitStatementImport(");
     // The shared helper is called with the tx + full input.
     expect(body).toContain("await this.prepareStatementImportContext(tx, input)");
     // Removed content is absent: no re-inlined preamble step.
