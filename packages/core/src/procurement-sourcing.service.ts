@@ -305,6 +305,20 @@ export class ProcurementSourcingService {
     return { id: prId, prNumber: seq.formatted, estimatedTotalTx: totalTx.toFixed(2) };
   }
 
+  // Shared fetch-or-404 guard for the PR status-transition methods below: locks
+  // the PR row (FOR UPDATE) and throws PR_NOT_FOUND when no such PR exists.
+  private async fetchPrForUpdate(tx: DbTx, input: { entityId: string; prId: string }) {
+    const pr = await tx
+      .selectFrom("ops.purchase_requisitions")
+      .selectAll()
+      .where("entity_id", "=", input.entityId)
+      .where("id", "=", input.prId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!pr) throw new ProcurementDomainError("PR_NOT_FOUND", "Requisition not found.", 404);
+    return pr;
+  }
+
   async updateRequisition(
     tx: DbTx,
     input: {
@@ -318,17 +332,7 @@ export class ProcurementSourcingService {
       lines: readonly PurchaseRequisitionLineInput[];
     },
   ) {
-    const existing = await tx
-      .selectFrom("ops.purchase_requisitions")
-      .selectAll()
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.prId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!existing) {
-      throw new ProcurementDomainError("PR_NOT_FOUND", "Purchase requisition not found.", 404);
-    }
+    const existing = await this.fetchPrForUpdate(tx, input);
     if (existing.status !== "draft") {
       throw new ProcurementDomainError(
         "PR_NOT_EDITABLE",
@@ -382,15 +386,7 @@ export class ProcurementSourcingService {
   }
 
   async submitRequisition(tx: DbTx, input: { entityId: string; prId: string }) {
-    const pr = await tx
-      .selectFrom("ops.purchase_requisitions")
-      .select(["id", "status", "estimated_total_base", "required_approval_role"])
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.prId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!pr) throw new ProcurementDomainError("PR_NOT_FOUND", "Requisition not found.", 404);
+    const pr = await this.fetchPrForUpdate(tx, input);
     if (pr.status !== "draft") {
       throw new ProcurementDomainError(
         "PR_INVALID_TRANSITION",
@@ -429,15 +425,7 @@ export class ProcurementSourcingService {
       approverRole: ProcurementActorRole;
     },
   ) {
-    const pr = await tx
-      .selectFrom("ops.purchase_requisitions")
-      .selectAll()
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.prId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!pr) throw new ProcurementDomainError("PR_NOT_FOUND", "Requisition not found.", 404);
+    const pr = await this.fetchPrForUpdate(tx, input);
     if (pr.status !== "pending_approval" && pr.status !== "draft") {
       throw new ProcurementDomainError(
         "PR_INVALID_TRANSITION",
@@ -493,15 +481,7 @@ export class ProcurementSourcingService {
   }
 
   async rejectRequisition(tx: DbTx, input: { entityId: string; prId: string; reason: string }) {
-    const pr = await tx
-      .selectFrom("ops.purchase_requisitions")
-      .select(["id", "status"])
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.prId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!pr) throw new ProcurementDomainError("PR_NOT_FOUND", "Requisition not found.", 404);
+    const pr = await this.fetchPrForUpdate(tx, input);
     if (pr.status !== "pending_approval") {
       throw new ProcurementDomainError(
         "PR_INVALID_TRANSITION",
@@ -521,15 +501,7 @@ export class ProcurementSourcingService {
   }
 
   async cancelRequisition(tx: DbTx, input: { entityId: string; prId: string; reason?: string }) {
-    const pr = await tx
-      .selectFrom("ops.purchase_requisitions")
-      .select(["id", "status"])
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.prId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!pr) throw new ProcurementDomainError("PR_NOT_FOUND", "Requisition not found.", 404);
+    const pr = await this.fetchPrForUpdate(tx, input);
     if (pr.status === "cancelled" || pr.status === "ordered") {
       throw new ProcurementDomainError(
         "PR_INVALID_TRANSITION",

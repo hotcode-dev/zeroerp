@@ -1234,17 +1234,7 @@ export class ProcurementService {
       lines: readonly (PurchaseOrderLineInput & { id?: string | undefined })[];
     },
   ): Promise<{ revisionNo: number; status: PurchaseOrderStatus; reapprovalTriggered: boolean }> {
-    const existing = await tx
-      .selectFrom("ops.purchase_orders")
-      .selectAll()
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.poId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!existing) {
-      throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
-    }
+    const existing = await this.fetchPoForUpdate(tx, input);
 
     const editableStatuses = new Set(["draft", "approved", "sent", "partially_received"]);
     if (!editableStatuses.has(existing.status)) {
@@ -1497,15 +1487,7 @@ export class ProcurementService {
   }
 
   async submitPurchaseOrder(tx: DbTx, input: { entityId: string; poId: string }) {
-    const po = await tx
-      .selectFrom("ops.purchase_orders")
-      .select(["id", "status", "grand_total_base", "required_approval_role"])
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.poId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!po) throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
+    const po = await this.fetchPoForUpdate(tx, input);
     if (po.status !== "draft") {
       throw new ProcurementDomainError(
         "PO_INVALID_TRANSITION",
@@ -1544,15 +1526,7 @@ export class ProcurementService {
       approverRole: ProcurementActorRole;
     },
   ) {
-    const po = await tx
-      .selectFrom("ops.purchase_orders")
-      .selectAll()
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.poId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!po) throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
+    const po = await this.fetchPoForUpdate(tx, input);
     if (po.status !== "pending_approval" && po.status !== "draft") {
       throw new ProcurementDomainError(
         "PO_INVALID_TRANSITION",
@@ -1602,7 +1576,7 @@ export class ProcurementService {
   private async fetchPoForUpdate(tx: DbTx, input: { entityId: string; poId: string }) {
     const po = await tx
       .selectFrom("ops.purchase_orders")
-      .select(["id", "status"])
+      .selectAll()
       .where("entity_id", "=", input.entityId)
       .where("id", "=", input.poId)
       .forUpdate()
@@ -1810,15 +1784,10 @@ export class ProcurementService {
       }[];
     },
   ): Promise<{ id: string; receiptNumber: string; poStatus: PurchaseOrderStatus }> {
-    const po = await tx
-      .selectFrom("ops.purchase_orders")
-      .selectAll()
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.purchaseOrderId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!po) throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
+    const po = await this.fetchPoForUpdate(tx, {
+      entityId: input.entityId,
+      poId: input.purchaseOrderId,
+    });
     const receivableStatuses = new Set(["approved", "sent", "partially_received", "received"]);
     if (!receivableStatuses.has(po.status)) {
       throw new ProcurementDomainError(

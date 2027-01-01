@@ -815,4 +815,189 @@ describe("@zeroerp/core Procurement Milestone 1 (Catalog, PO, Revisions, GRN/RTV
       }
     });
   });
+
+  test("fetchPoForUpdate selectAll widening: the four converted PO transitions keep 404 + inline guard semantics; goods receipt happy path intact", async () => {
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const poInput: Parameters<typeof procSvc.createPurchaseOrder>[1] = {
+        orgId,
+        entityId,
+        vendorId,
+        orderDate: "2026-12-29",
+        currency: "THB",
+        fxRate: "1",
+        fxRateDate: "2026-12-29",
+        fxRateSource: "system",
+        taxRegime: "vat_registered",
+        packId: "pack.th",
+        packVersion: "0.1.0",
+        estimatedTaxTx: "0.00",
+        functionalScale: 2,
+        createdByUserId: creatorUserId,
+        createdByActor: `user:${creatorUserId}`,
+        lines: [
+          {
+            itemId: goodsItemId,
+            description: "A4 Copy Paper Box",
+            accountId: expAcctId,
+            qtyOrdered: "2",
+            unitPriceTx: "500.00",
+          },
+        ],
+      };
+      const po = await procSvc.createPurchaseOrder(tx, poInput);
+      const poLines = await tx
+        .selectFrom("ops.purchase_order_lines")
+        .select(["id"])
+        .where("entity_id", "=", entityId)
+        .where("purchase_order_id", "=", po.id)
+        .execute();
+
+      // The deduped guard: a missing PO, or a real PO id under a foreign entity,
+      // must throw PO_NOT_FOUND (404) on every converted transition method.
+      const missingPoId = newUuidV7();
+      const receiptLines = [{ poLineId: newUuidV7(), qtyReceived: "1" }];
+      const probes = [
+        () => procSvc.submitPurchaseOrder(tx, { entityId, poId: missingPoId }),
+        () =>
+          procSvc.approvePurchaseOrder(tx, {
+            orgId,
+            entityId,
+            poId: missingPoId,
+            approverUserId,
+            approverRole: "admin",
+          }),
+        () =>
+          procSvc.updateOrRevisePurchaseOrder(tx, {
+            orgId,
+            entityId,
+            poId: missingPoId,
+            estimatedTaxTx: "0.00",
+            functionalScale: 2,
+            changedByUserId: creatorUserId,
+            lines: poInput.lines,
+          }),
+        () =>
+          procSvc.createGoodsReceipt(tx, {
+            orgId,
+            entityId,
+            purchaseOrderId: missingPoId,
+            receiptType: "receipt" as const,
+            receiptDate: "2026-12-29",
+            receivedByUserId: creatorUserId,
+            lines: receiptLines,
+          }),
+        () => procSvc.submitPurchaseOrder(tx, { entityId: newUuidV7(), poId: po.id }),
+        () =>
+          procSvc.createGoodsReceipt(tx, {
+            orgId,
+            entityId: newUuidV7(),
+            purchaseOrderId: po.id,
+            receiptType: "receipt" as const,
+            receiptDate: "2026-12-29",
+            receivedByUserId: creatorUserId,
+            lines: receiptLines,
+          }),
+      ];
+      for (const probe of probes) {
+        let err: unknown;
+        try {
+          await probe();
+        } catch (e) {
+          err = e;
+        }
+        expect(err).toBeInstanceOf(ProcurementDomainError);
+        const domainErr = err as ProcurementDomainError;
+        expect(domainErr.code).toBe("PO_NOT_FOUND");
+        expect(domainErr.statusCode).toBe(404);
+      }
+
+      // Inline guards unchanged: a draft PO cannot be received against.
+      let err: unknown;
+      try {
+        await procSvc.createGoodsReceipt(tx, {
+          orgId,
+          entityId,
+          purchaseOrderId: po.id,
+          receiptType: "receipt",
+          receiptDate: "2026-12-29",
+          receivedByUserId: creatorUserId,
+          lines: [{ poLineId: poLines[0]!.id, qtyReceived: "1" }],
+        });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ProcurementDomainError);
+      expect((err as ProcurementDomainError).code).toBe("PO_NOT_RECEIVABLE");
+      expect((err as ProcurementDomainError).statusCode).toBe(422);
+
+      // Draft-only submit guard inline: pending PO cannot be resubmitted.
+      const submitted = await procSvc.submitPurchaseOrder(tx, { entityId, poId: po.id });
+      expect(submitted.status).toBe("pending_approval");
+      err = undefined;
+      try {
+        await procSvc.submitPurchaseOrder(tx, { entityId, poId: po.id });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ProcurementDomainError);
+      expect((err as ProcurementDomainError).code).toBe("PO_INVALID_TRANSITION");
+      expect((err as ProcurementDomainError).statusCode).toBe(422);
+
+      // Editable-statuses guard inline: pending_approval POs cannot be edited/revised.
+      err = undefined;
+      try {
+        await procSvc.updateOrRevisePurchaseOrder(tx, {
+          orgId,
+          entityId,
+          poId: po.id,
+          estimatedTaxTx: "0.00",
+          functionalScale: 2,
+          changedByUserId: creatorUserId,
+          lines: [{ ...poInput.lines[0]!, id: poLines[0]!.id }],
+        });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ProcurementDomainError);
+      expect((err as ProcurementDomainError).code).toBe("PO_NOT_EDITABLE");
+      expect((err as ProcurementDomainError).statusCode).toBe(422);
+
+      // Approved PO receives in full: receipt posts and the PO rolls up to received.
+      await procSvc.approvePurchaseOrder(tx, {
+        orgId,
+        entityId,
+        poId: po.id,
+        approverUserId,
+        approverRole: "admin",
+      });
+      const receipt = await procSvc.createGoodsReceipt(tx, {
+        orgId,
+        entityId,
+        purchaseOrderId: po.id,
+        receiptType: "receipt",
+        receiptDate: "2026-12-29",
+        receivedByUserId: creatorUserId,
+        lines: [{ poLineId: poLines[0]!.id, qtyReceived: "2" }],
+      });
+      expect(receipt.poStatus).toBe("received");
+
+      // Field-level DB assertions: the receipt row posted and the PO line net rolled up.
+      const receiptRow = await tx
+        .selectFrom("ops.goods_receipts")
+        .select(["status", "purchase_order_id", "receipt_type"])
+        .where("entity_id", "=", entityId)
+        .where("id", "=", receipt.id)
+        .executeTakeFirst();
+      expect(receiptRow?.status).toBe("posted");
+      expect(receiptRow?.purchase_order_id).toBe(po.id);
+      expect(receiptRow?.receipt_type).toBe("receipt");
+      const lineRow = await tx
+        .selectFrom("ops.purchase_order_lines")
+        .select(["qty_received_net"])
+        .where("entity_id", "=", entityId)
+        .where("id", "=", poLines[0]!.id)
+        .executeTakeFirst();
+      expect(Number(lineRow?.qty_received_net)).toBe(2);
+    });
+  });
 });
