@@ -11,7 +11,10 @@ import { ConsolidationService, LedgerDomainError } from "@zeroerp/ledger";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import type { Context } from "hono";
 import { type ApiEnv, getPrincipal, requireHuman } from "../middleware/auth.ts";
-import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
+import {
+  ledgerDomainErrorResponse,
+  runtimeUnavailableResponse,
+} from "../middleware/error-response.ts";
 import { type AuthenticatedPrincipal, principalHasPermission } from "../services/auth.service.ts";
 
 /** Upper bound on selected entities per consolidation request (bounds the per-entity TB fan-out). */
@@ -401,8 +404,7 @@ function guardConsolidationRequest(
  */
 function mapConsolidationError(c: Context<ApiEnv>, err: unknown): Response {
   if (err instanceof LedgerDomainError) {
-    const status = err.structured.code === "CONSOLIDATION_SCOPE_MISMATCH" ? 409 : 422;
-    return c.json(err.structured, status);
+    return ledgerDomainErrorResponse(err, c, { CONSOLIDATION_SCOPE_MISMATCH: 409 });
   }
   throw err;
 }

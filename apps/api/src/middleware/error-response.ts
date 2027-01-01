@@ -1,4 +1,6 @@
+import type { LedgerErrorCode } from "@zeroerp/contracts";
 import type { ProcurementDomainError } from "@zeroerp/core";
+import type { LedgerDomainError } from "@zeroerp/ledger";
 import type { StatementValidationError } from "@zeroerp/runtime";
 import type { Context } from "hono";
 import { z } from "zod";
@@ -91,4 +93,22 @@ export function userRoleErrorResponse(err: unknown, c: Context): Response {
     return c.json({ code: "VALIDATION_ERROR", message: err.message }, 400);
   }
   throw err;
+}
+
+/**
+ * Maps a LedgerDomainError to its canonical client-safe JSON shape — the
+ * `structured` payload at 422 by default. Route families whose structured code
+ * maps to a different status (PERIOD_CONCURRENT_POSTING and
+ * CONSOLIDATION_SCOPE_MISMATCH → 409, LEDGER_PERIOD_NOT_FOUND → 404) pass a
+ * `statusFor` code→status lookup; any code absent from the map falls through
+ * to 422. Replaces the eleven inline `err instanceof LedgerDomainError` catch
+ * blocks across the ledger route family (Ponytail Rung 2). webhooks.ts keeps
+ * its own { status, body } contract; app.ts keeps its global onError fallback.
+ */
+export function ledgerDomainErrorResponse(
+  err: LedgerDomainError,
+  c: Context,
+  statusFor?: Partial<Record<LedgerErrorCode, 404 | 409 | 422>>,
+): Response {
+  return c.json(err.structured, statusFor?.[err.structured.code] ?? 422);
 }

@@ -19,6 +19,7 @@ import {
   toHumanPostingActor,
 } from "../middleware/auth.ts";
 import {
+  ledgerDomainErrorResponse,
   messagePrefixNotFoundResponse,
   messagePrefixValidationResponse,
   runtimeUnavailableResponse,
@@ -807,7 +808,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(res, 201);
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
+        return ledgerDomainErrorResponse(err, c);
       }
       if (
         err instanceof Error &&
@@ -845,7 +846,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(res, 201);
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
+        return ledgerDomainErrorResponse(err, c);
       }
       if (err instanceof Error && err.message.startsWith("CLEARING_LOT_")) {
         return messagePrefixValidationResponse(err, c);
@@ -946,7 +947,7 @@ export function createBankTransactionRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(res, 200);
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
+        return ledgerDomainErrorResponse(err, c);
       }
       const notFound = messagePrefixNotFoundResponse(err, "BANK_TRANSACTION_NOT_FOUND", c);
       if (notFound) return notFound;
