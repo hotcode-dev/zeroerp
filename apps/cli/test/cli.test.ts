@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { seedDemoWorkspace } from "@zeroerp/db";
+import { createZeroErpDb, seedDemoWorkspace, sql } from "@zeroerp/db";
 import {
   isTcpPortReachable,
   resolveDevDbHostPort,
@@ -49,6 +49,30 @@ describe("apps/cli (zeroerp) doctor, ledger verify & backup verify", () => {
     expect(verified.ok).toBe(true);
     expect(verified.role.rolbypassrls || verified.role.rolsuper).toBe(true);
     expect(verified.rowCountParity.ok).toBe(true);
+    // Parity counts are scoped to the verified org: assert the reported live
+    // counts equal a manual per-org count. An unscoped whole-DB count would
+    // differ on the shared dev DB, which carries 1000+ other orgs' rows.
+    const probe = createZeroErpDb({ appUrl: process.env.DATABASE_MIGRATOR_URL! });
+    try {
+      const res = await sql<{
+        journal_entries: string;
+        commercial_documents: string;
+        bank_statement_lines: string;
+      }>`
+        SELECT
+          (SELECT COUNT(*)::text FROM ledger.journal_entries WHERE org_id = ${demo.orgId}) AS journal_entries,
+          (SELECT COUNT(*)::text FROM ops.commercial_documents WHERE org_id = ${demo.orgId}) AS commercial_documents,
+          (SELECT COUNT(*)::text FROM ops.bank_statement_lines WHERE org_id = ${demo.orgId}) AS bank_statement_lines
+      `.execute(probe.db);
+      const row = res.rows[0];
+      expect(verified.rowCountParity.live).toEqual({
+        journalEntries: Number.parseInt(row?.journal_entries ?? "0", 10),
+        commercialDocuments: Number.parseInt(row?.commercial_documents ?? "0", 10),
+        bankStatementLines: Number.parseInt(row?.bank_statement_lines ?? "0", 10),
+      });
+    } finally {
+      await probe.close();
+    }
     expect(verified.verifiedEntities).toBe(1);
     expect(verified.mismatches).toHaveLength(0);
     expect(verified.watchdogFailures).toHaveLength(0);

@@ -504,16 +504,24 @@ export async function runBackupVerify(
   const adminDb = createZeroErpDb({ appUrl: superuserUrl });
   const liveDb = createZeroErpDb({ appUrl: migratorUrl });
 
-  const countCoreTables = async (dbConn: ReturnType<typeof createZeroErpDb>["db"]) => {
+  // Row-count parity is scoped to the org under verification when --org is
+  // given: the shared dev DB carries rows from many other orgs (and concurrent
+  // test processes keep writing to them), so a whole-DB count would race the
+  // dump/restore window and report false mismatches.
+  const countCoreTables = async (
+    dbConn: ReturnType<typeof createZeroErpDb>["db"],
+    orgId: string | null = null,
+  ) => {
+    const orgWhere = () => (orgId === null ? sql`` : sql`WHERE org_id = ${orgId}`);
     const res = await sql<{
       journal_entries: string;
       commercial_documents: string;
       bank_statement_lines: string;
     }>`
       SELECT
-        (SELECT COUNT(*)::text FROM ledger.journal_entries) AS journal_entries,
-        (SELECT COUNT(*)::text FROM ops.commercial_documents) AS commercial_documents,
-        (SELECT COUNT(*)::text FROM ops.bank_statement_lines) AS bank_statement_lines
+        (SELECT COUNT(*)::text FROM ledger.journal_entries ${orgWhere()}) AS journal_entries,
+        (SELECT COUNT(*)::text FROM ops.commercial_documents ${orgWhere()}) AS commercial_documents,
+        (SELECT COUNT(*)::text FROM ops.bank_statement_lines ${orgWhere()}) AS bank_statement_lines
     `.execute(dbConn);
     const row = res.rows[0];
     return {
@@ -526,7 +534,7 @@ export async function runBackupVerify(
   try {
     // 2. Compute live counts & Trial Balance digests per entity
     const [liveCounts, entities] = await Promise.all([
-      countCoreTables(liveDb.db),
+      countCoreTables(liveDb.db, opts.orgId ?? null),
       sql<{ org_id: string; id: string }>`
         SELECT org_id, id FROM sys.entities WHERE is_active = true ORDER BY id ASC
       `.execute(liveDb.db),
@@ -600,7 +608,7 @@ export async function runBackupVerify(
     let restoredCounts = { journalEntries: 0, commercialDocuments: 0, bankStatementLines: 0 };
 
     try {
-      restoredCounts = await countCoreTables(restoredDb.db);
+      restoredCounts = await countCoreTables(restoredDb.db, opts.orgId ?? null);
       for (const e of filtered) {
         const tb = await runInOrgTx(restoredDb.db, e.org_id, (tx) =>
           new LedgerQueryService(tx).getTrialBalance(e.id, "1900-01-01", "2099-12-31"),
