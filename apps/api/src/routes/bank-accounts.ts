@@ -6,7 +6,7 @@ import {
   TaxBorneBySchema,
 } from "@zeroerp/contracts";
 import { StatementCustomMapperSchema } from "@zeroerp/core";
-import { runInOrgTx } from "@zeroerp/db";
+import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import { LedgerDomainError } from "@zeroerp/ledger";
 import { StatementValidationError, type ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
@@ -551,22 +551,38 @@ const reverseBankTransactionRoute = createRoute({
 
 // ── Router Factories ──────────────────────────────────────────────────────────
 
-export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
-  const app = new OpenAPIHono<ApiEnv>();
-  const db = runtime?.db.db;
-
-  // Per-factory StatementValidationError → canonical wire-shape mapping via
-  // the shared helper: the bank-reconciliation domain throws it only through
-  // these route factories, so the onError consolidates the identical
-  // per-handler try/catch guards (Ponytail Rung 2; mirrors the quotations.ts
-  // precedent). Non-matching errors are rethrown, preserving Hono's default
-  // error handling.
+// Per-factory StatementValidationError → canonical wire-shape mapping via
+// the shared helper: the bank-reconciliation domain throws it only through
+// these route factories, so the onError consolidates the identical
+// per-handler try/catch guards (Ponytail Rung 2; mirrors the quotations.ts
+// precedent). Non-matching errors are rethrown, preserving Hono's default
+// error handling. Installed by the three factories that carry it —
+// createBankTransactionRoutes deliberately does not (no SVE throw sites).
+function installStatementValidationErrorOnError(app: OpenAPIHono<ApiEnv>): void {
   app.onError((err, c) => {
     if (err instanceof StatementValidationError) {
       return statementValidationErrorErrorResponse(err, c);
     }
     throw err;
   });
+}
+
+// bank:reconcile entity guard shared by the import / reconciliation-link /
+// transaction route factories: when a db is present, every route under the
+// factory requires a valid X-ZeroERP-Entity-Id + the bank:reconcile
+// permission. createBankAccountRoutes keeps its distinct method-specific
+// middleware and does not use this.
+function applyBankReconcileGuard(app: OpenAPIHono<ApiEnv>, db: ZeroErpKysely | undefined): void {
+  if (db) {
+    app.use("*", requireEntity(db), requirePermission("bank:reconcile"));
+  }
+}
+
+export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
+  const app = new OpenAPIHono<ApiEnv>();
+  const db = runtime?.db.db;
+
+  installStatementValidationErrorOnError(app);
 
   if (db) {
     app.use("*", requireEntity(db), requirePermission("bank:read"));
@@ -861,19 +877,8 @@ export function createBankImportRoutes(runtime: ZeroErpRuntime | null) {
   const app = new OpenAPIHono<ApiEnv>();
   const db = runtime?.db.db;
 
-  // Same per-factory StatementValidationError onError as
-  // createBankAccountRoutes: canonical wire shape via the shared helper,
-  // non-matching errors rethrown to Hono's default handling.
-  app.onError((err, c) => {
-    if (err instanceof StatementValidationError) {
-      return statementValidationErrorErrorResponse(err, c);
-    }
-    throw err;
-  });
-
-  if (db) {
-    app.use("*", requireEntity(db), requirePermission("bank:reconcile"));
-  }
+  installStatementValidationErrorOnError(app);
+  applyBankReconcileGuard(app, db);
 
   app.openapi(rollbackImportRoute, async (c) => {
     if (!runtime) return runtimeUnavailableResponse(c);
@@ -895,19 +900,8 @@ export function createBankReconciliationLinkRoutes(runtime: ZeroErpRuntime | nul
   const app = new OpenAPIHono<ApiEnv>();
   const db = runtime?.db.db;
 
-  // Same per-factory StatementValidationError onError as
-  // createBankAccountRoutes: canonical wire shape via the shared helper,
-  // non-matching errors rethrown to Hono's default handling.
-  app.onError((err, c) => {
-    if (err instanceof StatementValidationError) {
-      return statementValidationErrorErrorResponse(err, c);
-    }
-    throw err;
-  });
-
-  if (db) {
-    app.use("*", requireEntity(db), requirePermission("bank:reconcile"));
-  }
+  installStatementValidationErrorOnError(app);
+  applyBankReconcileGuard(app, db);
 
   app.openapi(unreconcileLinkRoute, async (c) => {
     if (!runtime) return runtimeUnavailableResponse(c);
@@ -932,9 +926,7 @@ export function createBankTransactionRoutes(runtime: ZeroErpRuntime | null) {
   const app = new OpenAPIHono<ApiEnv>();
   const db = runtime?.db.db;
 
-  if (db) {
-    app.use("*", requireEntity(db), requirePermission("bank:reconcile"));
-  }
+  applyBankReconcileGuard(app, db);
 
   app.openapi(reverseBankTransactionRoute, async (c) => {
     if (!runtime) return runtimeUnavailableResponse(c);
