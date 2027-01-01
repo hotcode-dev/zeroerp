@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { type CounterpartyLegalType, newUuidV7 } from "@zeroerp/contracts";
+import { type ContactType, type CounterpartyLegalType, newUuidV7 } from "@zeroerp/contracts";
 import type { DbTx } from "@zeroerp/db";
 import type { z } from "zod";
 
@@ -14,7 +14,7 @@ export class ContactService {
     input: {
       orgId: string;
       entityId: string;
-      contactType: "customer" | "vendor" | "both";
+      contactType: ContactType;
       legalType: CounterpartyLegalType;
       name: string;
       nameLocal?: string;

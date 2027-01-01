@@ -308,6 +308,9 @@ export const CounterpartyLegalTypeSchema = z
   .meta({ id: "CounterpartyLegalType" });
 export type CounterpartyLegalType = z.infer<typeof CounterpartyLegalTypeSchema>;
 
+export const ContactTypeSchema = z.enum(["customer", "vendor", "both"]).meta({ id: "ContactType" });
+export type ContactType = z.infer<typeof ContactTypeSchema>;
+
 export const TaxRegimeSchema = z
   .enum(["non_vat", "vat_registered", "sales_tax"])
   .meta({ id: "TaxRegime" });

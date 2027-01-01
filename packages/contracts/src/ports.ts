@@ -2,6 +2,7 @@ import type { DraftEnvelope, DraftWarning } from "./drafts.ts";
 import type {
   AccountType,
   CommercialDocType,
+  ContactType,
   CounterpartyLegalType,
   CurrencyCode,
   DecimalString,
@@ -215,7 +216,7 @@ export interface McpCreateAccountInput {
 }
 
 export interface McpCreateContactInput {
-  contactType: "customer" | "vendor" | "both";
+  contactType: ContactType;
   legalType: CounterpartyLegalType;
   name: string;
   nameLocal?: string;
