@@ -379,6 +379,111 @@
   }
 </script>
 
+<!-- Shared field-rendering loop body for the singleton form and the create
+     dialog (Ponytail Rung 2 dedupe). `readOnly` preserves the intentional
+     divergence: the singleton form honors field.readOnly (disabled inputs, no
+     asterisk, no clear button); the create dialog ignores it. The wrapper's
+     sm:col-span-2 only applies to the singleton's two-column grid, and the
+     select's disabled:opacity-60 only matters where a select can be disabled.
+     `uploadingField`, `optionsForField`, `labelFor` and `handleFileUpload` are
+     shared component state, referenced from the enclosing scope. -->
+{#snippet tier1FieldInput(
+  field: Tier1Field,
+  values: Record<string, string | boolean>,
+  setValue: (name: string, value: string | boolean) => void,
+  onError: (message: string) => void,
+  idPrefix: string,
+  readOnly: boolean,
+)}
+  {@const fieldId = `${idPrefix}-${field.name}`}
+  {@const fieldKey = `${field.name}:${field.uploadPath ?? "/receipts"}`}
+  <div class={field.type === "textarea" && readOnly ? "space-y-1.5 sm:col-span-2" : "space-y-1.5"}>
+    <Label for={fieldId}>
+      {labelFor(field.labelEn, field.labelLocal)}
+      {#if field.required && !(readOnly && field.readOnly)}
+        <span class="text-destructive">*</span>
+      {/if}
+    </Label>
+    {#if field.type === "textarea"}
+      <Textarea
+        id={fieldId}
+        required={Boolean(field.required)}
+        disabled={Boolean(field.readOnly) && readOnly}
+        placeholder={field.placeholder ?? ""}
+        value={String(values[field.name] ?? "")}
+        oninput={(e) => setValue(field.name, e.currentTarget.value)}
+      />
+    {:else if field.type === "select"}
+      <select
+        id={fieldId}
+        required={Boolean(field.required)}
+        disabled={Boolean(field.readOnly) && readOnly}
+        class={`border-input bg-background flex h-9 w-full rounded-md border px-3 py-1 text-sm${
+          readOnly ? " disabled:opacity-60" : ""
+        }`}
+        value={String(values[field.name] ?? "")}
+        onchange={(e) => setValue(field.name, e.currentTarget.value)}
+      >
+        {#each optionsForField(field) as opt (opt.value)}
+          <option value={opt.value}>{labelFor(opt.labelEn, opt.labelLocal)}</option>
+        {/each}
+      </select>
+    {:else if field.type === "boolean"}
+      <label class="flex items-center gap-2 text-sm">
+        <input
+          id={fieldId}
+          type="checkbox"
+          disabled={Boolean(field.readOnly) && readOnly}
+          checked={Boolean(values[field.name])}
+          onchange={(e) => setValue(field.name, e.currentTarget.checked)}
+        />
+        <span>{labelFor(field.labelEn, field.labelLocal)}</span>
+      </label>
+    {:else if field.type === "file_attachment"}
+      {@const currentSha = String(values[field.name] ?? "")}
+      <div class="space-y-2">
+        <Input
+          id={fieldId}
+          type="file"
+          accept={field.accept}
+          disabled={(Boolean(field.readOnly) && readOnly) || uploadingField === fieldKey}
+          onchange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            void handleFileUpload(field, file, (sha256) => setValue(field.name, sha256), onError);
+          }}
+        />
+        {#if currentSha}
+          <div class="flex items-center gap-2 text-xs text-muted-foreground">
+            <UploadIcon class="size-3.5" />
+            <span class="font-mono">{currentSha.slice(0, 12)}…</span>
+            {#if !readOnly || !field.readOnly}
+              <button
+                id={`${fieldId}-clear`}
+                data-testid={`${fieldId}-clear`}
+                type="button"
+                class="text-destructive underline"
+                onclick={() => setValue(field.name, "")}
+              >
+                {labelFor("Clear", "ล้าง")}
+              </button>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    {:else}
+      <Input
+        id={fieldId}
+        type={field.type === "date" ? "date" : field.type === "integer" ? "number" : "text"}
+        required={Boolean(field.required)}
+        disabled={Boolean(field.readOnly) && readOnly}
+        placeholder={field.placeholder ?? ""}
+        value={String(values[field.name] ?? "")}
+        oninput={(e) => setValue(field.name, e.currentTarget.value)}
+      />
+    {/if}
+  </div>
+{/snippet}
+
 <div class="space-y-6">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
@@ -462,127 +567,14 @@
             <form class="space-y-4" onsubmit={(e) => submitSingletonForm(e, block)}>
               <div class="grid gap-4 sm:grid-cols-2">
                 {#each block.fields as field (field.name)}
-                  <div class={field.type === "textarea" ? "space-y-1.5 sm:col-span-2" : "space-y-1.5"}>
-                    <Label for={`tier1-form-${block.id}-${field.name}`}>
-                      {labelFor(field.labelEn, field.labelLocal)}
-                      {#if field.required && !field.readOnly}
-                        <span class="text-destructive">*</span>
-                      {/if}
-                    </Label>
-                    {#if field.type === "textarea"}
-                      <Textarea
-                        id={`tier1-form-${block.id}-${field.name}`}
-                        required={Boolean(field.required)}
-                        disabled={Boolean(field.readOnly)}
-                        placeholder={field.placeholder ?? ""}
-                        value={String(values[field.name] ?? "")}
-                        oninput={(e) => {
-                          singletonFormValues[block.id] = {
-                            ...values,
-                            [field.name]: e.currentTarget.value,
-                          };
-                        }}
-                      />
-                    {:else if field.type === "select"}
-                      <select
-                        id={`tier1-form-${block.id}-${field.name}`}
-                        required={Boolean(field.required)}
-                        disabled={Boolean(field.readOnly)}
-                        class="border-input bg-background flex h-9 w-full rounded-md border px-3 py-1 text-sm disabled:opacity-60"
-                        value={String(values[field.name] ?? "")}
-                        onchange={(e) => {
-                          singletonFormValues[block.id] = {
-                            ...values,
-                            [field.name]: e.currentTarget.value,
-                          };
-                        }}
-                      >
-                        {#each optionsForField(field) as opt (opt.value)}
-                          <option value={opt.value}>{labelFor(opt.labelEn, opt.labelLocal)}</option>
-                        {/each}
-                      </select>
-                    {:else if field.type === "boolean"}
-                      <label class="flex items-center gap-2 text-sm">
-                        <input
-                          id={`tier1-form-${block.id}-${field.name}`}
-                          type="checkbox"
-                          disabled={Boolean(field.readOnly)}
-                          checked={Boolean(values[field.name])}
-                          onchange={(e) => {
-                            singletonFormValues[block.id] = {
-                              ...values,
-                              [field.name]: e.currentTarget.checked,
-                            };
-                          }}
-                        />
-                        <span>{labelFor(field.labelEn, field.labelLocal)}</span>
-                      </label>
-                    {:else if field.type === "file_attachment"}
-                      {@const currentSha = String(values[field.name] ?? "")}
-                      {@const fieldKey = `${field.name}:${field.uploadPath ?? "/receipts"}`}
-                      <div class="space-y-2">
-                        <Input
-                          id={`tier1-form-${block.id}-${field.name}`}
-                          type="file"
-                          accept={field.accept}
-                          disabled={Boolean(field.readOnly) || uploadingField === fieldKey}
-                          onchange={(e) => {
-                            const file = e.currentTarget.files?.[0];
-                            void handleFileUpload(
-                              field,
-                              file,
-                              (sha256) => {
-                                singletonFormValues[block.id] = {
-                                  ...values,
-                                  [field.name]: sha256,
-                                };
-                              },
-                              (msg) => {
-                                singletonFormErrors[block.id] = msg;
-                              },
-                            );
-                          }}
-                        />
-                        {#if currentSha}
-                          <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                            <UploadIcon class="size-3.5" />
-                            <span class="font-mono">{currentSha.slice(0, 12)}…</span>
-                            {#if !field.readOnly}
-                              <button
-                                id={`tier1-form-${block.id}-${field.name}-clear`}
-                                data-testid={`tier1-form-${block.id}-${field.name}-clear`}
-                                type="button"
-                                class="text-destructive underline"
-                                onclick={() => {
-                                  singletonFormValues[block.id] = {
-                                    ...values,
-                                    [field.name]: "",
-                                  };
-                                }}
-                              >
-                                {labelFor("Clear", "ล้าง")}
-                              </button>
-                            {/if}
-                          </div>
-                        {/if}
-                      </div>
-                    {:else}
-                      <Input
-                        id={`tier1-form-${block.id}-${field.name}`}
-                        type={field.type === "date" ? "date" : field.type === "integer" ? "number" : "text"}
-                        required={Boolean(field.required)}
-                        disabled={Boolean(field.readOnly)}
-                        placeholder={field.placeholder ?? ""}
-                        value={String(values[field.name] ?? "")}
-                        oninput={(e) => {
-                          singletonFormValues[block.id] = {
-                            ...values,
-                            [field.name]: e.currentTarget.value,
-                          };
-                        }}
-                      />
-                    {/if}
-                  </div>
+                  {@render tier1FieldInput(
+                    field,
+                    values,
+                    (name, v) => (singletonFormValues[block.id] = { ...values, [name]: v }),
+                    (msg) => (singletonFormErrors[block.id] = msg),
+                    `tier1-form-${block.id}`,
+                    true,
+                  )}
                 {/each}
               </div>
 
@@ -739,103 +731,14 @@
       </Dialog.Header>
       <form class="space-y-4" onsubmit={submitCreateForm}>
         {#each activeCreateBlock.createForm.fields as field (field.name)}
-          <div class="space-y-1.5">
-            <Label for={`tier1-${field.name}`}>
-              {labelFor(field.labelEn, field.labelLocal)}
-              {#if field.required}
-                <span class="text-destructive">*</span>
-              {/if}
-            </Label>
-            {#if field.type === "textarea"}
-              <Textarea
-                id={`tier1-${field.name}`}
-                required={Boolean(field.required)}
-                placeholder={field.placeholder ?? ""}
-                value={String(formValues[field.name] ?? "")}
-                oninput={(e) => {
-                  formValues[field.name] = e.currentTarget.value;
-                }}
-              />
-            {:else if field.type === "select"}
-              <select
-                id={`tier1-${field.name}`}
-                required={Boolean(field.required)}
-                class="border-input bg-background flex h-9 w-full rounded-md border px-3 py-1 text-sm"
-                value={String(formValues[field.name] ?? "")}
-                onchange={(e) => {
-                  formValues[field.name] = e.currentTarget.value;
-                }}
-              >
-                {#each optionsForField(field) as opt (opt.value)}
-                  <option value={opt.value}>{labelFor(opt.labelEn, opt.labelLocal)}</option>
-                {/each}
-              </select>
-            {:else if field.type === "boolean"}
-              <label class="flex items-center gap-2 text-sm">
-                <input
-                  id={`tier1-${field.name}`}
-                  type="checkbox"
-                  checked={Boolean(formValues[field.name])}
-                  onchange={(e) => {
-                    formValues[field.name] = e.currentTarget.checked;
-                  }}
-                />
-                <span>{labelFor(field.labelEn, field.labelLocal)}</span>
-              </label>
-            {:else if field.type === "file_attachment"}
-              {@const currentSha = String(formValues[field.name] ?? "")}
-              {@const fieldKey = `${field.name}:${field.uploadPath ?? "/receipts"}`}
-              <div class="space-y-2">
-                <Input
-                  id={`tier1-${field.name}`}
-                  type="file"
-                  accept={field.accept}
-                  disabled={uploadingField === fieldKey}
-                  onchange={(e) => {
-                    const file = e.currentTarget.files?.[0];
-                    void handleFileUpload(
-                      field,
-                      file,
-                      (sha256) => {
-                        formValues[field.name] = sha256;
-                      },
-                      (msg) => {
-                        formError = msg;
-                      },
-                    );
-                  }}
-                />
-                {#if currentSha}
-                  <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                    <UploadIcon class="size-3.5" />
-                    <span class="font-mono">{currentSha.slice(0, 12)}…</span>
-                    <button
-                      id={`tier1-${field.name}-clear`}
-                      data-testid={`tier1-${field.name}-clear`}
-                      type="button"
-                      class="text-destructive underline"
-                      onclick={() => {
-                        formValues[field.name] = "";
-                      }}
-                    >
-                      {labelFor("Clear", "ล้าง")}
-                    </button>
-                  </div>
-                {/if}
-              </div>
-            {:else}
-              <Input
-                id={`tier1-${field.name}`}
-                type={field.type === "date" ? "date" : field.type === "integer" ? "number" : "text"}
-                required={Boolean(field.required)}
-                placeholder={field.placeholder ?? ""}
-                value={String(formValues[field.name] ?? "")}
-                oninput={(e) => {
-                  formValues[field.name] = e.currentTarget.value;
-                }}
-              />
-            {/if}
-          </div>
+          {@render tier1FieldInput(
+            field,
+            formValues,
+            (name, v) => (formValues[name] = v),
+            (msg) => (formError = msg),
+            "tier1",
+            false,
+          )}
         {/each}
 
         {#if formError}
