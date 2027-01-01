@@ -10,7 +10,7 @@ import type {
   PdfA3EmbedderPort,
   PdfRendererPort,
 } from "@zeroerp/contracts/server";
-import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
+import { fetchEntityRowById, runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import type { LocalizationPackRegistry } from "./pack-registry.ts";
 
 export class EInvoiceServiceError extends Error {
@@ -211,11 +211,7 @@ export class EInvoiceService {
         );
       }
 
-      const entity = await tx
-        .selectFrom("sys.entities")
-        .selectAll()
-        .where("id", "=", input.entityId)
-        .executeTakeFirstOrThrow();
+      const entity = await fetchEntityRowById(tx, input.entityId);
 
       const contact = await tx
         .selectFrom("ops.contacts")

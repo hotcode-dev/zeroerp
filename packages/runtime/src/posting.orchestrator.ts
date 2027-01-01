@@ -24,7 +24,14 @@ import {
   type SequenceService,
   type SettlementService,
 } from "@zeroerp/core";
-import { type DbTx, type PgBoss, runInOrgTx, toPgBossDb, type ZeroErpKysely } from "@zeroerp/db";
+import {
+  type DbTx,
+  fetchEntityRowById,
+  type PgBoss,
+  runInOrgTx,
+  toPgBossDb,
+  type ZeroErpKysely,
+} from "@zeroerp/db";
 import {
   type FiscalPeriodService,
   LedgerDomainError,
@@ -338,11 +345,7 @@ export class PostingOrchestrator {
   async approveAndPostDraft(input: ApproveDraftInput): Promise<ApproveDraftResult> {
     // 1. Pre-TX read for FX lookup (never hold DB locks across external calls).
     const preRead = await runInOrgTx(this.db, input.orgId, async (tx) => {
-      const entity = await tx
-        .selectFrom("sys.entities")
-        .selectAll()
-        .where("id", "=", input.entityId)
-        .executeTakeFirstOrThrow();
+      const entity = await fetchEntityRowById(tx, input.entityId);
       const draft = await tx
         .selectFrom("sys.drafts")
         .selectAll()
@@ -1352,11 +1355,7 @@ export class PostingOrchestrator {
       });
 
       // 3. Create replacement document & balanced replacement ledger entry.
-      const entity = await tx
-        .selectFrom("sys.entities")
-        .selectAll()
-        .where("id", "=", input.entityId)
-        .executeTakeFirstOrThrow();
+      const entity = await fetchEntityRowById(tx, input.entityId);
       const contact = await tx
         .selectFrom("ops.contacts")
         .selectAll()

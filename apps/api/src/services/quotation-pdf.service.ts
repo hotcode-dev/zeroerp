@@ -1,15 +1,15 @@
 import { QuotationDomainError } from "@zeroerp/core";
-import { runInOrgTx } from "@zeroerp/db";
+import { fetchEntityRowById, runInOrgTx } from "@zeroerp/db";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
-import { fetchEntity, renderDocPdf } from "./pdf-context.ts";
+import { renderDocPdf } from "./pdf-context.ts";
 
 export async function renderQuotationPdf(
   runtime: ZeroErpRuntime,
   input: { orgId: string; entityId: string; quotationId: string },
 ): Promise<{ quotationNumber: string; pdfBytes: Uint8Array }> {
   const payload = await runInOrgTx(runtime.db.db, input.orgId, async (tx) => {
-    const entity = await fetchEntity(tx, input.entityId);
+    const entity = await fetchEntityRowById(tx, input.entityId);
 
     const detail = await runtime.quotations.getQuotation(tx, input.entityId, input.quotationId);
     if (!detail) {

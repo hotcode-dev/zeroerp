@@ -1,5 +1,5 @@
 import type { DocumentTemplateSpec, StatutoryDocKind } from "@zeroerp/contracts/server";
-import { runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
+import { fetchEntityRowById, runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import { parseJsonObject, type ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
 
@@ -79,11 +79,7 @@ export async function loadTaxDocumentPdfPayload(
       .where("id", "=", doc.contact_id)
       .executeTakeFirstOrThrow();
 
-    const entity = await tx
-      .selectFrom("sys.entities")
-      .selectAll()
-      .where("id", "=", entityId)
-      .executeTakeFirstOrThrow();
+    const entity = await fetchEntityRowById(tx, entityId);
 
     // Load tax snapshot lines directly linked to this statutory tax document first,
     // falling back to payment-linked or document-linked tax lines if none are tagged.
