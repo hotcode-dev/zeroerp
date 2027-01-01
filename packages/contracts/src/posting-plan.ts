@@ -257,6 +257,27 @@ export function buildPostingPlanEngine(
 
     case "SettlementPosted": {
       const p = event.payload;
+      /**
+       * Settlement-FX companion to `txLine`: every payload-direct line in this
+       * case carries the settlement fx quartet + currency verbatim; the blocks
+       * differ only in account, side, and amount. The two AR/AP control lines
+       * use a computed booking rate and stay hand-written below.
+       */
+      const settleTxLine = (
+        accountId: string,
+        drCr: "debit" | "credit",
+        amount: Decimal,
+      ): JournalLinePlan =>
+        txLine(
+          accountId,
+          p.currency,
+          drCr,
+          amount,
+          p.settlementFxRate,
+          p.settlementFxType,
+          p.settlementFxSource,
+          p.settlementFxDate,
+        );
       const netCashTx = new Decimal(p.netCashTx);
       const bankFeeTx = new Decimal(p.bankFeeTx);
       const whtTx = new Decimal(p.whtDeductedTx);
@@ -294,48 +315,10 @@ export function buildPostingPlanEngine(
       }
 
       if (p.direction === "inbound") {
-        if (netCashTx.gt(0)) {
-          lines.push(
-            txLine(
-              p.cashAccountId,
-              p.currency,
-              "debit",
-              netCashTx,
-              p.settlementFxRate,
-              p.settlementFxType,
-              p.settlementFxSource,
-              p.settlementFxDate,
-            ),
-          );
-        }
-        if (bankFeeTx.gt(0)) {
-          lines.push(
-            txLine(
-              accounts.BANK_FEES_EXPENSE,
-              p.currency,
-              "debit",
-              bankFeeTx,
-              p.settlementFxRate,
-              p.settlementFxType,
-              p.settlementFxSource,
-              p.settlementFxDate,
-            ),
-          );
-        }
-        if (whtTx.gt(0)) {
-          lines.push(
-            txLine(
-              accounts.WHT_RECEIVABLE,
-              p.currency,
-              "debit",
-              whtTx,
-              p.settlementFxRate,
-              p.settlementFxType,
-              p.settlementFxSource,
-              p.settlementFxDate,
-            ),
-          );
-        }
+        if (netCashTx.gt(0)) lines.push(settleTxLine(p.cashAccountId, "debit", netCashTx));
+        if (bankFeeTx.gt(0))
+          lines.push(settleTxLine(accounts.BANK_FEES_EXPENSE, "debit", bankFeeTx));
+        if (whtTx.gt(0)) lines.push(settleTxLine(accounts.WHT_RECEIVABLE, "debit", whtTx));
 
         // Credit AR at booked functional value.
         lines.push({
@@ -369,48 +352,10 @@ export function buildPostingPlanEngine(
         if (whtAbsorbedBase.gt(0)) {
           lines.push(funcLine(accounts.WHT_ABSORBED_EXPENSE, whtAbsorbedBase, new Decimal(0)));
         }
-        if (bankFeeTx.gt(0)) {
-          lines.push(
-            txLine(
-              accounts.BANK_FEES_EXPENSE,
-              p.currency,
-              "debit",
-              bankFeeTx,
-              p.settlementFxRate,
-              p.settlementFxType,
-              p.settlementFxSource,
-              p.settlementFxDate,
-            ),
-          );
-        }
-        if (whtTx.gt(0)) {
-          lines.push(
-            txLine(
-              accounts.WHT_PAYABLE,
-              p.currency,
-              "credit",
-              whtTx,
-              p.settlementFxRate,
-              p.settlementFxType,
-              p.settlementFxSource,
-              p.settlementFxDate,
-            ),
-          );
-        }
-        if (netCashTx.gt(0)) {
-          lines.push(
-            txLine(
-              p.cashAccountId,
-              p.currency,
-              "credit",
-              netCashTx,
-              p.settlementFxRate,
-              p.settlementFxType,
-              p.settlementFxSource,
-              p.settlementFxDate,
-            ),
-          );
-        }
+        if (bankFeeTx.gt(0))
+          lines.push(settleTxLine(accounts.BANK_FEES_EXPENSE, "debit", bankFeeTx));
+        if (whtTx.gt(0)) lines.push(settleTxLine(accounts.WHT_PAYABLE, "credit", whtTx));
+        if (netCashTx.gt(0)) lines.push(settleTxLine(p.cashAccountId, "credit", netCashTx));
       }
 
       if (totalFxNet.gt(0)) {

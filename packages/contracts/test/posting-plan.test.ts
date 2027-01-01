@@ -767,6 +767,142 @@ describe("shared posting-plan engine (policy parameterization)", () => {
     expect(cash.fxRateSource).toBe("bot_v2_api");
   });
 
+  test("SettlementPosted: all six settlement-FX lines carry the payload quartet verbatim, both directions", () => {
+    const accounts = makeAccounts();
+    const base = {
+      contactId: newUuidV7(),
+      paymentDate: "2026-12-01",
+      currency: "THB",
+      grossAmountTx: "115.00",
+      bankFeeTx: "10.00",
+      whtDeductedTx: "5.00",
+      netCashTx: "100.00",
+      settlementFxRate: "2.00",
+      settlementFxType: "execution" as const,
+      settlementFxDate: "2026-12-01",
+      settlementFxSource: "bot_v2_api",
+      cashAccountId: accounts.CASH_DEFAULT,
+    };
+    const allocation = (settledFunctionalCcy: string) => ({
+      documentId: newUuidV7(),
+      allocatedDocCcy: "115.00",
+      bookingFxRate: "2.00",
+      settlementFxRate: "2.00",
+      settledFunctionalCcy,
+      realizedFxGainLoss: "0.00",
+    });
+
+    // Inbound: DR cash / DR bank fees / DR WHT receivable, all payload-direct.
+    const inbound = buildPostingPlanEngine(
+      makeEvent("SettlementPosted", {
+        ...base,
+        paymentId: newUuidV7(),
+        direction: "inbound" as const,
+        allocations: [allocation("230.00")],
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    const cashIn = taxLineFor(inbound, accounts.CASH_DEFAULT)!;
+    expect(cashIn.txDebit).toBe("100.00");
+    expect(cashIn.txCredit).toBe("0");
+    expect(cashIn.baseDebit).toBe("200.00");
+    expect(cashIn.baseCredit).toBe("0");
+    expect(cashIn.txCurrency).toBe("THB");
+    expect(cashIn.fxRate).toBe("2.00");
+    expect(cashIn.fxRateType).toBe("execution");
+    expect(cashIn.fxRateSource).toBe("bot_v2_api");
+    expect(cashIn.fxRateDate).toBe("2026-12-01");
+
+    const feeIn = taxLineFor(inbound, accounts.BANK_FEES_EXPENSE)!;
+    expect(feeIn.txDebit).toBe("10.00");
+    expect(feeIn.baseDebit).toBe("20.00");
+    expect(feeIn.fxRate).toBe("2.00");
+    expect(feeIn.fxRateType).toBe("execution");
+    expect(feeIn.fxRateSource).toBe("bot_v2_api");
+    expect(feeIn.fxRateDate).toBe("2026-12-01");
+
+    const whtIn = taxLineFor(inbound, accounts.WHT_RECEIVABLE)!;
+    expect(whtIn.txDebit).toBe("5.00");
+    expect(whtIn.baseDebit).toBe("10.00");
+    expect(whtIn.fxRate).toBe("2.00");
+    expect(whtIn.fxRateType).toBe("execution");
+    expect(whtIn.fxRateSource).toBe("bot_v2_api");
+    expect(whtIn.fxRateDate).toBe("2026-12-01");
+    assertBalanced(inbound);
+
+    // Outbound: DR bank fees / CR WHT payable / CR cash — same quartet verbatim.
+    const outbound = buildPostingPlanEngine(
+      makeEvent("SettlementPosted", {
+        ...base,
+        paymentId: newUuidV7(),
+        direction: "outbound" as const,
+        allocations: [allocation("190.00")],
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    const feeOut = taxLineFor(outbound, accounts.BANK_FEES_EXPENSE)!;
+    expect(feeOut.txDebit).toBe("10.00");
+    expect(feeOut.baseDebit).toBe("20.00");
+    expect(feeOut.fxRate).toBe("2.00");
+    expect(feeOut.fxRateType).toBe("execution");
+    expect(feeOut.fxRateSource).toBe("bot_v2_api");
+    expect(feeOut.fxRateDate).toBe("2026-12-01");
+
+    const whtOut = taxLineFor(outbound, accounts.WHT_PAYABLE)!;
+    expect(whtOut.txDebit).toBe("0");
+    expect(whtOut.txCredit).toBe("5.00");
+    expect(whtOut.baseDebit).toBe("0");
+    expect(whtOut.baseCredit).toBe("10.00");
+    expect(whtOut.fxRate).toBe("2.00");
+    expect(whtOut.fxRateType).toBe("execution");
+    expect(whtOut.fxRateSource).toBe("bot_v2_api");
+    expect(whtOut.fxRateDate).toBe("2026-12-01");
+
+    const cashOut = taxLineFor(outbound, accounts.CASH_DEFAULT)!;
+    expect(cashOut.txDebit).toBe("0");
+    expect(cashOut.txCredit).toBe("100.00");
+    expect(cashOut.baseDebit).toBe("0");
+    expect(cashOut.baseCredit).toBe("200.00");
+    expect(cashOut.fxRate).toBe("2.00");
+    expect(cashOut.fxRateType).toBe("execution");
+    expect(cashOut.fxRateSource).toBe("bot_v2_api");
+    expect(cashOut.fxRateDate).toBe("2026-12-01");
+    assertBalanced(outbound);
+
+    // Zero fee/WHT -> the gt(0) guards skip those lines; cash + control still post.
+    const noFeeWht = buildPostingPlanEngine(
+      makeEvent("SettlementPosted", {
+        ...base,
+        paymentId: newUuidV7(),
+        direction: "inbound" as const,
+        grossAmountTx: "100.00",
+        bankFeeTx: "0",
+        whtDeductedTx: "0",
+        allocations: [
+          {
+            documentId: newUuidV7(),
+            allocatedDocCcy: "100.00",
+            bookingFxRate: "2.00",
+            settlementFxRate: "2.00",
+            settledFunctionalCcy: "200.00",
+            realizedFxGainLoss: "0.00",
+          },
+        ],
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expect(taxLineFor(noFeeWht, accounts.BANK_FEES_EXPENSE)).toBeUndefined();
+    expect(taxLineFor(noFeeWht, accounts.WHT_RECEIVABLE)).toBeUndefined();
+    expect(taxLineFor(noFeeWht, accounts.CASH_DEFAULT)?.txDebit).toBe("100.00");
+    assertBalanced(noFeeWht);
+  });
+
   test("clearing-lot lines stay hand-written: computed fxRate, clearing_lot source, txnDate", () => {
     const accounts = makeAccounts();
     const plan = buildPostingPlanEngine(
