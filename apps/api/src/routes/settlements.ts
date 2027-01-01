@@ -23,14 +23,10 @@ import {
   messagePrefixValidationResponse,
   runtimeUnavailableResponse,
 } from "../middleware/error-response.ts";
-
-const SettlementAllocationRequestSchema = z.object({
-  documentId: z.string().uuid(),
-  allocatedDocCcy: DecimalStringSchema,
-  whtDeductedTx: DecimalStringSchema.optional(),
-  whtIncomeType: z.string().min(1).max(64).optional(),
-  taxBorneBy: TaxBorneBySchema.optional(),
-});
+import {
+  SettlementAllocationRequestSchema,
+  toRuntimeSettlementAllocations,
+} from "./settlement-allocation.ts";
 
 const PostSettlementBodySchema = z
   .object({
@@ -195,13 +191,7 @@ export function createSettlementRoutes(runtime: ZeroErpRuntime | null, _boss?: P
         ...(body.settlementFxSource ? { settlementFxSource: body.settlementFxSource } : {}),
         cashAccountId: body.cashAccountId,
         ...(body.attachmentSha256 ? { attachmentSha256: body.attachmentSha256 } : {}),
-        allocations: body.allocations.map((a) => ({
-          documentId: a.documentId,
-          allocatedDocCcy: a.allocatedDocCcy,
-          ...(a.whtDeductedTx !== undefined ? { whtDeductedTx: a.whtDeductedTx } : {}),
-          ...(a.whtIncomeType ? { whtIncomeType: a.whtIncomeType } : {}),
-          ...(a.taxBorneBy ? { taxBorneBy: a.taxBorneBy } : {}),
-        })),
+        allocations: toRuntimeSettlementAllocations(body.allocations),
         actor: toHumanPostingActor(p),
         correlationId: c.get("traceId"),
         ...(idempotencyKey ? { idempotencyKey } : {}),
