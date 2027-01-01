@@ -237,6 +237,34 @@ export async function insertDomainEvent(
     .execute();
 }
 
+/**
+ * Loads the original commercial document with a row lock, scoped to an entity.
+ * Shared by the Edit & Correct and Void flows so the locked-load shape lives
+ * in one place; the caller picks which document id to lock.
+ */
+async function loadOriginalDocumentForUpdate(tx: DbTx, entityId: UUIDv7, documentId: UUIDv7) {
+  return tx
+    .selectFrom("ops.commercial_documents")
+    .selectAll()
+    .where("entity_id", "=", entityId)
+    .where("id", "=", documentId)
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+}
+
+/**
+ * Loads every journal line of a ledger entry, scoped to an entity.
+ * Shared by the Edit & Correct, Void, and payment/bank reversal flows.
+ */
+async function loadEntryLines(tx: DbTx, entityId: UUIDv7, entryId: UUIDv7) {
+  return tx
+    .selectFrom("ledger.journal_lines")
+    .selectAll()
+    .where("entity_id", "=", entityId)
+    .where("entry_id", "=", entryId)
+    .execute();
+}
+
 export interface PostBankTransactionInput {
   orgId: UUIDv7;
   entityId: UUIDv7;
@@ -1281,20 +1309,12 @@ export class PostingOrchestrator {
     taxReportingAction: TaxReportingAction;
   }> {
     return runInOrgTx(this.db, input.orgId, async (tx) => {
-      const origDoc = await tx
-        .selectFrom("ops.commercial_documents")
-        .selectAll()
-        .where("entity_id", "=", input.entityId)
-        .where("id", "=", input.originalDocumentId)
-        .forUpdate()
-        .executeTakeFirstOrThrow();
-
-      const origLines = await tx
-        .selectFrom("ledger.journal_lines")
-        .selectAll()
-        .where("entity_id", "=", input.entityId)
-        .where("entry_id", "=", origDoc.journal_entry_id)
-        .execute();
+      const origDoc = await loadOriginalDocumentForUpdate(
+        tx,
+        input.entityId,
+        input.originalDocumentId,
+      );
+      const origLines = await loadEntryLines(tx, input.entityId, origDoc.journal_entry_id);
 
       const origDocLines = await tx
         .selectFrom("ops.commercial_document_lines")
@@ -1533,24 +1553,13 @@ export class PostingOrchestrator {
     taxReportingAction: TaxReportingAction;
   }> {
     return runInOrgTx(this.db, input.orgId, async (tx) => {
-      const origDoc = await tx
-        .selectFrom("ops.commercial_documents")
-        .selectAll()
-        .where("entity_id", "=", input.entityId)
-        .where("id", "=", input.documentId)
-        .forUpdate()
-        .executeTakeFirstOrThrow();
+      const origDoc = await loadOriginalDocumentForUpdate(tx, input.entityId, input.documentId);
 
       if (origDoc.status === "voided" || origDoc.status === "superseded") {
         throw new Error(`DOCUMENT_ALREADY_${origDoc.status.toUpperCase()}`);
       }
 
-      const origLines = await tx
-        .selectFrom("ledger.journal_lines")
-        .selectAll()
-        .where("entity_id", "=", input.entityId)
-        .where("entry_id", "=", origDoc.journal_entry_id)
-        .execute();
+      const origLines = await loadEntryLines(tx, input.entityId, origDoc.journal_entry_id);
 
       const { effectiveDate, taxReportingAction = "normal" } =
         await this.resolveEffectiveDateForPosting(tx, input.entityId, origDoc.tax_date, {
@@ -2761,12 +2770,7 @@ export class PostingOrchestrator {
         "payment",
       );
 
-      const origLines = await tx
-        .selectFrom("ledger.journal_lines")
-        .selectAll()
-        .where("entity_id", "=", input.entityId)
-        .where("entry_id", "=", payment.journal_entry_id)
-        .execute();
+      const origLines = await loadEntryLines(tx, input.entityId, payment.journal_entry_id);
 
       const reversalEntryId = await this.postReversalEntry(tx, {
         orgId: input.orgId,
@@ -2931,12 +2935,7 @@ export class PostingOrchestrator {
         throw new Error(`BANK_TRANSACTION_ALREADY_REVERSED: ${origEntry.id}`);
       }
 
-      const origLines = await tx
-        .selectFrom("ledger.journal_lines")
-        .selectAll()
-        .where("entity_id", "=", input.entityId)
-        .where("entry_id", "=", origEntry.id)
-        .execute();
+      const origLines = await loadEntryLines(tx, input.entityId, origEntry.id);
 
       const lineIds = origLines.map((l) => l.id);
 
