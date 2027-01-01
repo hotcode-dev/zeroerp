@@ -18,6 +18,7 @@ import {
   toHumanPostingActor,
 } from "../middleware/auth.ts";
 import {
+  ledgerDomainErrorResponse,
   messagePrefixNotFoundResponse,
   messagePrefixValidationResponse,
   runtimeUnavailableResponse,
@@ -198,7 +199,7 @@ export function createSettlementRoutes(runtime: ZeroErpRuntime | null, _boss?: P
       return c.json(result, 201);
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
+        return ledgerDomainErrorResponse(err, c);
       }
       if (
         err instanceof Error &&
@@ -234,7 +235,7 @@ export function createSettlementRoutes(runtime: ZeroErpRuntime | null, _boss?: P
       return c.json(result, 200);
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
+        return ledgerDomainErrorResponse(err, c);
       }
       const notFound = messagePrefixNotFoundResponse(err, "PAYMENT_NOT_FOUND", c);
       if (notFound) return notFound;

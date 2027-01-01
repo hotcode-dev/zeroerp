@@ -20,7 +20,10 @@ import {
   requirePermission,
 } from "../middleware/auth.ts";
 import { resolveEntityActivePack } from "../middleware/entity-pack.ts";
-import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
+import {
+  ledgerDomainErrorResponse,
+  runtimeUnavailableResponse,
+} from "../middleware/error-response.ts";
 
 const ISO_CURRENCY_ALLOWLIST = new Set<string>([
   "THB",
@@ -241,8 +244,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
       );
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        const status = err.structured.code === "PERIOD_CONCURRENT_POSTING" ? 409 : 422;
-        return c.json(err.structured, status);
+        return ledgerDomainErrorResponse(err, c, { PERIOD_CONCURRENT_POSTING: 409 });
       }
       throw err;
     }
@@ -381,7 +383,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(result, 201);
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
+        return ledgerDomainErrorResponse(err, c);
       }
       return c.json(
         {
@@ -654,7 +656,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
       return c.json({ ok: true, applied: res.applied }, 201);
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
+        return ledgerDomainErrorResponse(err, c);
       }
       if (err instanceof Error && err.message.includes("FX_MANUAL_OVERRIDE_PROTECTED")) {
         return c.json(
