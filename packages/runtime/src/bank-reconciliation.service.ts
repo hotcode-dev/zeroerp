@@ -226,6 +226,23 @@ export class StatementValidationError extends Error {
 }
 
 /**
+ * Shared input contract for the statement-import context: the 7 base fields
+ * every statement-import path carries. previewStatementImport intersects it
+ * with orgId; commitStatementImport intersects it with orgId plus the
+ * commit-specific fields. Single source of truth so the three signatures
+ * cannot drift (Ponytail Rung 2).
+ */
+export interface StatementImportContextInput {
+  entityId: UUIDv7;
+  bankAccountId: UUIDv7;
+  bytes: Uint8Array;
+  format: "auto" | StatementFileFormat;
+  presetId?: string;
+  customMapper?: StatementCustomMapper;
+  todayIso?: FiscalDate;
+}
+
+/**
  * Layer 3 cross-schema Bank Accounts & CSV Statement Reconciliation orchestrator.
  */
 export class BankReconciliationService {
@@ -709,15 +726,7 @@ export class BankReconciliationService {
   // commit 422/409 throws).
   private async prepareStatementImportContext(
     tx: DbTx,
-    input: {
-      entityId: UUIDv7;
-      bankAccountId: UUIDv7;
-      bytes: Uint8Array;
-      format: "auto" | StatementFileFormat;
-      presetId?: string;
-      customMapper?: StatementCustomMapper;
-      todayIso?: FiscalDate;
-    },
+    input: StatementImportContextInput,
   ): Promise<{
     bankAccount: BankAccountRow;
     resolvedFormat: StatementFileFormat;
@@ -749,16 +758,7 @@ export class BankReconciliationService {
     return { bankAccount, resolvedFormat, presetUsed, parsed, existingFile };
   }
 
-  async previewStatementImport(input: {
-    orgId: UUIDv7;
-    entityId: UUIDv7;
-    bankAccountId: UUIDv7;
-    bytes: Uint8Array;
-    format: "auto" | StatementFileFormat;
-    presetId?: string;
-    customMapper?: StatementCustomMapper;
-    todayIso?: FiscalDate;
-  }): Promise<{
+  async previewStatementImport(input: StatementImportContextInput & { orgId: UUIDv7 }): Promise<{
     fileSha256: string;
     encodingUsed: string;
     presetUsed: string;
@@ -818,20 +818,15 @@ export class BankReconciliationService {
    *   non-duplicate row's `txn_date` falls in a `locked` period.
    * - Skips duplicate `line_fingerprint` rows idempotently (`ON CONFLICT DO NOTHING`).
    */
-  async commitStatementImport(input: {
-    orgId: UUIDv7;
-    entityId: UUIDv7;
-    bankAccountId: UUIDv7;
-    bytes: Uint8Array;
-    format: "auto" | StatementFileFormat;
-    originalFilename: string;
-    presetId?: string;
-    customMapper?: StatementCustomMapper;
-    statementOpeningTx?: DecimalString;
-    statementClosingTx?: DecimalString;
-    importedByUserId: UUIDv7;
-    todayIso?: FiscalDate;
-  }): Promise<{
+  async commitStatementImport(
+    input: StatementImportContextInput & {
+      orgId: UUIDv7;
+      originalFilename: string;
+      statementOpeningTx?: DecimalString;
+      statementClosingTx?: DecimalString;
+      importedByUserId: UUIDv7;
+    },
+  ): Promise<{
     importId: UUIDv7;
     importedCount: number;
     skippedDuplicates: number;

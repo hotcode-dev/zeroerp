@@ -418,6 +418,20 @@ export class EInvoiceService {
       .update(`${input.entityId}:${input.documentId}:${format}:${xmlPut.sha256}`)
       .digest("hex");
 
+    // Single source of truth for the 8 submission columns written by both the
+    // regenerate update and the create insert below, so the two paths cannot
+    // drift apart on the submission column set (Ponytail Rung 2).
+    const submissionColumns = {
+      status,
+      xml_blob_key: xmlPut.blobKey,
+      pdfa3_blob_key: pdfa3BlobKey,
+      xml_sha256: xmlPut.sha256,
+      signature_fingerprint: signatureFingerprint,
+      idempotency_key: idempotencyKey,
+      warnings_jsonb: JSON.stringify(serialized.warnings),
+      validation_report_jsonb: JSON.stringify(validationReport),
+    };
+
     // 6. Persist submission atomically
     const { saved, created } = await runInOrgTx(this.db, input.orgId, async (tx) => {
       const lockedExisting = await tx
@@ -440,16 +454,7 @@ export class EInvoiceService {
         }
         const updated = await tx
           .updateTable("ops.einvoice_submissions")
-          .set({
-            status,
-            xml_blob_key: xmlPut.blobKey,
-            pdfa3_blob_key: pdfa3BlobKey,
-            xml_sha256: xmlPut.sha256,
-            signature_fingerprint: signatureFingerprint,
-            idempotency_key: idempotencyKey,
-            warnings_jsonb: JSON.stringify(serialized.warnings),
-            validation_report_jsonb: JSON.stringify(validationReport),
-          })
+          .set(submissionColumns)
           .where("id", "=", lockedExisting.id)
           .returningAll()
           .executeTakeFirstOrThrow();
@@ -459,19 +464,12 @@ export class EInvoiceService {
       const inserted = await tx
         .insertInto("ops.einvoice_submissions")
         .values({
+          ...submissionColumns,
           id: newUuidV7(),
           org_id: input.orgId,
           entity_id: input.entityId,
           commercial_document_id: input.documentId,
           format,
-          status,
-          xml_blob_key: xmlPut.blobKey,
-          pdfa3_blob_key: pdfa3BlobKey,
-          xml_sha256: xmlPut.sha256,
-          signature_fingerprint: signatureFingerprint,
-          idempotency_key: idempotencyKey,
-          warnings_jsonb: JSON.stringify(serialized.warnings),
-          validation_report_jsonb: JSON.stringify(validationReport),
           created_by_user_id: input.userId,
         })
         .returningAll()

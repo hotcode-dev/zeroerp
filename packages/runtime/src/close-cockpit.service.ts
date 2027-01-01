@@ -123,6 +123,18 @@ function daysOverdue(dueDate: string, asOfDate: string): number {
   return Math.floor((asOfMs - dueMs) / 86_400_000);
 }
 
+function newAgingBuckets() {
+  return {
+    current: new Decimal(0),
+    days1To30: new Decimal(0),
+    days31To60: new Decimal(0),
+    days61To90: new Decimal(0),
+    days90Plus: new Decimal(0),
+    totalBase: new Decimal(0),
+    openCount: 0,
+  };
+}
+
 function emptyAging(): AgingBuckets {
   return {
     current: "0.00",
@@ -492,24 +504,8 @@ export class CloseCockpitService {
           AND issue_date <= ${asOfDate}::date
       `.execute(tx);
 
-      const arAcc = {
-        current: new Decimal(0),
-        days1To30: new Decimal(0),
-        days31To60: new Decimal(0),
-        days61To90: new Decimal(0),
-        days90Plus: new Decimal(0),
-        totalBase: new Decimal(0),
-        openCount: 0,
-      };
-      const apAcc = {
-        current: new Decimal(0),
-        days1To30: new Decimal(0),
-        days31To60: new Decimal(0),
-        days61To90: new Decimal(0),
-        days90Plus: new Decimal(0),
-        totalBase: new Decimal(0),
-        openCount: 0,
-      };
+      const arAcc = newAgingBuckets();
+      const apAcc = newAgingBuckets();
 
       for (const row of openDocs.rows) {
         const target = row.doc_type === "invoice" ? arAcc : apAcc;
