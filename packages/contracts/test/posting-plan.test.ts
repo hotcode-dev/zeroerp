@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import Decimal from "decimal.js";
 import {
   type JournalEntryPlan,
+  type JournalLinePlan,
   newUuidV7,
   type OpsDomainEvent,
   type OpsEventPayloadMap,
@@ -965,6 +966,149 @@ describe("shared posting-plan engine (policy parameterization)", () => {
     expect(taxLineFor(plan, accounts.VAT_OUTPUT)?.txCredit).toBe("82.50");
     expect(plan.lines).toHaveLength(3);
     assertBalanced(plan);
+  });
+
+  // fxLine-collapse regression pins: the eleven payload-verbatim txLine call
+  // sites now route through the shared `fxLine(p, accountId, side, amount)`
+  // helper. These pins use a DISTINCTIVE (non-identity) fx quartet so a helper
+  // that dropped, reordered, or hardcoded any quartet/currency field fails —
+  // the existing identity-rate ("1"/"system") pins would not catch that.
+  test("fxLine carries currency + fx quartet verbatim across all five payload-verbatim event types", () => {
+    const accounts = makeAccounts();
+    const QUARTET = {
+      currency: "THB",
+      fxRate: "2.5",
+      fxRateType: "execution" as const,
+      fxRateSource: "bot_v2_api",
+      fxRateDate: "2026-11-15",
+    };
+
+    const expectVerbatim = (
+      line: JournalLinePlan,
+      accountId: string,
+      side: "debit" | "credit",
+      tx: string,
+      base: string,
+    ) => {
+      expect(line.accountId).toBe(accountId);
+      expect(line.txCurrency).toBe("THB");
+      expect(line.fxRate).toBe("2.5");
+      expect(line.fxRateType).toBe("execution");
+      expect(line.fxRateSource).toBe("bot_v2_api");
+      expect(line.fxRateDate).toBe("2026-11-15");
+      if (side === "debit") {
+        expect(line.txDebit).toBe(tx);
+        expect(line.txCredit).toBe("0");
+        expect(line.baseDebit).toBe(base);
+        expect(line.baseCredit).toBe("0");
+      } else {
+        expect(line.txDebit).toBe("0");
+        expect(line.txCredit).toBe(tx);
+        expect(line.baseDebit).toBe("0");
+        expect(line.baseCredit).toBe(base);
+      }
+      expect(line.isFunctionalAdjustment).toBe(false);
+    };
+
+    // SalesInvoicePosted: AR_CONTROL grand-total debit header (invoiceTxLines).
+    const invoice = buildPostingPlanEngine(
+      makeEvent("SalesInvoicePosted", {
+        ...commercialPayload("vat_registered", "accrual"),
+        ...QUARTET,
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expectVerbatim(invoice.lines[0]!, accounts.AR_CONTROL, "debit", "1082.50", "2706.25");
+
+    // DebitNotePosted: same shared AR_CONTROL header (invoiceTxLines).
+    const note = buildPostingPlanEngine(
+      makeEvent("DebitNotePosted", { ...notePayload("vat_registered", "accrual"), ...QUARTET }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expectVerbatim(note.lines[0]!, accounts.AR_CONTROL, "debit", "1082.50", "2706.25");
+
+    // PurchaseBillPosted: AP_CONTROL grand-total credit (last line).
+    const bill = buildPostingPlanEngine(
+      makeEvent("PurchaseBillPosted", {
+        ...commercialPayload("vat_registered", "accrual"),
+        ...QUARTET,
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expectVerbatim(
+      bill.lines[bill.lines.length - 1]!,
+      accounts.AP_CONTROL,
+      "credit",
+      "1082.50",
+      "2706.25",
+    );
+
+    // BankTransactionPosted inbound: Bank-GL debit (first line, no fee, no clearing).
+    const glIn = newUuidV7();
+    const bankIn = buildPostingPlanEngine(
+      makeEvent("BankTransactionPosted", {
+        bankAccountId: newUuidV7(),
+        glAccountId: glIn,
+        txnDate: "2026-12-01",
+        direction: "inbound",
+        amountTx: "1000.00",
+        bankFeeTx: "0.00",
+        counterAccountId: newUuidV7(),
+        memo: "inbound quartet",
+        ...QUARTET,
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expectVerbatim(bankIn.lines[0]!, glIn, "debit", "1000.00", "2500.00");
+
+    // BankTransactionPosted outbound: Bank-GL credit (fxLine site).
+    const glOut = newUuidV7();
+    const bankOut = buildPostingPlanEngine(
+      makeEvent("BankTransactionPosted", {
+        bankAccountId: newUuidV7(),
+        glAccountId: glOut,
+        txnDate: "2026-12-01",
+        direction: "outbound",
+        amountTx: "1000.00",
+        bankFeeTx: "0.00",
+        counterAccountId: newUuidV7(),
+        memo: "outbound quartet",
+        ...QUARTET,
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    const glCreditOut = bankOut.lines.find((l) => l.accountId === glOut)!;
+    expectVerbatim(glCreditOut, glOut, "credit", "1000.00", "2500.00");
+
+    // CreditNotePosted: per-line debit (first) + AR_CONTROL credit (last).
+    // taxTotalTx "0" + grandTotalTx == lineAmountTx keeps it to two fxLine
+    // lines and balanced, isolating the collapsed sites.
+    const creditPayload = {
+      ...notePayload("vat_registered", "accrual"),
+      ...QUARTET,
+      taxTotalTx: "0",
+      grandTotalTx: "1000.00",
+    };
+    const creditLineAccountId = creditPayload.lines[0]!.accountId;
+    const credit = buildPostingPlanEngine(
+      makeEvent("CreditNotePosted", creditPayload),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expect(credit.lines).toHaveLength(2);
+    expectVerbatim(credit.lines[0]!, creditLineAccountId, "debit", "1000.00", "2500.00");
+    expectVerbatim(credit.lines[1]!, accounts.AR_CONTROL, "credit", "1000.00", "2500.00");
   });
 
   test("converted lines keep the exact field order and shape (JSON pin)", () => {
