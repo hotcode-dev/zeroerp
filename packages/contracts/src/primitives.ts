@@ -336,6 +336,16 @@ export type CommercialDocType = z.infer<typeof CommercialDocTypeSchema>;
 export const ItemTypeSchema = z.enum(["goods", "service"]).meta({ id: "ItemType" });
 export type ItemType = z.infer<typeof ItemTypeSchema>;
 
+// Account-domain enums mirroring the ledger.accounts DB CHECK constraints
+// (packages/db/migrations/0003_ledger_schema.sql) — single source of truth.
+export const AccountTypeSchema = z
+  .enum(["asset", "liability", "equity", "revenue", "expense"])
+  .meta({ id: "AccountType" });
+export type AccountType = z.infer<typeof AccountTypeSchema>;
+
+export const NormalBalanceSchema = z.enum(["debit", "credit"]).meta({ id: "NormalBalance" });
+export type NormalBalance = z.infer<typeof NormalBalanceSchema>;
+
 /**
  * Validates a Thai 13-digit Tax ID / National ID using the standard Mod-11 check digit.
  */

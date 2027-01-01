@@ -1,5 +1,6 @@
 import type { DraftEnvelope, DraftWarning } from "./drafts.ts";
 import type {
+  AccountType,
   CommercialDocType,
   CounterpartyLegalType,
   CurrencyCode,
@@ -8,6 +9,7 @@ import type {
   FiscalPeriodStatus,
   FxRateType,
   ModuleSlug,
+  NormalBalance,
   PermissionString,
   SystemAccountRole,
   UUIDv7,
@@ -19,7 +21,7 @@ export interface TrialBalanceRow {
   code: string;
   nameEn: string;
   nameLocal?: string;
-  accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
+  accountType: AccountType;
   openingDebit: DecimalString;
   openingCredit: DecimalString;
   periodDebit: DecimalString;
@@ -207,8 +209,8 @@ export interface McpCreateAccountInput {
   code: string;
   nameEn: string;
   nameLocal?: string;
-  accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
-  normalBalance: "debit" | "credit";
+  accountType: AccountType;
+  normalBalance: NormalBalance;
   isControlAccount?: boolean;
 }
 

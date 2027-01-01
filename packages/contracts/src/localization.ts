@@ -8,11 +8,13 @@ import type {
   PersistedTaxLineSnapshot,
 } from "./ports.ts";
 import type {
+  AccountType,
   CounterpartyLegalType,
   CurrencyCode,
   DecimalString,
   FiscalDate,
   FxRateType,
+  NormalBalance,
   SystemAccountRole,
   TaxBorneBy,
   TaxDeductibility,
@@ -25,8 +27,8 @@ export interface CoaSeedAccount {
   code: string;
   nameEn: string;
   nameLocal?: string;
-  accountType: "asset" | "liability" | "equity" | "revenue" | "expense";
-  normalBalance: "debit" | "credit";
+  accountType: AccountType;
+  normalBalance: NormalBalance;
   isControlAccount?: boolean;
   systemRole?: SystemAccountRole;
   inactiveInNonVat?: boolean;
