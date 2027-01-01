@@ -163,6 +163,38 @@ export function resolveTieredUnitPrice(
   return toDec6(bestPrice);
 }
 
+/**
+ * The 14 PO-line fields shared byte-for-byte by the create and update
+ * mapping paths in ProcurementService (Ponytail Rung 2): a PO-line field or
+ * default change lands in both paths at once. Callers keep their own unique
+ * fields (id, and for updates the old-line carry-overs/fallbacks) around
+ * the spread.
+ */
+function poLineCommonFields(
+  line: PurchaseOrderLineInput,
+  matchMode: MatchMode,
+  qty: Decimal,
+  price: Decimal,
+  lineAmount: Decimal,
+) {
+  return {
+    itemId: line.itemId ?? null,
+    vendorSku: line.vendorSku ?? null,
+    description: line.description,
+    accountId: line.accountId ?? null,
+    matchMode,
+    qtyOrdered: toDec6(qty),
+    unitPriceTx: toDec6(price),
+    lineAmountTx: toDec2(lineAmount),
+    taxPoint: line.taxPoint ?? "accrual",
+    taxDeductibility: line.taxDeductibility ?? "deductible",
+    isReverseCharge: line.isReverseCharge ?? false,
+    explicitTaxRate: line.explicitTaxRate ?? null,
+    whtIncomeType: line.whtIncomeType ?? null,
+    budgetCategory: line.budgetCategory ?? null,
+  };
+}
+
 export class ProcurementService {
   constructor(private readonly sequences: SequenceService) {}
 
@@ -1085,20 +1117,7 @@ export class ProcurementService {
       return {
         id: newUuidV7(),
         lineNo: idx + 1, // financial-math-ok
-        itemId: line.itemId ?? null,
-        vendorSku: line.vendorSku ?? null,
-        description: line.description,
-        accountId: line.accountId ?? null,
-        matchMode,
-        qtyOrdered: toDec6(qty),
-        unitPriceTx: toDec6(price),
-        lineAmountTx: toDec2(lineAmount),
-        taxPoint: line.taxPoint ?? "accrual",
-        taxDeductibility: line.taxDeductibility ?? "deductible",
-        isReverseCharge: line.isReverseCharge ?? false,
-        explicitTaxRate: line.explicitTaxRate ?? null,
-        whtIncomeType: line.whtIncomeType ?? null,
-        budgetCategory: line.budgetCategory ?? null,
+        ...poLineCommonFields(line, matchMode, qty, price, lineAmount),
         requisitionLineId: line.requisitionLineId ?? null,
         rfqQuoteLineId: line.rfqQuoteLineId ?? null,
       };
@@ -1311,22 +1330,9 @@ export class ProcurementService {
         id: oldLine?.id ?? newUuidV7(),
         isExisting: Boolean(oldLine),
         lineNo: idx + 1, // financial-math-ok
-        itemId: line.itemId ?? null,
-        vendorSku: line.vendorSku ?? null,
-        description: line.description,
-        accountId: line.accountId ?? null,
-        matchMode,
-        qtyOrdered: toDec6(qty),
+        ...poLineCommonFields(line, matchMode, qty, price, lineAmount),
         qtyReceivedNet: oldLine?.qty_received_net ?? "0.000000",
         qtyBilled: oldLine?.qty_billed ?? "0.000000",
-        unitPriceTx: toDec6(price),
-        lineAmountTx: toDec2(lineAmount),
-        taxPoint: line.taxPoint ?? "accrual",
-        taxDeductibility: line.taxDeductibility ?? "deductible",
-        isReverseCharge: line.isReverseCharge ?? false,
-        explicitTaxRate: line.explicitTaxRate ?? null,
-        whtIncomeType: line.whtIncomeType ?? null,
-        budgetCategory: line.budgetCategory ?? null,
         requisitionLineId: line.requisitionLineId ?? oldLine?.requisition_line_id ?? null,
         rfqQuoteLineId: line.rfqQuoteLineId ?? oldLine?.rfq_quote_line_id ?? null,
       };
