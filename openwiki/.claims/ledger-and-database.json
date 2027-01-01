@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:16525e20ed4e4d5a9a3d7ed73b0e99a44e7bc1b280ae3acebe5c6a19f25fb43b",
+  "pageVersion": "sha256:f681e23c05121e3684fb79535478339711672b92a462dc3ccbc6c57ce434cdab",
   "claims": [
     {
       "id": "claim_b0b99c4d64ac4a5792f66da6e56f38cf",
@@ -21,7 +21,7 @@
           "version": "repo-lines-v1:sha256:dfe0e04454ede7b298d9efe4f12f7c3f8b273628feca05eff74984b8c3cd77d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5NDk4ZmE2Njg2N2RkYTY3YTQyNzM2N2Y4N2M2MjQ3Mjc3MTI2ZTJhOWQwZGE5MzBhOTg1NDg2ZWU4ODEzN2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0Y2E1ODkwMWU4NGNhYTkxM2IxMTRhNTIwYjZlOTAxYTZhMTA2YzJmNmEzYTMwYmY2NjA2YjUyZjdmODY1MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJhZTQ3M2JkYjE3NGE3MjE5ZWY0MzBhYTg0MzNlN2MxZWYyYjkzMDI0NmY3MzYyOTgwNzM4NTU5ZGM2NWQzNWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA1ZmViZWYwZTFlM2FjZTE5Mjc3MTRmMmIwMzg5NzM0NDcxNWExMzUxMmI4NDAyY2M0OWVlZjQ4YjlhMGZmN2UifQ"
         },
         {
-          "resource": "repo://packages/db/src/tx.ts#L42-L48",
+          "resource": "repo://packages/db/src/tx.ts#L55-L61",
           "version": "repo-lines-v1:sha256:913490ad87b9c155efed20e1af3243845c669b55f9e3663f68c37fa0c7f46375:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjEyMDM1YjhjZjc0YzJiNTJkOGQxMjc4OTRhYWUyMzcwZThkZGJmNTNhMjFhM2MxYTU3OGE5OWMyZTM4ZGJiOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDg5NmFkMTIwODYyMTE4MGNiMDNmMjdjMzdmY2NlYmM2MjllMDhmZTkyNWQ1OTgxOTU0ZjdjOGYyMzAzYzljZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2EwYzdmNDA0ZmQ2ZWYxMGIyZDVmYmY0MGViMzQyMjk0NDM2NGZjYzE2MTI4YWNmOWQ3YzY3Yzc5MDc1NmJmZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGE0NjE2ODE3OGJjMTA3MDEzNjg2MTA5MGU5NzVmMGQzNTlkN2ZjN2IxMzE3NDg0Y2U3NWFjMzVkZTUxMDIyNiJ9"
         }
       ]
@@ -121,11 +121,11 @@
       "statement": "ConsolidationService (packages/ledger/src/consolidation.service.ts) is a strictly read-only multi-entity aggregation that builds up in three fail-closed increments: Increment 1 (no reportingCurrency) merges same-currency entities' trial balances with exact decimal.js math (deduplicated entity IDs, never posts) and raises typed CONSOLIDATION_SCOPE_MISMATCH (HTTP 409) with NOT_IN_ORG/CURRENCY_MISMATCH exclusions; Increment 2 (reportingCurrency set) translates differing functional currencies at period-end rates (amount × rate; fail-closed CONSOLIDATION_FX_RATE_MISSING 422 with per-contribution fx disclosure); Increment 3 (every request) maps entities on different localization packs onto a shared consolidation account tree single-sourced in packages/contracts/src/consolidation-tree.ts (fail-closed CONSOLIDATION_ACCOUNT_UNMAPPED 422; merge keyed on tree-node codes; accountTreeId + per-contribution sourcePackId/mappedFromCode disclosure). Consolidated P&L and balance sheet derive through the same generic helpers the single-entity reports use (deriveProfitAndLossFromRows, deriveBalanceSheetFromRows, computeTrialBalanceDigest in query.service.ts); the API sub-app is mounted at /api/v1/ledger/consolidation before /api/v1/ledger and gated by requireHuman plus per-entity ledger:read.",
       "evidence": [
         {
-          "resource": "repo://apps/api/src/routes/consolidation.ts#L167-L189",
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L170-L192",
           "version": "repo-lines-v1:sha256:fababf251716ff9cb2acc3aac7da187d73e6b66f2931da31bf7f7320a3812298:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxYjQyNjNkYTgwMWNjNzZlZWUxZDU2ZWExNTQ2MDg2ZTAxZDM4MjgxMmVmY2QxMmMwZDA2NGJiMGNiODUxN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZTI2MWM0YjIxNTkyNjRlZTQ1MjJmMGM2ZWU1NjkxN2Y1OGRlYzg3MGZhNDAxYWY5MTkwYjZmNWQ3MjVjNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlNGZkNDZmYmRjMWU1MDY5ZTJlZDBjOWRlNDEzOWQ1NTJjY2Y1Y2Q2MzkyMTRiMzEzNmMxOTA0MTNlZjVlZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5ZWJhNzVlM2JmODE0ZDk4ZDJiNjgxYjkxZDQxYWZkZWIxMWVjMzIwOTg0ZTNmMzMyNjAwMWIwNjkyZmE3MDYifQ"
         },
         {
-          "resource": "repo://apps/api/src/routes/consolidation.ts#L422-L432",
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L424-L434",
           "version": "repo-lines-v1:sha256:61504c052e37b4b9907dadd91ffe8a759929dc0ffaf2ba824133b6e294520a97:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyM2NiNGMxM2Q2Nzc1OWQ1NGY3NjcxZDQ0MDM0OTcyZDA5MDNhMzlkMDhhZmFlNzNiYjk4MWViOWFiMGRjZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2MTIxZThiZDcwODA2ZWJlZWU0MjkyY2FhOGU5MTQ2ZjYxY2Q5NGEzODcyMDBjZTRjYTk0NzljMDNmM2Q1ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5MThkMjIzYzY0OWE5OTk3M2E5YzhmZTA2YmZkNjljYmExNzRiNTg0NzUyYTlhZWU5MzgzYTAxOTFiYzI1MGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzZGYwNDU3ZjYzYTIzODg0ZmY4ZDJjOTIzNDQwZWRjM2U1NTk2ZGM4MDQzZjY0N2VhNzUyNWI1ODVlNzM5YTUifQ"
         },
         {
@@ -151,8 +151,8 @@
       "statement": "Fiscal \"today\" is single-sourced in todayFiscalDate()/addDaysToFiscalDate() (packages/contracts/src/primitives.ts): the canonical YYYY-MM-DD in Asia/Bangkok (the default entity timezone for pack.th), used across core/runtime/api/app date defaults — the SPA imports the same helpers, and apps/app/test/fiscal-today.test.ts is a source guard that fails if raw-UTC date fabrication re-enters apps/app/src; a raw-UTC default lands one day early between Bangkok 00:00–06:59, shifting tax-effective, bill, price-validity, reconciliation, and balance-sheet dates.",
       "evidence": [
         {
-          "resource": "repo://apps/app/src/lib/components/NewDocumentDialog.svelte#L140-L141",
-          "version": "repo-lines-v1:sha256:2be80c1315d2d86abef4515fe67b71836b5fb0f2a236a592f68bb1e5dfc1338a:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzIwMGE0ZWMyYmQwZjc4OWY1ZGQ5NGZlZThmMGZmN2ZjOTYxZDE3YjE4YjlkZDllZDU2ZjdkMjYxMGU4ZWQyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFkNjA4MTYxNjkzYTgxOGFlNjk5YWMxOWEyYWQzYjMxMzc1N2JlOTEzZWI4NDFlZjE2MTQyNjMxNTg1MzljNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGViN2NmYjg1ZDYyNzg0NWU4MDViODM1MTM4ZmZhNTNmYTM5ODVhYTQ5NjUxOWE0MmYzOGZhZDBlNDViM2VhZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2EyNGNjM2UyZDcxNThkOWIzZWEyMWExYTQwMzM0YTAxZTIzMGUxNzE2NTI4NjZlNmM1NGJkMTViNmI4YTg1MyJ9"
+          "resource": "repo://apps/app/src/lib/components/NewDocumentDialog.svelte#L67-L67",
+          "version": "repo-lines-v1:sha256:7667efc5f4c8bd0042aefbd9ee653e8f71335e08f463bdfa90d9f84c7e43db51:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzY2N2VmYzVmNGM4YmQwMDQyYWVmYmQ5ZWU2NTNlOGY3MTMzNWUwOGY0NjNiZGZhOTBkOWY4NGM3ZTQzZGI1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzY2N2VmYzVmNGM4YmQwMDQyYWVmYmQ5ZWU2NTNlOGY3MTMzNWUwOGY0NjNiZGZhOTBkOWY4NGM3ZTQzZGI1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzBkM2ZiMDNiNmQxMGY3MmQ5OGE3OTJmMGUwZjkyMDcwODhkYTJkOTZkOTYzMDI4YjJhNDJjMzc3YWU3ODY1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWJkYTU1NTllZjYzNTNlNGE4MDc4ZWU3ODVmMDExMzM0ZTRlYzAxOTJiNDk2ODVhNTcwYWQ1NTA1ZjM2MzUzZCJ9"
         },
         {
           "resource": "repo://apps/app/test/fiscal-today.test.ts#L69-L86",
@@ -163,18 +163,18 @@
           "version": "repo-lines-v1:sha256:c24dbe81a818e495aa1d4559100e5c0d9a68d5c2f700f7e6e47d76d4057f7f11:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzMmM5MDkwNmEzMjdiYThkODU4ZTlkYTdhNWZjOGUxZGI0ZTVlMzM3ZjA0ZjM0NDlmYzMxMTYzMWY0MGNjZWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzZTU0ZTVlZDkwNDkxMTJmNmQxNjA5ZWM1ZjdlMzBjODA2MzNmODg1ZWZmMTg2Mjc3OTc4YzE3MGUzMTczMWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwZWY0YTE2NDAwZTM0MjE3ZmU2ODY1NTUwODM3MzRhODQwZmU4ODNhNTYyYTg1NDg3NjEzMDFlZGMyMGZkYjIifQ"
         },
         {
-          "resource": "repo://packages/core/src/procurement.service.ts",
-          "version": "repo-file-v1:sha256:245ee6bec63312dce938aa61ccb80c9b3bfe3c5ed2005aadee1010fbb587a7ce"
+          "resource": "repo://packages/core/src/procurement.service.ts#L855-L855",
+          "version": "repo-lines-v1:sha256:4e82dd92d54f3184e749e7c2f07d8a14eecbda8636fb5cd8d0c44e5272a03e92:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGU4MmRkOTJkNTRmMzE4NGU3NDllN2MyZjA3ZDhhMTRlZWNiZGE4NjM2ZmI1Y2Q4ZDBjNDRlNTI3MmEwM2U5MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGU4MmRkOTJkNTRmMzE4NGU3NDllN2MyZjA3ZDhhMTRlZWNiZGE4NjM2ZmI1Y2Q4ZDBjNDRlNTI3MmEwM2U5MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjVhMzAyNmFiZWE0ZmQ2ZDA5NmM0YmI3Yzk4NWU3ZTk3Y2MyMDYwYzlkM2U0OGExYmI2NmZiMzNjNjU3MTY3ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmExMDhlYWEwNjlhYjcwN2M2MmFjMDA2N2Q5NDQ1ZDMyM2QwYmYwYjdmODNiMmIxMjQxZmM0ZWU2YWE4YTNjNyJ9"
         },
         {
-          "resource": "repo://packages/runtime/src/index.ts",
-          "version": "repo-file-v1:sha256:bb60006ff86e871b21fba0fb0a751e4d3618edf3203c43e63a1c5714d98b60ca"
+          "resource": "repo://packages/runtime/src/index.ts#L230-L230",
+          "version": "repo-lines-v1:sha256:582e7de3607f783c42d8c39d378e116d1138a172501fac3de50b5f442d70ff1d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTgyZTdkZTM2MDdmNzgzYzQyZDhjMzlkMzc4ZTExNmQxMTM4YTE3MjUwMWZhYzNkZTUwYjVmNDQyZDcwZmYxZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTgyZTdkZTM2MDdmNzgzYzQyZDhjMzlkMzc4ZTExNmQxMTM4YTE3MjUwMWZhYzNkZTUwYjVmNDQyZDcwZmYxZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2YzNzExMTIzYjUzNjM0NDg5MzAyZWU3YTBlNzIyMmRkMTkyN2NhOWM1YzJiZTUzMTVlMzc1NWQ0MTlkM2Q0NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTBiY2UyMTVlOTVlMDhhYmRkZGM1OGNjOTYwM2FmMzZhMTFlNTRjYzU5M2YyMzE5OTYyZmI2MDM2ZTJkZTM3NiJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-31T22:32:01.955Z"
+    "at": "2027-01-01T22:25:50.811Z"
   }
 }

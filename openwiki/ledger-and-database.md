@@ -5,7 +5,7 @@ description: "ZeroERP's trust core: integer-minor-unit money, five least-privile
 tags: [ledger, postgresql, rls, migrations, double-entry, security]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-31T22:32:01.955Z
+    at: 2027-01-01T22:25:50.811Z
 sources:
   - id: openwiki-source-845f9b94c2a1acd1413b78ae
     resource: repo://apps/api/src/routes/consolidation.ts
@@ -47,7 +47,7 @@ sources:
     resource: repo://packages/runtime/src/index.ts
   - id: openwiki-source-8179a95e2bebe130d67ec93f
     resource: repo://tests/conformance/coa-templates-single-source.test.ts
-generated: { by: "hermes", at: "2026-12-31T22:32:01.955Z" }
+generated: { by: "hermes", at: "2027-01-01T22:25:50.811Z" }
 ---
 
 # Ledger core and database security
@@ -85,8 +85,8 @@ Every `org_id`-scoped table across `sys.*`, `ops.*`, `ledger.*` gets `ENABLE` + 
 
 `packages/db/src/migrator.ts` (`bun run db:migrate`) is a raw-SQL runner executed strictly as `zeroerp_migrator`:
 
-- `packages/db/migrations/0001…0010*.sql` apply in name order, each in its own transaction.
-- Applied files are tracked in `public._migrations` with **SHA-256 checksums**; an applied file whose content changed is a hard error ("Migrations are forward-only") — never edit a shipped migration; corrections are new forward files.
+- `packages/db/migrations/0001…0014*.sql` apply in name order, each in its own transaction.
+- Applied files are tracked in `public._migrations` with **SHA-256 checksums**; an applied file whose content changed is a hard error ("Migrations are forward-only") — never edit a shipped migration; corrections are new forward files. `0014_assistant_usage_metric.sql` demonstrates the correction pattern: it drops and re-adds the `sys.org_usage_ledger` metric CHECK constraint to include `assistant_chat` (mirroring the `UsageQuotaPort` metric union in `packages/contracts/src/ports.ts`) instead of editing `0002`.
 - The pg-boss `jobs` schema is bootstrapped once after `0001`.
 
 ## Default chart of accounts seeding

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0ba6f3dac29689b73b783fc1aa25bedc78771725cd6adda5fd5d06ca7139cf6b",
+  "pageVersion": "sha256:56cda9dcf700176ebfc8d0fefc2423d0202dc63f8a0a380daa52aecc4c1e58ef",
   "claims": [
     {
       "id": "claim_306180111fd444daa68a4533abec7c98",
@@ -38,11 +38,11 @@
     },
     {
       "id": "claim_6eb7144ae3694bf48ee7c7e5d205c210",
-      "statement": "Zero-API-key defaults: ZEROERP_AI_MODE=mock and ZEROERP_BOT_FX_MODE=mock run the AI extractor and BOT FX rates without any external keys.",
+      "statement": "Zero-API-key defaults: ZEROERP_AI_MODE=mock and ZEROERP_BOT_FX_MODE=mock run the AI extractor, the built-in assistant's mock provider (deterministic keyword→tool grounding), and BOT FX rates without any external keys; ZEROERP_MONTHLY_ASSISTANT_CAP (default 500) caps per-org monthly assistant chat turns, read from process env at runtime.",
       "evidence": [
         {
-          "resource": "repo://.env.example#L48-L55",
-          "version": "repo-lines-v1:sha256:4705738c7db0b464ea3a6222631f7aeff474a3a7934902446a142962b3894129:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGExNDgyYTFmNzA3MDYwYTJlZDM4MGY4M2IyZTI1MGQ5M2E0N2I0YWFkMTU0ZTg2NmEzMmRlMThlNjM2NzYyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTlhZGM0M2M0MjQ2OGI5MThhZmIyNDM2NTBiZjUxOWUwODE1NjQxYzJhY2JhZjVmZWYyNGMxZDE5MGU3NzAyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGE2MjcyNDgwZWI4OWJlODlmOTEwZjhmYTFkNWRhZTdjMGZkMzFiMDcxMjkwODJkNzE5NjVmMjA4ZDk2ZGEyMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjQ1ZDMwY2IyN2IwNzdlZjE2ZTBhNjhhNjY4ZmFkNTIwZmY5OWQyODk4YzUxYjU3N2M4YWE2MGM1OThmZGJlMSJ9"
+          "resource": "repo://.env.example#L47-L59",
+          "version": "repo-lines-v1:sha256:2e5c02d277d1c0a89e6c57bf9f04ad57a807e8d406dbacc4ffd0634800c9657d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3NDgzMjA5ODdhY2UxOTMwZmUxZmQ1ODViZDE1ZDczZjUyZjVkNjBkOTRmY2E5ZWU4ZDcwMzI3NzdlZTM3NzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyYTNhMzlkNWVjYzk4ZjI5ZDhhNDg4ODZhMTM5Mzg3NmFjMWYzNzgxNTQxODRiYTQ3MGYyMmNmNDg2ZmIzNTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA4MmQzY2NiYjYzODE3NjUyMDNmMDAwZjUyMWI3NTk3NzE4NjkzMTVkNjg3MjQzNWM4MTYyZjAyNDMwYTAxZjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzNjE2ZTQ5MTFhMzE5YjI2M2MxYzIyZGM2MThkMWI2OWIyNTE1MWFmZDAxNTI5MzhmYTI4MjJhNjNkYjUxYzgifQ"
         }
       ]
     },
@@ -73,6 +73,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-31T22:32:01.955Z"
+    "at": "2027-01-01T22:25:50.811Z"
   }
 }
