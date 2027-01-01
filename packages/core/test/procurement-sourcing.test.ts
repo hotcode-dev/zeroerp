@@ -241,4 +241,205 @@ describe("@zeroerp/core Procurement Sourcing (RFQ transitions + shared fetch-or-
       }
     });
   });
+
+  test("shared PR fetch-or-404 guard (fetchPrForUpdate): missing and foreign-entity PRs throw PR_NOT_FOUND on all five transitions", async () => {
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const pr = await sourcingSvc.createRequisition(tx, {
+        orgId,
+        entityId,
+        requestDate: "2026-12-29",
+        currency: "THB",
+        fxRate: "1",
+        functionalScale: 2,
+        createdByActor: `user:${creatorUserId}`,
+        lines: [
+          { description: "A4 Copy Paper Box", qtyRequested: "10", estimatedUnitPriceTx: "50.00" },
+        ],
+      });
+
+      const missingPrId = newUuidV7();
+      const updateLines = [
+        { description: "A4 Copy Paper Box", qtyRequested: "10", estimatedUnitPriceTx: "50.00" },
+      ];
+      const probes = [
+        () => sourcingSvc.submitRequisition(tx, { entityId, prId: missingPrId }),
+        () =>
+          sourcingSvc.approveRequisition(tx, {
+            orgId,
+            entityId,
+            prId: missingPrId,
+            approverUserId: creatorUserId,
+            approverRole: "owner",
+          }),
+        () =>
+          sourcingSvc.rejectRequisition(tx, { entityId, prId: missingPrId, reason: "Budget cut" }),
+        () =>
+          sourcingSvc.cancelRequisition(tx, {
+            entityId,
+            prId: missingPrId,
+            reason: "Budget cut",
+          }),
+        () =>
+          sourcingSvc.updateRequisition(tx, {
+            orgId,
+            entityId,
+            prId: missingPrId,
+            functionalScale: 2,
+            lines: updateLines,
+          }),
+        // Real PR id under a foreign entity must 404 identically.
+        () => sourcingSvc.submitRequisition(tx, { entityId: newUuidV7(), prId: pr.id }),
+        () =>
+          sourcingSvc.updateRequisition(tx, {
+            orgId,
+            entityId: newUuidV7(),
+            prId: pr.id,
+            functionalScale: 2,
+            lines: updateLines,
+          }),
+      ];
+      for (const probe of probes) {
+        let err: unknown;
+        try {
+          await probe();
+        } catch (e) {
+          err = e;
+        }
+        expect(err).toBeInstanceOf(ProcurementDomainError);
+        const domainErr = err as ProcurementDomainError;
+        expect(domainErr.code).toBe("PR_NOT_FOUND");
+        expect(domainErr.statusCode).toBe(404);
+      }
+    });
+  });
+
+  test("PR transition guards remain inline: draft-only edit + submit/approve/reject/cancel status rules unchanged", async () => {
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const prInput = {
+        orgId,
+        entityId,
+        requestDate: "2026-12-29",
+        currency: "THB" as const,
+        fxRate: "1",
+        functionalScale: 2,
+        createdByActor: `user:${creatorUserId}`,
+        lines: [
+          { description: "A4 Copy Paper Box", qtyRequested: "10", estimatedUnitPriceTx: "50.00" },
+        ],
+      };
+
+      // Draft submits to pending_approval; resubmitting is rejected (draft-only guard inline).
+      const pr1 = await sourcingSvc.createRequisition(tx, prInput);
+      const submitted = await sourcingSvc.submitRequisition(tx, { entityId, prId: pr1.id });
+      expect(submitted.status).toBe("pending_approval");
+      let err: unknown;
+      try {
+        await sourcingSvc.submitRequisition(tx, { entityId, prId: pr1.id });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ProcurementDomainError);
+      expect((err as ProcurementDomainError).code).toBe("PR_INVALID_TRANSITION");
+      expect((err as ProcurementDomainError).statusCode).toBe(422);
+
+      // Pending PRs are no longer editable (PR_NOT_EDITABLE guard code unchanged).
+      err = undefined;
+      try {
+        await sourcingSvc.updateRequisition(tx, {
+          orgId,
+          entityId,
+          prId: pr1.id,
+          functionalScale: 2,
+          lines: prInput.lines,
+        });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ProcurementDomainError);
+      expect((err as ProcurementDomainError).code).toBe("PR_NOT_EDITABLE");
+      expect((err as ProcurementDomainError).statusCode).toBe(422);
+
+      // Draft PRs can be approved straight away; an approved PR cannot be re-approved.
+      const pr2 = await sourcingSvc.createRequisition(tx, prInput);
+      const approved = await sourcingSvc.approveRequisition(tx, {
+        orgId,
+        entityId,
+        prId: pr2.id,
+        approverUserId: creatorUserId,
+        approverRole: "owner",
+      });
+      expect(approved.status).toBe("approved");
+      err = undefined;
+      try {
+        await sourcingSvc.approveRequisition(tx, {
+          orgId,
+          entityId,
+          prId: pr2.id,
+          approverUserId: creatorUserId,
+          approverRole: "owner",
+        });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ProcurementDomainError);
+      expect((err as ProcurementDomainError).code).toBe("PR_INVALID_TRANSITION");
+
+      // Pending PR rejects; a second reject is invalid (pending_approval-only guard inline).
+      const pr3 = await sourcingSvc.createRequisition(tx, prInput);
+      await sourcingSvc.submitRequisition(tx, { entityId, prId: pr3.id });
+      const rejected = await sourcingSvc.rejectRequisition(tx, {
+        entityId,
+        prId: pr3.id,
+        reason: "Duplicate request",
+      });
+      expect(rejected.status).toBe("rejected");
+      err = undefined;
+      try {
+        await sourcingSvc.rejectRequisition(tx, { entityId, prId: pr3.id, reason: "Again" });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ProcurementDomainError);
+      expect((err as ProcurementDomainError).code).toBe("PR_INVALID_TRANSITION");
+
+      // Draft PR cancels; cancelling again is invalid (cancelled/ordered guard inline).
+      const pr4 = await sourcingSvc.createRequisition(tx, prInput);
+      const cancelled = await sourcingSvc.cancelRequisition(tx, {
+        entityId,
+        prId: pr4.id,
+        reason: "No longer needed",
+      });
+      expect(cancelled.status).toBe("cancelled");
+      err = undefined;
+      try {
+        await sourcingSvc.cancelRequisition(tx, { entityId, prId: pr4.id });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ProcurementDomainError);
+      expect((err as ProcurementDomainError).code).toBe("PR_INVALID_TRANSITION");
+
+      // Draft PR updates fine: the selectAll helper feeds fx_rate/needed_by_date/department/notes.
+      const pr5 = await sourcingSvc.createRequisition(tx, prInput);
+      const updated = await sourcingSvc.updateRequisition(tx, {
+        orgId,
+        entityId,
+        prId: pr5.id,
+        department: "Office",
+        notes: "Updated note",
+        functionalScale: 2,
+        lines: prInput.lines,
+      });
+      expect(updated.ok).toBe(true);
+      const row = await tx
+        .selectFrom("ops.purchase_requisitions")
+        .select(["department", "notes", "estimated_total_base"])
+        .where("entity_id", "=", entityId)
+        .where("id", "=", pr5.id)
+        .executeTakeFirst();
+      expect(row?.department).toBe("Office");
+      expect(row?.notes).toBe("Updated note");
+      expect(Number(row?.estimated_total_base)).toBe(500);
+    });
+  });
 });

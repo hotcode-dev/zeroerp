@@ -22,6 +22,7 @@ import {
   toHumanPostingActor,
 } from "../middleware/auth.ts";
 import {
+  ledgerDomainErrorResponse,
   messagePrefixValidationResponse,
   procurementDomainErrorResponse,
   runtimeUnavailableResponse,
@@ -438,7 +439,7 @@ export function createDraftRoutes(runtime: ZeroErpRuntime | null) {
         return procurementDomainErrorResponse(err, c);
       }
       if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
+        return ledgerDomainErrorResponse(err, c);
       }
       if (
         err instanceof Error &&

@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { newUuidV7 } from "@zeroerp/contracts";
-import { createZeroErpDb, runInOrgTx, runMigrations, sql, type ZeroErpDb } from "@zeroerp/db";
+import {
+  createZeroErpDb,
+  runInOrgTx,
+  runMigrations,
+  sql,
+  withLedgerWriterRole,
+  type ZeroErpDb,
+} from "@zeroerp/db";
 import { ContactService } from "../src/contacts.service.ts";
 import { ItemService } from "../src/items.service.ts";
 import {
@@ -453,6 +460,220 @@ describe("@zeroerp/core Procurement Milestone 1 (Catalog, PO, Revisions, GRN/RTV
     });
   });
 
+  test("bill-link qty_billed writeback (commit/void dedupe): unclamped increment, max(0)-clamped decrement, and no-op guards on field-level DB rows", async () => {
+    // Fiscal period covering the bill date — the ledger JE trigger requires one.
+    await sql`
+      INSERT INTO ledger.fiscal_periods (id, org_id, entity_id, name, start_date, end_date, status)
+      VALUES (${newUuidV7()}, ${orgId}, ${entityId}, '2026-Q4', '2026-12-01', '2026-12-31', 'open')
+    `.execute(migratorDb.db);
+    const acctAp = newUuidV7();
+    await sql`
+      INSERT INTO ledger.accounts (id, org_id, entity_id, code, name_en, account_type, normal_balance)
+      VALUES (${acctAp}, ${orgId}, ${entityId}, '2100', 'Accounts Payable', 'liability', 'credit')
+    `.execute(migratorDb.db);
+
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      // Single service (2-way) line: match ceiling is qty_ordered, so no GRN needed.
+      const po = await procSvc.createPurchaseOrder(tx, {
+        orgId,
+        entityId,
+        vendorId,
+        orderDate: "2026-12-22",
+        currency: "THB",
+        fxRate: "1",
+        fxRateDate: "2026-12-22",
+        fxRateSource: "system",
+        taxRegime: "vat_registered",
+        packId: "pack.th",
+        packVersion: "0.1.0",
+        estimatedTaxTx: "0.00",
+        functionalScale: 2,
+        createdByUserId: creatorUserId,
+        createdByActor: `user:${creatorUserId}`,
+        lines: [
+          {
+            itemId: serviceItemId,
+            description: "Managed Cloud Support",
+            accountId: expAcctId,
+            qtyOrdered: "5",
+            unitPriceTx: "10000.00",
+          },
+        ],
+      });
+      await procSvc.submitPurchaseOrder(tx, { entityId, poId: po.id });
+      await procSvc.approvePurchaseOrder(tx, {
+        orgId,
+        entityId,
+        poId: po.id,
+        approverUserId,
+        approverRole: "admin",
+      });
+      await procSvc.markPurchaseOrderSent(tx, { entityId, poId: po.id });
+
+      const detail = await procSvc.getPurchaseOrder(tx, entityId, po.id);
+      const lineId = detail!.lines[0]!.id;
+      const readBilled = async () =>
+        (
+          await tx
+            .selectFrom("ops.purchase_order_lines")
+            .select("qty_billed")
+            .where("id", "=", lineId)
+            .executeTakeFirst()
+        )?.qty_billed;
+
+      expect(await readBilled()).toBe("0.000000");
+
+      const draftId = newUuidV7();
+      await tx
+        .insertInto("sys.drafts")
+        .values({
+          id: draftId,
+          org_id: orgId,
+          entity_id: entityId,
+          module_id: "core.invoicing",
+          kind: "core.expense",
+          schema_version: 1,
+          version: 1,
+          status: "pending",
+          risk_tier: "routine",
+          warnings_jsonb: "[]",
+          payload_jsonb: JSON.stringify({}),
+          content_sha256: "a".repeat(64),
+          source_actor: "human",
+          source_channel: "web",
+          expires_at: new Date(Date.now() + 86_400_000),
+        })
+        .execute();
+
+      // Anchor rows the commit path stamps onto links (FK on
+      // commercial_document_id): one journal entry via the ledger-writer role
+      // + one posted bill document per document id.
+      const jeId = newUuidV7();
+      await withLedgerWriterRole(tx, async (ltx) => {
+        await sql`
+          INSERT INTO ledger.journal_entries
+            (id, org_id, entity_id, entry_date, entry_type, source_module, source_type, source_event_id, posted_by_actor_type, posted_by_user_id, trace_id)
+          VALUES (${jeId}, ${orgId}, ${entityId}, '2026-12-22', 'standard', 'core.procurement', 'VendorBillPosted', ${newUuidV7()}, 'human', ${approverUserId}, 't')
+        `.execute(ltx);
+        // Balanced lines — the deferred constraint trigger fires at COMMIT.
+        await sql`
+          INSERT INTO ledger.journal_lines
+            (id, org_id, entity_id, entry_id, account_id, tx_currency, tx_debit, tx_credit, fx_rate, fx_rate_type, fx_rate_source, fx_rate_date, base_debit, base_credit)
+          VALUES
+            (${newUuidV7()}, ${orgId}, ${entityId}, ${jeId}, ${expAcctId}, 'THB', '20000.00', '0', '1', 'identity', 'system', '2026-12-22', '20000.00', '0'),
+            (${newUuidV7()}, ${orgId}, ${entityId}, ${jeId}, ${acctAp}, 'THB', '0', '20000.00', '1', 'identity', 'system', '2026-12-22', '0', '20000.00')
+        `.execute(ltx);
+      });
+      const insertBillDoc = async (docId: string, docNumber: string) => {
+        await tx
+          .insertInto("ops.commercial_documents")
+          .values({
+            id: docId,
+            org_id: orgId,
+            entity_id: entityId,
+            doc_type: "bill",
+            doc_number: docNumber,
+            contact_id: vendorId,
+            issue_date: "2026-12-22",
+            tax_date: "2026-12-22",
+            currency: "THB",
+            fx_rate_date: "2026-12-22",
+            subtotal_tx: "20000.00",
+            grand_total_tx: "20000.00",
+            open_balance_tx: "20000.00",
+            grand_total_base: "20000.00",
+            open_balance_base: "20000.00",
+            pack_id: "pack.th",
+            pack_version: "0.1.0",
+            tax_regime: "vat_registered",
+            journal_entry_id: jeId,
+            issuer_snapshot_jsonb: JSON.stringify({ legalName: "Proc Test Co., Ltd." }),
+          })
+          .execute();
+      };
+      const docId1 = newUuidV7();
+      const docId2 = newUuidV7();
+      await insertBillDoc(docId1, "BILL-QTY-0001");
+      await insertBillDoc(docId2, "BILL-QTY-0002");
+
+      const linkInput = {
+        orgId,
+        entityId,
+        draftId,
+        fxRate: "1",
+        links: [
+          {
+            documentLineNo: 1,
+            purchaseOrderId: po.id,
+            poLineId: lineId,
+            matchedQty: "2",
+            billedUnitPriceTx: "10000.00",
+          },
+        ],
+      };
+      const evalRes = await procSvc.evaluateAndLinkBillDraft(tx, linkInput);
+      expect(evalRes.links[0]?.matchStatus).toBe("matched");
+
+      // Commit path: unclamped increment written back at 6dp.
+      const committed = await procSvc.commitBillLinksOnPost(tx, {
+        entityId,
+        draftId,
+        documentId: docId1,
+        approverUserId,
+        approverRole: "admin",
+      });
+      expect(committed).toEqual({ linkedCount: 1, overriddenCount: 0 });
+      expect(await readBilled()).toBe("2.000000");
+
+      // Void path: clamped decrement back to zero.
+      const released1 = await procSvc.releaseBillLinksOnVoid(tx, {
+        entityId,
+        documentId: docId1,
+      });
+      expect(released1).toBe(1);
+      expect(await readBilled()).toBe("0.000000");
+
+      // Clamp: an external downward adjustment below matched_qty must floor at
+      // 0 on the void path — never negative (the DB CHECK qty_billed >= 0 is
+      // the backstop; the helper's Decimal.max(0, ...) keeps the write valid).
+      await procSvc.evaluateAndLinkBillDraft(tx, linkInput);
+      await procSvc.commitBillLinksOnPost(tx, {
+        entityId,
+        draftId,
+        documentId: docId2,
+        approverUserId,
+        approverRole: "admin",
+      });
+      expect(await readBilled()).toBe("2.000000");
+      await tx
+        .updateTable("ops.purchase_order_lines")
+        .set({ qty_billed: "0.500000" })
+        .where("id", "=", lineId)
+        .execute();
+      const released2 = await procSvc.releaseBillLinksOnVoid(tx, {
+        entityId,
+        documentId: docId2,
+      });
+      expect(released2).toBe(1);
+      expect(await readBilled()).toBe("0.000000");
+
+      // No-op guards: unknown document id, and a draft with no active links.
+      const releasedNone = await procSvc.releaseBillLinksOnVoid(tx, {
+        entityId,
+        documentId: newUuidV7(),
+      });
+      expect(releasedNone).toBe(0);
+      const emptyCommit = await procSvc.commitBillLinksOnPost(tx, {
+        entityId,
+        draftId: newUuidV7(),
+        documentId: newUuidV7(),
+        approverUserId,
+        approverRole: "admin",
+      });
+      expect(emptyCommit).toEqual({ linkedCount: 0, overriddenCount: 0 });
+    });
+  });
+
   test("PostgreSQL MCP trigger enforces draft-only writes and blocks approvals/overrides", async () => {
     if (!zdb.mcpDb) return;
 
@@ -592,6 +813,191 @@ describe("@zeroerp/core Procurement Milestone 1 (Catalog, PO, Revisions, GRN/RTV
         expect(domainErr.code).toBe("PO_NOT_FOUND");
         expect(domainErr.statusCode).toBe(404);
       }
+    });
+  });
+
+  test("fetchPoForUpdate selectAll widening: the four converted PO transitions keep 404 + inline guard semantics; goods receipt happy path intact", async () => {
+    await runInOrgTx(zdb.db, orgId, async (tx) => {
+      const poInput: Parameters<typeof procSvc.createPurchaseOrder>[1] = {
+        orgId,
+        entityId,
+        vendorId,
+        orderDate: "2026-12-29",
+        currency: "THB",
+        fxRate: "1",
+        fxRateDate: "2026-12-29",
+        fxRateSource: "system",
+        taxRegime: "vat_registered",
+        packId: "pack.th",
+        packVersion: "0.1.0",
+        estimatedTaxTx: "0.00",
+        functionalScale: 2,
+        createdByUserId: creatorUserId,
+        createdByActor: `user:${creatorUserId}`,
+        lines: [
+          {
+            itemId: goodsItemId,
+            description: "A4 Copy Paper Box",
+            accountId: expAcctId,
+            qtyOrdered: "2",
+            unitPriceTx: "500.00",
+          },
+        ],
+      };
+      const po = await procSvc.createPurchaseOrder(tx, poInput);
+      const poLines = await tx
+        .selectFrom("ops.purchase_order_lines")
+        .select(["id"])
+        .where("entity_id", "=", entityId)
+        .where("purchase_order_id", "=", po.id)
+        .execute();
+
+      // The deduped guard: a missing PO, or a real PO id under a foreign entity,
+      // must throw PO_NOT_FOUND (404) on every converted transition method.
+      const missingPoId = newUuidV7();
+      const receiptLines = [{ poLineId: newUuidV7(), qtyReceived: "1" }];
+      const probes = [
+        () => procSvc.submitPurchaseOrder(tx, { entityId, poId: missingPoId }),
+        () =>
+          procSvc.approvePurchaseOrder(tx, {
+            orgId,
+            entityId,
+            poId: missingPoId,
+            approverUserId,
+            approverRole: "admin",
+          }),
+        () =>
+          procSvc.updateOrRevisePurchaseOrder(tx, {
+            orgId,
+            entityId,
+            poId: missingPoId,
+            estimatedTaxTx: "0.00",
+            functionalScale: 2,
+            changedByUserId: creatorUserId,
+            lines: poInput.lines,
+          }),
+        () =>
+          procSvc.createGoodsReceipt(tx, {
+            orgId,
+            entityId,
+            purchaseOrderId: missingPoId,
+            receiptType: "receipt" as const,
+            receiptDate: "2026-12-29",
+            receivedByUserId: creatorUserId,
+            lines: receiptLines,
+          }),
+        () => procSvc.submitPurchaseOrder(tx, { entityId: newUuidV7(), poId: po.id }),
+        () =>
+          procSvc.createGoodsReceipt(tx, {
+            orgId,
+            entityId: newUuidV7(),
+            purchaseOrderId: po.id,
+            receiptType: "receipt" as const,
+            receiptDate: "2026-12-29",
+            receivedByUserId: creatorUserId,
+            lines: receiptLines,
+          }),
+      ];
+      for (const probe of probes) {
+        let err: unknown;
+        try {
+          await probe();
+        } catch (e) {
+          err = e;
+        }
+        expect(err).toBeInstanceOf(ProcurementDomainError);
+        const domainErr = err as ProcurementDomainError;
+        expect(domainErr.code).toBe("PO_NOT_FOUND");
+        expect(domainErr.statusCode).toBe(404);
+      }
+
+      // Inline guards unchanged: a draft PO cannot be received against.
+      let err: unknown;
+      try {
+        await procSvc.createGoodsReceipt(tx, {
+          orgId,
+          entityId,
+          purchaseOrderId: po.id,
+          receiptType: "receipt",
+          receiptDate: "2026-12-29",
+          receivedByUserId: creatorUserId,
+          lines: [{ poLineId: poLines[0]!.id, qtyReceived: "1" }],
+        });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ProcurementDomainError);
+      expect((err as ProcurementDomainError).code).toBe("PO_NOT_RECEIVABLE");
+      expect((err as ProcurementDomainError).statusCode).toBe(422);
+
+      // Draft-only submit guard inline: pending PO cannot be resubmitted.
+      const submitted = await procSvc.submitPurchaseOrder(tx, { entityId, poId: po.id });
+      expect(submitted.status).toBe("pending_approval");
+      err = undefined;
+      try {
+        await procSvc.submitPurchaseOrder(tx, { entityId, poId: po.id });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ProcurementDomainError);
+      expect((err as ProcurementDomainError).code).toBe("PO_INVALID_TRANSITION");
+      expect((err as ProcurementDomainError).statusCode).toBe(422);
+
+      // Editable-statuses guard inline: pending_approval POs cannot be edited/revised.
+      err = undefined;
+      try {
+        await procSvc.updateOrRevisePurchaseOrder(tx, {
+          orgId,
+          entityId,
+          poId: po.id,
+          estimatedTaxTx: "0.00",
+          functionalScale: 2,
+          changedByUserId: creatorUserId,
+          lines: [{ ...poInput.lines[0]!, id: poLines[0]!.id }],
+        });
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(ProcurementDomainError);
+      expect((err as ProcurementDomainError).code).toBe("PO_NOT_EDITABLE");
+      expect((err as ProcurementDomainError).statusCode).toBe(422);
+
+      // Approved PO receives in full: receipt posts and the PO rolls up to received.
+      await procSvc.approvePurchaseOrder(tx, {
+        orgId,
+        entityId,
+        poId: po.id,
+        approverUserId,
+        approverRole: "admin",
+      });
+      const receipt = await procSvc.createGoodsReceipt(tx, {
+        orgId,
+        entityId,
+        purchaseOrderId: po.id,
+        receiptType: "receipt",
+        receiptDate: "2026-12-29",
+        receivedByUserId: creatorUserId,
+        lines: [{ poLineId: poLines[0]!.id, qtyReceived: "2" }],
+      });
+      expect(receipt.poStatus).toBe("received");
+
+      // Field-level DB assertions: the receipt row posted and the PO line net rolled up.
+      const receiptRow = await tx
+        .selectFrom("ops.goods_receipts")
+        .select(["status", "purchase_order_id", "receipt_type"])
+        .where("entity_id", "=", entityId)
+        .where("id", "=", receipt.id)
+        .executeTakeFirst();
+      expect(receiptRow?.status).toBe("posted");
+      expect(receiptRow?.purchase_order_id).toBe(po.id);
+      expect(receiptRow?.receipt_type).toBe("receipt");
+      const lineRow = await tx
+        .selectFrom("ops.purchase_order_lines")
+        .select(["qty_received_net"])
+        .where("entity_id", "=", entityId)
+        .where("id", "=", poLines[0]!.id)
+        .executeTakeFirst();
+      expect(Number(lineRow?.qty_received_net)).toBe(2);
     });
   });
 });

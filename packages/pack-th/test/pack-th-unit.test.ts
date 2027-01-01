@@ -430,6 +430,114 @@ describe("@zeroerp/pack-th unit suite", () => {
     );
   });
 
+  test("ISO-2 country resolution trims/uppercases valid codes and defaults invalid ones to XX with a row warning (pnd54 + pp36)", () => {
+    const pnd54 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pnd54")!;
+    const pp36 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pp36")!;
+
+    // Whitespace-padded lowercase code normalizes to ISO-2 without warnings (pnd54)
+    const pnd54Trim = pnd54.formatText!(
+      [
+        {
+          documentId: "01950000-0000-7000-8000-000000000001",
+          docNumber: "BILL-COUNTRY-TRIM",
+          taxType: "wht_payable",
+          pndForm: "pnd54",
+          taxRate: "0.150000",
+          taxableBaseBaseCcy: "1000.00",
+          taxAmountBaseCcy: "150.00",
+          taxPointDate: "2026-12-15",
+          taxMonth: "2026-12",
+          taxReportingAction: "normal",
+          taxBorneBy: "payee",
+          whtIncomeType: "foreign_service_pnd54",
+          counterpartyName: "Trim Co.",
+          counterpartyCountry: " sg ",
+        },
+      ],
+      { payerTaxId: "0105566012345", taxMonth: "2026-12" },
+    );
+    expect(pnd54Trim.warnings).toHaveLength(0);
+    expect(pnd54Trim.content).toContain("|SG|40(2)|");
+
+    // 3-letter code is invalid -> XX + exact per-row warning (pnd54)
+    const pnd54Bad = pnd54.formatText!(
+      [
+        {
+          documentId: "01950000-0000-7000-8000-000000000002",
+          docNumber: "BILL-COUNTRY-BAD",
+          taxType: "wht_payable",
+          pndForm: "pnd54",
+          taxRate: "0.150000",
+          taxableBaseBaseCcy: "1000.00",
+          taxAmountBaseCcy: "150.00",
+          taxPointDate: "2026-12-15",
+          taxMonth: "2026-12",
+          taxReportingAction: "normal",
+          taxBorneBy: "payee",
+          whtIncomeType: "foreign_service_pnd54",
+          counterpartyName: "Bad Code Co.",
+          counterpartyCountry: "SGP",
+        },
+      ],
+      { payerTaxId: "0105566012345", taxMonth: "2026-12" },
+    );
+    expect(pnd54Bad.warnings).toEqual([
+      "Row 1 (BILL-COUNTRY-BAD): missing or invalid 2-letter ISO country code; defaulted to 'XX'.",
+    ]);
+    expect(pnd54Bad.content).toContain("|XX|40(2)|");
+
+    // Whitespace-padded lowercase code normalizes without warnings (pp36)
+    const pp36Trim = pp36.formatText!(
+      [
+        {
+          documentId: "01950000-0000-7000-8000-000000000003",
+          docNumber: "BILL-COUNTRY-TRIM",
+          taxType: "vat_reverse_charge",
+          taxRate: "0.070000",
+          currency: "MYR",
+          taxableBaseTx: "1000.00",
+          fxRate: "15.0000",
+          taxableBaseBaseCcy: "15000.00",
+          taxAmountBaseCcy: "1050.00",
+          taxPointDate: "2026-12-18",
+          taxMonth: "2026-12",
+          taxReportingAction: "normal",
+          counterpartyName: "Trim Co.",
+          counterpartyCountry: " my ",
+        },
+      ],
+      { payerTaxId: "0105566012345", taxMonth: "2026-12" },
+    );
+    expect(pp36Trim.warnings).toHaveLength(0);
+    expect(pp36Trim.content).toContain("|MY|MYR|");
+
+    // Missing country defaults to XX with the exact per-row warning (pp36)
+    const pp36Missing = pp36.formatText!(
+      [
+        {
+          documentId: "01950000-0000-7000-8000-000000000004",
+          docNumber: "BILL-COUNTRY-MISSING",
+          taxType: "vat_reverse_charge",
+          taxRate: "0.070000",
+          currency: "MYR",
+          taxableBaseTx: "1000.00",
+          fxRate: "15.0000",
+          taxableBaseBaseCcy: "15000.00",
+          taxAmountBaseCcy: "1050.00",
+          taxPointDate: "2026-12-18",
+          taxMonth: "2026-12",
+          taxReportingAction: "normal",
+          counterpartyName: "No Country Co.",
+        },
+      ],
+      { payerTaxId: "0105566012345", taxMonth: "2026-12" },
+    );
+    expect(pp36Missing.warnings).toEqual([
+      "Row 1 (BILL-COUNTRY-MISSING): missing or invalid 2-letter ISO country code; defaulted to 'XX'.",
+    ]);
+    expect(pp36Missing.content).toContain("|XX|MYR|");
+  });
+
   test("amendments report keeps only prior-period amendment rows via the shared mapper", () => {
     const amendments = THAI_STATUTORY_REPORTS.find((r) => r.id === "amendments")!;
     const csv = amendments.formatCsv([

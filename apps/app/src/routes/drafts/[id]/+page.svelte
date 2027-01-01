@@ -27,19 +27,11 @@
   import { onMount } from "svelte";
   import { toast } from "svelte-sonner";
   import type { AccountOption } from "#lib/api/accounts.ts";
+  import type { BankAccountOption } from "#lib/api/bank-accounts.ts";
 
   interface ContactOption {
     id: string;
     name: string;
-  }
-
-  interface BankAccountOption {
-    id: string;
-    name: string;
-    currency: string;
-    glAccountId: string;
-    glAccountCode: string;
-    isActive: boolean;
   }
 
   interface OpenDocOption {

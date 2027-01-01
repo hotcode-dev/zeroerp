@@ -1234,17 +1234,7 @@ export class ProcurementService {
       lines: readonly (PurchaseOrderLineInput & { id?: string | undefined })[];
     },
   ): Promise<{ revisionNo: number; status: PurchaseOrderStatus; reapprovalTriggered: boolean }> {
-    const existing = await tx
-      .selectFrom("ops.purchase_orders")
-      .selectAll()
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.poId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!existing) {
-      throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
-    }
+    const existing = await this.fetchPoForUpdate(tx, input);
 
     const editableStatuses = new Set(["draft", "approved", "sent", "partially_received"]);
     if (!editableStatuses.has(existing.status)) {
@@ -1497,15 +1487,7 @@ export class ProcurementService {
   }
 
   async submitPurchaseOrder(tx: DbTx, input: { entityId: string; poId: string }) {
-    const po = await tx
-      .selectFrom("ops.purchase_orders")
-      .select(["id", "status", "grand_total_base", "required_approval_role"])
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.poId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!po) throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
+    const po = await this.fetchPoForUpdate(tx, input);
     if (po.status !== "draft") {
       throw new ProcurementDomainError(
         "PO_INVALID_TRANSITION",
@@ -1544,15 +1526,7 @@ export class ProcurementService {
       approverRole: ProcurementActorRole;
     },
   ) {
-    const po = await tx
-      .selectFrom("ops.purchase_orders")
-      .selectAll()
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.poId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!po) throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
+    const po = await this.fetchPoForUpdate(tx, input);
     if (po.status !== "pending_approval" && po.status !== "draft") {
       throw new ProcurementDomainError(
         "PO_INVALID_TRANSITION",
@@ -1602,7 +1576,7 @@ export class ProcurementService {
   private async fetchPoForUpdate(tx: DbTx, input: { entityId: string; poId: string }) {
     const po = await tx
       .selectFrom("ops.purchase_orders")
-      .select(["id", "status"])
+      .selectAll()
       .where("entity_id", "=", input.entityId)
       .where("id", "=", input.poId)
       .forUpdate()
@@ -1810,15 +1784,10 @@ export class ProcurementService {
       }[];
     },
   ): Promise<{ id: string; receiptNumber: string; poStatus: PurchaseOrderStatus }> {
-    const po = await tx
-      .selectFrom("ops.purchase_orders")
-      .selectAll()
-      .where("entity_id", "=", input.entityId)
-      .where("id", "=", input.purchaseOrderId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!po) throw new ProcurementDomainError("PO_NOT_FOUND", "Purchase order not found.", 404);
+    const po = await this.fetchPoForUpdate(tx, {
+      entityId: input.entityId,
+      poId: input.purchaseOrderId,
+    });
     const receivableStatuses = new Set(["approved", "sent", "partially_received", "received"]);
     if (!receivableStatuses.has(po.status)) {
       throw new ProcurementDomainError(
@@ -2290,23 +2259,9 @@ export class ProcurementService {
         .where("id", "=", link.id)
         .execute();
 
-      const poLine = await tx
-        .selectFrom("ops.purchase_order_lines")
-        .select(["id", "qty_billed"])
-        .where("entity_id", "=", input.entityId)
-        .where("id", "=", link.po_line_id)
-        .forUpdate()
-        .executeTakeFirst();
-
-      if (poLine) {
-        const nextBilled = new Decimal(poLine.qty_billed).plus(link.matched_qty);
-        await tx
-          .updateTable("ops.purchase_order_lines")
-          .set({ qty_billed: toDec6(nextBilled) })
-          .where("entity_id", "=", input.entityId)
-          .where("id", "=", poLine.id)
-          .execute();
-      }
+      await this.adjustPoLineBilledQty(tx, input.entityId, link.po_line_id, (q) =>
+        q.plus(link.matched_qty),
+      );
     }
 
     return { linkedCount: links.length, overriddenCount };
@@ -2336,26 +2291,43 @@ export class ProcurementService {
         .where("id", "=", link.id)
         .execute();
 
-      const poLine = await tx
-        .selectFrom("ops.purchase_order_lines")
-        .select(["id", "qty_billed"])
-        .where("entity_id", "=", input.entityId)
-        .where("id", "=", link.po_line_id)
-        .forUpdate()
-        .executeTakeFirst();
-
-      if (poLine) {
-        const nextBilled = Decimal.max(0, new Decimal(poLine.qty_billed).minus(link.matched_qty));
-        await tx
-          .updateTable("ops.purchase_order_lines")
-          .set({ qty_billed: toDec6(nextBilled) })
-          .where("entity_id", "=", input.entityId)
-          .where("id", "=", poLine.id)
-          .execute();
-      }
+      await this.adjustPoLineBilledQty(tx, input.entityId, link.po_line_id, (q) =>
+        Decimal.max(0, q.minus(link.matched_qty)),
+      );
     }
 
     return links.length;
+  }
+
+  /**
+   * Lock-read-write PO line billed-quantity mutation shared by the bill-link
+   * commit and void-release paths (Ponytail Rung 2): selects the line FOR
+   * UPDATE, applies `compute` to the current qty_billed, and writes the
+   * 6-decimal result back — only when the locked row exists.
+   */
+  private async adjustPoLineBilledQty(
+    tx: DbTx,
+    entityId: string,
+    poLineId: string,
+    compute: (current: Decimal) => Decimal,
+  ): Promise<void> {
+    const poLine = await tx
+      .selectFrom("ops.purchase_order_lines")
+      .select(["id", "qty_billed"])
+      .where("entity_id", "=", entityId)
+      .where("id", "=", poLineId)
+      .forUpdate()
+      .executeTakeFirst();
+
+    if (poLine) {
+      const nextBilled = compute(new Decimal(poLine.qty_billed));
+      await tx
+        .updateTable("ops.purchase_order_lines")
+        .set({ qty_billed: toDec6(nextBilled) })
+        .where("entity_id", "=", entityId)
+        .where("id", "=", poLine.id)
+        .execute();
+    }
   }
 
   private async insertPurchaseOrderLine(

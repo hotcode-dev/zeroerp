@@ -19,12 +19,17 @@ import {
   toHumanPostingActor,
 } from "../middleware/auth.ts";
 import {
+  ledgerDomainErrorResponse,
   messagePrefixNotFoundResponse,
   messagePrefixValidationResponse,
   runtimeUnavailableResponse,
   statementValidationErrorErrorResponse,
 } from "../middleware/error-response.ts";
 import { principalHasPermission } from "../services/auth.service.ts";
+import {
+  SettlementAllocationRequestSchema,
+  toRuntimeSettlementAllocations,
+} from "./settlement-allocation.ts";
 
 // Derive from the canonical @zeroerp/core schema (Ponytail Rung 2) so the
 // OpenAPI request/response registration and the runtime .parse() validation
@@ -109,17 +114,7 @@ const SettleStatementLineBodySchema = z
     taxBorneBy: TaxBorneBySchema.optional(),
     whtIncomeType: z.string().min(1).max(64).optional(),
     settlementFxRate: DecimalStringSchema.optional(),
-    allocations: z
-      .array(
-        z.object({
-          documentId: z.string().uuid(),
-          allocatedDocCcy: DecimalStringSchema,
-          whtDeductedTx: DecimalStringSchema.optional(),
-          whtIncomeType: z.string().min(1).max(64).optional(),
-          taxBorneBy: TaxBorneBySchema.optional(),
-        }),
-      )
-      .min(1),
+    allocations: z.array(SettlementAllocationRequestSchema).min(1),
   })
   .openapi("ReconciliationSettleRequest");
 
@@ -794,20 +789,14 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
         ...(body.taxBorneBy ? { taxBorneBy: body.taxBorneBy } : {}),
         ...(body.whtIncomeType ? { whtIncomeType: body.whtIncomeType } : {}),
         ...(body.settlementFxRate ? { settlementFxRate: body.settlementFxRate } : {}),
-        allocations: body.allocations.map((a) => ({
-          documentId: a.documentId,
-          allocatedDocCcy: a.allocatedDocCcy,
-          ...(a.whtDeductedTx !== undefined ? { whtDeductedTx: a.whtDeductedTx } : {}),
-          ...(a.whtIncomeType ? { whtIncomeType: a.whtIncomeType } : {}),
-          ...(a.taxBorneBy ? { taxBorneBy: a.taxBorneBy } : {}),
-        })),
+        allocations: toRuntimeSettlementAllocations(body.allocations),
         actor: toHumanPostingActor(p),
         correlationId: c.get("traceId"),
       });
       return c.json(res, 201);
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
+        return ledgerDomainErrorResponse(err, c);
       }
       if (
         err instanceof Error &&
@@ -845,7 +834,7 @@ export function createBankAccountRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(res, 201);
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
+        return ledgerDomainErrorResponse(err, c);
       }
       if (err instanceof Error && err.message.startsWith("CLEARING_LOT_")) {
         return messagePrefixValidationResponse(err, c);
@@ -946,7 +935,7 @@ export function createBankTransactionRoutes(runtime: ZeroErpRuntime | null) {
       return c.json(res, 200);
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        return c.json(err.structured, 422);
+        return ledgerDomainErrorResponse(err, c);
       }
       const notFound = messagePrefixNotFoundResponse(err, "BANK_TRANSACTION_NOT_FOUND", c);
       if (notFound) return notFound;

@@ -3,6 +3,8 @@ import {
   CurrencyCodeSchema,
   DecimalStringSchema,
   FiscalDateSchema,
+  RfqLineInputSchema,
+  SalesQuotationLineInputSchema,
   TaxPointSchema,
   UuidSchema,
 } from "@zeroerp/contracts";
@@ -33,6 +35,44 @@ const RequestHumanConfirmationSchema = z.object({
   note: z.string().max(500).optional(),
   ttlMinutes: z.number().int().min(5).max(60).optional(),
 });
+
+/**
+ * Single source of truth for the shared list-filter input contract
+ * (`list_purchase_orders` / `list_purchase_requisitions` / `list_rfqs`):
+ * optional status + optional bounded limit. Tools with extra filter fields
+ * or schema-level defaults (`list_documents`, `list_quotations`) keep their
+ * own inputSchema and share only the status/limit pair via `listFilterArgs`.
+ */
+const ListFilterSchema = z.object({
+  status: z.string().optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+});
+
+/**
+ * Shared status/limit filter spread for list tools: forwards only the
+ * filters the caller actually supplied (the gateway ports treat missing
+ * keys as "no filter"). Tool-specific extras (docType/customerId) and
+ * port-required keys (list_documents' limit) stay at their call sites.
+ */
+function listFilterArgs(args: { status?: string | undefined; limit?: number | undefined }): {
+  status?: string;
+  limit?: number;
+} {
+  return {
+    ...(args.status ? { status: args.status } : {}),
+    ...(args.limit ? { limit: args.limit } : {}),
+  };
+}
+
+/**
+ * Single source of truth for the optional-port guard markdown: `procurement`
+ * and `quotations` are optional on McpGatewayPort, and each guarded tool
+ * returns this exact user-facing string when the port is absent (advertised
+ * tool behavior — do not reword).
+ */
+function gatewayUnavailable(port: "Procurement" | "Quotations"): { markdown: string } {
+  return { markdown: `${port} gateway unavailable.` };
+}
 
 /**
  * Single source of truth for one tool contract: `inputSchema` is both the
@@ -334,9 +374,9 @@ export function buildZeroErpMcpTools(
       }),
       async execute(args) {
         const docs = await gateway.listDocuments({
+          ...listFilterArgs(args),
           limit: args.limit,
           ...(args.docType ? { docType: args.docType } : {}),
-          ...(args.status ? { status: args.status } : {}),
         });
         const md = toMarkdownTable(
           ["ID", "Number", "Type", "Status", "Date", "Currency", "Total", "Open Balance"],
@@ -1017,16 +1057,10 @@ export function buildZeroErpMcpTools(
       name: "list_purchase_orders",
       description: "List entity Purchase Orders (optional status filter).",
       readOnly: true,
-      inputSchema: z.object({
-        status: z.string().optional(),
-        limit: z.number().int().min(1).max(100).optional(),
-      }),
+      inputSchema: ListFilterSchema,
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const rows = await gateway.procurement.listPurchaseOrders({
-          ...(args.status ? { status: args.status } : {}),
-          ...(args.limit ? { limit: args.limit } : {}),
-        });
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
+        const rows = await gateway.procurement.listPurchaseOrders(listFilterArgs(args));
         if (rows.length === 0) return { markdown: "No purchase orders found." };
         return {
           markdown: toMarkdownTable(
@@ -1050,7 +1084,7 @@ export function buildZeroErpMcpTools(
       readOnly: true,
       inputSchema: z.object({ poId: UuidSchema }),
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
         const { poId } = args;
         const po = await gateway.procurement.getPurchaseOrder(poId);
         if (!po) return { markdown: `Purchase Order \`${poId}\` not found.` };
@@ -1113,7 +1147,7 @@ export function buildZeroErpMcpTools(
           .min(1),
       }),
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
         const created = await gateway.procurement.draftPurchaseOrder({
           vendorId: args.vendorId,
           orderDate: args.orderDate,
@@ -1146,7 +1180,7 @@ export function buildZeroErpMcpTools(
         limit: z.number().int().min(1).max(100).optional(),
       }),
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
         const rows = await gateway.procurement.listGoodsReceipts({
           ...(args.purchaseOrderId ? { purchaseOrderId: args.purchaseOrderId } : {}),
           ...(args.limit ? { limit: args.limit } : {}),
@@ -1175,7 +1209,7 @@ export function buildZeroErpMcpTools(
         itemId: UuidSchema.optional(),
       }),
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
         const rows = await gateway.procurement.listVendorCatalog({
           ...(args.vendorId ? { vendorId: args.vendorId } : {}),
           ...(args.itemId ? { itemId: args.itemId } : {}),
@@ -1201,16 +1235,10 @@ export function buildZeroErpMcpTools(
       name: "list_purchase_requisitions",
       description: "List internal Purchase Requisitions (PR) for the entity.",
       readOnly: true,
-      inputSchema: z.object({
-        status: z.string().optional(),
-        limit: z.number().int().min(1).max(100).optional(),
-      }),
+      inputSchema: ListFilterSchema,
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const rows = await gateway.procurement.listPurchaseRequisitions({
-          ...(args.status ? { status: args.status } : {}),
-          ...(args.limit ? { limit: args.limit } : {}),
-        });
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
+        const rows = await gateway.procurement.listPurchaseRequisitions(listFilterArgs(args));
         if (rows.length === 0) return { markdown: "No purchase requisitions found." };
         return {
           markdown: toMarkdownTable(
@@ -1251,7 +1279,7 @@ export function buildZeroErpMcpTools(
           .min(1),
       }),
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
         const created = await gateway.procurement.draftPurchaseRequisition({
           requestDate: args.requestDate,
           ...(args.neededByDate ? { neededByDate: args.neededByDate } : {}),
@@ -1277,16 +1305,10 @@ export function buildZeroErpMcpTools(
       name: "list_rfqs",
       description: "List Requests for Quotation (RFQs) for the entity.",
       readOnly: true,
-      inputSchema: z.object({
-        status: z.string().optional(),
-        limit: z.number().int().min(1).max(100).optional(),
-      }),
+      inputSchema: ListFilterSchema,
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
-        const rows = await gateway.procurement.listRfqs({
-          ...(args.status ? { status: args.status } : {}),
-          ...(args.limit ? { limit: args.limit } : {}),
-        });
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
+        const rows = await gateway.procurement.listRfqs(listFilterArgs(args));
         if (rows.length === 0) return { markdown: "No RFQs found." };
         return {
           markdown: toMarkdownTable(
@@ -1310,7 +1332,7 @@ export function buildZeroErpMcpTools(
       readOnly: true,
       inputSchema: z.object({ rfqId: UuidSchema }),
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
         const { rfqId } = args;
         const comp = await gateway.procurement.getRfqComparison(rfqId);
         if (!comp) return { markdown: `RFQ \`${rfqId}\` not found.` };
@@ -1357,21 +1379,13 @@ export function buildZeroErpMcpTools(
         currency: CurrencyCodeSchema,
         notes: z.string().max(2000).optional(),
         vendorIds: z.array(UuidSchema).optional(),
-        lines: z
-          .array(
-            z.object({
-              requisitionLineId: UuidSchema.optional(),
-              itemId: UuidSchema.optional(),
-              description: z.string().min(1).max(500),
-              qtyRequested: DecimalStringSchema,
-              targetUnitPriceTx: DecimalStringSchema.optional(),
-              budgetCategory: z.string().max(120).optional(),
-            }),
-          )
-          .min(1),
+        // Canonical contracts line schema (Ponytail Rung 2 — was an identical
+        // inline copy); the outer object stays inline because vendorIds is
+        // .optional() here vs .min(1) in CreateRfqInputSchema.
+        lines: z.array(RfqLineInputSchema).min(1),
       }),
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
         const created = await gateway.procurement.draftRfq({
           title: args.title,
           issueDate: args.issueDate,
@@ -1418,7 +1432,7 @@ export function buildZeroErpMcpTools(
           .min(1),
       }),
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
         const created = await gateway.procurement.draftRfqQuote({
           rfqId: args.rfqId,
           vendorId: args.vendorId,
@@ -1459,7 +1473,7 @@ export function buildZeroErpMcpTools(
           .min(1),
       }),
       async execute(args) {
-        if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
+        if (!gateway.procurement) return gatewayUnavailable("Procurement");
         const res = await gateway.procurement.stageMatchedBillDraft(args);
         const statusNote = res.hasVarianceHold
           ? "**VARIANCE HOLD** (admin/owner override required)"
@@ -1484,11 +1498,10 @@ export function buildZeroErpMcpTools(
         limit: z.number().int().min(1).max(100).optional(),
       }),
       async execute(args) {
-        if (!gateway.quotations) return { markdown: "Quotations gateway unavailable." };
+        if (!gateway.quotations) return gatewayUnavailable("Quotations");
         const rows = await gateway.quotations.listQuotations({
-          ...(args.status ? { status: args.status } : {}),
+          ...listFilterArgs(args),
           ...(args.customerId ? { customerId: args.customerId } : {}),
-          ...(args.limit ? { limit: args.limit } : {}),
         });
         if (rows.length === 0) return { markdown: "No sales quotations found." };
         return {
@@ -1515,7 +1528,7 @@ export function buildZeroErpMcpTools(
         quotationId: UuidSchema,
       }),
       async execute(args) {
-        if (!gateway.quotations) return { markdown: "Quotations gateway unavailable." };
+        if (!gateway.quotations) return gatewayUnavailable("Quotations");
         const { quotationId } = args;
         const detail = await gateway.quotations.getQuotation(quotationId);
         if (!detail) return { markdown: `Quotation \`${quotationId}\` not found.` };
@@ -1556,22 +1569,13 @@ export function buildZeroErpMcpTools(
         paymentTerms: z.string().max(120).optional(),
         notes: z.string().max(2000).optional(),
         termsAndConditions: z.string().max(4000).optional(),
-        lines: z
-          .array(
-            z.object({
-              itemId: UuidSchema.optional(),
-              accountId: UuidSchema.optional(),
-              description: z.string().min(1).max(500),
-              quantity: DecimalStringSchema,
-              unitPriceTx: DecimalStringSchema,
-              discountTx: DecimalStringSchema.optional(),
-              taxPoint: TaxPointSchema.optional(),
-            }),
-          )
-          .min(1),
+        // Canonical contracts line schema (Ponytail Rung 2 — was an identical
+        // inline copy); the outer object stays inline because it omits fxRate
+        // present in CreateSalesQuotationInputSchema.
+        lines: z.array(SalesQuotationLineInputSchema).min(1),
       }),
       async execute(args) {
-        if (!gateway.quotations) return { markdown: "Quotations gateway unavailable." };
+        if (!gateway.quotations) return gatewayUnavailable("Quotations");
         const created = await gateway.quotations.draftQuotation({
           customerId: args.customerId,
           issueDate: args.issueDate,

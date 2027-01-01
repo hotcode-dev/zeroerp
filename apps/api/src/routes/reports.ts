@@ -11,7 +11,10 @@ import {
   requirePermission,
 } from "../middleware/auth.ts";
 import { resolveEntityActivePack } from "../middleware/entity-pack.ts";
-import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
+import {
+  ledgerDomainErrorResponse,
+  runtimeUnavailableResponse,
+} from "../middleware/error-response.ts";
 import { loadTaxDocumentPdfPayload } from "../services/statutory-pdf.service.ts";
 
 const IntegrityReportResponseSchema = z
@@ -227,8 +230,7 @@ export function createReportRoutes(runtime: ZeroErpRuntime | null) {
       });
     } catch (err) {
       if (err instanceof LedgerDomainError) {
-        const status = err.structured.code === "LEDGER_PERIOD_NOT_FOUND" ? 404 : 422;
-        return c.json(err.structured, status);
+        return ledgerDomainErrorResponse(err, c, { LEDGER_PERIOD_NOT_FOUND: 404 });
       }
       throw err;
     }

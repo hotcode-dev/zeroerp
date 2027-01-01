@@ -160,6 +160,121 @@ describe("@zeroerp/pack-global", () => {
     expect(vatBill.taxLines[0]?.taxAmountBaseCcy).toBe("22.00");
   });
 
+  test("computeGlobalDocumentTaxes: sales_tax and VAT branches emit field-identical tax lines via shared helper", () => {
+    // sales_tax outbound: every field of the pushed line pinned, FX != 1.
+    const sales = computeGlobalDocumentTaxes(
+      {
+        docType: "invoice",
+        taxRegime: "sales_tax",
+        currency: "USD",
+        functionalCurrency: "EUR",
+        fxRate: "1.10",
+        counterpartyLegalType: "corporate",
+        lines: [
+          {
+            lineNo: 1,
+            lineAmountTx: "1000.00",
+            taxPoint: "accrual",
+            taxDeductibility: "deductible",
+            isReverseCharge: false,
+            taxBorneBy: "payee",
+            isContinuousContract: false,
+            explicitTaxRate: "0.0825",
+          },
+        ],
+      },
+      "2026-12-01",
+    );
+    expect(sales.taxTotalTx).toBe("82.50");
+    expect(sales.taxLines).toEqual([
+      {
+        taxType: "sales_tax_output",
+        taxRate: "0.082500",
+        taxableBaseTx: "1000.00",
+        taxAmountTx: "82.50",
+        taxableBaseBaseCcy: "1100.00",
+        taxAmountBaseCcy: "90.75",
+      },
+    ]);
+
+    // vat_registered inbound non-deductible: same line shape via the shared helper.
+    const vat = computeGlobalDocumentTaxes(
+      {
+        docType: "bill",
+        taxRegime: "vat_registered",
+        currency: "USD",
+        functionalCurrency: "EUR",
+        fxRate: "1.10",
+        counterpartyLegalType: "corporate",
+        lines: [
+          {
+            lineNo: 1,
+            lineAmountTx: "100.00",
+            taxPoint: "accrual",
+            taxDeductibility: "non_deductible",
+            isReverseCharge: false,
+            taxBorneBy: "payee",
+            isContinuousContract: false,
+            explicitTaxRate: "0.20",
+          },
+        ],
+      },
+      "2026-12-01",
+    );
+    expect(vat.taxTotalTx).toBe("20.00");
+    expect(vat.taxLines).toEqual([
+      {
+        taxType: "vat_non_deductible",
+        taxRate: "0.200000",
+        taxableBaseTx: "100.00",
+        taxAmountTx: "20.00",
+        taxableBaseBaseCcy: "110.00",
+        taxAmountBaseCcy: "22.00",
+      },
+    ]);
+  });
+
+  test("computeGlobalDocumentTaxes: multiple lines accumulate taxTotal through the shared helper", () => {
+    const out = computeGlobalDocumentTaxes(
+      {
+        docType: "invoice",
+        taxRegime: "vat_registered",
+        currency: "USD",
+        functionalCurrency: "USD",
+        fxRate: "1",
+        counterpartyLegalType: "corporate",
+        lines: [
+          {
+            lineNo: 1,
+            lineAmountTx: "100.00",
+            taxPoint: "accrual",
+            taxDeductibility: "deductible",
+            isReverseCharge: false,
+            taxBorneBy: "payee",
+            isContinuousContract: false,
+            explicitTaxRate: "0.20",
+          },
+          {
+            lineNo: 2,
+            lineAmountTx: "50.00",
+            taxPoint: "cash",
+            taxDeductibility: "deductible",
+            isReverseCharge: false,
+            taxBorneBy: "payee",
+            isContinuousContract: false,
+            explicitTaxRate: "0.10",
+          },
+        ],
+      },
+      "2026-12-01",
+    );
+    // 20.00 + 5.00 = 25.00; cash outbound line defers.
+    expect(out.subtotalTx).toBe("150.00");
+    expect(out.taxTotalTx).toBe("25.00");
+    expect(out.grandTotalTx).toBe("175.00");
+    expect(out.taxLines.map((l) => l.taxType)).toEqual(["vat_output", "vat_output_deferred"]);
+  });
+
   test("computeGlobalSettlementDeductions returns zero WHT", () => {
     const res = computeGlobalSettlementDeductions(
       {

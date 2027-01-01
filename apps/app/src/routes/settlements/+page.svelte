@@ -1,5 +1,6 @@
 <script lang="ts">
   import { StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import type { BankAccountOption } from "#lib/api/bank-accounts.ts";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
   import TableRowsSkeleton from "$lib/components/TableRowsSkeleton.svelte";
   import TaxBorneBySelect from "$lib/components/TaxBorneBySelect.svelte";
@@ -43,15 +44,6 @@
   interface ContactRow {
     id: string;
     name: string;
-  }
-
-  interface BankAccountOption {
-    id: string;
-    name: string;
-    currency: string;
-    glAccountId: string;
-    glAccountCode: string;
-    isActive: boolean;
   }
 
   interface OpenDocRow {
