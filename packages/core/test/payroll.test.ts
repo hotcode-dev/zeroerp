@@ -551,3 +551,91 @@ describe("Thai tax-ID field schema (ThaiTaxId13FieldSchema) dedupe guard", () =>
     expect(goodPatch.status).toBe(200);
   });
 });
+
+describe("compensation field set single source (CompensationCoreFields) dedupe guard", () => {
+  // The 9 field definitions shared by PayrollCompensationSchema (stored
+  // record) and CreateCompensationInputSchema (create input) were deduped
+  // onto one file-local const (Ponytail Rung 2). These tests pin the
+  // produced record's field-level values, defaults, and key order so a
+  // future drift in either schema fails the suite.
+  const EXPECTED_KEY_ORDER = [
+    "userId",
+    "baseSalaryMonthly",
+    "currency",
+    "taxId13",
+    "ssoEnrolled",
+    "ssoSection",
+    "pvdEmployeeRate",
+    "pvdEmployerRate",
+    "annualAllowances",
+    "isActive",
+  ] as const;
+
+  const DEFAULT_ALLOWANCES = {
+    spouse: "0.00",
+    children: "0.00",
+    parents: "0.00",
+    lifeInsurance: "0.00",
+    other: "0.00",
+  };
+
+  const minimalInput = {
+    userId: newUuidV7(),
+    baseSalaryMonthly: "45000.00",
+    taxId13: VALID_TAX_ID_ALICE,
+  };
+
+  it("PayrollCompensationSchema applies every shared default and preserves field order", () => {
+    const parsed = PayrollCompensationSchema.parse(minimalInput);
+
+    // Field-level values of the canonical compensation record.
+    expect(parsed.userId).toBe(minimalInput.userId);
+    expect(parsed.baseSalaryMonthly).toBe("45000.00");
+    expect(parsed.currency).toBe("THB");
+    expect(parsed.taxId13).toBe(VALID_TAX_ID_ALICE);
+    expect(parsed.ssoEnrolled).toBe(true);
+    expect(parsed.ssoSection).toBe("33");
+    expect(parsed.pvdEmployeeRate).toBe("0.00");
+    expect(parsed.pvdEmployerRate).toBe("0.00");
+    expect(parsed.annualAllowances).toEqual(DEFAULT_ALLOWANCES);
+    expect(parsed.isActive).toBe(true);
+
+    // Key order = core fields, then annualAllowances, then isActive.
+    expect(Object.keys(parsed)).toEqual([...EXPECTED_KEY_ORDER]);
+  });
+
+  it("POST /compensation produces a stored record with the same field-level defaults", async () => {
+    const harness = createModuleTestHarness(payrollModule, {
+      config: { countryCode: "TH" },
+    });
+    const created = await harness.request("POST", "/compensation", {
+      body: { ...minimalInput },
+    });
+    expect(created.status).toBe(201);
+    const record = (await created.json()) as Record<string, unknown>;
+
+    // The generated record carries the shared defaults end-to-end.
+    expect(record.currency).toBe("THB");
+    expect(record.ssoEnrolled).toBe(true);
+    expect(record.ssoSection).toBe("33");
+    expect(record.pvdEmployeeRate).toBe("0.00");
+    expect(record.pvdEmployerRate).toBe("0.00");
+    expect(record.isActive).toBe(true);
+    expect(record.annualAllowances).toEqual(DEFAULT_ALLOWANCES);
+
+    // GET re-parses the stored row through the same schema: the record
+    // survives the storage round-trip with identical field-level values.
+    const listed = await harness.request("GET", "/compensation");
+    expect(listed.status).toBe(200);
+    const { items } = (await listed.json()) as { items: Array<Record<string, unknown>> };
+    const stored = items.find((item) => item.userId === minimalInput.userId);
+    expect(stored).toBeDefined();
+    expect(stored!.currency).toBe("THB");
+    expect(stored!.ssoEnrolled).toBe(true);
+    expect(stored!.ssoSection).toBe("33");
+    expect(stored!.pvdEmployeeRate).toBe("0.00");
+    expect(stored!.pvdEmployerRate).toBe("0.00");
+    expect(stored!.isActive).toBe(true);
+    expect(stored!.annualAllowances).toEqual(DEFAULT_ALLOWANCES);
+  });
+});
