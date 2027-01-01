@@ -3,6 +3,8 @@ import {
   CurrencyCodeSchema,
   DecimalStringSchema,
   FiscalDateSchema,
+  RfqLineInputSchema,
+  SalesQuotationLineInputSchema,
   TaxPointSchema,
   UuidSchema,
 } from "@zeroerp/contracts";
@@ -1357,18 +1359,10 @@ export function buildZeroErpMcpTools(
         currency: CurrencyCodeSchema,
         notes: z.string().max(2000).optional(),
         vendorIds: z.array(UuidSchema).optional(),
-        lines: z
-          .array(
-            z.object({
-              requisitionLineId: UuidSchema.optional(),
-              itemId: UuidSchema.optional(),
-              description: z.string().min(1).max(500),
-              qtyRequested: DecimalStringSchema,
-              targetUnitPriceTx: DecimalStringSchema.optional(),
-              budgetCategory: z.string().max(120).optional(),
-            }),
-          )
-          .min(1),
+        // Canonical contracts line schema (Ponytail Rung 2 — was an identical
+        // inline copy); the outer object stays inline because vendorIds is
+        // .optional() here vs .min(1) in CreateRfqInputSchema.
+        lines: z.array(RfqLineInputSchema).min(1),
       }),
       async execute(args) {
         if (!gateway.procurement) return { markdown: "Procurement gateway unavailable." };
@@ -1556,19 +1550,10 @@ export function buildZeroErpMcpTools(
         paymentTerms: z.string().max(120).optional(),
         notes: z.string().max(2000).optional(),
         termsAndConditions: z.string().max(4000).optional(),
-        lines: z
-          .array(
-            z.object({
-              itemId: UuidSchema.optional(),
-              accountId: UuidSchema.optional(),
-              description: z.string().min(1).max(500),
-              quantity: DecimalStringSchema,
-              unitPriceTx: DecimalStringSchema,
-              discountTx: DecimalStringSchema.optional(),
-              taxPoint: TaxPointSchema.optional(),
-            }),
-          )
-          .min(1),
+        // Canonical contracts line schema (Ponytail Rung 2 — was an identical
+        // inline copy); the outer object stays inline because it omits fxRate
+        // present in CreateSalesQuotationInputSchema.
+        lines: z.array(SalesQuotationLineInputSchema).min(1),
       }),
       async execute(args) {
         if (!gateway.quotations) return { markdown: "Quotations gateway unavailable." };
