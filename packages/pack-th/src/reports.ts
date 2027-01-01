@@ -19,6 +19,20 @@ function sanitizePipeCell(val: string | number | undefined | null): string {
     .trim();
 }
 
+function resolveIso2CountryCode(
+  raw: string | undefined,
+  seq: string,
+  docNumber: string,
+  warnings: string[],
+): string {
+  const countryRaw = (raw ?? "").trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(countryRaw)) return countryRaw;
+  warnings.push(
+    `Row ${seq} (${docNumber}): missing or invalid 2-letter ISO country code; defaulted to 'XX'.`,
+  );
+  return "XX";
+}
+
 function toBuddhistEraDate(isoDate: string): string {
   const [yStr, mStr, dStr] = isoDate.split("-");
   const y = Number.parseInt(yStr ?? "", 10);
@@ -65,14 +79,7 @@ function formatPnd54RdPrepText(
     const paymentDateBe = toBuddhistEraDate(r.taxPointDate);
     const recipientName = sanitizePipeCell(r.counterpartyName);
 
-    const countryRaw = (r.counterpartyCountry ?? "").trim().toUpperCase();
-    let countryIso2 = countryRaw;
-    if (!/^[A-Z]{2}$/.test(countryRaw)) {
-      countryIso2 = "XX";
-      warnings.push(
-        `Row ${seq} (${r.docNumber}): missing or invalid 2-letter ISO country code; defaulted to 'XX'.`,
-      );
-    }
+    const countryIso2 = resolveIso2CountryCode(r.counterpartyCountry, seq, r.docNumber, warnings);
 
     const mappedCode = r.whtIncomeType ? SECTION_70_INCOME_CODE_MAP[r.whtIncomeType] : undefined;
     let section70Code = mappedCode ?? "40(2)";
@@ -139,14 +146,7 @@ function formatPp36RdPrepText(
     const docNumber = sanitizePipeCell(r.docNumber);
     const vendorName = sanitizePipeCell(r.counterpartyName);
 
-    const countryRaw = (r.counterpartyCountry ?? "").trim().toUpperCase();
-    let countryIso2 = countryRaw;
-    if (!/^[A-Z]{2}$/.test(countryRaw)) {
-      countryIso2 = "XX";
-      warnings.push(
-        `Row ${seq} (${r.docNumber}): missing or invalid 2-letter ISO country code; defaulted to 'XX'.`,
-      );
-    }
+    const countryIso2 = resolveIso2CountryCode(r.counterpartyCountry, seq, r.docNumber, warnings);
 
     const currency = sanitizePipeCell(r.currency ?? "THB");
     const txAmt = new Decimal(r.taxableBaseTx ?? r.taxableBaseBaseCcy)
