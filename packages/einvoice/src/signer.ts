@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import type { DocumentSignerPort } from "@zeroerp/contracts/server";
 
 const XMLDSIG_NS = "http://www.w3.org/2000/09/xmldsig#";
+const DEV_SIGNER_SUBJECT = "CN=ZeroERP Dev Ephemeral Signer";
 
 function sha256Base64(data: string | Uint8Array): string {
   return createHash("sha256").update(data).digest("base64");
@@ -47,6 +48,39 @@ function injectEnvelopedSignature(xml: string, signatureBlock: string): string {
   return `${xml.slice(0, lastCloseIdx)}${signatureBlock}${xml.slice(lastCloseIdx)}`;
 }
 
+type SignedXmlResult = { signedXml: string; signatureFingerprint: string; certSubject: string };
+
+/** Shared XMLDSig sign+inject pipeline so both signer impls stay byte-identical. */
+async function signEnveloped(
+  xml: string,
+  privateKeyPem: string,
+  keyInfoInner: string,
+  fingerprint: string,
+  subject: string,
+): Promise<SignedXmlResult> {
+  const normalized = xml.trim();
+  const digestB64 = sha256Base64(Buffer.from(normalized, "utf8"));
+  const signedInfo = canonicalizeSignedInfo(digestB64);
+
+  const signer = createSign("RSA-SHA256");
+  signer.update(signedInfo, "utf8");
+  signer.end();
+  const sigValueB64 = signer.sign(privateKeyPem, "base64");
+
+  const signatureBlock =
+    `<ds:Signature xmlns:ds="${XMLDSIG_NS}">` +
+    signedInfo +
+    `<ds:SignatureValue>${sigValueB64}</ds:SignatureValue>` +
+    `<ds:KeyInfo>${keyInfoInner}</ds:KeyInfo>` +
+    `</ds:Signature>`;
+
+  return {
+    signedXml: injectEnvelopedSignature(normalized, signatureBlock),
+    signatureFingerprint: fingerprint,
+    certSubject: subject,
+  };
+}
+
 /**
  * Native `node:crypto` PEM X.509 XMLDSig signer (RSA-SHA256, enveloped-signature).
  * Operators convert `.p12`/`.pfx` to PEM at provisioning time via `openssl pkcs12`,
@@ -78,33 +112,9 @@ export class PemXmlDocumentSigner implements DocumentSignerPort {
     this.certSubject = x509.subject;
   }
 
-  async signXml(xml: string): Promise<{
-    signedXml: string;
-    signatureFingerprint: string;
-    certSubject: string;
-  }> {
-    const normalized = xml.trim();
-    const digestB64 = sha256Base64(Buffer.from(normalized, "utf8"));
-    const signedInfo = canonicalizeSignedInfo(digestB64);
-
-    const signer = createSign("RSA-SHA256");
-    signer.update(signedInfo, "utf8");
-    signer.end();
-    const sigValueB64 = signer.sign(this.privateKeyPem, "base64");
-    const certB64 = stripPemHeaders(this.certPem);
-
-    const signatureBlock =
-      `<ds:Signature xmlns:ds="${XMLDSIG_NS}">` +
-      signedInfo +
-      `<ds:SignatureValue>${sigValueB64}</ds:SignatureValue>` +
-      `<ds:KeyInfo><ds:X509Data><ds:X509Certificate>${certB64}</ds:X509Certificate></ds:X509Data></ds:KeyInfo>` +
-      `</ds:Signature>`;
-
-    return {
-      signedXml: injectEnvelopedSignature(normalized, signatureBlock),
-      signatureFingerprint: this.certFingerprint,
-      certSubject: this.certSubject,
-    };
+  signXml(xml: string): Promise<SignedXmlResult> {
+    const keyInfo = `<ds:X509Data><ds:X509Certificate>${stripPemHeaders(this.certPem)}</ds:X509Certificate></ds:X509Data>`;
+    return signEnveloped(xml, this.privateKeyPem, keyInfo, this.certFingerprint, this.certSubject);
   }
 }
 
@@ -129,33 +139,9 @@ export class DevEphemeralDocumentSigner implements DocumentSignerPort {
     return this.publicKeyPem;
   }
 
-  async signXml(xml: string): Promise<{
-    signedXml: string;
-    signatureFingerprint: string;
-    certSubject: string;
-  }> {
-    const normalized = xml.trim();
-    const digestB64 = sha256Base64(Buffer.from(normalized, "utf8"));
-    const signedInfo = canonicalizeSignedInfo(digestB64);
-
-    const signer = createSign("RSA-SHA256");
-    signer.update(signedInfo, "utf8");
-    signer.end();
-    const sigValueB64 = signer.sign(this.privateKeyPem, "base64");
-    const pubB64 = stripPemHeaders(this.publicKeyPem);
-
-    const signatureBlock =
-      `<ds:Signature xmlns:ds="${XMLDSIG_NS}">` +
-      signedInfo +
-      `<ds:SignatureValue>${sigValueB64}</ds:SignatureValue>` +
-      `<ds:KeyInfo><ds:KeyName>dev-ephemeral:${this.fingerprint.slice(0, 16)}</ds:KeyName><ds:X509Data><ds:X509Certificate>${pubB64}</ds:X509Certificate></ds:X509Data></ds:KeyInfo>` +
-      `</ds:Signature>`;
-
-    return {
-      signedXml: injectEnvelopedSignature(normalized, signatureBlock),
-      signatureFingerprint: this.fingerprint,
-      certSubject: "CN=ZeroERP Dev Ephemeral Signer",
-    };
+  signXml(xml: string): Promise<SignedXmlResult> {
+    const keyInfo = `<ds:KeyName>dev-ephemeral:${this.fingerprint.slice(0, 16)}</ds:KeyName><ds:X509Data><ds:X509Certificate>${stripPemHeaders(this.publicKeyPem)}</ds:X509Certificate></ds:X509Data>`;
+    return signEnveloped(xml, this.privateKeyPem, keyInfo, this.fingerprint, DEV_SIGNER_SUBJECT);
   }
 }
 
