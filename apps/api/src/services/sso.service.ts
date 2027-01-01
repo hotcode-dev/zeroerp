@@ -1,4 +1,5 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { constantTimeEqual } from "@zeroerp/channels";
 import { newUuidV7, type UUIDv7 } from "@zeroerp/contracts";
 import { runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import { decryptSecret, encryptSecret, isValidSecretsKeyHex } from "@zeroerp/runtime";
@@ -77,13 +78,6 @@ function base64UrlEncode(buf: Buffer): string {
 
 function pkceChallengeS256(verifier: string): string {
   return base64UrlEncode(createHash("sha256").update(verifier).digest());
-}
-
-function constantTimeHashEquals(aHex: string, bHex: string): boolean {
-  const a = Buffer.from(aHex, "utf8");
-  const b = Buffer.from(bHex, "utf8");
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
 }
 
 export function sanitizeRedirectPath(raw: string | undefined | null): string {
@@ -558,7 +552,7 @@ export class SsoService {
       );
     }
 
-    if (!constantTimeHashEquals(sha256Hex(input.browserNonce), stateRow.browser_nonce_hash)) {
+    if (!constantTimeEqual(sha256Hex(input.browserNonce), stateRow.browser_nonce_hash)) {
       throw new SsoError(401, "SSO_CSRF_FAILED", "SSO browser binding mismatch.");
     }
 
