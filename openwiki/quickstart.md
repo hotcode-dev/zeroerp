@@ -5,7 +5,7 @@ description: "ZeroERP local setup in two minutes via the one-command `zeroerp de
 tags: [quickstart, setup, environment, testing, cli]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-31T22:32:01.955Z
+    at: 2027-01-01T22:25:50.811Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -19,7 +19,7 @@ sources:
     resource: repo://packages/db/src/seed.ts
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-generated: { by: "hermes", at: "2026-12-26T22:45:08.240Z" }
+generated: { by: "hermes", at: "2027-01-01T22:25:50.811Z" }
 ---
 
 # Quickstart
@@ -69,7 +69,7 @@ Default local demo credentials (development only): `founder@zeroerp.local` / `ze
 `.env.example` is the single source of local configuration:
 
 - Four role-scoped DB URLs — `DATABASE_MIGRATOR_URL`, `DATABASE_URL` (app), `DATABASE_MCP_URL`, `DATABASE_WORKER_URL` — each bound to a different PostgreSQL role (see [Ledger core](ledger-and-database.md#five-least-privilege-postgresql-roles)).
-- **Zero-API-key defaults**: `ZEROERP_AI_MODE=mock` and `ZEROERP_BOT_FX_MODE=mock` run the AI extractor and BOT FX rates without external keys.
+- **Zero-API-key defaults**: `ZEROERP_AI_MODE=mock` and `ZEROERP_BOT_FX_MODE=mock` run the AI extractor, the built-in assistant's mock provider (deterministic keyword→tool grounding), and BOT FX rates without external keys; `ZEROERP_MONTHLY_ASSISTANT_CAP` (default 500) caps per-org monthly assistant chat turns, read from process env at runtime.
 - kysely-codegen reads `.env` (`envFile`); CI creates an empty `.env` because DB URLs come from job environment variables.
 
 ## Verification (match CI before opening a PR)

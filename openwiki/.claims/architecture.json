@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2cbf21ad5e3bb861bb2ae42b98d2b6c7241dc69e2b7c1048ff9973bc775356cf",
+  "pageVersion": "sha256:12ab527f6ce9f22cec78968626f2d14be54bc89b24ca74d041114abd6963fee4",
   "claims": [
     {
       "id": "claim_2a0a743be756439a9d8e6aedfaf3b314",
@@ -27,7 +27,7 @@
       "statement": "createZeroErpRuntime is the single composition point: it builds the ModuleRegistry (built-in plus injected modules and packs), LocalizationPackRegistry, ledger services, the PostingOrchestrator, and the procurement, sourcing, and sales-quotation services with a dedicated ProcurementOrchestrator from a ZeroErpDb, BlobStore, and pluggable ports.",
       "evidence": [
         {
-          "resource": "repo://packages/runtime/src/index.ts#L108-L173",
+          "resource": "repo://packages/runtime/src/index.ts#L109-L174",
           "version": "repo-lines-v1:sha256:5dbc45c24f8b4b35a550499013390af2db46fbe05391aae722b6774caf1daaca:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MWZhYWM2YWFjMWQ1MDI2YmFiMzE3ZTYyZjkxZmNmYzg4M2M3ODhlZjQ5MDI4NzI0MzQxOTI2MDdkOWY2MDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1ZWYwMWJjMDhkYmMzYjYzZTRlNzVlYTNkMjZhNWI5NDE4OTE4NzdlMjdhZDg5MTMyOWM4NDExZDdkOGRjNGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllZmE3NTA1MTE2ZDFjNDc5YjRkNmM3ZjljMzVhYzEwYzk0ZTcwNDdjZDdkOGFhOTJjOWNlNjZlMzI3Y2JiMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhYThhNzIyMTUwNzJiMjIyYmMzOTJkYWMwYzg2NWQ1Zjc4OGRjMjFlMDkyODUwYThkMDFjMWU3NTZkNGEwYWYifQ"
         }
       ]
@@ -79,11 +79,11 @@
       "statement": "The MCP tool surface is read + draft only: buildZeroErpMcpTools never registers approve, post, period-lock, or hard-delete tools, and module HTTP routes are mounted behind requireHuman() so agent actors cannot reach approval paths.",
       "evidence": [
         {
-          "resource": "repo://apps/api/src/app.ts#L530-L530",
+          "resource": "repo://apps/api/src/app.ts#L531-L531",
           "version": "repo-lines-v1:sha256:710f200b857b5a09f8fa23e5111f430ee74327f2b60c85b49f0251bf801e75dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwZjIwMGI4NTdiNWEwOWY4ZmEyM2U1MTExZjQzMGVlNzQzMjdmMmI2MGM4NWI0OWYwMjUxYmY4MDFlNzVkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTUyYTI5YjU5YjU4NDY5NGE5MGEyZWFhZmJiMTk3Nzg5YTdiMTc4Mzc0OWQ0NTc3MDYxYTMzYTYxYjMwMjM5MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDE1Mjc0Mzc0ODNkMTVmYmY3MzAzNjU0YjI5ZDlmN2E1NmRhM2YzYzE4MzFmZDRkMTNiZjNiYzA0N2VkMWU1ZCJ9"
         },
         {
-          "resource": "repo://packages/mcp/src/tools.ts#L117-L121",
+          "resource": "repo://packages/mcp/src/tools.ts#L158-L162",
           "version": "repo-lines-v1:sha256:2e14e5f9fa2eca9bcae8453829feeb8b419830fb0505878fe40381ce64cec8f9:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRkMTBlNGE3Mjg4ZWFlYjI5N2VjOTVmM2M4ZmVjYzQ1YjdmMGE4ZTU1MTU4NzQyOGQwYzkwYjZkOTJkMGNhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGU5MjEzNjkzOTMyYzAwYmJlNzE5YjNiOGY2MjM2OGMzYjg3YTAyMGU0OWI0ZDdjZGI3MGNmOWRlNDQ2M2RiMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzc5MjllOTFlMGY5OWMzZTgyNWRlNjliNDM1ZmI2NDg0ZDFiMGExZGYyZjQ2NTYxYWJmMWEyOWYwNDE4OGI4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNkN2U4NDAyNzBiNWE5ODdmYjA3ZmUyMGM3ZjI2MjI3OWE5NDU2ZWFmYzBmNGVkMTNjMTAzNjg1OGE1MDRhZCJ9"
         }
       ]
@@ -117,15 +117,15 @@
       "statement": "The API exposes a read-only multi-entity consolidation surface at /api/v1/ledger/consolidation (GET trial-balance, /pnl, /balance-sheet) backed by ConsolidationService in @zeroerp/ledger: it merges per-entity trial balances into group-level statements with exact Decimal math, never posts, and raises typed CONSOLIDATION_SCOPE_MISMATCH (HTTP 409) on scope violations instead of silently aggregating a subset; an optional reportingCurrency param translates differing functional currencies at period-end rates (fail-closed CONSOLIDATION_FX_RATE_MISSING 422), and entities on different localization packs are mapped onto a shared consolidation account tree (fail-closed CONSOLIDATION_ACCOUNT_UNMAPPED 422). The sub-app is registered before /api/v1/ledger (Hono merges sub-app middleware in registration order), carries no wildcard entity middleware, and gates every handler with requireHuman plus per-entity ledger:read (403).",
       "evidence": [
         {
-          "resource": "repo://apps/api/src/app.ts#L773-L779",
+          "resource": "repo://apps/api/src/app.ts#L783-L789",
           "version": "repo-lines-v1:sha256:cbdaed5cbe536f7ff1fe785acc6b5f3defb001d49dbc3285cea18aa1c53a3b6f:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTc5ODZmODcwNzRhOTc0N2VmZDdjYmU5NzZjZjhhMGE0Mjg4ZTA4MjA2NmE0NzcxOGFlMWY1NmNmZGZmMWY2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQzZjljZmExMjVmMThlYmQwNWVjNzNlYmFhNTJlMjJmYjk4Yzk2MDczMjM0OWFiY2IyNjc3ZmRiNzRjNTIwMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDdhNTc1OTgyZWY3OTBlMWU0YmRkNzE2MGZlM2M5NDc3MDk4NjJmYTgzNzVkZTJhMzdmOGU3M2UzMzRiOTYwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTQ4MDc1ZTQ2YzFkYmIwOTA0MDJlYzlhN2MwY2EzZGI2ZDZiMGFiZTZiM2M1YzIwMjZmN2Q4MDJhOWE2NDc2YSJ9"
         },
         {
-          "resource": "repo://apps/api/src/routes/consolidation.ts#L167-L189",
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L170-L192",
           "version": "repo-lines-v1:sha256:fababf251716ff9cb2acc3aac7da187d73e6b66f2931da31bf7f7320a3812298:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxYjQyNjNkYTgwMWNjNzZlZWUxZDU2ZWExNTQ2MDg2ZTAxZDM4MjgxMmVmY2QxMmMwZDA2NGJiMGNiODUxN2EiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjZTI2MWM0YjIxNTkyNjRlZTQ1MjJmMGM2ZWU1NjkxN2Y1OGRlYzg3MGZhNDAxYWY5MTkwYjZmNWQ3MjVjNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVlNGZkNDZmYmRjMWU1MDY5ZTJlZDBjOWRlNDEzOWQ1NTJjY2Y1Y2Q2MzkyMTRiMzEzNmMxOTA0MTNlZjVlZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU5ZWJhNzVlM2JmODE0ZDk4ZDJiNjgxYjkxZDQxYWZkZWIxMWVjMzIwOTg0ZTNmMzMyNjAwMWIwNjkyZmE3MDYifQ"
         },
         {
-          "resource": "repo://apps/api/src/routes/consolidation.ts#L422-L432",
+          "resource": "repo://apps/api/src/routes/consolidation.ts#L424-L434",
           "version": "repo-lines-v1:sha256:61504c052e37b4b9907dadd91ffe8a759929dc0ffaf2ba824133b6e294520a97:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyM2NiNGMxM2Q2Nzc1OWQ1NGY3NjcxZDQ0MDM0OTcyZDA5MDNhMzlkMDhhZmFlNzNiYjk4MWViOWFiMGRjZjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2MTIxZThiZDcwODA2ZWJlZWU0MjkyY2FhOGU5MTQ2ZjYxY2Q5NGEzODcyMDBjZTRjYTk0NzljMDNmM2Q1ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk5MThkMjIzYzY0OWE5OTk3M2E5YzhmZTA2YmZkNjljYmExNzRiNTg0NzUyYTlhZWU5MzgzYTAxOTFiYzI1MGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzZGYwNDU3ZjYzYTIzODg0ZmY4ZDJjOTIzNDQwZWRjM2U1NTk2ZGM4MDQzZjY0N2VhNzUyNWI1ODVlNzM5YTUifQ"
         },
         {
@@ -136,19 +136,23 @@
     },
     {
       "id": "claim_1292105dd9ff4554aafabe41e983ab90",
-      "statement": "A single global onError in apps/api/src/app.ts maps cross-cutting domain failures to structured JSON exactly once — ZodError to 400 VALIDATION_ERROR with issue paths, LedgerDomainError to 422 with its structured payload (code/message/fixTarget), TypstBinUnavailableError to 503 PDF_RENDERER_UNAVAILABLE, anything else to 500 INTERNAL_ERROR with the traceId logged — so route handlers re-throw instead of repeating per-route mapping branches; factory-owned error classes are mapped exactly once via a per-factory app.onError (the quotations.ts precedent, now extended to the three bank-accounts statement factories): StatementValidationError is mapped to its canonical wire shape through the shared statementValidationErrorErrorResponse helper, and non-matching errors are rethrown.",
+      "statement": "A single global onError in apps/api/src/app.ts maps cross-cutting domain failures to structured JSON exactly once — ZodError to 400 VALIDATION_ERROR with issue paths, LedgerDomainError to 422 with its structured payload (code/message/fixTarget), TypstBinUnavailableError to 503 PDF_RENDERER_UNAVAILABLE, anything else to 500 INTERNAL_ERROR with the traceId logged — so route handlers re-throw instead of repeating per-route mapping branches; route-level LedgerDomainError catches in the ledger route family share the ledgerDomainErrorResponse helper (structured payload at 422 by default, with per-code status overrides PERIOD_CONCURRENT_POSTING/CONSOLIDATION_SCOPE_MISMATCH→409 and LEDGER_PERIOD_NOT_FOUND→404), and factory-owned error classes are mapped exactly once via a per-factory app.onError (the quotations.ts precedent, now extended to the three bank-accounts statement factories): StatementValidationError is mapped to its canonical wire shape through the shared statementValidationErrorErrorResponse helper, and non-matching errors are rethrown.",
       "evidence": [
         {
-          "resource": "repo://apps/api/src/app.ts#L267-L288",
-          "version": "repo-lines-v1:sha256:0bf2b54021b64e1cd4fad28701a28ae98915feac7f875553ba050dda53b0c75a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmOTYzY2JkNzViYWVmMjAwN2YzZmU4ZjUyOTIzNWU4YTVmMzFkMWFmYzQzMDRmOTI2OWJhMTg3Y2U2YjczOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMWRlZWU2OTBkODI2NmI3OTQ4YzRmNjI1NTc3MDIwYTFmNDQxZDcxM2EwYjY4YjE1MTZhMTdjMDA0OWY0NTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkNWVlZTE1NmExYTQyOTY1ZWNiMjY1ZmI4MDI0MGZlNDM5OGY5ZjQxZTdkNzRjYTc4ZDc1NGZjOGY0MzZhOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2YzM3MzUyMDUzY2IxMjIxMDJmYmIwODNmMjVmYjE4YmI5ZDBkMjc4MzgxMzJlZWM5YTg4MzBjMjNiZGJmMmYifQ"
+          "resource": "repo://apps/api/src/app.ts#L268-L291",
+          "version": "repo-lines-v1:sha256:d3142f40b99991b61f4a91c01520b9780feb31be6dd4478649a107cb91779880:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmOTYzY2JkNzViYWVmMjAwN2YzZmU4ZjUyOTIzNWU4YTVmMzFkMWFmYzQzMDRmOTI2OWJhMTg3Y2U2YjczOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhM2U0NmY5NDI3NmI2ZjZmNGVkMWYwMmFmNzhiZWY2YTJlZTFjNDM5ZGQ1NTg0Yjk3Mzk0ODMxMzIxNGQyYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNkNWVlZTE1NmExYTQyOTY1ZWNiMjY1ZmI4MDI0MGZlNDM5OGY5ZjQxZTdkNzRjYTc4ZDc1NGZjOGY0MzZhOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhOWMwMTg4MGU3MTUzY2ZlMzczZjA0Nzc0YTNkNmUwYjgzYTA5YTliNGNhZjY1YzdiMWJjNDhiMTA0YTEwNjUifQ"
         },
         {
-          "resource": "repo://apps/api/src/middleware/error-response.ts#L30-L35",
+          "resource": "repo://apps/api/src/middleware/error-response.ts#L108-L114",
+          "version": "repo-lines-v1:sha256:86307d6ac16458bcc616f0918bb23d6ea20758344996b923b9dc0bf1e14522ae:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjBhZWZlY2Q4ZDA3ZmI3YTUzMzJkNTM2ZTZkZDBkZmFmY2FkODkzNDVhOWQzZWRiYjAzMzFiYWZmYTBjOGFhZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjc3ZDQzN2RhYzE4NzMzNGYyNzU0ODgzYmFmYjdmN2Y4YmMyM2UwNmI2MjhjN2JlMmVlMzBmMDQwYzg1ZWI0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://apps/api/src/middleware/error-response.ts#L32-L37",
           "version": "repo-lines-v1:sha256:af96c8bed325fd63de501113d891d2f90e65363d9f65b107847177d02e2bb061:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGFmZmRmNDA2Y2UzMjEyMTQ0N2RlNmI3NWViYTQwNGFlNDNjYTJiZDEyOGUxMTQxZmZmMTMzYmExMzk4MjA4MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjQ3NWE1OTcwYWM0OTU5ZDkwNzNiMmFkYzdhYjdmYjZiN2U4MTZlZmY0NjkyNjU3ZDgxODEwMmFjNGIzNjhlMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTVlNjk2ZGI0YTJiZTQ4ZDcwMzAxNDU0NGI0NDQ3N2FjNDg2ZWEwYmUyZGMzNGI0ZGMyMGQwOGJlN2JmNjU4ZiJ9"
         },
         {
-          "resource": "repo://apps/api/src/routes/bank-accounts.ts#L558-L570",
-          "version": "repo-lines-v1:sha256:c7e994e09c4ff29b9434447bcf3431cb8be85f64275536cbf6d045ef9e238130:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2ZGMxMDZkYTYzMmZlM2JlNjAyMjc2ODlhN2Y1ODVlZmNlMTkwNmJlMDZkOTYyNzRiZTM2OGQ4YzRkYmY3MDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZkZGMwZjI2NDM4N2IzZTc0NjkyNDNlYmExYTFjY2FmZThlYjkxOWRlZmM2Yzg0MTEyZjc3YWI3ODQzOTkxMWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE3Y2Y0ODQ5ZjFmNjhkYmFjZDE0OWJmYjBiMDE2MGM4YTc3NzlmNjVkNmZiYTIxZTk2YjMxNzgyMWZmYzllOWIifQ"
+          "resource": "repo://apps/api/src/routes/bank-accounts.ts#L556-L563",
+          "version": "repo-lines-v1:sha256:3e745b63aa33d1029afba3d381ed42c8a0c41f79cd5479b8448c61e62382eba0:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGI2YjEzMGFjMWQ1ZjM2ZTNjM2NjNGNkMzc0ZGE2NDE4NjMwODUyMmE1NWE3ZThiZWNjYWE3OGE5MTM2ZjVhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTc3YTdmMjU3ZGUwNjFiN2IxMjJhNDBjNTU0NzkwY2ZkNDI1NGZlNjEyZmIwZDRiOWQ0MTNlZWQ1MzQ0NzE3MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjk5YjU4NDFiYWRmNzg2YmMzYTdmNTQzNTIyYTlmNDVlZGNmMDg5ZDM5MzQ1MDUwN2IwYmExZWVkYWRjNzg0OCJ9"
         },
         {
           "resource": "repo://apps/api/src/routes/quotations.ts#L33-L41",
@@ -166,17 +170,39 @@
         },
         {
           "resource": "repo://packages/contracts/src/primitives.ts",
-          "version": "repo-file-v1:sha256:d072cca016fdd10bf62d01958a282e7c1e7644d7def2d98a81082b4fd994f466"
+          "version": "repo-file-v1:sha256:6d8cf7af8e088111320c2a5fa56fb51064d25ab42421d46af27144f085a21dad"
         },
         {
           "resource": "repo://packages/runtime/src/connector-sync.service.ts",
           "version": "repo-file-v1:sha256:942bfdedfbbc7a28c5e13bbfb16922c427acda0b70624194f397206430c4d850"
         }
       ]
+    },
+    {
+      "id": "claim_fe6f3ae64e2243879b716fecaa549d00",
+      "statement": "The built-in AI Assistant (Increment 1) is a read-only in-app chat at POST /api/v1/assistant/chat, behind requireEntity + dashboard:read (human guard): it grounds answers on the readOnly-filtered MCP tool surface plus an assistant-local get_dashboard_summary tool (injected via the extraTools hook), caps the provider tool loop at 6 rounds (single termination rule: stop when toolCalls is absent/empty), never executes write or hallucinated tools, meters each turn against the per-org assistant_chat usage quota (sys.org_usage_ledger; ZEROERP_MONTHLY_ASSISTANT_CAP, default 500; 429 QUOTA_EXCEEDED when exhausted), and selects a deterministic mock or Gemini ChatProvider via ZEROERP_AI_MODE.",
+      "evidence": [
+        {
+          "resource": "repo://apps/api/src/routes/assistant.ts",
+          "version": "repo-file-v1:sha256:92d07ac966c93cf2240c7fd1122c75e72399027e13514c5ac5cb2f2ca03927fd"
+        },
+        {
+          "resource": "repo://packages/ai/src/assistant.ts",
+          "version": "repo-file-v1:sha256:6c7a53800cb8305307835c82d76c96a0c1734292c6ddfd1abd13c5a8510d2990"
+        },
+        {
+          "resource": "repo://packages/db/migrations/0014_assistant_usage_metric.sql",
+          "version": "repo-file-v1:sha256:e1a13efae194814635deb4b85afbc5fb4e6f8114ebcf89476b3bffc4e5f3c67b"
+        },
+        {
+          "resource": "repo://packages/runtime/src/index.ts#L223-L238",
+          "version": "repo-lines-v1:sha256:63c0b899ea90ee760f897f35496ca8025b6f400a87ab93e2a108dc4ebbf04132:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmMDBjOGNhNmRmYjZmYzM2ODUzNTAyZjQ2NTg4OTc1NDc3YTRkYzRhOGVkMDQyMzkxYmQ3NTdiZTkwNjBkYjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljZmUzNzAyNjliMDIxNWExYTA4YTUxYjBmNDc2MjU1MDk3NTcxOWIxYWRlYTFhMzMzYmNhMWEwZDYzYTkyNWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJlOWUwMTZmZDZlMDg4YzdhMTQxOTczYWI0ODJhNzAzNTBiZjdhMGU4NmQ3NGQxZTdlNmIwNTE5ZGQ2Y2FmZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ0OWY2YzE5YjJjZDY0M2VhNTRkNmQxZDAwNjliNjQ5NDk0MDZkM2Y1NzYwZjMyOTU0MWM3Y2YwZjQ2MzkyZmEifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-31T22:32:01.955Z"
+    "at": "2027-01-01T22:25:50.811Z"
   }
 }

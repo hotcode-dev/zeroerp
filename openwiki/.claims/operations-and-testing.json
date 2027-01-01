@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fdaa950be4a14da14b3af7d4e7b99f7e949fa2d2adae3ffca04355ea858fd29b",
+  "pageVersion": "sha256:d8e967974c0cf2be55706567196fa96f64c7c47568dfd197a7afcb80409f8751",
   "claims": [
     {
       "id": "claim_94280ea9e9e8460095cd35014e7bfdcc",
@@ -130,17 +130,17 @@
     },
     {
       "id": "claim_db38e7dbcf8a4bf594fced8869bead39",
-      "statement": ".zerofactory/prestart.sh is a fast, token-free Zero Factory worktree bootstrap run by the dispatcher before agent work starts: it resolves bun (hard-blocking with exit 78 when absent, without auto-installing), hydrates gitignored deps via bun install --frozen-lockfile, seeds the gitignored .env from .env.example, and runs a no-write Biome baseline, staying git-clean; tests/conformance/zerofactory-prestart.test.ts self-tests the gate.",
+      "statement": ".zerofactory/prestart.sh is a fast, token-free Zero Factory worktree bootstrap run by the dispatcher before agent work starts: it resolves bun (hard-blocking with exit 78 when absent, without auto-installing), hydrates gitignored deps via bun install --frozen-lockfile, seeds the SvelteKit artifacts via bun x svelte-kit sync in apps/app (so the first vitest/typecheck run cannot fail with TSCONFIG_ERROR on the gitignored $app/tsconfig), seeds the gitignored .env from .env.example, and runs a no-write Biome baseline, staying git-clean; tests/conformance/zerofactory-prestart.test.ts self-tests the gate.",
       "evidence": [
         {
-          "resource": "repo://.zerofactory/prestart.sh#L1-L32",
-          "version": "repo-lines-v1:sha256:0fda48a9c2241be75fc76f12dffcb25b3d605bf113f1805dca859533660a0645:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkOTVmYzA0YTgwYzk1MmY0OWNlNDE4ODYyN2M1M2IwZmJlOGM0NDA0MWI5NTJkNTkyYWNkMWRlOTk4NjE0NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI5NzhlZGQxYTNjODNkNGU4YTY1NzdjYTRjMjE1NmQxNTRkOWQ5MWFiY2ViZGExNTJmYjg5MzAxZGYyZWE5YjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljNjZmMDJmN2E2YTZjMzFjMzJlZTVjOGE2MWJmM2Y3ODdmZjY2ODA0NDkxMjgwZjNkNjQ3MzRhNDE4OTYwZjYifQ"
+          "resource": "repo://.zerofactory/prestart.sh#L1-L126",
+          "version": "repo-lines-v1:sha256:00e4c05c2b97cc32ef1848f3b8d8e38eb6c50c55912a88cf85353e967a834e5e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTI2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxZDk1ZmMwNGE4MGM5NTJmNDljZTQxODg2MjdjNTNiMGZiZThjNDQwNDFiOTUyZDU5MmFjZDFkZTk5ODYxNDY2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIzNzY5ZDIzN2NkNDIwYjlkMzhiOTgxYTBhNGY2NzcwMTkwYTRhODNkY2ExZmU1NmM0ZjViYTFlMmNiYzBlZjc2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MSwiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxYTIxYmU4YmIxZGM0NzIxZDMwY2MxODUwZWFkNjE3ZmFhNTVhZTlhZWJmNDE2ZGE0MzY5NjY4YmRlYWYwODI0In0"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-31T22:32:01.955Z"
+    "at": "2027-01-01T22:25:50.811Z"
   }
 }
