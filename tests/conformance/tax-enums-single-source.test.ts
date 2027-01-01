@@ -11,6 +11,14 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const DRAFTS_SOURCE = join(REPO_ROOT, "apps", "api", "src", "routes", "drafts.ts");
 const SETTLEMENTS_SOURCE = join(REPO_ROOT, "apps", "api", "src", "routes", "settlements.ts");
 const BANK_ACCOUNTS_SOURCE = join(REPO_ROOT, "apps", "api", "src", "routes", "bank-accounts.ts");
+const SETTLEMENT_ALLOCATION_SOURCE = join(
+  REPO_ROOT,
+  "apps",
+  "api",
+  "src",
+  "routes",
+  "settlement-allocation.ts",
+);
 const PRIMITIVES_SOURCE = join(REPO_ROOT, "packages", "contracts", "src", "primitives.ts");
 const CLIENT_DOCUMENTS_API = join(REPO_ROOT, "apps", "app", "src", "lib", "api", "documents.ts");
 
@@ -82,28 +90,42 @@ describe("tax enums single source of truth (zf-hdz-47bcdd28)", () => {
     expect(countLiteral(src, "taxBorneBy: TaxBorneBySchema.optional()")).toBe(3);
   });
 
-  test("settlements.ts routes both taxBorneBy fields through TaxBorneBySchema", () => {
+  test("settlements.ts routes its body-level taxBorneBy field through TaxBorneBySchema", () => {
     const src = readSource(SETTLEMENTS_SOURCE);
     expect(src).toContain("TaxBorneBySchema,");
     expect(src, "the inline payee enum was deleted; do not reintroduce it").not.toContain(
       PAYEE_ENUM,
     );
-    // Body-level field + allocation-level field (SettlementAllocationRequestSchema).
-    expect(countLiteral(src, "taxBorneBy: TaxBorneBySchema.optional()")).toBe(2);
+    // Body-level field only; the allocation-level field was hoisted to the
+    // shared settlement-allocation.ts module (pinned below) by zf-hdz-8bc6a62c.
+    expect(countLiteral(src, "taxBorneBy: TaxBorneBySchema.optional()")).toBe(1);
     // Kept adjacent structure: the body schema stays registered under its id.
     expect(src).toContain('.openapi("PostSettlementRequest")');
   });
 
-  test("bank-accounts.ts routes both taxBorneBy fields through TaxBorneBySchema", () => {
+  test("bank-accounts.ts routes its body-level taxBorneBy field through TaxBorneBySchema", () => {
     const src = readSource(BANK_ACCOUNTS_SOURCE);
     expect(src).toContain("TaxBorneBySchema,");
     expect(src, "the inline payee enum was deleted; do not reintroduce it").not.toContain(
       PAYEE_ENUM,
     );
-    // Body-level field + allocation-level field inside SettleStatementLineBodySchema.
-    expect(countLiteral(src, "taxBorneBy: TaxBorneBySchema.optional()")).toBe(2);
+    // Body-level field only; the allocation-level field was hoisted to the
+    // shared settlement-allocation.ts module (pinned below) by zf-hdz-8bc6a62c.
+    expect(countLiteral(src, "taxBorneBy: TaxBorneBySchema.optional()")).toBe(1);
     // Kept adjacent structure: the body schema stays registered under its id.
     expect(src).toContain('.openapi("ReconciliationSettleRequest")');
+  });
+
+  test("settlement-allocation.ts is the single source for the allocation taxBorneBy field", () => {
+    const src = readSource(SETTLEMENT_ALLOCATION_SOURCE);
+    // Canonical schema imported from the contracts package.
+    expect(src).toContain('TaxBorneBySchema } from "@zeroerp/contracts"');
+    expect(src, "the inline payee enum must not be re-inlined").not.toContain(PAYEE_ENUM);
+    // The one allocation-level field site, still .optional().
+    expect(countLiteral(src, "taxBorneBy: TaxBorneBySchema.optional()")).toBe(1);
+    // Both settle request bodies reference the hoisted schema (no re-inline).
+    expect(readSource(SETTLEMENTS_SOURCE)).toContain("SettlementAllocationRequestSchema,");
+    expect(readSource(BANK_ACCOUNTS_SOURCE)).toContain("SettlementAllocationRequestSchema,");
   });
 
   test("contracts primitives keep the canonical definitions (single source)", () => {
