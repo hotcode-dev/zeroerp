@@ -11,7 +11,7 @@
   import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
-  import { todayFiscalDate } from "@zeroerp/contracts";
+  import { type AccountType, type NormalBalance, todayFiscalDate } from "@zeroerp/contracts";
   import { toast } from "svelte-sonner";
 
   export type LedgerAdminDialogMode = "account" | "period" | "fx" | null;
@@ -32,8 +32,8 @@
   let acctCode = $state("");
   let acctNameEn = $state("");
   let acctNameLocal = $state("");
-  let acctType = $state<"asset" | "liability" | "equity" | "revenue" | "expense">("expense");
-  let normalBalance = $state<"debit" | "credit">("debit");
+  let acctType = $state<AccountType>("expense");
+  let normalBalance = $state<NormalBalance>("debit");
 
   // Period fields
   let periodName = $state("");
