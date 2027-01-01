@@ -1,5 +1,5 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
-import { CounterpartyLegalTypeSchema } from "@zeroerp/contracts";
+import { ContactTypeSchema, CounterpartyLegalTypeSchema } from "@zeroerp/contracts";
 import { runInOrgTx } from "@zeroerp/db";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import {
@@ -45,7 +45,7 @@ export function createContactRoutes(runtime: ZeroErpRuntime | null) {
     const entityId = getEntityId(c);
     const body = z
       .object({
-        contactType: z.enum(["customer", "vendor", "both"]),
+        contactType: ContactTypeSchema,
         legalType: CounterpartyLegalTypeSchema,
         name: z.string().min(1),
         nameLocal: z.string().optional(),

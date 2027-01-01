@@ -1,4 +1,5 @@
 import {
+  ContactTypeSchema,
   CounterpartyLegalTypeSchema,
   CurrencyCodeSchema,
   DecimalStringSchema,
@@ -860,7 +861,7 @@ export function buildZeroErpMcpTools(
       description: "Creates a customer or vendor contact in the session-bound entity.",
       readOnly: false,
       inputSchema: z.object({
-        contactType: z.enum(["customer", "vendor", "both"]),
+        contactType: ContactTypeSchema,
         legalType: CounterpartyLegalTypeSchema,
         name: z.string().min(1),
         nameLocal: z.string().optional(),
