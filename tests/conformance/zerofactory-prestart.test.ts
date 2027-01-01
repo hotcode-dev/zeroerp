@@ -23,8 +23,17 @@ const SCRIPT = join(REPO_ROOT, ".zerofactory", "prestart.sh");
  * `bun` that records every invocation, so the dispatcher contract (repo-root
  * cd, runtime resolution, frozen-lockfile hydration, baseline check, exit
  * codes) can be exercised without a real install or network access.
+ *
+ * `syncFails: true` writes a variant stub that keeps the --version,
+ * install→mkdir, and log arms but exits 1 ONLY on `x svelte-kit`, so the
+ * biome baseline still passes and the SvelteKit soft-fail path is isolated.
  */
-function makeScratchRepo(): { dir: string; bin: string; log: string; logDir: string } {
+function makeScratchRepo(opts: { syncFails?: boolean } = {}): {
+  dir: string;
+  bin: string;
+  log: string;
+  logDir: string;
+} {
   const dir = mkdtempSync(join(tmpdir(), "zf-prestart-"));
   mkdirSync(join(dir, ".zerofactory"), { recursive: true });
   copyFileSync(SCRIPT, join(dir, ".zerofactory", "prestart.sh"));
@@ -39,16 +48,29 @@ function makeScratchRepo(): { dir: string; bin: string; log: string; logDir: str
   const stubPath = join(bin, "bun");
   writeFileSync(
     stubPath,
-    [
-      "#!/usr/bin/env bash",
-      `echo "bun $* cwd=$PWD" >> "${log}"`,
-      'case "$1" in',
-      '  --version) echo "0.0.0-stub" ;;',
-      "  install) mkdir -p node_modules ;;",
-      "esac",
-      "exit 0",
-      "",
-    ].join("\n"),
+    (opts.syncFails
+      ? [
+          "#!/usr/bin/env bash",
+          `echo "bun $* cwd=$PWD" >> "${log}"`,
+          'case "$1" in',
+          '  --version) echo "0.0.0-stub" ;;',
+          "  install) mkdir -p node_modules ;;",
+          '  x) [ "$2" = "svelte-kit" ] && exit 1 ;;',
+          "esac",
+          "exit 0",
+          "",
+        ]
+      : [
+          "#!/usr/bin/env bash",
+          `echo "bun $* cwd=$PWD" >> "${log}"`,
+          'case "$1" in',
+          '  --version) echo "0.0.0-stub" ;;',
+          "  install) mkdir -p node_modules ;;",
+          "esac",
+          "exit 0",
+          "",
+        ]
+    ).join("\n"),
   );
   chmodSync(stubPath, 0o755);
 
@@ -145,6 +167,8 @@ describe("Zero Factory worktree pre-start (.zerofactory/prestart.sh)", () => {
       expect(stdout).toContain("dirty    : 0");
       expect(stdout).toContain("runtime  : bun 0.0.0-stub");
       expect(stdout).toContain("deps     : installed (bun install --frozen-lockfile)");
+      // Scratch repos have no apps/app: the SvelteKit seed skips without warn.
+      expect(stdout).toContain("sveltekit: skipped (no apps/app)");
       expect(stdout).toContain("env      : seeded from .env.example");
       expect(stdout).toContain("baseline : biome check OK");
       expect(stdout).toContain("./.zerofactory/precommit.sh");
@@ -193,6 +217,61 @@ describe("Zero Factory worktree pre-start (.zerofactory/prestart.sh)", () => {
       rmSync(dir, { recursive: true, force: true });
       rmSync(logDir, { recursive: true, force: true });
       rmSync(emptyHome, { recursive: true, force: true });
+    }
+  });
+
+  test("seeds SvelteKit artifacts: runs svelte-kit sync when apps/app is present", () => {
+    const { dir, bin, log, logDir } = makeScratchRepo();
+    mkdirSync(join(dir, "apps", "app"), { recursive: true });
+    try {
+      const { status, stdout } = runPrestart(dir, bin);
+      expect(status).toBe(0);
+      expect(stdout).toContain("sveltekit: synced (bun x svelte-kit sync)");
+      // Sync runs inside apps/app (where tsconfig extends "$app/tsconfig").
+      const logged = readFileSync(log, "utf8");
+      expect(logged).toContain(`bun x svelte-kit sync cwd=${join(dir, "apps", "app")}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(logDir, { recursive: true, force: true });
+    }
+  });
+
+  test("SvelteKit seed is idempotent: sync runs exactly once across reruns", () => {
+    const { dir, bin, log, logDir } = makeScratchRepo();
+    mkdirSync(join(dir, "apps", "app"), { recursive: true });
+    try {
+      const first = runPrestart(dir, bin);
+      expect(first.status).toBe(0);
+      expect(first.stdout).toContain("sveltekit: synced (bun x svelte-kit sync)");
+      // A real sync leaves the gitignored artifact behind; rerun must skip it.
+      mkdirSync(join(dir, "apps", "app", ".svelte-kit"));
+      const second = runPrestart(dir, bin);
+      expect(second.status).toBe(0);
+      expect(second.stdout).toContain("sveltekit: already present");
+      const syncCount = readFileSync(log, "utf8").split("bun x svelte-kit sync").length - 1;
+      expect(syncCount).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(logDir, { recursive: true, force: true });
+    }
+  });
+
+  test("soft-fail: svelte-kit sync failure warns, exits 1, baseline stays green", () => {
+    // Variant stub fails ONLY on `x svelte-kit` (keeps --version, install→mkdir
+    // and log arms), so a FAILED SvelteKit seed cannot be confused with a
+    // hydration or baseline failure.
+    const { dir, bin, logDir } = makeScratchRepo({ syncFails: true });
+    mkdirSync(join(dir, "apps", "app"), { recursive: true });
+    try {
+      const { status, stdout, stderr } = runPrestart(dir, bin);
+      // Soft warning, never the hard-block code 78.
+      expect(status).toBe(1);
+      expect(stdout).toContain("sveltekit: FAILED");
+      expect(stdout).toContain("baseline : biome check OK");
+      expect(stderr).toContain("WARNING: svelte-kit sync failed");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(logDir, { recursive: true, force: true });
     }
   });
 });
