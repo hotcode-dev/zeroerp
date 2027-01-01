@@ -13,6 +13,33 @@ function round2(v: Decimal): DecimalString {
 }
 
 /**
+ * Shared tax-line computation for the sales_tax and generic VAT branches:
+ * rounds tax/base amounts, accrues taxTx into the running total, and pushes
+ * the 8-field line. Returns the updated running total.
+ */
+function accrueTaxLine(
+  taxTotal: Decimal,
+  taxLines: ComputedTaxLine[],
+  taxType: ComputedTaxLine["taxType"],
+  baseTx: Decimal,
+  rate: Decimal,
+  fx: Decimal,
+): Decimal {
+  const taxTx = baseTx.mul(rate).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  const baseCcy = baseTx.mul(fx).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  const taxBaseCcy = taxTx.mul(fx).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  taxLines.push({
+    taxType,
+    taxRate: rate.toFixed(6),
+    taxableBaseTx: round2(baseTx),
+    taxAmountTx: round2(taxTx),
+    taxableBaseBaseCcy: round2(baseCcy),
+    taxAmountBaseCcy: round2(taxBaseCcy),
+  });
+  return taxTotal.plus(taxTx);
+}
+
+/**
  * Pure synchronous IFRS/GAAP & Sales Tax computation:
  * - `non_vat`: 0% tax on all documents.
  * - `sales_tax`: Outbound invoices/receipts/notes apply `explicitTaxRate` -> `sales_tax_output`;
@@ -48,28 +75,12 @@ export function computeGlobalDocumentTaxes(
         // US/global purchase sales tax is non-recoverable (included in expense/asset line).
         continue;
       }
-      const taxTx = baseTx.mul(rate).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-      const baseCcy = baseTx.mul(fx).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-      const taxBaseCcy = taxTx.mul(fx).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-      taxTotal = taxTotal.plus(taxTx);
-      taxLines.push({
-        taxType: "sales_tax_output",
-        taxRate: rate.toFixed(6),
-        taxableBaseTx: round2(baseTx),
-        taxAmountTx: round2(taxTx),
-        taxableBaseBaseCcy: round2(baseCcy),
-        taxAmountBaseCcy: round2(taxBaseCcy),
-      });
+      taxTotal = accrueTaxLine(taxTotal, taxLines, "sales_tax_output", baseTx, rate, fx);
       continue;
     }
 
     // Generic VAT regime
     if (line.taxDeductibility === "exempt") continue;
-    const taxTx = baseTx.mul(rate).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-    const baseCcy = baseTx.mul(fx).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-    const taxBaseCcy = taxTx.mul(fx).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-    taxTotal = taxTotal.plus(taxTx);
-
     const taxType: ComputedTaxLine["taxType"] = isOutbound
       ? line.taxPoint === "cash"
         ? "vat_output_deferred"
@@ -80,14 +91,7 @@ export function computeGlobalDocumentTaxes(
           ? "vat_input_deferred"
           : "vat_input";
 
-    taxLines.push({
-      taxType,
-      taxRate: rate.toFixed(6),
-      taxableBaseTx: round2(baseTx),
-      taxAmountTx: round2(taxTx),
-      taxableBaseBaseCcy: round2(baseCcy),
-      taxAmountBaseCcy: round2(taxBaseCcy),
-    });
+    taxTotal = accrueTaxLine(taxTotal, taxLines, taxType, baseTx, rate, fx);
   }
 
   return {
