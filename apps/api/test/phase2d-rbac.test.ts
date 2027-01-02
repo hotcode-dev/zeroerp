@@ -17,10 +17,10 @@ import { createZeroErpRuntime } from "@zeroerp/runtime";
 import { createApiApp } from "../src/app.ts";
 
 const APP_DB_URL =
-  process.env.DATABASE_URL ?? "postgres://zeroerp_app:zeroerp_app_dev@localhost:5439/zeroerp";
+  process.env.DATABASE_URL ?? "postgres://zeroerp_app:zeroerp_app_dev@localhost:5432/zeroerp";
 const MIGRATOR_DB_URL =
   process.env.DATABASE_MIGRATOR_URL ??
-  "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5439/zeroerp";
+  "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5432/zeroerp";
 
 const PUBLIC_ORIGIN = "http://localhost:3000";
 

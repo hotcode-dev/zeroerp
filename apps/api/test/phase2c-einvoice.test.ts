@@ -27,12 +27,12 @@ import { createApiApp } from "../src/app.ts";
 
 const migratorUrl =
   process.env.DATABASE_MIGRATOR_URL ??
-  "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5439/zeroerp";
+  "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5432/zeroerp";
 const appUrl =
-  process.env.DATABASE_URL ?? "postgres://zeroerp_app:zeroerp_app_dev@localhost:5439/zeroerp";
+  process.env.DATABASE_URL ?? "postgres://zeroerp_app:zeroerp_app_dev@localhost:5432/zeroerp";
 const mcpUrl =
   process.env.DATABASE_MCP_URL ??
-  "postgres://zeroerp_mcp_ro_draft:zeroerp_mcp_dev@localhost:5439/zeroerp";
+  "postgres://zeroerp_mcp_ro_draft:zeroerp_mcp_dev@localhost:5432/zeroerp";
 
 describe("Phase 2C — E-Invoicing (ETDA PDF/A-3 + UBL 2.1) & Tier-2 Split-Trust Gating", () => {
   let zdb: ZeroErpDb;
