@@ -22,6 +22,7 @@ import {
   ProcurementDomainError,
   type ProcurementService,
   type ProcurementSourcingService,
+  toDec2,
 } from "@zeroerp/core";
 import { type DbTx, fetchEntityRowById, runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import Decimal from "decimal.js";
@@ -89,10 +90,7 @@ export class ProcurementOrchestrator {
         fxRate: input.fxRate,
         counterpartyLegalType: input.vendorLegalType,
         lines: input.lines.map((line, idx) => {
-          const lineAmt = new Decimal(line.qtyOrdered)
-            .mul(line.unitPriceTx)
-            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-            .toFixed(2);
+          const lineAmt = toDec2(new Decimal(line.qtyOrdered).mul(line.unitPriceTx));
           return {
             lineNo: idx + 1, // financial-math-ok
             description: line.description,
@@ -597,7 +595,7 @@ export class ProcurementOrchestrator {
               currency: po.header.currency,
               fxRate: po.header.fx_rate,
               parentDocumentId: postedLink.commercial_document_id,
-              amountTx: returnAmount.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
+              amountTx: toDec2(returnAmount),
               poNumber: po.header.po_number,
             };
           }

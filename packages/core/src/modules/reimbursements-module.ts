@@ -17,6 +17,7 @@ import {
 import Decimal from "decimal.js";
 import { z } from "zod";
 import { MAX_ATTACHMENT_BYTES } from "../attachments.service.ts";
+import { toDec2 } from "../decimal-utils.ts";
 import type { PeopleModuleService } from "./people-module.ts";
 import { CURRENCY_FIELD } from "./shared-fields.ts";
 
@@ -550,7 +551,7 @@ export const reimbursementsModule = defineModule({
           return jsonResponse({
             totalClaims: own.length,
             pendingCount,
-            totalAmount: total.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
+            totalAmount: toDec2(total),
             primaryCurrency,
           });
         },
@@ -595,7 +596,7 @@ export const reimbursementsModule = defineModule({
               400,
             );
           }
-          const normalizedAmount = amount.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2);
+          const normalizedAmount = toDec2(amount);
           const recordId = newUuidV7();
           const data: ReimbursementClaimData = {
             claimantUserId: ctx.principal.userId,
@@ -650,7 +651,7 @@ export const reimbursementsModule = defineModule({
           return jsonResponse({
             pendingCount,
             draftedCount,
-            pendingAmount: pendingAmount.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
+            pendingAmount: toDec2(pendingAmount),
             primaryCurrency,
           });
         },

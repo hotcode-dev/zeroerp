@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { CurrencyCode, DecimalString, FiscalDate } from "@zeroerp/contracts";
 import Decimal from "decimal.js";
 import { XMLParser } from "fast-xml-parser";
+import { toDec2 } from "./decimal-utils.ts";
 import {
   MAX_STATEMENT_BYTES,
   MAX_STATEMENT_ROWS,
@@ -132,7 +133,7 @@ function computeLineFingerprint(
   refOrDesc: string,
   occurrence: number,
 ): string {
-  const amtKey = signedAmountDec.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2);
+  const amtKey = toDec2(signedAmountDec);
   const norm = refOrDesc.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 128);
   return createHash("sha256")
     .update(`${bankAccountId}|${txnDate}|${amtKey}|${norm}||${occurrence}`)
@@ -280,9 +281,7 @@ export function parseOfxStatement(
 
   const ledgerBal = stmtRs.LEDGERBAL as Record<string, unknown> | undefined;
   const balAmtStr = textValue(ledgerBal?.BALAMT);
-  const detectedClosingBalanceTx = balAmtStr
-    ? (new Decimal(balAmtStr).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2) as DecimalString)
-    : null;
+  const detectedClosingBalanceTx = balAmtStr ? toDec2(new Decimal(balAmtStr)) : null;
 
   return {
     fileSha256,

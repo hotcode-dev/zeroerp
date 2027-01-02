@@ -8,6 +8,7 @@ import {
 } from "@zeroerp/module-sdk";
 import Decimal from "decimal.js";
 import { z } from "zod";
+import { toDec2 } from "../decimal-utils.ts";
 import { CURRENCY_FIELD } from "./shared-fields.ts";
 
 const BUDGET_RECORD_TYPE = "budget_line";
@@ -267,7 +268,7 @@ export const budgetsModule = defineModule({
           }
           return jsonResponse({
             totalBudgets: rows.length,
-            totalLimitAmount: total.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
+            totalLimitAmount: toDec2(total),
             primaryCurrency,
             latestPeriod: rows.length > 0 ? latestPeriod : "—",
           });
@@ -296,9 +297,7 @@ export const budgetsModule = defineModule({
         permission: "ext.budgets:write",
         async handler({ request }) {
           const parsed = BudgetLineInputSchema.parse(await request.json());
-          const normalizedLimit = new Decimal(parsed.limitAmount)
-            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-            .toFixed(2);
+          const normalizedLimit = toDec2(parsed.limitAmount);
           const rec = await ctx.storage.put({
             recordType: BUDGET_RECORD_TYPE,
             schemaVersion: 1,
