@@ -45,19 +45,26 @@ export function computeThaiDocumentTaxes(
     const lineAmt = new Decimal(line.lineAmountTx);
     subtotalTx = subtotalTx.plus(lineAmt);
 
-    // Reverse-charge foreign service VAT (PP36, Revenue Code §83/6) applies even pre-VAT on outbound foreign bills.
-    if (line.isReverseCharge && (ctx.docType === "bill" || ctx.docType === "receipt")) {
+    // Single-source statutory VAT tax-line construction; returns the TX VAT amount
+    // so the caller decides whether it rolls into taxTotalTx (reverse charge does not).
+    const pushTaxLine = (taxType: ComputedTaxLine["taxType"]): Decimal => {
       const vatTx = round2(lineAmt.mul(VAT_RATE));
       const baseB = round2(lineAmt.mul(fx));
       const vatB = round2(vatTx.mul(fx));
       taxLines.push({
-        taxType: "vat_reverse_charge",
+        taxType,
         taxRate: "0.07",
         taxableBaseTx: lineAmt.toFixed(2),
         taxAmountTx: vatTx.toFixed(2),
         taxableBaseBaseCcy: baseB.toFixed(2),
         taxAmountBaseCcy: vatB.toFixed(2),
       });
+      return vatTx;
+    };
+
+    // Reverse-charge foreign service VAT (PP36, Revenue Code §83/6) applies even pre-VAT on outbound foreign bills.
+    if (line.isReverseCharge && (ctx.docType === "bill" || ctx.docType === "receipt")) {
+      pushTaxLine("vat_reverse_charge");
       continue;
     }
 
@@ -65,43 +72,22 @@ export function computeThaiDocumentTaxes(
       continue;
     }
 
-    const vatTx = round2(lineAmt.mul(VAT_RATE));
-    const baseB = round2(lineAmt.mul(fx));
-    const vatB = round2(vatTx.mul(fx));
     const isSales =
       ctx.docType === "invoice" ||
       ctx.docType === "credit_note" ||
       ctx.docType === "debit_note" ||
       ctx.docType === "advance_deposit";
-
-    if (isSales) {
-      taxTotalTx = taxTotalTx.plus(vatTx);
-      const taxType = line.taxPoint === "cash" ? "vat_output_deferred" : "vat_output";
-      taxLines.push({
-        taxType,
-        taxRate: "0.07",
-        taxableBaseTx: lineAmt.toFixed(2),
-        taxAmountTx: vatTx.toFixed(2),
-        taxableBaseBaseCcy: baseB.toFixed(2),
-        taxAmountBaseCcy: vatB.toFixed(2),
-      });
-    } else {
-      taxTotalTx = taxTotalTx.plus(vatTx);
-      const taxType =
-        line.taxDeductibility === "non_deductible"
-          ? "vat_non_deductible"
-          : line.taxPoint === "cash"
-            ? "vat_input_deferred"
-            : "vat_input";
-      taxLines.push({
-        taxType,
-        taxRate: "0.07",
-        taxableBaseTx: lineAmt.toFixed(2),
-        taxAmountTx: vatTx.toFixed(2),
-        taxableBaseBaseCcy: baseB.toFixed(2),
-        taxAmountBaseCcy: vatB.toFixed(2),
-      });
-    }
+    const taxType = isSales
+      ? line.taxPoint === "cash"
+        ? "vat_output_deferred"
+        : "vat_output"
+      : line.taxDeductibility === "non_deductible"
+        ? "vat_non_deductible"
+        : line.taxPoint === "cash"
+          ? "vat_input_deferred"
+          : "vat_input";
+    // Sales and purchase arms both roll VAT into the document total.
+    taxTotalTx = taxTotalTx.plus(pushTaxLine(taxType));
   }
 
   return {
