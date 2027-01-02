@@ -14,6 +14,11 @@ import {
   getEffectivePermissions,
   sha256Hex,
 } from "./auth.service.ts";
+import {
+  insertMembershipRole,
+  insertOrgMembership,
+  insertProvisionedUser,
+} from "./provisioning.ts";
 
 export class UserRoleError extends Error {
   constructor(
@@ -910,18 +915,13 @@ export class UserRoleService {
         ).slice(0, 120);
         const passwordHash = await Bun.password.hash(input.password, { algorithm: "argon2id" });
         userId = newUuidV7();
-        await tx
-          .insertInto("sys.users")
-          .values({
-            id: userId,
-            email: preview.email,
-            email_normalized: preview.email_normalized,
-            password_hash: passwordHash,
-            display_name: displayName,
-            locale: "en",
-            default_view: "employee",
-          })
-          .execute();
+        await insertProvisionedUser(tx, {
+          userId,
+          email: preview.email,
+          emailNormalized: preview.email_normalized,
+          passwordHash,
+          displayName,
+        });
       }
 
       const consumed = await sql<{ invite_id: string }>`
@@ -944,31 +944,17 @@ export class UserRoleService {
           .where("id", "=", membershipId)
           .execute();
       } else {
-        await tx
-          .insertInto("sys.org_memberships")
-          .values({
-            id: membershipId,
-            org_id: preview.org_id,
-            user_id: userId,
-            is_active: true,
-          })
-          .execute();
+        await insertOrgMembership(tx, { orgId: preview.org_id, userId, membershipId });
       }
 
       for (const a of roleAssignments) {
-        await tx
-          .insertInto("sys.org_membership_roles")
-          .values({
-            id: newUuidV7(),
-            org_id: preview.org_id,
-            membership_id: membershipId,
-            role_id: a.roleId,
-            entity_id: a.entityId,
-          })
-          .onConflict((oc) =>
-            oc.columns(["org_id", "membership_id", "role_id", "entity_id"]).doNothing(),
-          )
-          .execute();
+        await insertMembershipRole(tx, {
+          orgId: preview.org_id,
+          membershipId,
+          roleId: a.roleId,
+          entityId: a.entityId,
+          onConflict: "columns",
+        });
       }
 
       return userId;
