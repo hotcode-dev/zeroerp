@@ -36,39 +36,28 @@ const THAI_2026_PIT_BRACKETS: readonly PitBracket[] = [
   { upTo: null, rate: "0.35" },
 ];
 
+// Statutory parameters shared by every current tax-year entry. A future year
+// diverges by overriding fields per year on top of this base (e.g. a new SSO
+// ceiling or PIT bracket schedule) instead of repeating all 13 fields.
+const THAI_PAYROLL_BASE: Omit<ThaiPayrollTaxTable, "taxYear"> = {
+  ssoFloor: "1650.00",
+  ssoCeiling: "15000.00",
+  ssoRate: "0.05",
+  ssoAnnualAllowanceCap: "9000.00",
+  maxExpenseDeduction: "100000.00",
+  personalAllowance: "60000.00",
+  spouseAllowanceCap: "60000.00",
+  childAllowancePerChild: "30000.00",
+  parentAllowanceCap: "120000.00",
+  lifeInsuranceCap: "100000.00",
+  pvdAnnualAllowanceCap: "500000.00",
+  pvdGrossRatioCap: "0.15",
+  pitBrackets: THAI_2026_PIT_BRACKETS,
+};
+
 export const THAI_PAYROLL_TAX_TABLES: Readonly<Record<number, ThaiPayrollTaxTable>> = {
-  2025: {
-    taxYear: 2025,
-    ssoFloor: "1650.00",
-    ssoCeiling: "15000.00",
-    ssoRate: "0.05",
-    ssoAnnualAllowanceCap: "9000.00",
-    maxExpenseDeduction: "100000.00",
-    personalAllowance: "60000.00",
-    spouseAllowanceCap: "60000.00",
-    childAllowancePerChild: "30000.00",
-    parentAllowanceCap: "120000.00",
-    lifeInsuranceCap: "100000.00",
-    pvdAnnualAllowanceCap: "500000.00",
-    pvdGrossRatioCap: "0.15",
-    pitBrackets: THAI_2026_PIT_BRACKETS,
-  },
-  2026: {
-    taxYear: 2026,
-    ssoFloor: "1650.00",
-    ssoCeiling: "15000.00",
-    ssoRate: "0.05",
-    ssoAnnualAllowanceCap: "9000.00",
-    maxExpenseDeduction: "100000.00",
-    personalAllowance: "60000.00",
-    spouseAllowanceCap: "60000.00",
-    childAllowancePerChild: "30000.00",
-    parentAllowanceCap: "120000.00",
-    lifeInsuranceCap: "100000.00",
-    pvdAnnualAllowanceCap: "500000.00",
-    pvdGrossRatioCap: "0.15",
-    pitBrackets: THAI_2026_PIT_BRACKETS,
-  },
+  2025: { taxYear: 2025, ...THAI_PAYROLL_BASE },
+  2026: { taxYear: 2026, ...THAI_PAYROLL_BASE },
 };
 
 export function getThaiPayrollTaxTable(taxYear: number): ThaiPayrollTaxTable {
