@@ -82,6 +82,22 @@ export async function handleOcrExtractJob(deps: WorkerHandlerDeps, d: OcrExtract
   let filename = d.filename;
   let sha256 = d.sha256;
 
+  // Telegram and LINE channel media share one upload block — only the
+  // uploadedByActor tag differs; single-source it (Ponytail Rung 2).
+  const storeChannelAttachment = async (attachmentBytes: Uint8Array, actor: string) => {
+    const stored = await runInOrgTx(workerDb, d.orgId, (tx) =>
+      deps.runtime.attachments.upload(tx, {
+        orgId: d.orgId,
+        entityId: d.entityId,
+        bytes: attachmentBytes,
+        mimeType,
+        ...(filename ? { originalFilename: filename } : {}),
+        uploadedByActor: actor,
+      }),
+    );
+    return stored.sha256;
+  };
+
   if (d.blobKey) {
     const stream = await deps.blobStore.getStream(d.blobKey);
     if (stream) {
@@ -93,17 +109,7 @@ export async function handleOcrExtractJob(deps: WorkerHandlerDeps, d: OcrExtract
     if (!filename) {
       filename = downloaded.filePath.split("/").pop() ?? `tg-${d.telegramFileId}.jpg`;
     }
-    const stored = await runInOrgTx(workerDb, d.orgId, (tx) =>
-      deps.runtime.attachments.upload(tx, {
-        orgId: d.orgId,
-        entityId: d.entityId,
-        bytes: downloaded.bytes,
-        mimeType,
-        ...(filename ? { originalFilename: filename } : {}),
-        uploadedByActor: "channel:telegram",
-      }),
-    );
-    sha256 = stored.sha256;
+    sha256 = await storeChannelAttachment(downloaded.bytes, "channel:telegram");
   } else if (d.sourceChannel === "line" && d.lineMessageId) {
     const downloaded = await deps.line.downloadMessageContent(d.lineMessageId);
     bytes = downloaded.bytes;
@@ -116,17 +122,7 @@ export async function handleOcrExtractJob(deps: WorkerHandlerDeps, d: OcrExtract
           ? `line-${d.lineMessageId}.pdf`
           : `line-${d.lineMessageId}.jpg`;
     }
-    const stored = await runInOrgTx(workerDb, d.orgId, (tx) =>
-      deps.runtime.attachments.upload(tx, {
-        orgId: d.orgId,
-        entityId: d.entityId,
-        bytes: downloaded.bytes,
-        mimeType,
-        ...(filename ? { originalFilename: filename } : {}),
-        uploadedByActor: "channel:line",
-      }),
-    );
-    sha256 = stored.sha256;
+    sha256 = await storeChannelAttachment(downloaded.bytes, "channel:line");
   }
 
   const finalBytes = bytes ?? new Uint8Array();

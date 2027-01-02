@@ -440,8 +440,10 @@ export function createApiApp(deps: {
   }
 
   app.openapi(readinessRoute, async (c) => {
-    if (!deps.runtime) {
-      return c.json(
+    // Null-runtime guard and DB-probe failure share one 503 wire shape;
+    // single-source it so the two branches cannot drift (Ponytail Rung 2).
+    const unavailable = () =>
+      c.json(
         {
           ok: false as const,
           status: "unavailable" as const,
@@ -450,19 +452,13 @@ export function createApiApp(deps: {
         },
         503,
       );
+    if (!deps.runtime) {
+      return unavailable();
     }
     try {
       await sql`SELECT 1`.execute(deps.runtime.db.db);
     } catch {
-      return c.json(
-        {
-          ok: false as const,
-          status: "unavailable" as const,
-          dbOk: false as const,
-          failedJobs15m: 0,
-        },
-        503,
-      );
+      return unavailable();
     }
 
     let failedJobs15m = 0;
