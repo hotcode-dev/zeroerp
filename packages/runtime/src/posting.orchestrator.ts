@@ -20,6 +20,7 @@ import {
   type BankAccountsService,
   buildCounterpartySnapshot,
   computeAllocationFx,
+  computeFunctionalBase,
   type DocumentService,
   type ProcurementService,
   type SalesQuotationService,
@@ -43,6 +44,7 @@ import {
 import Decimal from "decimal.js";
 import { computeFieldDiffs, DraftConflictError } from "./drafts.service.ts";
 import type { FxResolverService } from "./fx-resolver.service.ts";
+import { parseJsonObject } from "./json-utils.ts";
 import type { LocalizationPackRegistry } from "./pack-registry.ts";
 import { zeroerpMetrics } from "./telemetry.ts";
 import type { UpcasterRegistry } from "./upcasters.ts";
@@ -975,10 +977,11 @@ export class PostingOrchestrator {
         functionalScale: preRead.entity.functional_currency_scale,
         rates: {},
       });
-      const grandBase = new Decimal(taxResult.grandTotalTx)
-        .mul(lockedFxRate)
-        .toDecimalPlaces(preRead.entity.functional_currency_scale, Decimal.ROUND_HALF_UP)
-        .toFixed(preRead.entity.functional_currency_scale);
+      const grandBase = computeFunctionalBase(
+        taxResult.grandTotalTx,
+        lockedFxRate,
+        preRead.entity.functional_currency_scale,
+      );
 
       const issuerSnapshot = {
         legalName: preRead.entity.legal_name,
@@ -1428,10 +1431,11 @@ export class PostingOrchestrator {
         rates: {},
       });
 
-      const grandBase = new Decimal(taxRes.grandTotalTx)
-        .mul(origDoc.fx_rate)
-        .toDecimalPlaces(entity.functional_currency_scale, Decimal.ROUND_HALF_UP)
-        .toFixed(entity.functional_currency_scale);
+      const grandBase = computeFunctionalBase(
+        taxRes.grandTotalTx,
+        origDoc.fx_rate,
+        entity.functional_currency_scale,
+      );
 
       await this.documents.createPostedDocument(tx, {
         id: replacementDocId,
@@ -1457,9 +1461,7 @@ export class PostingOrchestrator {
         taxReportingAction,
         supersedesDocumentId: origDoc.id,
         journalEntryId: replPlan.entryId,
-        issuerSnapshot: (typeof origDoc.issuer_snapshot_jsonb === "string"
-          ? JSON.parse(origDoc.issuer_snapshot_jsonb)
-          : origDoc.issuer_snapshot_jsonb) as Record<string, unknown>,
+        issuerSnapshot: parseJsonObject(origDoc.issuer_snapshot_jsonb),
         lines: replacementLines,
         taxLines: taxRes.taxLines,
         counterpartySnapshot: buildCounterpartySnapshot(contact),

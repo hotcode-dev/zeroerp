@@ -15,7 +15,12 @@ import {
 import { LedgerDomainError } from "@zeroerp/ledger";
 import Decimal from "decimal.js";
 import { DraftConflictError } from "../src/drafts.service.ts";
-import { createZeroErpRuntime, insertDomainEvent, matchPreVatWhtAmount } from "../src/index.ts";
+import {
+  createZeroErpRuntime,
+  insertDomainEvent,
+  matchPreVatWhtAmount,
+  parseJsonObject,
+} from "../src/index.ts";
 
 const migratorUrl = process.env.DATABASE_MIGRATOR_URL!;
 const appUrl = process.env.DATABASE_URL!;
@@ -1931,5 +1936,168 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
     expect(creditLine!.tx_credit).toBe("250.000000");
     expect(creditLine!.tx_debit).toBe("0.000000");
     expect(creditLine!.base_credit).toBe("250.000000");
+  });
+
+  test("functional-base dedupe: posted + Edit&Correct replacement rows carry single-source computeFunctionalBase totals and round-trip the issuer snapshot (field-level DB rows)", async () => {
+    const org5 = newUuidV7();
+    const ent5 = newUuidV7();
+    const rt = createZeroErpRuntime({
+      db: zdb,
+      blobStore: new LocalFsBlobStore(blobDir),
+      packs: [stubPack],
+    });
+    const actor = { type: "human" as const, userId, authSurface: "web_cookie" as const };
+
+    await sql`INSERT INTO sys.orgs (id, slug, name) VALUES (${org5}, ${`rt5-${org5.slice(-12)}`}, 'Runtime Org 5')`.execute(
+      migratorDb.db,
+    );
+    await sql`
+      INSERT INTO sys.entities (id, org_id, legal_name, legal_type, timezone, functional_currency, functional_currency_scale, active_pack_id, branch_code)
+      VALUES (${ent5}, ${org5}, 'Functional Base Entity', 'sole_proprietor', 'Asia/Bangkok', 'THB', 2, 'pack.stub', '00000')
+    `.execute(migratorDb.db);
+
+    let revAcct5 = "";
+    let cust5 = "";
+    await runInOrgTx(zdb.db, org5, async (tx) => {
+      const seeded = await rt.accounts.seedCoa(tx, {
+        orgId: org5,
+        entityId: ent5,
+        plan: stubPack.coaTemplate(),
+        isVatRegistered: false,
+      });
+      revAcct5 = seeded["4100"]!;
+      cust5 = (
+        await rt.contacts.createContact(tx, {
+          orgId: org5,
+          entityId: ent5,
+          contactType: "customer",
+          legalType: "corporate",
+          name: "USD Customer Co.",
+        })
+      ).id;
+      await rt.periods.createPeriod(tx, {
+        orgId: org5,
+        entityId: ent5,
+        name: "2027-05",
+        startDate: "2027-05-01",
+        endDate: "2027-05-31",
+      });
+    });
+
+    // USD invoice at an explicit execution rate: 1.00 × 33.345 = 33.345
+    // -> HALF_UP to 2 places = 33.35 (ROUND_HALF_EVEN would give 33.34, so
+    // this pins the rounding mode of the single-source helper).
+    const invDraft = await rt.drafts.createDraft(zdb.db, {
+      orgId: org5,
+      entityId: ent5,
+      moduleId: "core.invoicing",
+      kind: "core.invoice",
+      payload: {
+        contactId: cust5,
+        accountId: revAcct5,
+        docDate: "2027-05-10",
+        currency: "USD",
+        fxRate: "33.345",
+        amount: "1.00",
+        taxPoint: "accrual",
+        description: "USD invoice, explicit execution rate",
+      },
+      sourceActor: "human",
+      actorId: userId,
+      sourceChannel: "web",
+    });
+    const inv = await rt.orchestrator.approveAndPostDraft({
+      orgId: org5,
+      entityId: ent5,
+      draftId: invDraft.id,
+      expectedVersion: invDraft.version,
+      contentSha256OrPrefix: invDraft.contentSha256,
+      actor,
+      correlationId: "fbase-inv",
+    });
+
+    // Field-level assertions on the posted row: the functional-currency base
+    // came from the single-source computeFunctionalBase helper (the
+    // approve-draft write site).
+    const invRow = await runInOrgTx(zdb.db, org5, (tx) =>
+      tx
+        .selectFrom("ops.commercial_documents")
+        .select([
+          "currency",
+          "fx_rate",
+          "fx_rate_type",
+          "fx_rate_source",
+          "grand_total_tx",
+          "grand_total_base",
+          "open_balance_tx",
+          "open_balance_base",
+          "issuer_snapshot_jsonb",
+        ])
+        .where("id", "=", inv.documentId!)
+        .executeTakeFirstOrThrow(),
+    );
+    expect(invRow.currency).toBe("USD");
+    expect(invRow.fx_rate).toBe("33.3450000000");
+    expect(invRow.fx_rate_type).toBe("execution");
+    expect(invRow.fx_rate_source).toBe("manual_override");
+    expect(invRow.grand_total_tx).toBe("1.000000");
+    expect(invRow.grand_total_base).toBe("33.350000");
+    expect(invRow.open_balance_tx).toBe("1.000000");
+    expect(invRow.open_balance_base).toBe("33.350000");
+
+    // Edit & Correct while May is still open: the replacement lands on the
+    // original date as `normal`. Replacement base = 2.00 × the PINNED 33.345
+    // (the original document's fx_rate, not a re-resolved rate) = 66.69 —
+    // the Edit & Correct write site of the shared helper.
+    const corrected = await rt.orchestrator.editAndCorrectDocument({
+      orgId: org5,
+      entityId: ent5,
+      originalDocumentId: inv.documentId!,
+      correctedAmountTx: "2.00",
+      reason: "functional-base replacement check",
+      actor,
+      correlationId: "fbase-correct",
+    });
+    expect(corrected.effectiveDate).toBe("2027-05-10");
+    expect(corrected.taxReportingAction).toBe("normal");
+
+    const [origRow, replRow] = await runInOrgTx(zdb.db, org5, async (tx) => {
+      const o = await tx
+        .selectFrom("ops.commercial_documents")
+        .select(["status", "issuer_snapshot_jsonb"])
+        .where("id", "=", inv.documentId!)
+        .executeTakeFirstOrThrow();
+      const r = await tx
+        .selectFrom("ops.commercial_documents")
+        .select([
+          "status",
+          "supersedes_document_id",
+          "tax_reporting_action",
+          "fx_rate",
+          "grand_total_tx",
+          "grand_total_base",
+          "issuer_snapshot_jsonb",
+        ])
+        .where("id", "=", corrected.replacementDocumentId)
+        .executeTakeFirstOrThrow();
+      return [o, r] as const;
+    });
+
+    expect(origRow.status).toBe("superseded");
+    expect(replRow.status).toBe("posted");
+    expect(replRow.supersedes_document_id).toBe(inv.documentId!);
+    expect(replRow.tax_reporting_action).toBe("normal");
+    expect(replRow.fx_rate).toBe("33.3450000000");
+    expect(replRow.grand_total_tx).toBe("2.000000");
+    expect(replRow.grand_total_base).toBe("66.690000");
+
+    // The replacement's issuer snapshot is the parsed original through the
+    // shared parseJsonObject guard — field-for-field the entity snapshot
+    // written at posting time (NOT NULL, app-written JSONB column).
+    const origSnap = parseJsonObject(origRow.issuer_snapshot_jsonb);
+    const replSnap = parseJsonObject(replRow.issuer_snapshot_jsonb);
+    expect(replSnap).toEqual(origSnap);
+    expect(replSnap.legalName).toBe("Functional Base Entity");
+    expect(replSnap.branchCode).toBe("00000");
   });
 });

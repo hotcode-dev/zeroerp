@@ -10,10 +10,10 @@ import {
   type TaxRegime,
   type UUIDv7,
 } from "@zeroerp/contracts";
-import { buildCounterpartySnapshot } from "@zeroerp/core";
+import { buildCounterpartySnapshot, computeFunctionalBase } from "@zeroerp/core";
 import { type PgBoss, runInOrgTx, toPgBossDb } from "@zeroerp/db";
 import { LedgerQueryService } from "@zeroerp/ledger";
-import { EInvoiceServiceError, type ZeroErpRuntime } from "@zeroerp/runtime";
+import { EInvoiceServiceError, parseJsonObject, type ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
 import type { Context } from "hono";
 import {
@@ -353,10 +353,11 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
         rates: {},
       });
 
-      const grandBase = new Decimal(taxRes.grandTotalTx)
-        .mul(parent.fx_rate)
-        .toDecimalPlaces(entity.functional_currency_scale, Decimal.ROUND_HALF_UP)
-        .toFixed(entity.functional_currency_scale);
+      const grandBase = computeFunctionalBase(
+        taxRes.grandTotalTx,
+        parent.fx_rate,
+        entity.functional_currency_scale,
+      );
 
       await runtime.documents.createPostedDocument(tx, {
         id: cnId,
@@ -380,9 +381,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
         packVersion: parent.pack_version,
         parentDocumentId: originalDocumentId,
         journalEntryId: plan.entryId,
-        issuerSnapshot: (typeof parent.issuer_snapshot_jsonb === "string"
-          ? JSON.parse(parent.issuer_snapshot_jsonb)
-          : parent.issuer_snapshot_jsonb) as Record<string, unknown>,
+        issuerSnapshot: parseJsonObject(parent.issuer_snapshot_jsonb),
         lines: cnLines,
         taxLines: taxRes.taxLines,
         counterpartySnapshot: buildCounterpartySnapshot(contact),
@@ -407,9 +406,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
           docNumber: tcnSeq.formatted,
           issueDate: body.issueDate,
           commercialDocumentId: cnId,
-          issuerSnapshot: (typeof parent.issuer_snapshot_jsonb === "string"
-            ? JSON.parse(parent.issuer_snapshot_jsonb)
-            : parent.issuer_snapshot_jsonb) as Record<string, unknown>,
+          issuerSnapshot: parseJsonObject(parent.issuer_snapshot_jsonb),
         });
         taxCreditNoteId = issuedTcn.id;
         if (boss && pack.resolveDocumentTemplate) {
