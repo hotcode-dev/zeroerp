@@ -43,6 +43,29 @@ function resolveEtdaDocType(docType: EInvoiceDocumentInput["docType"]): {
 }
 
 /**
+ * Thailand ETDA CII trade-party XML block builders (single source for seller & buyer).
+ * Statutory format: both parties must always serialize identically — see test/etda-cii.test.ts golden pin.
+ */
+function taxRegXml(taxId: string, branch: string): string {
+  return taxId
+    ? `<ram:SpecifiedTaxRegistration><ram:ID schemeID="TXID">${escapeXml(`${taxId}${branch}`)}</ram:ID></ram:SpecifiedTaxRegistration>`
+    : "";
+}
+
+function tradePartyXml(
+  tag: "SellerTradeParty" | "BuyerTradeParty",
+  party: { legalName: string; countryCode?: string; address?: string },
+  taxReg: string,
+): string {
+  return (
+    `<ram:${tag}><ram:Name>${escapeXml(party.legalName)}</ram:Name>${taxReg}` +
+    `<ram:PostalTradeAddress><ram:CountryID>${escapeXml(party.countryCode ?? "TH")}</ram:CountryID>` +
+    `${party.address ? `<ram:LineOne>${escapeXml(party.address)}</ram:LineOne>` : ""}` +
+    `</ram:PostalTradeAddress></ram:${tag}>`
+  );
+}
+
+/**
  * Thailand ETDA Standard 3-2560 (v2.0) UN/CEFACT Cross-Industry Invoice (CII) XML serializer.
  * Pure, synchronous, zero floating-point math; handles both VAT 7% and Non-VAT (empty taxLines).
  */
@@ -96,12 +119,8 @@ export function serializeEtdaCiiXml(input: EInvoiceDocumentInput): EInvoiceSeria
         `<ram:CalculatedAmount currencyID="${escapeXml(input.currency)}">0.00</ram:CalculatedAmount>` +
         `</ram:ApplicableTradeTax>`;
 
-  const sellerTaxRegXml = sellerTaxId
-    ? `<ram:SpecifiedTaxRegistration><ram:ID schemeID="TXID">${escapeXml(`${sellerTaxId}${sellerBranch}`)}</ram:ID></ram:SpecifiedTaxRegistration>`
-    : "";
-  const buyerTaxRegXml = buyerTaxId
-    ? `<ram:SpecifiedTaxRegistration><ram:ID schemeID="TXID">${escapeXml(`${buyerTaxId}${buyerBranch}`)}</ram:ID></ram:SpecifiedTaxRegistration>`
-    : "";
+  const sellerTaxRegXml = taxRegXml(sellerTaxId, sellerBranch);
+  const buyerTaxRegXml = taxRegXml(buyerTaxId, buyerBranch);
 
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
@@ -120,8 +139,8 @@ export function serializeEtdaCiiXml(input: EInvoiceDocumentInput): EInvoiceSeria
     `  </rsm:ExchangedDocument>\n` +
     `  <rsm:SupplyChainTradeTransaction>\n` +
     `    <ram:ApplicableHeaderTradeAgreement>\n` +
-    `      <ram:SellerTradeParty><ram:Name>${escapeXml(input.seller.legalName)}</ram:Name>${sellerTaxRegXml}<ram:PostalTradeAddress><ram:CountryID>${escapeXml(input.seller.countryCode ?? "TH")}</ram:CountryID>${input.seller.address ? `<ram:LineOne>${escapeXml(input.seller.address)}</ram:LineOne>` : ""}</ram:PostalTradeAddress></ram:SellerTradeParty>\n` +
-    `      <ram:BuyerTradeParty><ram:Name>${escapeXml(input.buyer.legalName)}</ram:Name>${buyerTaxRegXml}<ram:PostalTradeAddress><ram:CountryID>${escapeXml(input.buyer.countryCode ?? "TH")}</ram:CountryID>${input.buyer.address ? `<ram:LineOne>${escapeXml(input.buyer.address)}</ram:LineOne>` : ""}</ram:PostalTradeAddress></ram:BuyerTradeParty>\n` +
+    `      ${tradePartyXml("SellerTradeParty", input.seller, sellerTaxRegXml)}\n` +
+    `      ${tradePartyXml("BuyerTradeParty", input.buyer, buyerTaxRegXml)}\n` +
     `    </ram:ApplicableHeaderTradeAgreement>\n` +
     `    <ram:ApplicableHeaderTradeSettlement>\n` +
     `      <ram:InvoiceCurrencyCode>${escapeXml(input.currency)}</ram:InvoiceCurrencyCode>\n` +
