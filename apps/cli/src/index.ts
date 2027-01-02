@@ -699,7 +699,23 @@ export async function runBackupVerify(
   }
 }
 
-const main = defineCommand({
+/**
+ * Single source for the entity-scope citty arg pair repeated across the
+ * entity-scoped commands (mcp, m, and the procurement list subcommands):
+ * `as const` preserves the literal `type: "string"` / `required: true`
+ * through the spread, so citty's `defineCommand<const T>` still infers
+ * `string` for `args.orgId` / `args.entityId` in each `run` (Ponytail
+ * Rung 2 — declaration dedupe, no runtime arg-parsing change).
+ */
+export const ENTITY_SCOPE_ARGS = {
+  orgId: { type: "string", required: true },
+  entityId: { type: "string", required: true },
+} as const;
+
+/** Single source for the repeated `--json` output flag on those commands. */
+export const JSON_FLAG = { json: { type: "boolean", default: false } } as const;
+
+export const main = defineCommand({
   meta: {
     name: "zeroerp",
     version: "0.1.0",
@@ -829,8 +845,7 @@ const main = defineCommand({
     mcp: defineCommand({
       meta: { description: "Launch read+draft-only ZeroERP MCP stdio server" },
       args: {
-        orgId: { type: "string", required: true },
-        entityId: { type: "string", required: true },
+        ...ENTITY_SCOPE_ARGS,
         apiKeyId: { type: "string", default: "cli-stdio" },
       },
       async run({ args }) {
@@ -887,10 +902,9 @@ const main = defineCommand({
           description: "Module slug (e.g. ext.budgets)",
         },
         command: { type: "positional", required: true, description: "Command name (e.g. list)" },
-        orgId: { type: "string", required: true },
-        entityId: { type: "string", required: true },
+        ...ENTITY_SCOPE_ARGS,
         argsJson: { type: "string", default: "{}" },
-        json: { type: "boolean", default: false },
+        ...JSON_FLAG,
       },
       async run({ args }) {
         const appUrl = process.env.DATABASE_URL;
@@ -984,11 +998,7 @@ const main = defineCommand({
           meta: {
             description: "Show procurement KPIs, pending approval queues, and variance holds",
           },
-          args: {
-            orgId: { type: "string", required: true },
-            entityId: { type: "string", required: true },
-            json: { type: "boolean", default: false },
-          },
+          args: { ...ENTITY_SCOPE_ARGS, ...JSON_FLAG },
           async run({ args }) {
             await runProcurementCommand(args, (tx, runtime) =>
               runtime.procurement.getOverview(tx, String(args.entityId)),
@@ -997,12 +1007,7 @@ const main = defineCommand({
         }),
         po: defineCommand({
           meta: { description: "List Purchase Orders for an entity" },
-          args: {
-            orgId: { type: "string", required: true },
-            entityId: { type: "string", required: true },
-            status: { type: "string" },
-            json: { type: "boolean", default: false },
-          },
+          args: { ...ENTITY_SCOPE_ARGS, status: { type: "string" }, ...JSON_FLAG },
           async run({ args }) {
             await runProcurementCommand(
               args,
@@ -1016,12 +1021,7 @@ const main = defineCommand({
         }),
         pr: defineCommand({
           meta: { description: "List Purchase Requisitions for an entity" },
-          args: {
-            orgId: { type: "string", required: true },
-            entityId: { type: "string", required: true },
-            status: { type: "string" },
-            json: { type: "boolean", default: false },
-          },
+          args: { ...ENTITY_SCOPE_ARGS, status: { type: "string" }, ...JSON_FLAG },
           async run({ args }) {
             await runProcurementCommand(
               args,
@@ -1035,11 +1035,7 @@ const main = defineCommand({
         }),
         rfq: defineCommand({
           meta: { description: "List RFQs for an entity" },
-          args: {
-            orgId: { type: "string", required: true },
-            entityId: { type: "string", required: true },
-            json: { type: "boolean", default: false },
-          },
+          args: { ...ENTITY_SCOPE_ARGS, ...JSON_FLAG },
           async run({ args }) {
             await runProcurementCommand(
               args,
@@ -1050,11 +1046,7 @@ const main = defineCommand({
         }),
         grn: defineCommand({
           meta: { description: "List Goods Receipts (GRN) and Returns (RTV) for an entity" },
-          args: {
-            orgId: { type: "string", required: true },
-            entityId: { type: "string", required: true },
-            json: { type: "boolean", default: false },
-          },
+          args: { ...ENTITY_SCOPE_ARGS, ...JSON_FLAG },
           async run({ args }) {
             await runProcurementCommand(
               args,
@@ -1065,11 +1057,7 @@ const main = defineCommand({
         }),
         catalog: defineCommand({
           meta: { description: "List Vendor Catalog negotiated prices" },
-          args: {
-            orgId: { type: "string", required: true },
-            entityId: { type: "string", required: true },
-            json: { type: "boolean", default: false },
-          },
+          args: { ...ENTITY_SCOPE_ARGS, ...JSON_FLAG },
           async run({ args }) {
             await runProcurementCommand(
               args,
