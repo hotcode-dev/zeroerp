@@ -71,6 +71,30 @@ export function todayFiscalDate(nowMs: number = Date.now()): FiscalDate {
   return new Date(nowMs + BANGKOK_UTC_OFFSET_MS).toISOString().slice(0, 10) as FiscalDate;
 }
 
+/**
+ * Returns the true last calendar day number (28–31) of `month` (1–12) in
+ * `year` — leap-year safe. Canonical single source for the last-day-of-month
+ * arithmetic previously inlined as `new Date(Date.UTC(year, month, 0)).getUTCDate()`
+ * across the db/runtime/core/api packages.
+ */
+export function lastDayOfMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/**
+ * Returns the true last-day `YYYY-MM-DD` fiscal date of a `YYYY-MM` month key.
+ * Canonical default end date for fiscal periods: a hardcoded `-28` left days
+ * 29–31 of 30/31-day months (and Feb 29 in leap years) outside any period,
+ * corrupting period closing/locking and FX period-end resolution.
+ */
+export function fiscalPeriodEnd(monthKey: string): FiscalDate {
+  const [yStr, mStr] = monthKey.split("-");
+  const year = Number.parseInt(yStr!, 10);
+  const month = Number.parseInt(mStr!, 10);
+  const lastDay = lastDayOfMonth(year, month);
+  return `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}` as FiscalDate;
+}
+
 export const UuidSchema = z.string().regex(UUID_RE, "Expected UUID").meta({ id: "UUIDv7" });
 export type UUIDv7 = z.infer<typeof UuidSchema>;
 

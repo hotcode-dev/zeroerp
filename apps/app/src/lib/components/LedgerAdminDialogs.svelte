@@ -11,7 +11,7 @@
   import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
-  import { type AccountType, type NormalBalance, todayFiscalDate } from "@zeroerp/contracts";
+  import { type AccountType, type NormalBalance, fiscalPeriodEnd, todayFiscalDate } from "@zeroerp/contracts";
   import { toast } from "svelte-sonner";
 
   export type LedgerAdminDialogMode = "account" | "period" | "fx" | null;
@@ -60,7 +60,7 @@
       const ym = todayFiscalDate().slice(0, 7);
       periodName = ym;
       startDate = `${ym}-01`;
-      endDate = `${ym}-28`;
+      endDate = fiscalPeriodEnd(ym);
     } else if (mode === "fx") {
       baseCurrency = defaultCurrency === "USD" ? "EUR" : "USD";
       quoteCurrency = defaultCurrency || "THB";

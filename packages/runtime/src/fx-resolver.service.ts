@@ -3,6 +3,7 @@ import {
   type DecimalString,
   type FiscalDate,
   type FxRateType,
+  fiscalPeriodEnd,
   todayFiscalDate,
   type UUIDv7,
 } from "@zeroerp/contracts";
@@ -60,10 +61,8 @@ function getMonthBounds(
   const [yStr, mStr] = monthKey.split("-");
   const year = Number.parseInt(yStr!, 10);
   const month = Number.parseInt(mStr!, 10);
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const startPeriod = `${year}-${String(month).padStart(2, "0")}-01` as FiscalDate;
-  const monthEnd =
-    `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}` as FiscalDate;
+  const monthEnd = fiscalPeriodEnd(monthKey);
   const endPeriod = monthEnd > todayIso && startPeriod <= todayIso ? todayIso : monthEnd;
   return { startPeriod, endPeriod };
 }

@@ -1,4 +1,4 @@
-import { newUuidV7 } from "@zeroerp/contracts";
+import { fiscalPeriodEnd, newUuidV7 } from "@zeroerp/contracts";
 import pg from "pg";
 import { enableBuiltinModules } from "./builtin-modules.ts";
 import { seedDefaultCoa } from "./coa-seed.ts";
@@ -134,14 +134,11 @@ function currentFiscalPeriod(now = new Date()): {
   startDate: string;
   endDate: string;
 } {
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth() + 1;
-  const mm = String(month).padStart(2, "0");
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const ym = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
   return {
-    name: `${year}-${mm}`,
-    startDate: `${year}-${mm}-01`,
-    endDate: `${year}-${mm}-${String(lastDay).padStart(2, "0")}`,
+    name: ym,
+    startDate: `${ym}-01`,
+    endDate: fiscalPeriodEnd(ym),
   };
 }
 
