@@ -64,6 +64,29 @@ export interface CreateCommercialDocInput {
   };
 }
 
+/**
+ * Single source (Ponytail Rung 2) for the contact counterparty snapshot
+ * written alongside posted commercial documents: the byte-identical
+ * conditional-spread object was inlined at three sites — the credit-note
+ * handler in the apps/api documents route and the posted +
+ * reversal/replacement document writes in the packages/runtime posting
+ * orchestrator. `taxId`/`branch` are omitted when the source contact
+ * columns (ops.contacts.tax_id / sub_unit_code, both nullable) are null
+ * or empty. The return type is tied to the input type above so drift
+ * fails `bun run typecheck`.
+ */
+export function buildCounterpartySnapshot(contact: {
+  name: string;
+  tax_id: string | null;
+  sub_unit_code: string | null;
+}): CreateCommercialDocInput["counterpartySnapshot"] {
+  return {
+    name: contact.name,
+    ...(contact.tax_id ? { taxId: contact.tax_id } : {}),
+    ...(contact.sub_unit_code ? { branch: contact.sub_unit_code } : {}),
+  };
+}
+
 export class DocumentService {
   constructor(private readonly taxRegistrations: TaxRegistrationService) {}
 

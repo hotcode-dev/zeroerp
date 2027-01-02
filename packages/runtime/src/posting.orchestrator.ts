@@ -18,6 +18,7 @@ import {
 } from "@zeroerp/contracts";
 import {
   type BankAccountsService,
+  buildCounterpartySnapshot,
   computeAllocationFx,
   type DocumentService,
   type ProcurementService,
@@ -1019,11 +1020,7 @@ export class PostingOrchestrator {
         ...(draft.attachment_sha256 ? { attachmentSha256: draft.attachment_sha256 } : {}),
         lines: normalizedLines,
         taxLines: taxResult.taxLines,
-        counterpartySnapshot: {
-          name: contact.name,
-          ...(contact.tax_id ? { taxId: contact.tax_id } : {}),
-          ...(contact.sub_unit_code ? { branch: contact.sub_unit_code } : {}),
-        },
+        counterpartySnapshot: buildCounterpartySnapshot(contact),
       });
 
       // Commit any active 2-way / 3-way procurement bill links (enforcing variance hold + override).
@@ -1483,11 +1480,7 @@ export class PostingOrchestrator {
           : origDoc.issuer_snapshot_jsonb) as Record<string, unknown>,
         lines: replacementLines,
         taxLines: taxRes.taxLines,
-        counterpartySnapshot: {
-          name: contact.name,
-          ...(contact.tax_id ? { taxId: contact.tax_id } : {}),
-          ...(contact.sub_unit_code ? { branch: contact.sub_unit_code } : {}),
-        },
+        counterpartySnapshot: buildCounterpartySnapshot(contact),
       });
 
       await this.ledgerPosting.postEntry(tx, replPlan);
