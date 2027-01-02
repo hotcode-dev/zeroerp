@@ -69,9 +69,16 @@ function checkConstraintValues(sql: string, column: string): string[] {
  * wire format from the DB CHECK constraint (ops.contacts.contact_type,
  * migration 0004) and force lockstep edits across four packages.
  *
+ * Task zf-hdz-b53ae46d consolidated the WHOLE base create-field set
+ * (contactType, legalType, name, nameLocal, taxId, subUnitCode, bankCode,
+ * bankAccountNo) into ContactCreateFieldsSchema in primitives.ts: the API
+ * route extends it, the MCP tool uses it verbatim, the port alias and the
+ * core service input derive from it. The pins below lock that shape so the
+ * inline field sets cannot creep back into the four consumer sites.
+ *
  * The true source of the domain values is the ops.contacts CHECK constraint
  * in migration 0004 — the canonical schema options are asserted against it
- * below, and the four sites are pinned by source inspection. Type-level
+ * below, and the sites are pinned by source inspection. Type-level
  * drift guards (Equals<Canonical, field>) live in
  * packages/contracts/test/contact-type-drift.test.ts and
  * packages/core/test/contacts-service-input-contracts.test.ts, where
@@ -88,6 +95,27 @@ describe("contact type single source of truth (zf-hdz-58e13b66)", () => {
     expect(src).toContain("export type ContactType = z.infer<typeof ContactTypeSchema>;");
   });
 
+  test("primitives declares the contact-create base field set exactly once", () => {
+    const src = readSource(PRIMITIVES_SOURCE);
+    expect(src).toContain("export const ContactCreateFieldsSchema = z");
+    expect(src).toContain('.meta({ id: "ContactCreateFields" })');
+    expect(src).toContain(
+      "export type ContactCreateFields = z.infer<typeof ContactCreateFieldsSchema>;",
+    );
+    for (const field of [
+      "contactType: ContactTypeSchema,",
+      "legalType: CounterpartyLegalTypeSchema,",
+      "name: z.string().min(1),",
+      "nameLocal: z.string().optional(),",
+      "taxId: z.string().optional(),",
+      "subUnitCode: z.string().optional(),",
+      "bankCode: z.string().optional(),",
+      "bankAccountNo: z.string().optional(),",
+    ]) {
+      expect(countLiteral(src, field), field).toBe(1);
+    }
+  });
+
   test("schema options ARE the DB CHECK constraint values (migration 0004)", () => {
     const sql = readSource(MIGRATION_0004_SOURCE);
     const contactTypeValues = checkConstraintValues(sql, "contact_type");
@@ -97,34 +125,63 @@ describe("contact type single source of truth (zf-hdz-58e13b66)", () => {
     expect(ContactTypeSchema.options).toEqual(contactTypeValues);
   });
 
-  test("api contacts route + mcp create_contact tool use the canonical schema; inline enums are gone", () => {
+  test("api contacts route + mcp create_contact tool consume the canonical field schema; inline field sets are gone", () => {
     for (const path of [CONTACTS_ROUTE_SOURCE, MCP_TOOLS_SOURCE]) {
       const src = readSource(path);
-      // The canonical schema is imported from the contracts package.
-      expect(src).toContain("ContactTypeSchema,");
+      // The base field set is consumed from the canonical schema.
+      expect(src).toContain("ContactCreateFieldsSchema");
       // Removed content is absent: do not reintroduce the inline re-implementations.
       expect(src, "inline contact-type enum was deleted; do not reintroduce it").not.toContain(
         CONTACT_TYPE_ENUM,
       );
-      // Exactly one field site each, adjacent structure kept (legalType sibling).
-      expect(countLiteral(src, "contactType: ContactTypeSchema,")).toBe(1);
-      expect(countLiteral(src, "legalType: CounterpartyLegalTypeSchema,")).toBe(1);
+      // The base fields no longer live at these sites (single source: primitives).
+      expect(countLiteral(src, "contactType: ContactTypeSchema,")).toBe(0);
+      expect(countLiteral(src, "legalType: CounterpartyLegalTypeSchema,")).toBe(0);
     }
+    // The API route extends the base set with its API-only extras...
+    expect(
+      countLiteral(readSource(CONTACTS_ROUTE_SOURCE), "ContactCreateFieldsSchema.extend({"),
+    ).toBe(1);
+    // ...while the MCP tool uses the base schema verbatim as its inputSchema.
+    expect(
+      countLiteral(readSource(MCP_TOOLS_SOURCE), "inputSchema: ContactCreateFieldsSchema,"),
+    ).toBe(1);
   });
 
-  test("contracts port + core service input consume the canonical type; inline unions are gone", () => {
+  test("contracts port + core service input derive from the canonical schema; inline unions are gone", () => {
     for (const path of [PORTS_SOURCE, CORE_CONTACTS_SERVICE_SOURCE]) {
       const src = readSource(path);
-      // The canonical type is imported (bare in the ports type-only block,
-      // `type`-prefixed in the core service import).
-      expect(src).toContain("ContactType,");
+      // Both derive the base fields from the canonical schema/type (single source).
+      expect(src).toContain("ContactCreateFields");
       // Removed content is absent: do not reintroduce the inline re-implementations.
       expect(src, "inline contact-type union was deleted; do not reintroduce it").not.toContain(
         CONTACT_TYPE_UNION,
       );
-      // Exactly one field site each (McpCreateContactInput, createContact input).
-      expect(countLiteral(src, "contactType: ContactType;")).toBe(1);
+      expect(countLiteral(src, "contactType: ContactType;")).toBe(0);
     }
+    // The port alias is the schema's inferred type; the service intersects
+    // the inferred base fields with its service-only extras.
+    expect(readSource(PORTS_SOURCE)).toContain("z.infer<typeof ContactCreateFieldsSchema>");
+    expect(readSource(CORE_CONTACTS_SERVICE_SOURCE)).toContain("ContactCreateFields & {");
+  });
+
+  test("the base create field set is declared at exactly one of the five former duplicate sites", () => {
+    const sites = [
+      PRIMITIVES_SOURCE,
+      PORTS_SOURCE,
+      CONTACTS_ROUTE_SOURCE,
+      MCP_TOOLS_SOURCE,
+      CORE_CONTACTS_SERVICE_SOURCE,
+    ];
+    let contactTypeFieldSites = 0;
+    let legalTypeFieldSites = 0;
+    for (const path of sites) {
+      const src = readSource(path);
+      contactTypeFieldSites += countLiteral(src, "contactType: ContactTypeSchema,");
+      legalTypeFieldSites += countLiteral(src, "legalType: CounterpartyLegalTypeSchema,");
+    }
+    expect(contactTypeFieldSites).toBe(1);
+    expect(legalTypeFieldSites).toBe(1);
   });
 
   test("out-of-scope SPA contact page keeps its local unions untouched", () => {

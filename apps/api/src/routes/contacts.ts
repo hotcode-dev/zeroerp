@@ -1,5 +1,5 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
-import { ContactTypeSchema, CounterpartyLegalTypeSchema } from "@zeroerp/contracts";
+import { ContactCreateFieldsSchema } from "@zeroerp/contracts";
 import { runInOrgTx } from "@zeroerp/db";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import {
@@ -43,21 +43,13 @@ export function createContactRoutes(runtime: ZeroErpRuntime | null) {
   app.post("/", async (c) => {
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
-    const body = z
-      .object({
-        contactType: ContactTypeSchema,
-        legalType: CounterpartyLegalTypeSchema,
-        name: z.string().min(1),
-        nameLocal: z.string().optional(),
-        taxId: z.string().optional(),
-        subUnitCode: z.string().optional(),
-        bankCode: z.string().optional(),
-        bankAccountNo: z.string().optional(),
-        paymentTermsDays: z.number().int().min(0).max(365).optional(),
-        paymentTermsLabel: z.string().max(120).optional(),
-        ext: z.record(z.string(), z.unknown()).optional(),
-      })
-      .parse(await c.req.json());
+    // Base field set single-sourced from ContactCreateFieldsSchema
+    // (contracts/primitives.ts); this route only adds the API-only extras.
+    const body = ContactCreateFieldsSchema.extend({
+      paymentTermsDays: z.number().int().min(0).max(365).optional(),
+      paymentTermsLabel: z.string().max(120).optional(),
+      ext: z.record(z.string(), z.unknown()).optional(),
+    }).parse(await c.req.json());
 
     const created = await runInOrgTx(db, p.orgId, async (tx) => {
       const { pack } = await resolveEntityActivePack(tx, {

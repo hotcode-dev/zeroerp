@@ -1,6 +1,5 @@
 import {
-  ContactTypeSchema,
-  CounterpartyLegalTypeSchema,
+  ContactCreateFieldsSchema,
   CurrencyCodeSchema,
   DecimalStringSchema,
   FiscalDateSchema,
@@ -860,16 +859,7 @@ export function buildZeroErpMcpTools(
       name: "create_contact",
       description: "Creates a customer or vendor contact in the session-bound entity.",
       readOnly: false,
-      inputSchema: z.object({
-        contactType: ContactTypeSchema,
-        legalType: CounterpartyLegalTypeSchema,
-        name: z.string().min(1),
-        nameLocal: z.string().optional(),
-        taxId: z.string().optional(),
-        subUnitCode: z.string().optional(),
-        bankCode: z.string().optional(),
-        bankAccountNo: z.string().optional(),
-      }),
+      inputSchema: ContactCreateFieldsSchema,
       async execute(args) {
         const created = await gateway.createContact({
           contactType: args.contactType,

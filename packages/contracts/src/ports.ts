@@ -1,9 +1,9 @@
+import type { z } from "zod";
 import type { DraftEnvelope, DraftWarning } from "./drafts.ts";
 import type {
   AccountType,
   CommercialDocType,
-  ContactType,
-  CounterpartyLegalType,
+  ContactCreateFieldsSchema,
   CurrencyCode,
   DecimalString,
   FiscalDate,
@@ -222,16 +222,10 @@ export interface McpCreateAccountInput {
   isControlAccount?: boolean;
 }
 
-export interface McpCreateContactInput {
-  contactType: ContactType;
-  legalType: CounterpartyLegalType;
-  name: string;
-  nameLocal?: string;
-  taxId?: string;
-  subUnitCode?: string;
-  bankCode?: string;
-  bankAccountNo?: string;
-}
+// Single source: the base field set lives in ContactCreateFieldsSchema
+// (primitives.ts); the port alias is its inferred type, so the contract and
+// every entrypoint that derives from it can never drift.
+export type McpCreateContactInput = z.infer<typeof ContactCreateFieldsSchema>;
 
 export interface McpUpdateContactInput {
   contactId: UUIDv7;
