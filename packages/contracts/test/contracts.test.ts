@@ -13,7 +13,9 @@ import {
   DraftWarningCodeSchema,
   FiscalDateSchema,
   FxRateTypeSchema,
+  fiscalPeriodEnd,
   LedgerErrorCodeSchema,
+  lastDayOfMonth,
   ModuleSlugSchema,
   newUuidV7,
   nextMonthDate,
@@ -80,6 +82,38 @@ describe("@zeroerp/contracts root (browser-safe) schemas", () => {
       ["2027-01-31", 30],
     ] as const) {
       expect(FiscalDateSchema.safeParse(addDaysToFiscalDate(date, days)).success).toBe(true);
+    }
+  });
+
+  test("lastDayOfMonth returns the true 28–31 day count (leap-year safe)", () => {
+    // 31-day months.
+    expect(lastDayOfMonth(2026, 1)).toBe(31);
+    expect(lastDayOfMonth(2026, 12)).toBe(31);
+    // 30-day months.
+    expect(lastDayOfMonth(2026, 4)).toBe(30);
+    expect(lastDayOfMonth(2026, 9)).toBe(30);
+    // February: leap vs non-leap (and the 400-year/100-year rules).
+    expect(lastDayOfMonth(2024, 2)).toBe(29);
+    expect(lastDayOfMonth(2026, 2)).toBe(28);
+    expect(lastDayOfMonth(2000, 2)).toBe(29); // divisible by 400 → leap
+    expect(lastDayOfMonth(2100, 2)).toBe(28); // divisible by 100, not 400 → non-leap
+  });
+
+  test("fiscalPeriodEnd returns the true last-day fiscal date of a YYYY-MM month key", () => {
+    // The dialog/regression case: 31-day month must NOT default to -28.
+    expect(fiscalPeriodEnd("2026-01")).toBe("2026-01-31");
+    // 30-day month.
+    expect(fiscalPeriodEnd("2026-04")).toBe("2026-04-30");
+    // February in a leap year and a non-leap year.
+    expect(fiscalPeriodEnd("2024-02")).toBe("2024-02-29");
+    expect(fiscalPeriodEnd("2026-02")).toBe("2026-02-28");
+    // December stays within the same year.
+    expect(fiscalPeriodEnd("2026-12")).toBe("2026-12-31");
+    // Unpadded month keys are normalized to zero-padded canonical form.
+    expect(fiscalPeriodEnd("2026-3")).toBe("2026-03-31");
+    // Every produced value satisfies the FiscalDate schema.
+    for (const ym of ["2026-01", "2026-04", "2024-02", "2026-02", "2026-12", "2026-3"]) {
+      expect(FiscalDateSchema.safeParse(fiscalPeriodEnd(ym)).success).toBe(true);
     }
   });
 

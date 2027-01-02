@@ -6,6 +6,7 @@ import {
   type FiscalDate,
   FiscalDateSchema,
   FxRateTypeSchema,
+  lastDayOfMonth,
   newUuidV7,
   todayFiscalDate,
 } from "@zeroerp/contracts";
@@ -84,7 +85,7 @@ function getBangkokDateBounds(): { minDate: string; maxDate: string } {
   const maxDate = todayFiscalDate();
   const [year, month, day] = maxDate.split("-").map((v) => Number.parseInt(v, 10));
   const minYear = year! - 2;
-  const maxDayInMinYear = new Date(Date.UTC(minYear, month!, 0)).getUTCDate();
+  const maxDayInMinYear = lastDayOfMonth(minYear, month!);
   const clampedDay = Math.min(day!, maxDayInMinYear);
   const minMonth = String(month).padStart(2, "0");
   const minDate = `${minYear}-${minMonth}-${String(clampedDay).padStart(2, "0")}`;
