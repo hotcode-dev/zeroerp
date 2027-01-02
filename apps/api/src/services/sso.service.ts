@@ -10,6 +10,11 @@ import {
   getEffectivePermissions,
   sha256Hex,
 } from "./auth.service.ts";
+import {
+  insertMembershipRole,
+  insertOrgMembership,
+  insertProvisionedUser,
+} from "./provisioning.ts";
 
 export type SupportedOidcProviderId = "auth.google" | "auth.microsoft" | "auth.oidc";
 
@@ -769,18 +774,13 @@ export class SsoService {
             userId = existingUser.id;
           } else {
             userId = newUuidV7();
-            await tx
-              .insertInto("sys.users")
-              .values({
-                id: userId,
-                email: rawEmail,
-                email_normalized: emailNorm,
-                password_hash: null,
-                display_name: invite.display_name || displayName,
-                locale: "en",
-                default_view: "employee",
-              })
-              .execute();
+            await insertProvisionedUser(tx, {
+              userId,
+              email: rawEmail,
+              emailNormalized: emailNorm,
+              passwordHash: null,
+              displayName: invite.display_name || displayName,
+            });
           }
         }
 
@@ -791,34 +791,20 @@ export class SsoService {
           .where("user_id", "=", userId)
           .executeTakeFirst();
         if (!membership) {
-          const memId = newUuidV7();
-          await tx
-            .insertInto("sys.org_memberships")
-            .values({
-              id: memId,
-              org_id: stateRow.org_id,
-              user_id: userId,
-              is_active: true,
-            })
-            .execute();
-          membership = { id: memId };
+          membership = { id: await insertOrgMembership(tx, { orgId: stateRow.org_id, userId }) };
         }
 
         const assignments = Array.isArray(invite.role_assignments_jsonb)
           ? (invite.role_assignments_jsonb as Array<{ roleId: string; entityId?: string | null }>)
           : [];
         for (const ra of assignments) {
-          await tx
-            .insertInto("sys.org_membership_roles")
-            .values({
-              id: newUuidV7(),
-              org_id: stateRow.org_id,
-              membership_id: membership.id,
-              role_id: ra.roleId,
-              entity_id: ra.entityId ?? null,
-            })
-            .onConflict((oc) => oc.doNothing())
-            .execute();
+          await insertMembershipRole(tx, {
+            orgId: stateRow.org_id,
+            membershipId: membership.id,
+            roleId: ra.roleId,
+            entityId: ra.entityId ?? null,
+            onConflict: "doNothing",
+          });
         }
         return userId;
       });
@@ -855,40 +841,22 @@ export class SsoService {
 
         const userId = existingUser?.id ?? newUuidV7();
         if (!existingUser) {
-          await tx
-            .insertInto("sys.users")
-            .values({
-              id: userId,
-              email: rawEmail,
-              email_normalized: emailNorm,
-              password_hash: null,
-              display_name: displayName,
-              locale: "en",
-              default_view: "employee",
-            })
-            .execute();
+          await insertProvisionedUser(tx, {
+            userId,
+            email: rawEmail,
+            emailNormalized: emailNorm,
+            passwordHash: null,
+            displayName,
+          });
         }
 
-        const memId = newUuidV7();
-        await tx
-          .insertInto("sys.org_memberships")
-          .values({
-            id: memId,
-            org_id: stateRow.org_id,
-            user_id: userId,
-            is_active: true,
-          })
-          .execute();
-        await tx
-          .insertInto("sys.org_membership_roles")
-          .values({
-            id: newUuidV7(),
-            org_id: stateRow.org_id,
-            membership_id: memId,
-            role_id: provider.default_role_id,
-            entity_id: null,
-          })
-          .execute();
+        const memId = await insertOrgMembership(tx, { orgId: stateRow.org_id, userId });
+        await insertMembershipRole(tx, {
+          orgId: stateRow.org_id,
+          membershipId: memId,
+          roleId: provider.default_role_id,
+          entityId: null,
+        });
         return userId;
       });
     }
