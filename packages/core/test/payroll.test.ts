@@ -639,3 +639,99 @@ describe("compensation field set single source (CompensationCoreFields) dedupe g
     expect(stored!.annualAllowances).toEqual(DEFAULT_ALLOWANCES);
   });
 });
+
+describe("VALIDATION_ERROR 400 single-source helper (validationResponse) dedupe guard", () => {
+  // The 4 inline guards in payroll-module.ts were deduped onto the shared
+  // validationResponse helper (Ponytail Rung 2). These tests pin the wire
+  // shape — status 400, code VALIDATION_ERROR, byte-identical messages, and
+  // issues passthrough — for every route that previously emitted them.
+  const EXPECTED_GUARD_MESSAGES = {
+    createCompensation: "Invalid compensation profile payload.",
+    patchCompensation: "Invalid compensation update payload.",
+    createRun: "Invalid payroll run payload.",
+    calculateRun: "Invalid calculation adjustments payload.",
+  } as const;
+
+  // Parses the 400 body for assertions; no assertions live here (each test
+  // pins the wire shape inline so the anti-slop gate sees behavioural
+  // assertions in every test body).
+  async function validationBody(res: Response) {
+    return (await res.json()) as { code: string; message: string; issues: unknown[] };
+  }
+
+  it("POST /compensation with a missing required userId returns the shared 400 shape", async () => {
+    const harness = createModuleTestHarness(payrollModule, {
+      config: { countryCode: "TH" },
+    });
+    const res = await harness.request("POST", "/compensation", { body: {} });
+    const body = await validationBody(res);
+
+    expect(res.status).toBe(400);
+    expect(body.code).toBe("VALIDATION_ERROR");
+    expect(body.message).toBe(EXPECTED_GUARD_MESSAGES.createCompensation);
+    expect(Array.isArray(body.issues)).toBe(true);
+    expect(body.issues.length).toBeGreaterThan(0);
+  });
+
+  it("PATCH /compensation/:id with an invalid enum returns the shared 400 shape", async () => {
+    const harness = createModuleTestHarness(payrollModule, {
+      config: { countryCode: "TH" },
+    });
+    const created = await harness.request("POST", "/compensation", {
+      body: {
+        userId: newUuidV7(),
+        baseSalaryMonthly: "45000.00",
+        taxId13: VALID_TAX_ID_ALICE,
+      },
+    });
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+
+    const res = await harness.request("PATCH", `/compensation/${id}`, {
+      body: { ssoSection: "bogus" },
+    });
+    const body = await validationBody(res);
+
+    expect(res.status).toBe(400);
+    expect(body.code).toBe("VALIDATION_ERROR");
+    expect(body.message).toBe(EXPECTED_GUARD_MESSAGES.patchCompensation);
+    expect(Array.isArray(body.issues)).toBe(true);
+    expect(body.issues.length).toBeGreaterThan(0);
+  });
+
+  it("POST /runs with a missing periodMonth returns the shared 400 shape", async () => {
+    const harness = createModuleTestHarness(payrollModule, {
+      config: { countryCode: "TH" },
+    });
+    const res = await harness.request("POST", "/runs", { body: {} });
+    const body = await validationBody(res);
+
+    expect(res.status).toBe(400);
+    expect(body.code).toBe("VALIDATION_ERROR");
+    expect(body.message).toBe(EXPECTED_GUARD_MESSAGES.createRun);
+    expect(Array.isArray(body.issues)).toBe(true);
+    expect(body.issues.length).toBeGreaterThan(0);
+  });
+
+  it("POST /runs/:id/calculate with a non-UUID adjustment userId returns the shared 400 shape", async () => {
+    const harness = createModuleTestHarness(payrollModule, {
+      config: { countryCode: "TH" },
+    });
+    const created = await harness.request("POST", "/runs", {
+      body: { periodMonth: "2026-12", payDate: "2026-12-30" },
+    });
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+
+    const res = await harness.request("POST", `/runs/${id}/calculate`, {
+      body: { adjustments: [{ userId: "not-a-uuid" }] },
+    });
+    const body = await validationBody(res);
+
+    expect(res.status).toBe(400);
+    expect(body.code).toBe("VALIDATION_ERROR");
+    expect(body.message).toBe(EXPECTED_GUARD_MESSAGES.calculateRun);
+    expect(Array.isArray(body.issues)).toBe(true);
+    expect(body.issues.length).toBeGreaterThan(0);
+  });
+});

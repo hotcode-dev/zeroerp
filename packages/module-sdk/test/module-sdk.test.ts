@@ -7,6 +7,7 @@ import {
   defineTier1Screen,
   jsonResponse,
   Tier1RelativePathSchema,
+  validationResponse,
 } from "../src/index.ts";
 
 describe("@zeroerp/module-sdk", () => {
@@ -286,5 +287,66 @@ describe("@zeroerp/module-sdk", () => {
         ],
       }),
     ).toThrow();
+  });
+});
+
+describe("validationResponse single-source 400 VALIDATION_ERROR helper", () => {
+  // The 4 payroll-module guards and the router's caught-ZodError branch all
+  // emitted this same wire shape inline (Ponytail Rung 2 dedupe). These tests
+  // pin the shared contract so any future divergence fails the suite.
+  test("emits 400 with code/message/issues and passes issues through unchanged", async () => {
+    const issues = [{ path: ["title"], message: "Required" }];
+    const res = validationResponse("Invalid payload.", issues);
+
+    expect(res.status).toBe(400);
+    expect(res.headers.get("content-type")).toBe("application/json; charset=utf-8");
+    expect(await res.json()).toEqual({
+      code: "VALIDATION_ERROR",
+      message: "Invalid payload.",
+      issues,
+    });
+  });
+
+  test("accepts an empty issues array and serializes it as-is", async () => {
+    const res = validationResponse("Bad body.", []);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      code: "VALIDATION_ERROR",
+      message: "Bad body.",
+      issues: [],
+    });
+  });
+
+  test("router maps a handler-thrown ZodError to the same wire shape", async () => {
+    const strictModule = defineModule({
+      moduleApiVersion: 1,
+      id: "ext.strict",
+      version: "0.1.0",
+      kind: "feature",
+      builtin: false,
+      registerRoutes(ctx) {
+        return createModuleRouter(ctx, [
+          {
+            method: "POST",
+            path: "/strict",
+            async handler({ request }) {
+              // Throwing ZodError exercises the router's catch-branch dedupe site.
+              z.object({ title: z.string() }).parse(await request.json());
+              return jsonResponse({ ok: true });
+            },
+          },
+        ]);
+      },
+    });
+
+    const harness = createModuleTestHarness(strictModule);
+    const res = await harness.request("POST", "/strict", { body: {} });
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code: string; message: string; issues: unknown[] };
+    expect(body.code).toBe("VALIDATION_ERROR");
+    expect(body.message).toContain("title");
+    expect(Array.isArray(body.issues)).toBe(true);
+    expect(body.issues).toHaveLength(1);
   });
 });

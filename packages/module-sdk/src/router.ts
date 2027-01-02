@@ -44,6 +44,11 @@ export function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+/** Single-source 400 VALIDATION_ERROR response (code/message/issues wire shape). */
+export function validationResponse(message: string, issues: readonly unknown[]): Response {
+  return jsonResponse({ code: "VALIDATION_ERROR", message, issues }, 400);
+}
+
 /**
  * Lightweight Web Standard `ModuleRouteHandler` with `:param` matching and
  * mandatory server-side `permission` RBAC enforcement against `ctx.principal.permissions`.
@@ -112,10 +117,7 @@ export function createModuleRouter(
                 return `${field}${issue.message ?? "Invalid value"}`;
               })
               .join("; ");
-            return jsonResponse(
-              { code: "VALIDATION_ERROR", message: summary || "Validation failed.", issues },
-              400,
-            );
+            return validationResponse(summary || "Validation failed.", issues);
           }
           const message = err instanceof Error ? err.message : "Module route error";
           return jsonResponse({ code: "MODULE_ROUTE_ERROR", message }, 400);

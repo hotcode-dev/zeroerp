@@ -13,6 +13,7 @@ import {
   defineModule,
   defineTier1Screen,
   jsonResponse,
+  validationResponse,
 } from "@zeroerp/module-sdk";
 import Decimal from "decimal.js";
 import { z } from "zod";
@@ -760,14 +761,7 @@ export const payrollModule = defineModule({
           const body = await request.json().catch(() => null);
           const parsed = CreateCompensationInputSchema.safeParse(body);
           if (!parsed.success) {
-            return jsonResponse(
-              {
-                code: "VALIDATION_ERROR",
-                message: "Invalid compensation profile payload.",
-                issues: parsed.error.issues,
-              },
-              400,
-            );
+            return validationResponse("Invalid compensation profile payload.", parsed.error.issues);
           }
           const data: PayrollCompensationData = PayrollCompensationSchema.parse({
             ...parsed.data,
@@ -817,14 +811,7 @@ export const payrollModule = defineModule({
           const body = await request.json().catch(() => null);
           const parsed = PatchCompensationInputSchema.safeParse(body);
           if (!parsed.success) {
-            return jsonResponse(
-              {
-                code: "VALIDATION_ERROR",
-                message: "Invalid compensation update payload.",
-                issues: parsed.error.issues,
-              },
-              400,
-            );
+            return validationResponse("Invalid compensation update payload.", parsed.error.issues);
           }
           const prev = PayrollCompensationSchema.parse(existing.data);
           const next = PayrollCompensationSchema.parse({
@@ -924,14 +911,7 @@ export const payrollModule = defineModule({
           const body = await request.json().catch(() => null);
           const parsed = CreateRunInputSchema.safeParse(body);
           if (!parsed.success) {
-            return jsonResponse(
-              {
-                code: "VALIDATION_ERROR",
-                message: "Invalid payroll run payload.",
-                issues: parsed.error.issues,
-              },
-              400,
-            );
+            return validationResponse("Invalid payroll run payload.", parsed.error.issues);
           }
           const runData = PayrollRunSchema.parse({
             periodMonth: parsed.data.periodMonth,
@@ -995,13 +975,9 @@ export const payrollModule = defineModule({
           const rawBody = await request.text().catch(() => "");
           const parsedBody = CalculateRunInputSchema.safeParse(rawBody ? JSON.parse(rawBody) : {});
           if (!parsedBody.success) {
-            return jsonResponse(
-              {
-                code: "VALIDATION_ERROR",
-                message: "Invalid calculation adjustments payload.",
-                issues: parsedBody.error.issues,
-              },
-              400,
+            return validationResponse(
+              "Invalid calculation adjustments payload.",
+              parsedBody.error.issues,
             );
           }
 
