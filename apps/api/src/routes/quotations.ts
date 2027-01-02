@@ -20,6 +20,7 @@ import {
   requireHuman,
   requirePermission,
 } from "../middleware/auth.ts";
+import { inlinePdfResponse } from "../middleware/pdf-response.ts";
 import { renderQuotationPdf } from "../services/quotation-pdf.service.ts";
 
 export function createQuotationRoutes(
@@ -226,14 +227,7 @@ export function createQuotationRoutes(
       entityId,
       quotationId: c.req.param("id"),
     });
-    return new Response(Buffer.from(pdfBytes), {
-      status: 200,
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${quotationNumber}.pdf"`,
-        "Cache-Control": "no-store",
-      },
-    });
+    return inlinePdfResponse(pdfBytes, `${quotationNumber}.pdf`, { cacheControl: "no-store" });
   });
 
   app.post("/:id/email", requirePermission("documents:write"), async (c) => {
