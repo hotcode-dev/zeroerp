@@ -1328,32 +1328,14 @@ export class PostingOrchestrator {
         .execute();
 
       const querySvc = new LedgerQueryService(tx);
-      const { effectiveDate, taxReportingAction = "normal" } =
-        await this.resolveEffectiveDateForPosting(tx, input.entityId, origDoc.tax_date, {
+
+      // 1-2. Post the offsetting reversal + mark the original superseded (shared sequence).
+      const { reversalEntryId, effectiveDate, taxReportingAction } =
+        await this.reverseAndMarkOriginal(tx, input, origDoc, origLines, {
           userMessage: "No open fiscal period is available to post this correction.",
-          technicalDetail: `Original date ${origDoc.tax_date} is locked and no subsequent open period exists`,
           recoveryHint: "Create an open fiscal period before running Edit & Correct.",
-          treatSoftClosedAsLocked: true,
-          applyTaxAction: true,
+          status: "superseded",
         });
-
-      // 1. Post exact offsetting reversal entry (swapping debits and credits).
-      const reversalEntryId = await this.postOffsettingReversal(
-        tx,
-        input,
-        origDoc.journal_entry_id,
-        origLines,
-        effectiveDate,
-      );
-
-      // 2. Mark original document superseded (preserving cancelled tax invoice number if any).
-      await this.documents.markSupersededOrVoided(tx, {
-        entityId: input.entityId,
-        documentId: origDoc.id,
-        status: "superseded",
-        reversalJournalEntryId: reversalEntryId,
-        cancelReason: input.reason,
-      });
 
       // 3. Create replacement document & balanced replacement ledger entry.
       const entity = await fetchEntityRowById(tx, input.entityId);
@@ -1533,6 +1515,67 @@ export class PostingOrchestrator {
   }
 
   /**
+   * Shared 3-step reversal + original-marking sequence for the Edit & Correct and
+   * Void flows: (A) resolve the effective posting date — moving to the earliest
+   * open period when the original period is locked or soft-closed, and tagging
+   * the replacement with `tax_reporting_action` (both flows require an `open`
+   * original period and apply the tax-action tag); (B) post the exact offsetting
+   * reversal entry; (C) mark the original document superseded/voided. The two
+   * flows differ only in their `userMessage`/`recoveryHint` error strings and the
+   * per-flow `status` value — both are passed through here, never unified. This
+   * is financial-posting safety logic: single source so a fix to reversal
+   * ordering or supersede tagging cannot diverge between the two flows.
+   */
+  private async reverseAndMarkOriginal(
+    tx: DbTx,
+    ctx: {
+      orgId: UUIDv7;
+      entityId: UUIDv7;
+      actor: HumanPostingActor;
+      correlationId: string;
+      reason: string;
+    },
+    origDoc: { id: string; tax_date: string; journal_entry_id: string },
+    origLines: readonly ReversalSourceLine[],
+    opts: {
+      userMessage: string;
+      recoveryHint: string;
+      status: "superseded" | "voided";
+    },
+  ): Promise<{
+    reversalEntryId: UUIDv7;
+    effectiveDate: FiscalDate;
+    taxReportingAction: TaxReportingAction;
+  }> {
+    const { effectiveDate, taxReportingAction = "normal" } =
+      await this.resolveEffectiveDateForPosting(tx, ctx.entityId, origDoc.tax_date, {
+        userMessage: opts.userMessage,
+        technicalDetail: `Original date ${origDoc.tax_date} is locked and no subsequent open period exists`,
+        recoveryHint: opts.recoveryHint,
+        treatSoftClosedAsLocked: true,
+        applyTaxAction: true,
+      });
+
+    const reversalEntryId = await this.postOffsettingReversal(
+      tx,
+      ctx,
+      origDoc.journal_entry_id,
+      origLines,
+      effectiveDate,
+    );
+
+    await this.documents.markSupersededOrVoided(tx, {
+      entityId: ctx.entityId,
+      documentId: origDoc.id,
+      status: opts.status,
+      reversalJournalEntryId: reversalEntryId,
+      cancelReason: ctx.reason,
+    });
+
+    return { reversalEntryId, effectiveDate, taxReportingAction };
+  }
+
+  /**
    * Non-mutating document Void: posts an exact offsetting reversal entry (landing in the
    * earliest open fiscal period if the original period is locked) and marks the document `voided`.
    */
@@ -1557,30 +1600,13 @@ export class PostingOrchestrator {
 
       const origLines = await loadEntryLines(tx, input.entityId, origDoc.journal_entry_id);
 
-      const { effectiveDate, taxReportingAction = "normal" } =
-        await this.resolveEffectiveDateForPosting(tx, input.entityId, origDoc.tax_date, {
+      // Post the offsetting reversal + mark the document voided (shared sequence).
+      const { reversalEntryId, effectiveDate, taxReportingAction } =
+        await this.reverseAndMarkOriginal(tx, input, origDoc, origLines, {
           userMessage: "No open fiscal period is available to void this document.",
-          technicalDetail: `Original date ${origDoc.tax_date} is locked and no subsequent open period exists`,
           recoveryHint: "Create an open fiscal period before voiding.",
-          treatSoftClosedAsLocked: true,
-          applyTaxAction: true,
+          status: "voided",
         });
-
-      const reversalEntryId = await this.postOffsettingReversal(
-        tx,
-        input,
-        origDoc.journal_entry_id,
-        origLines,
-        effectiveDate,
-      );
-
-      await this.documents.markSupersededOrVoided(tx, {
-        entityId: input.entityId,
-        documentId: origDoc.id,
-        status: "voided",
-        reversalJournalEntryId: reversalEntryId,
-        cancelReason: input.reason,
-      });
 
       if (origDoc.doc_type === "bill" && this.procurement) {
         await this.procurement.releaseBillLinksOnVoid(tx, {

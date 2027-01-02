@@ -1427,6 +1427,183 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
     expect(corrected.taxReportingAction).toBe("prior_period_amendment");
   });
 
+  test("editAndCorrectDocument marks the original superseded and links the replacement (field-level rows produced by the shared reversal+mark sequence)", async () => {
+    const org4 = newUuidV7();
+    const ent4 = newUuidV7();
+    const rt = createZeroErpRuntime({
+      db: zdb,
+      blobStore: new LocalFsBlobStore(blobDir),
+      packs: [stubPack],
+    });
+    const actor = { type: "human" as const, userId, authSurface: "web_cookie" as const };
+
+    await sql`INSERT INTO sys.orgs (id, slug, name) VALUES (${org4}, ${`rt4-${org4.slice(-12)}`}, 'Runtime Org 4')`.execute(
+      migratorDb.db,
+    );
+    await sql`
+      INSERT INTO sys.entities (id, org_id, legal_name, legal_type, timezone, functional_currency, functional_currency_scale, active_pack_id)
+      VALUES (${ent4}, ${org4}, 'Runtime Entity 4', 'sole_proprietor', 'Asia/Bangkok', 'THB', 2, 'pack.stub')
+    `.execute(migratorDb.db);
+
+    let expAcct4 = "";
+    let vendor4 = "";
+    let pMarId = "";
+    await runInOrgTx(zdb.db, org4, async (tx) => {
+      const seeded = await rt.accounts.seedCoa(tx, {
+        orgId: org4,
+        entityId: ent4,
+        plan: stubPack.coaTemplate(),
+        isVatRegistered: false,
+      });
+      expAcct4 = seeded["5210"]!;
+      const pMar = await rt.periods.createPeriod(tx, {
+        orgId: org4,
+        entityId: ent4,
+        name: "2027-03",
+        startDate: "2027-03-01",
+        endDate: "2027-03-31",
+      });
+      pMarId = pMar.id;
+      await rt.periods.createPeriod(tx, {
+        orgId: org4,
+        entityId: ent4,
+        name: "2027-04",
+        startDate: "2027-04-01",
+        endDate: "2027-04-30",
+      });
+      vendor4 = (
+        await rt.contacts.createContact(tx, {
+          orgId: org4,
+          entityId: ent4,
+          contactType: "vendor",
+          legalType: "corporate",
+          name: "Supersede Check Vendor",
+          taxId: "0105560000021",
+        })
+      ).id;
+    });
+
+    // Post a March bill while March is open, then lock March so the correction
+    // must land in the open April period as prior_period_amendment.
+    const billDraft = await rt.drafts.createDraft(zdb.db, {
+      orgId: org4,
+      entityId: ent4,
+      moduleId: "core.expenses",
+      kind: "core.expense",
+      payload: {
+        contactId: vendor4,
+        accountId: expAcct4,
+        docDate: "2027-03-10",
+        currency: "THB",
+        amount: "800.00",
+        description: "Supersede field-level bill",
+      },
+      sourceActor: "human",
+      actorId: userId,
+      sourceChannel: "web",
+    });
+    const postedBill = await rt.orchestrator.approveAndPostDraft({
+      orgId: org4,
+      entityId: ent4,
+      draftId: billDraft.id,
+      expectedVersion: billDraft.version,
+      contentSha256OrPrefix: billDraft.contentSha256,
+      actor,
+      correlationId: "corr-revmark-pre",
+    });
+
+    await runInOrgTx(zdb.db, org4, (tx) =>
+      rt.periods.transitionStatus(tx, {
+        entityId: ent4,
+        periodId: pMarId,
+        nextStatus: "locked",
+        actorUserId: userId,
+      }),
+    );
+
+    const corrected = await rt.orchestrator.editAndCorrectDocument({
+      orgId: org4,
+      entityId: ent4,
+      originalDocumentId: postedBill.documentId!,
+      correctedAmountTx: "750.00",
+      reason: "field-level supersede check",
+      actor,
+      correlationId: "corr-revmark",
+    });
+    expect(corrected.effectiveDate).toBe("2027-04-01");
+    expect(corrected.taxReportingAction).toBe("prior_period_amendment");
+
+    // Field-level assertions on the rows produced by the shared
+    // reverseAndMarkOriginal sequence: the original is marked superseded,
+    // zeroed out, and linked to the reversal; the replacement is linked back
+    // via supersedes_document_id and carries the prior_period_amendment tag.
+    const [origRow, replRow, revEntry, replEntry, revLines, origLines] = await runInOrgTx(
+      zdb.db,
+      org4,
+      async (tx) => {
+        const o = await tx
+          .selectFrom("ops.commercial_documents")
+          .select(["status", "reversal_journal_entry_id", "open_balance_tx", "open_balance_base"])
+          .where("id", "=", postedBill.documentId!)
+          .executeTakeFirstOrThrow();
+        const r = await tx
+          .selectFrom("ops.commercial_documents")
+          .select(["status", "supersedes_document_id", "tax_reporting_action", "journal_entry_id"])
+          .where("id", "=", corrected.replacementDocumentId)
+          .executeTakeFirstOrThrow();
+        const re = await tx
+          .selectFrom("ledger.journal_entries")
+          .selectAll()
+          .where("id", "=", corrected.reversalJournalEntryId)
+          .executeTakeFirstOrThrow();
+        const pe = await tx
+          .selectFrom("ledger.journal_entries")
+          .selectAll()
+          .where("id", "=", corrected.replacementJournalEntryId)
+          .executeTakeFirstOrThrow();
+        const rl = await tx
+          .selectFrom("ledger.journal_lines")
+          .selectAll()
+          .where("entry_id", "=", corrected.reversalJournalEntryId)
+          .execute();
+        const ol = await tx
+          .selectFrom("ledger.journal_lines")
+          .selectAll()
+          .where("entry_id", "=", postedBill.journalEntryId)
+          .execute();
+        return [o, r, re, pe, rl, ol] as const;
+      },
+    );
+
+    // Step C (status: "superseded") landed on the original document row.
+    expect(origRow.status).toBe("superseded");
+    expect(origRow.reversal_journal_entry_id).toBe(corrected.reversalJournalEntryId);
+    expect(origRow.open_balance_tx).toBe("0.000000");
+    expect(origRow.open_balance_base).toBe("0.000000");
+
+    // Step A's taxReportingAction tag landed on the replacement document row.
+    expect(replRow.status).toBe("posted");
+    expect(replRow.supersedes_document_id).toBe(postedBill.documentId!);
+    expect(replRow.tax_reporting_action).toBe("prior_period_amendment");
+    expect(replRow.journal_entry_id).toBe(corrected.replacementJournalEntryId);
+
+    // Step B's reversal entry header matches the shared postOffsettingReversal contract.
+    expect(revEntry.entry_type).toBe("reversal");
+    expect(revEntry.reverses_entry_id).toBe(postedBill.journalEntryId);
+    expect(revEntry.source_module).toBe("core.invoicing");
+    expect(revEntry.source_type).toBe("EntryReversed");
+    expect(revEntry.entry_date).toBe("2027-04-01");
+    expect(revEntry.trace_id).toBe("corr-revmark");
+
+    // The replacement entry posted as a standard PurchaseBillPosted in April.
+    expect(replEntry.entry_type).toBe("standard");
+    expect(replEntry.source_type).toBe("PurchaseBillPosted");
+    expect(replEntry.entry_date).toBe("2027-04-01");
+
+    // Reversal lines are the exact offsetting mirror of the original lines.
+    expect(mirrorKeys(revLines)).toEqual(mirrorKeys(swapDebitsCredits(origLines)));
+  });
+
   test("all four reversal/correction flows throw NO_OPEN_FISCAL_PERIOD with their per-site messages when no open period exists on/after the original date", async () => {
     const org3 = newUuidV7();
     const ent3 = newUuidV7();

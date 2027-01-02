@@ -78,10 +78,11 @@ describe("posting actor/audit context — single source of truth", () => {
   });
 
   test("standalone actor annotations outside the contract block are untouched", () => {
-    // 8 single-field `actor: HumanPostingActor;` annotations remain in the file
-    // (insertDomainEvent params + inline input shapes elsewhere) + 1 inside the
-    // base interface = 9. The task explicitly carved these out of scope.
-    expect(countOf("actor: HumanPostingActor;")).toBe(9);
+    // 9 single-field `actor: HumanPostingActor;` annotations remain in the file
+    // (insertDomainEvent params + inline input shapes elsewhere + the
+    // reverseAndMarkOriginal reversal ctx) + 1 inside the
+    // base interface = 10. The task explicitly carved these out of scope.
+    expect(countOf("actor: HumanPostingActor;")).toBe(10);
     // The sibling service keeps its own standalone annotations — no drive-by
     // edits into bank-reconciliation.service.ts.
     const RECON = readFileSync(
