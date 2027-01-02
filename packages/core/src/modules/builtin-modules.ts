@@ -1,7 +1,18 @@
 import type { ZeroErpModule } from "@zeroerp/contracts/server";
 
-export const corePartiesModule: ZeroErpModule = {
+// Shared identity block for the five core builtin modules (Ponytail Rung 2:
+// single source). `as const` preserves the narrow literal types
+// (moduleApiVersion/kind/builtin) required by ZeroErpModule.
+const CORE_MODULE_BASE = {
   moduleApiVersion: 1,
+  packageName: "@zeroerp/core",
+  version: "0.1.0",
+  kind: "system",
+  builtin: true,
+} as const;
+
+export const corePartiesModule: ZeroErpModule = {
+  ...CORE_MODULE_BASE,
   id: "core.parties",
   description: "Master directory for customers, vendors, employees, and product/service items.",
   translations: {
@@ -9,14 +20,10 @@ export const corePartiesModule: ZeroErpModule = {
       "module.description": "ข้อมูลหลักสำหรับลูกค้า ผู้ขาย พนักงาน และรายการสินค้าและบริการ",
     },
   },
-  packageName: "@zeroerp/core",
-  version: "0.1.0",
-  kind: "system",
-  builtin: true,
 };
 
 export const coreInvoicingModule: ZeroErpModule = {
-  moduleApiVersion: 1,
+  ...CORE_MODULE_BASE,
   id: "core.invoicing",
   description:
     "Accounts receivable sales quotations, invoicing, credit notes, tax documents, and e-invoicing.",
@@ -25,10 +32,6 @@ export const coreInvoicingModule: ZeroErpModule = {
       "module.description": "ใบเสนอราคา ใบแจ้งหนี้ลูกหนี้การค้า ใบลดหนี้ เอกสารภาษี และใบกำกับภาษีอิเล็กทรอนิกส์",
     },
   },
-  packageName: "@zeroerp/core",
-  version: "0.1.0",
-  kind: "system",
-  builtin: true,
   requires: {
     "core.ledger": "^0.1.0",
     "core.parties": "^0.1.0",
@@ -53,7 +56,7 @@ export const coreInvoicingModule: ZeroErpModule = {
 };
 
 export const coreExpensesModule: ZeroErpModule = {
-  moduleApiVersion: 1,
+  ...CORE_MODULE_BASE,
   id: "core.expenses",
   description: "Accounts payable bills, receipt capture, and AI-assisted expense draft staging.",
   translations: {
@@ -61,10 +64,6 @@ export const coreExpensesModule: ZeroErpModule = {
       "module.description": "ใบแจ้งหนี้เจ้าหนี้การค้า การเก็บใบเสร็จ และร่างบันทึกค่าใช้จ่ายด้วย AI",
     },
   },
-  packageName: "@zeroerp/core",
-  version: "0.1.0",
-  kind: "system",
-  builtin: true,
   requires: {
     "core.ledger": "^0.1.0",
     "core.parties": "^0.1.0",
@@ -72,7 +71,7 @@ export const coreExpensesModule: ZeroErpModule = {
 };
 
 export const coreSettlementsModule: ZeroErpModule = {
-  moduleApiVersion: 1,
+  ...CORE_MODULE_BASE,
   id: "core.settlements",
   description: "Payment recording, bank reconciliation, and AR/AP invoice settlement matching.",
   translations: {
@@ -80,10 +79,6 @@ export const coreSettlementsModule: ZeroErpModule = {
       "module.description": "บันทึกรับ-จ่ายเงิน กระทบยอดธนาคาร และจับคู่ชำระใบแจ้งหนี้ลูกหนี้/เจ้าหนี้",
     },
   },
-  packageName: "@zeroerp/core",
-  version: "0.1.0",
-  kind: "system",
-  builtin: true,
   requires: {
     "core.invoicing": "^0.1.0",
     "core.expenses": "^0.1.0",
@@ -91,7 +86,7 @@ export const coreSettlementsModule: ZeroErpModule = {
 };
 
 export const coreProcurementModule: ZeroErpModule = {
-  moduleApiVersion: 1,
+  ...CORE_MODULE_BASE,
   id: "core.procurement",
   description:
     "End-to-end Procure-to-Pay: vendor catalogs, purchase requisitions, RFQs & vendor quote comparison, purchase orders with revisions, goods receipts/returns, and 2-way/3-way vendor bill matching.",
@@ -101,10 +96,6 @@ export const coreProcurementModule: ZeroErpModule = {
         "ระบบจัดซื้อจัดจ้างครบวงจร: แคตตาล็อกผู้ขาย ใบขอซื้อ (PR) ใบขอเสนอราคา (RFQ) ใบสั่งซื้อ (PO) รับสินค้า/ส่งคืน (GRN/RTV) และจับคู่ใบแจ้งหนี้ 2-way/3-way",
     },
   },
-  packageName: "@zeroerp/core",
-  version: "0.1.0",
-  kind: "system",
-  builtin: true,
   requires: {
     "core.ledger": "^0.1.0",
     "core.parties": "^0.1.0",

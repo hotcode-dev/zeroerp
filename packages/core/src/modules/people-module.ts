@@ -1,4 +1,4 @@
-import { newUuidV7, type UUIDv7, UuidSchema } from "@zeroerp/contracts";
+import { newUuidV7, type Tier1Field, type UUIDv7, UuidSchema } from "@zeroerp/contracts";
 import type { ModuleRecord, ModuleRouteContext } from "@zeroerp/contracts/server";
 import {
   createModuleRouter,
@@ -107,6 +107,17 @@ async function ownProfileRowOr404(ctx: ModuleRouteContext): Promise<ModuleRecord
   return match;
 }
 
+// The displayName form field shared by the my-profile self-service form and
+// the directory create-form (Ponytail Rung 2: single source) — one required
+// text input rendered identically in both.
+const displayNameField: Tier1Field = {
+  name: "displayName",
+  labelEn: "Display Name",
+  labelLocal: "ชื่อที่แสดง",
+  type: "text",
+  required: true,
+};
+
 const myProfileScreen = defineTier1Screen({
   schemaVersion: 1,
   id: "my-profile",
@@ -152,13 +163,7 @@ const myProfileScreen = defineTier1Screen({
           type: "text",
           readOnly: true,
         },
-        {
-          name: "displayName",
-          labelEn: "Display Name",
-          labelLocal: "ชื่อที่แสดง",
-          type: "text",
-          required: true,
-        },
+        displayNameField,
         {
           name: "phone",
           labelEn: "Phone",
@@ -274,13 +279,7 @@ const peopleDirectoryScreen = defineTier1Screen({
             required: true,
             placeholder: "EMP-001",
           },
-          {
-            name: "displayName",
-            labelEn: "Display Name",
-            labelLocal: "ชื่อที่แสดง",
-            type: "text",
-            required: true,
-          },
+          displayNameField,
           {
             name: "email",
             labelEn: "Work Email",
