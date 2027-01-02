@@ -10,6 +10,7 @@ import {
   type TaxRegime,
   type UUIDv7,
 } from "@zeroerp/contracts";
+import { buildCounterpartySnapshot } from "@zeroerp/core";
 import { type PgBoss, runInOrgTx, toPgBossDb } from "@zeroerp/db";
 import { LedgerQueryService } from "@zeroerp/ledger";
 import { EInvoiceServiceError, type ZeroErpRuntime } from "@zeroerp/runtime";
@@ -384,11 +385,7 @@ export function createDocumentRoutes(runtime: ZeroErpRuntime | null, boss?: PgBo
           : parent.issuer_snapshot_jsonb) as Record<string, unknown>,
         lines: cnLines,
         taxLines: taxRes.taxLines,
-        counterpartySnapshot: {
-          name: contact.name,
-          ...(contact.tax_id ? { taxId: contact.tax_id } : {}),
-          ...(contact.sub_unit_code ? { branch: contact.sub_unit_code } : {}),
-        },
+        counterpartySnapshot: buildCounterpartySnapshot(contact),
       });
 
       // If paid VAT portion > 0, issue §86/10 sequential Tax Credit Note
