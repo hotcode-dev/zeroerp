@@ -3,6 +3,7 @@ import {
   DecimalStringSchema,
   FiscalDateSchema,
   newUuidV7,
+  type Tier1TableBlock,
   type UUIDv7,
   UuidSchema,
 } from "@zeroerp/contracts";
@@ -72,6 +73,44 @@ function toClaimResponse(row: {
   };
 }
 
+// Shared claim-table columns, reused by the my-claims and
+// reimbursements-queue tables. The queue table additionally shows the
+// claimantName column (queue-only, defined inline there).
+type ClaimTableColumn = Tier1TableBlock["columns"][number];
+
+const CLAIM_DATE_COLUMN: ClaimTableColumn = {
+  key: "expenseDate",
+  labelEn: "Date",
+  labelLocal: "วันที่",
+  format: "date",
+};
+const CLAIM_CATEGORY_COLUMN: ClaimTableColumn = {
+  key: "category",
+  labelEn: "Category",
+  labelLocal: "หมวดหมู่",
+  format: "text",
+};
+const CLAIM_DESCRIPTION_COLUMN: ClaimTableColumn = {
+  key: "description",
+  labelEn: "Description",
+  labelLocal: "รายละเอียด",
+  format: "text",
+};
+const CLAIM_AMOUNT_COLUMN: ClaimTableColumn = {
+  key: "amountTx",
+  labelEn: "Amount",
+  labelLocal: "จำนวนเงิน",
+  format: "currency",
+  currencyKey: "currency",
+  align: "right",
+};
+const CLAIM_STATUS_COLUMN: ClaimTableColumn = {
+  key: "status",
+  labelEn: "Status",
+  labelLocal: "สถานะ",
+  format: "badge",
+};
+
 const myClaimsScreen = defineTier1Screen({
   schemaVersion: 1,
   id: "my-claims",
@@ -117,18 +156,11 @@ const myClaimsScreen = defineTier1Screen({
       emptyMessageEn: "No reimbursement claims yet. Submit your first expense claim.",
       emptyMessageLocal: "ยังไม่มีรายการเบิกค่าใช้จ่าย เริ่มส่งคำขอแรกของคุณ",
       columns: [
-        { key: "expenseDate", labelEn: "Date", labelLocal: "วันที่", format: "date" },
-        { key: "category", labelEn: "Category", labelLocal: "หมวดหมู่", format: "text" },
-        { key: "description", labelEn: "Description", labelLocal: "รายละเอียด", format: "text" },
-        {
-          key: "amountTx",
-          labelEn: "Amount",
-          labelLocal: "จำนวนเงิน",
-          format: "currency",
-          currencyKey: "currency",
-          align: "right",
-        },
-        { key: "status", labelEn: "Status", labelLocal: "สถานะ", format: "badge" },
+        CLAIM_DATE_COLUMN,
+        CLAIM_CATEGORY_COLUMN,
+        CLAIM_DESCRIPTION_COLUMN,
+        CLAIM_AMOUNT_COLUMN,
+        CLAIM_STATUS_COLUMN,
       ],
       createForm: {
         buttonLabelEn: "New Claim",
@@ -245,19 +277,12 @@ const reimbursementQueueScreen = defineTier1Screen({
       emptyMessageEn: "No reimbursement claims submitted yet.",
       emptyMessageLocal: "ยังไม่มีคำขอเบิกค่าใช้จ่าย",
       columns: [
-        { key: "expenseDate", labelEn: "Date", labelLocal: "วันที่", format: "date" },
+        CLAIM_DATE_COLUMN,
         { key: "claimantName", labelEn: "Employee", labelLocal: "พนักงาน", format: "text" },
-        { key: "category", labelEn: "Category", labelLocal: "หมวดหมู่", format: "text" },
-        { key: "description", labelEn: "Description", labelLocal: "รายละเอียด", format: "text" },
-        {
-          key: "amountTx",
-          labelEn: "Amount",
-          labelLocal: "จำนวนเงิน",
-          format: "currency",
-          currencyKey: "currency",
-          align: "right",
-        },
-        { key: "status", labelEn: "Status", labelLocal: "สถานะ", format: "badge" },
+        CLAIM_CATEGORY_COLUMN,
+        CLAIM_DESCRIPTION_COLUMN,
+        CLAIM_AMOUNT_COLUMN,
+        CLAIM_STATUS_COLUMN,
       ],
       rowActions: [
         {
@@ -383,6 +408,18 @@ export const reimbursementsModule = defineModule({
       }
       return row;
     };
+
+    // Shared claim-update writer for the approve/reject handlers: persists the
+    // mutated claim onto the same record, preserving recordId, schemaVersion,
+    // and the existing sortKey when present.
+    const putClaimUpdate = (existingRow: ModuleRecord, nextData: ReimbursementClaimData) =>
+      ctx.storage.put({
+        recordType: REIMBURSEMENT_CLAIM_RECORD_TYPE,
+        recordId: existingRow.id,
+        schemaVersion: 1,
+        ...(existingRow.sortKey ? { sortKey: existingRow.sortKey } : {}),
+        data: nextData,
+      });
 
     return createModuleRouter(ctx, [
       {
@@ -708,13 +745,7 @@ export const reimbursementsModule = defineModule({
             reviewedAt: claim.reviewedAt ?? new Date().toISOString(),
           };
 
-          const updated = await ctx.storage.put({
-            recordType: REIMBURSEMENT_CLAIM_RECORD_TYPE,
-            recordId: existingRow.id,
-            schemaVersion: 1,
-            ...(existingRow.sortKey ? { sortKey: existingRow.sortKey } : {}),
-            data: nextData,
-          });
+          const updated = await putClaimUpdate(existingRow, nextData);
 
           return jsonResponse({ ...toClaimResponse(updated), draft });
         },
@@ -754,13 +785,7 @@ export const reimbursementsModule = defineModule({
             rejectionReason: parsed.reason ?? null,
           };
 
-          const updated = await ctx.storage.put({
-            recordType: REIMBURSEMENT_CLAIM_RECORD_TYPE,
-            recordId: existingRow.id,
-            schemaVersion: 1,
-            ...(existingRow.sortKey ? { sortKey: existingRow.sortKey } : {}),
-            data: nextData,
-          });
+          const updated = await putClaimUpdate(existingRow, nextData);
 
           return jsonResponse(toClaimResponse(updated));
         },
