@@ -1,7 +1,6 @@
 import type { CounterpartyLegalType } from "@zeroerp/contracts";
 import { toast } from "svelte-sonner";
 import type { AccountOption } from "#lib/api/accounts.ts";
-import { StructuredLedgerApiError } from "#lib/api/client.ts";
 import {
   type ContactOption,
   createDocumentDraft,
@@ -9,7 +8,7 @@ import {
   type NewDocumentSubmitInput,
   quickCreateContact,
 } from "#lib/api/documents.ts";
-import { errMessage } from "#lib/utils.ts";
+import { errMessage, structuredApiErrorMessage } from "#lib/utils.ts";
 import { workspace } from "./workspace.svelte.ts";
 
 interface QuickContactInput {
@@ -62,8 +61,8 @@ class NewDocumentFlowState {
   /**
    * Shared submit flow for the new-document dialog (inbox / documents routes):
    * resets the error, flips `submitting`, calls createDocumentDraft, closes the
-   * dialog, toasts per outcome (posted vs draft-saved), maps
-   * StructuredLedgerApiError -> `${userMessage} ${recoveryHint}` into `error`
+   * dialog, toasts per outcome (posted vs draft-saved), maps structured ledger
+   * API errors into `error` via the shared structuredApiErrorMessage util
    * (Error.message otherwise, `fallbackError` for anything else), and always
    * clears `submitting`. Per-page side effects ride along as hooks:
    * `onPosted` (inbox: statusBanner), `onDraftSaved` (documents:
@@ -99,11 +98,7 @@ class NewDocumentFlowState {
       }
       await opts.onSettled?.(Boolean(res.docNumber));
     } catch (err) {
-      if (err instanceof StructuredLedgerApiError) {
-        this.error = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
-      } else {
-        this.error = errMessage(err, opts.fallbackError);
-      }
+      this.error = structuredApiErrorMessage(err, opts.fallbackError);
     } finally {
       this.submitting = false;
     }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import { apiFetch } from "#lib/api/client.ts";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -13,7 +13,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import * as Table from "$lib/components/ui/table";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay, structuredApiErrorMessage } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import BanIcon from "@lucide/svelte/icons/ban";
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
@@ -318,11 +318,7 @@
       selectedBankId = created.id;
       await loadAccountsAndInit();
     } catch (err) {
-      if (err instanceof StructuredLedgerApiError) {
-        bankFormError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
-      } else {
-        bankFormError = errMessage(err, workspace.t.toasts.updateFailed);
-      }
+      bankFormError = structuredApiErrorMessage(err, workspace.t.toasts.updateFailed);
     } finally {
       creatingBank = false;
     }
@@ -394,11 +390,7 @@
       previewData = null;
       await loadReconciliation(selectedBankId);
     } catch (err) {
-      if (err instanceof StructuredLedgerApiError) {
-        importError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
-      } else {
-        importError = errMessage(err, workspace.t.toasts.csvImportFailed);
-      }
+      importError = structuredApiErrorMessage(err, workspace.t.toasts.csvImportFailed);
     } finally {
       committing = false;
     }

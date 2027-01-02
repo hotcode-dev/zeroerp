@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { StructuredLedgerApiError, apiDownload, apiFetch } from "#lib/api/client.ts";
+  import { apiDownload, apiFetch } from "#lib/api/client.ts";
   import * as Alert from "$lib/components/ui/alert";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -12,7 +12,7 @@
   import * as Table from "$lib/components/ui/table";
   import { translateCode } from "#lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay, structuredApiErrorMessage } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import BanIcon from "@lucide/svelte/icons/ban";
   import DownloadIcon from "@lucide/svelte/icons/download";
@@ -117,17 +117,6 @@
     }
   });
 
-  /**
-   * Action-error mapping shared by the three submit handlers: structured ledger
-   * errors render as "userMessage recoveryHint"; everything else delegates to
-   * the shared errMessage (Error.message, or the per-action fallback string).
-   */
-  function actionErrorMessage(err: unknown, fallback: string): string {
-    return err instanceof StructuredLedgerApiError
-      ? `${err.structured.userMessage} ${err.structured.recoveryHint}`
-      : errMessage(err, fallback);
-  }
-
   async function downloadTaxPdf(taxDocId: string, docNumber: string) {
     try {
       const filename = await apiDownload(
@@ -157,7 +146,7 @@
       onClose();
       await onSuccess();
     } catch (err) {
-      actionError = actionErrorMessage(err, "Void failed.");
+      actionError = structuredApiErrorMessage(err, "Void failed.");
     } finally {
       submitting = false;
     }
@@ -182,7 +171,7 @@
       onClose();
       await onSuccess();
     } catch (err) {
-      actionError = actionErrorMessage(err, "Failed to attach tax invoice.");
+      actionError = structuredApiErrorMessage(err, "Failed to attach tax invoice.");
     } finally {
       submitting = false;
     }
@@ -206,7 +195,7 @@
       onClose();
       await onSuccess();
     } catch (err) {
-      actionError = actionErrorMessage(err, "Failed to issue credit note.");
+      actionError = structuredApiErrorMessage(err, "Failed to issue credit note.");
     } finally {
       submitting = false;
     }
