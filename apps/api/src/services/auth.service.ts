@@ -495,6 +495,22 @@ export class AuthService {
     const row = res.rows[0];
     if (row?.auth_surface !== "jwt_bearer") return null;
 
+    // Both family-revocation paths (replay + rotation race) log the identical
+    // 5-field binding; single-source it so the audit shape cannot drift
+    // (Ponytail Rung 2).
+    const logSessionFamilyRevoked = (message: string) => {
+      apiLogger.warn(
+        {
+          traceId: opts?.traceId,
+          orgId: row.org_id,
+          userId: row.user_id,
+          familyId: row.family_id,
+          sessionId: row.session_id,
+        },
+        message,
+      );
+    };
+
     // Check replay BEFORE expiry so an expired-but-revoked token still revokes active descendants.
     if (row.revoked_at !== null) {
       await runInOrgTx(this.db, row.org_id, async (tx) => {
@@ -505,16 +521,7 @@ export class AuthService {
           .where("revoked_at", "is", null)
           .execute();
       });
-      apiLogger.warn(
-        {
-          traceId: opts?.traceId,
-          orgId: row.org_id,
-          userId: row.user_id,
-          familyId: row.family_id,
-          sessionId: row.session_id,
-        },
-        "Refresh token replay detected; revoked session family",
-      );
+      logSessionFamilyRevoked("Refresh token replay detected; revoked session family");
       return null;
     }
 
@@ -568,14 +575,7 @@ export class AuthService {
     });
 
     if (outcome !== "rotated") {
-      apiLogger.warn(
-        {
-          traceId: opts?.traceId,
-          orgId: row.org_id,
-          userId: row.user_id,
-          familyId: row.family_id,
-          sessionId: row.session_id,
-        },
+      logSessionFamilyRevoked(
         "Concurrent refresh token rotation race detected; revoked session family",
       );
       return null;
