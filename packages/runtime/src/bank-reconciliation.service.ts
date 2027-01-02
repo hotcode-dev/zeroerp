@@ -26,6 +26,7 @@ import {
   type StatementFileFormat,
   StatementParseError,
   type StatementRowError,
+  toDec2,
 } from "@zeroerp/core";
 import { type DbTx, runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import {
@@ -209,8 +210,8 @@ export interface UnmatchedStatementLineView {
  */
 function signedAllocTx(direction: "inbound" | "outbound", amountTx: DecimalString): string {
   return direction === "inbound"
-    ? new Decimal(amountTx).abs().toFixed(2)
-    : new Decimal(amountTx).abs().negated().toFixed(2);
+    ? toDec2(new Decimal(amountTx).abs())
+    : toDec2(new Decimal(amountTx).abs().negated());
 }
 
 export class StatementValidationError extends Error {
@@ -302,7 +303,7 @@ export class BankReconciliationService {
       glAccountName: row.gl_account_name,
       presetId: row.preset_id,
       customMapper,
-      openingBalanceTx: new Decimal(row.opening_balance_tx).toFixed(2),
+      openingBalanceTx: toDec2(row.opening_balance_tx),
       openingBalanceDate: row.opening_balance_date as FiscalDate,
       isActive: row.is_active,
       createdAt:
@@ -1237,15 +1238,13 @@ export class BankReconciliationService {
           signedAmountTx: signedDec.toFixed(2),
           allocatedAmountTx: allocatedDec.toFixed(2),
           remainingAmountTx: remainingDec.toFixed(2),
-          runningBalanceTx: l.running_balance_tx
-            ? new Decimal(l.running_balance_tx).toFixed(2)
-            : null,
+          runningBalanceTx: l.running_balance_tx ? toDec2(l.running_balance_tx) : null,
           currency: l.currency as CurrencyCode,
           status: l.status,
           activeLinks: links.map((k) => ({
             linkId: k.id,
             journalLineId: k.journal_line_id,
-            allocatedAmountTx: new Decimal(k.allocated_amount_tx).toFixed(2),
+            allocatedAmountTx: toDec2(k.allocated_amount_tx),
           })),
         };
       });
@@ -1399,7 +1398,7 @@ export class BankReconciliationService {
               confidence: hasWht ? 0.88 : 0.95,
               targetId: doc.id,
               label: `Settle ${doc.doc_number} (${doc.contact_name})${hasWht ? ` [WHT ${match.impliedWhtTx}]` : ""}`,
-              suggestedAmountTx: new Decimal(doc.open_balance_tx).toFixed(2),
+              suggestedAmountTx: toDec2(doc.open_balance_tx),
               impliedWhtTx: match.impliedWhtTx,
               contactId: doc.contact_id,
               docType: doc.doc_type,
@@ -1425,7 +1424,7 @@ export class BankReconciliationService {
             counterAccountId: clearingAcctId,
             clearedOriginalCurrency: lot.tx_currency as CurrencyCode,
             clearedOriginalTxAmount: lotTxNet.abs().toFixed(2),
-            clearedOriginalBaseAmount: new Decimal(lot.base_net).abs().toFixed(2),
+            clearedOriginalBaseAmount: toDec2(new Decimal(lot.base_net).abs()),
           });
         }
 

@@ -1,7 +1,6 @@
 import { ProcurementDomainError, toDec2 } from "@zeroerp/core";
 import { fetchEntityRowById, runInOrgTx } from "@zeroerp/db";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
-import Decimal from "decimal.js";
 import { renderDocPdf } from "./pdf-context.ts";
 
 export async function renderPurchaseOrderPdf(
@@ -46,16 +45,16 @@ export async function renderPurchaseOrderPdf(
         shippingAddress: po.header.shipping_address ?? entity.legal_name,
         notes: po.header.notes,
         currency: po.header.currency,
-        subtotalTx: new Decimal(po.header.subtotal_tx).toFixed(2),
-        estimatedTaxTx: new Decimal(po.header.estimated_tax_tx).toFixed(2),
-        grandTotalTx: new Decimal(po.header.grand_total_tx).toFixed(2),
+        subtotalTx: toDec2(po.header.subtotal_tx),
+        estimatedTaxTx: toDec2(po.header.estimated_tax_tx),
+        grandTotalTx: toDec2(po.header.grand_total_tx),
         lines: po.lines.map((l) => ({
           lineNo: l.line_no,
           vendorSku: l.vendor_sku ?? "-",
           description: l.description,
           qtyOrdered: toDec2(l.qty_ordered),
           unitPriceTx: toDec2(l.unit_price_tx),
-          lineAmountTx: new Decimal(l.line_amount_tx).toFixed(2),
+          lineAmountTx: toDec2(l.line_amount_tx),
         })),
       },
     };

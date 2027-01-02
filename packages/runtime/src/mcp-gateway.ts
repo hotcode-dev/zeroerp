@@ -26,6 +26,7 @@ import {
   QuotationDomainError,
   SalesQuotationService,
   SequenceService,
+  toDec6,
 } from "@zeroerp/core";
 import { type DbTx, runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import { AccountService, LedgerQueryService } from "@zeroerp/ledger";
@@ -310,7 +311,7 @@ export class DbMcpGateway implements McpGatewayPort {
           const qty = new Decimal(l.qtyRequested);
           if (qty.lte(0)) throw new Error(`RFQ line ${idx + 1} qtyRequested must be > 0`);
           const targetPrice =
-            l.targetUnitPriceTx !== undefined ? new Decimal(l.targetUnitPriceTx).toFixed(6) : null;
+            l.targetUnitPriceTx !== undefined ? toDec6(l.targetUnitPriceTx) : null;
           await tx
             .insertInto("ops.rfq_lines")
             .values({
