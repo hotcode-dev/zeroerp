@@ -20,12 +20,12 @@ import { scrubThaiIdPii } from "../src/logger.ts";
 
 const migratorUrl =
   process.env.DATABASE_MIGRATOR_URL ??
-  "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5439/zeroerp";
+  "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5432/zeroerp";
 const appUrl =
-  process.env.DATABASE_URL ?? "postgres://zeroerp_app:zeroerp_app_dev@localhost:5439/zeroerp";
+  process.env.DATABASE_URL ?? "postgres://zeroerp_app:zeroerp_app_dev@localhost:5432/zeroerp";
 const mcpUrl =
   process.env.DATABASE_MCP_URL ??
-  "postgres://zeroerp_mcp_ro_draft:zeroerp_mcp_dev@localhost:5439/zeroerp";
+  "postgres://zeroerp_mcp_ro_draft:zeroerp_mcp_dev@localhost:5432/zeroerp";
 
 describe("apps/api E2E (Phase 1A CUJs 1, 2, 3, 7 + negative security cases)", () => {
   let zdb: ZeroErpDb;
