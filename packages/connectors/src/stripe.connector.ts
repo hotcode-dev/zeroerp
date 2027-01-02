@@ -8,6 +8,7 @@ import {
 import type { ExternalConnector, NormalizedConnectorEvent } from "@zeroerp/contracts/server";
 import Decimal from "decimal.js";
 import { z } from "zod";
+import { resolvePullContext } from "./pull-context.ts";
 import { fetchPinnedJson } from "./secret-resolver.ts";
 
 const STRIPE_ORIGIN = "https://api.stripe.com";
@@ -231,11 +232,7 @@ export const stripeConnector: ExternalConnector = {
   },
 
   async pullEvents(input) {
-    const mode = input.config.mode;
-    const apiKey = input.secrets.apiKey;
-    const currency = (
-      typeof input.config.currency === "string" ? input.config.currency.toUpperCase() : "USD"
-    ) as CurrencyCode;
+    const { mode, apiKey, currency } = resolvePullContext(input);
 
     if (mode === "mock" || !apiKey) {
       const events = buildMockStripeEvents(currency, input.sinceDate);
