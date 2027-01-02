@@ -939,6 +939,208 @@ describe("shared posting-plan engine (policy parameterization)", () => {
     expect(counter.baseCredit).toBe("100.00");
   });
 
+  // -------------------------------------------------------------------------
+  // Mirror-branch dedupe regression pins: the BankTransactionPosted
+  // inbound/outbound branches were collapsed onto three file-local helpers
+  // (clearingLot, pushRealizedFx, counterLine). These pins assert the
+  // per-direction realized-FX formulas and the DR/CR placement of every
+  // shared sub-block in BOTH directions — a helper that swapped a side,
+  // a formula, or a rounding order fails here.
+  // -------------------------------------------------------------------------
+
+  test("BankTransactionPosted clearing lot: outbound posts a DR lot line + per-direction realized-FX formula (gain and loss)", () => {
+    const accounts = makeAccounts();
+    const counterAccountId = newUuidV7();
+    const glAccountId = newUuidV7();
+    const base = {
+      bankAccountId: newUuidV7(),
+      glAccountId,
+      txnDate: "2026-12-15",
+      direction: "outbound" as const,
+      amountTx: "100.00",
+      bankFeeTx: "10.00",
+      currency: "USD",
+      counterAccountId,
+      fxRate: "1",
+      fxRateType: "identity" as const,
+      fxRateDate: "2026-12-01",
+      fxRateSource: "system",
+      memo: "outbound clearing lot",
+      clearsJournalLineId: newUuidV7(),
+      clearedOriginalCurrency: "USD",
+    };
+
+    // Gain: realizedFx = clearedBase - (amountBase - feeBase) = 120 - 90 = +30.
+    const gain = buildPostingPlanEngine(
+      makeEvent("BankTransactionPosted", {
+        ...base,
+        clearedOriginalTxAmount: "120.00",
+        clearedOriginalBaseAmount: "120.00",
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    // Outbound lot line is DR-side (mirror of the inbound CR pin above).
+    const lotGain = gain.lines.find((l) => l.fxRateSource === "clearing_lot")!;
+    expect(lotGain.accountId).toBe(counterAccountId);
+    expect(lotGain.txCurrency).toBe("USD");
+    expect(lotGain.txDebit).toBe("120.00");
+    expect(lotGain.txCredit).toBe("0");
+    expect(lotGain.baseDebit).toBe("120.00");
+    expect(lotGain.baseCredit).toBe("0");
+    // Cleared ccy === functional -> "1" / identity branch of the ternary.
+    expect(lotGain.fxRate).toBe("1");
+    expect(lotGain.fxRateType).toBe("identity");
+    expect(lotGain.fxRateDate).toBe("2026-12-15");
+    expect(lotGain.isFunctionalAdjustment).toBe(false);
+    const gainLine = taxLineFor(gain, accounts.FX_GAIN_REALIZED)!;
+    expect(gainLine.txDebit).toBe("0");
+    expect(gainLine.txCredit).toBe("30.00");
+    expect(gainLine.baseDebit).toBe("0");
+    expect(gainLine.baseCredit).toBe("30.00");
+    expect(gainLine.txCurrency).toBe("USD");
+    expect(gainLine.fxRate).toBe("1");
+    expect(gainLine.fxRateType).toBe("identity");
+    expect(gainLine.fxRateSource).toBe("system");
+    expect(gainLine.fxRateDate).toBe("2026-12-01");
+    expect(gainLine.isFunctionalAdjustment).toBe(false);
+    expect(taxLineFor(gain, accounts.FX_LOSS_REALIZED)).toBeUndefined();
+    assertBalanced(gain);
+
+    // Loss: realizedFx = 50 - 90 = -40 (the inbound formula would give
+    // 100 + 10 - 50 = +60 — a swapped formula flips the account here).
+    const loss = buildPostingPlanEngine(
+      makeEvent("BankTransactionPosted", {
+        ...base,
+        clearedOriginalTxAmount: "50.00",
+        clearedOriginalBaseAmount: "50.00",
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    const lossLine = taxLineFor(loss, accounts.FX_LOSS_REALIZED)!;
+    expect(lossLine.txDebit).toBe("40.00");
+    expect(lossLine.txCredit).toBe("0");
+    expect(lossLine.baseDebit).toBe("40.00");
+    expect(lossLine.baseCredit).toBe("0");
+    expect(taxLineFor(loss, accounts.FX_GAIN_REALIZED)).toBeUndefined();
+    assertBalanced(loss);
+  });
+
+  test("BankTransactionPosted inbound clearing lot keeps the fee term in the realized-FX formula (loss, not gain)", () => {
+    const accounts = makeAccounts();
+    const counterAccountId = newUuidV7();
+    const plan = buildPostingPlanEngine(
+      makeEvent("BankTransactionPosted", {
+        bankAccountId: newUuidV7(),
+        glAccountId: newUuidV7(),
+        txnDate: "2026-12-15",
+        direction: "inbound",
+        amountTx: "100.00",
+        bankFeeTx: "10.00",
+        currency: "USD",
+        counterAccountId,
+        fxRate: "1",
+        fxRateType: "identity",
+        fxRateDate: "2026-12-01",
+        fxRateSource: "system",
+        memo: "inbound clearing lot loss",
+        clearsJournalLineId: newUuidV7(),
+        clearedOriginalCurrency: "USD",
+        clearedOriginalTxAmount: "120.00",
+        clearedOriginalBaseAmount: "115.00",
+      }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    // Inbound lot line stays CR-side.
+    const lot = plan.lines.find((l) => l.fxRateSource === "clearing_lot")!;
+    expect(lot.txDebit).toBe("0");
+    expect(lot.txCredit).toBe("120.00");
+    expect(lot.baseDebit).toBe("0");
+    expect(lot.baseCredit).toBe("115.00");
+    // realizedFx = 100 + 10 - 115 = -5 -> loss. Dropping the fee term would
+    // post -15; using the outbound formula would post a +5 gain.
+    const loss = taxLineFor(plan, accounts.FX_LOSS_REALIZED)!;
+    expect(loss.txDebit).toBe("5.00");
+    expect(loss.txCredit).toBe("0");
+    expect(loss.baseDebit).toBe("5.00");
+    expect(loss.baseCredit).toBe("0");
+    expect(taxLineFor(plan, accounts.FX_GAIN_REALIZED)).toBeUndefined();
+    assertBalanced(plan);
+  });
+
+  test("BankTransactionPosted non-clearing counter line: full field set, both directions, payload quartet verbatim", () => {
+    const accounts = makeAccounts();
+    const counterAccountId = newUuidV7();
+    const QUARTET = {
+      currency: "THB",
+      fxRate: "2.5",
+      fxRateType: "execution" as const,
+      fxRateSource: "bot_v2_api",
+      fxRateDate: "2026-11-15",
+    };
+    const base = {
+      bankAccountId: newUuidV7(),
+      glAccountId: newUuidV7(),
+      txnDate: "2026-12-01",
+      amountTx: "100.00",
+      bankFeeTx: "20.00",
+      counterAccountId,
+      memo: "counter quartet",
+      ...QUARTET,
+    };
+
+    const expectCounter = (
+      line: JournalLinePlan,
+      side: "debit" | "credit",
+      tx: string,
+      baseAmt: string,
+    ) => {
+      expect(line.accountId).toBe(counterAccountId);
+      expect(line.txCurrency).toBe("THB");
+      expect(line.fxRate).toBe("2.5");
+      expect(line.fxRateType).toBe("execution");
+      expect(line.fxRateSource).toBe("bot_v2_api");
+      expect(line.fxRateDate).toBe("2026-11-15");
+      if (side === "debit") {
+        expect(line.txDebit).toBe(tx);
+        expect(line.txCredit).toBe("0");
+        expect(line.baseDebit).toBe(baseAmt);
+        expect(line.baseCredit).toBe("0");
+      } else {
+        expect(line.txDebit).toBe("0");
+        expect(line.txCredit).toBe(tx);
+        expect(line.baseDebit).toBe("0");
+        expect(line.baseCredit).toBe(baseAmt);
+      }
+      expect(line.isFunctionalAdjustment).toBe(false);
+    };
+
+    // Inbound: counter = amount + fee; base = sum of pre-rounded components.
+    const inbound = buildPostingPlanEngine(
+      makeEvent("BankTransactionPosted", { ...base, direction: "inbound" }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expectCounter(taxLineFor(inbound, counterAccountId)!, "credit", "120.00", "300.00");
+    assertBalanced(inbound);
+
+    // Outbound: counter = amount - fee; base = difference of components.
+    const outbound = buildPostingPlanEngine(
+      makeEvent("BankTransactionPosted", { ...base, direction: "outbound" }),
+      accounts,
+      FX,
+      THAI_POLICY,
+    );
+    expectCounter(taxLineFor(outbound, counterAccountId)!, "debit", "80.00", "200.00");
+    assertBalanced(outbound);
+  });
+
   test("SalesInvoicePosted pins the AR_CONTROL header + per-line credits (shared builder)", () => {
     const accounts = makeAccounts();
     const plan = buildPostingPlanEngine(
