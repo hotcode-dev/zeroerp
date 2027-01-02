@@ -4,8 +4,8 @@ import { createZeroErpDb, runInOrgTx, runMigrations, sql, type ZeroErpDb } from 
 import { findAttachmentRowBySha256 } from "../src/services/attachment-lookup.ts";
 
 const migratorUrl =
-  process.env.DATABASE_MIGRATOR_URL ?? "postgres://zeroerp_migrator:***@localhost:5439/zeroerp";
-const appUrl = process.env.DATABASE_URL ?? "postgres://zeroerp_app:***@localhost:5439/zeroerp";
+  process.env.DATABASE_MIGRATOR_URL ?? "postgres://zeroerp_migrator:***@localhost:5432/zeroerp";
+const appUrl = process.env.DATABASE_URL ?? "postgres://zeroerp_app:***@localhost:5432/zeroerp";
 
 // Unit coverage for the shared `ops.attachments` sha256 lookup helper used by
 // both attachment download surfaces (module route port + REST route).

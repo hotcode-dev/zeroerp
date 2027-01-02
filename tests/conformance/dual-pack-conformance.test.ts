@@ -39,12 +39,12 @@ import { minimalStubPack } from "./pack-minimal.stub.ts";
 
 const migratorUrl =
   process.env.DATABASE_MIGRATOR_URL ??
-  "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5439/zeroerp";
+  "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5432/zeroerp";
 const appUrl =
-  process.env.DATABASE_URL ?? "postgres://zeroerp_app:zeroerp_app_dev@localhost:5439/zeroerp";
+  process.env.DATABASE_URL ?? "postgres://zeroerp_app:zeroerp_app_dev@localhost:5432/zeroerp";
 const mcpUrl =
   process.env.DATABASE_MCP_URL ??
-  "postgres://zeroerp_mcp_ro_draft:zeroerp_mcp_dev@localhost:5439/zeroerp";
+  "postgres://zeroerp_mcp_ro_draft:zeroerp_mcp_dev@localhost:5432/zeroerp";
 
 // Milestone 1B.2 compiles a real Typst PDF and extracts text with poppler; skip it
 // (with a printed reason) when either binary is absent. Note: the test also carries

@@ -22,10 +22,10 @@ import { createAssistantRoutes } from "../src/routes/assistant.ts";
 import type { AuthenticatedPrincipal } from "../src/services/auth.service.ts";
 
 const migratorUrl =
-  process.env.DATABASE_MIGRATOR_URL ?? "postgres://zeroerp_migrator:***@localhost:5439/zeroerp";
-const appUrl = process.env.DATABASE_URL ?? "postgres://zeroerp_app:***@localhost:5439/zeroerp";
+  process.env.DATABASE_MIGRATOR_URL ?? "postgres://zeroerp_migrator:***@localhost:5432/zeroerp";
+const appUrl = process.env.DATABASE_URL ?? "postgres://zeroerp_app:***@localhost:5432/zeroerp";
 const mcpUrl =
-  process.env.DATABASE_MCP_URL ?? "postgres://zeroerp_mcp_ro_draft:***@localhost:5439/zeroerp";
+  process.env.DATABASE_MCP_URL ?? "postgres://zeroerp_mcp_ro_draft:***@localhost:5432/zeroerp";
 
 const PUBLIC_ORIGIN = "http://localhost:3000";
 const PASSWORD = "assistant-e2e-password-123";

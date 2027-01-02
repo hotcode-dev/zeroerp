@@ -33,12 +33,12 @@ import {
 
 const migratorUrl =
   process.env.DATABASE_MIGRATOR_URL ??
-  "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5439/zeroerp";
+  "postgres://zeroerp_migrator:zeroerp_migrator_dev@localhost:5432/zeroerp";
 const appUrl =
-  process.env.DATABASE_URL ?? "postgres://zeroerp_app:zeroerp_app_dev@localhost:5439/zeroerp";
+  process.env.DATABASE_URL ?? "postgres://zeroerp_app:zeroerp_app_dev@localhost:5432/zeroerp";
 const workerUrl =
   process.env.DATABASE_WORKER_URL ??
-  "postgres://zeroerp_worker_ro_draft:zeroerp_worker_dev@localhost:5439/zeroerp";
+  "postgres://zeroerp_worker_ro_draft:zeroerp_worker_dev@localhost:5432/zeroerp";
 
 // Typst is a runtime dependency for statutory PDFs; the settlement test below renders
 // a real PDF, so skip it (with a printed reason) when the binary is absent.
