@@ -111,8 +111,11 @@ describe("role grant + signed alloc single source of truth (zf-hdz-e9bba3ce)", (
     expect(end).toBeGreaterThan(start);
     const helper = src.slice(start, end);
     expect(helper).toContain('direction === "inbound"');
-    expect(helper).toContain(".abs().toFixed(2)");
-    expect(helper).toContain(".abs().negated().toFixed(2)");
+    // The 2-decimal formatting now routes through the toDec2 single-source
+    // helper (zf-hdz-bdbe6428); the abs/negated semantics pinned here are
+    // unchanged — only the implicit-default toFixed(2) call was converted.
+    expect(helper).toContain("toDec2(new Decimal(amountTx).abs())");
+    expect(helper).toContain("toDec2(new Decimal(amountTx).abs().negated())");
   });
 
   test("the one-line side ternaries stay inline (explicitly out of scope)", () => {
