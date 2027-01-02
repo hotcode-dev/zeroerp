@@ -1,4 +1,4 @@
-import { QuotationDomainError } from "@zeroerp/core";
+import { QuotationDomainError, toDec2 } from "@zeroerp/core";
 import { fetchEntityRowById, runInOrgTx } from "@zeroerp/db";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
@@ -53,10 +53,8 @@ export async function renderQuotationPdf(
           lineNo: l.line_no,
           itemSku: l.item_sku ?? "-",
           description: l.description,
-          quantity: new Decimal(l.quantity).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
-          unitPriceTx: new Decimal(l.unit_price_tx)
-            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-            .toFixed(2),
+          quantity: toDec2(l.quantity),
+          unitPriceTx: toDec2(l.unit_price_tx),
           discountTx: new Decimal(l.discount_tx).toFixed(2),
           lineAmountTx: new Decimal(l.line_amount_tx).toFixed(2),
         })),

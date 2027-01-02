@@ -712,10 +712,7 @@ export class SalesQuotationService {
       // If a discount was applied, pass net effective unit price so qty * unitPrice matches lineAmountTx cleanly.
       const qtyDec = new Decimal(l.quantity);
       const netAmountDec = new Decimal(l.line_amount_tx);
-      const effectiveUnitPrice = netAmountDec
-        .div(qtyDec)
-        .toDecimalPlaces(6, Decimal.ROUND_HALF_UP)
-        .toFixed(6);
+      const effectiveUnitPrice = toDec6(netAmountDec.div(qtyDec));
 
       return {
         ...(l.item_id ? { itemId: l.item_id } : {}),

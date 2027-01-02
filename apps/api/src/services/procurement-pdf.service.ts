@@ -1,4 +1,4 @@
-import { ProcurementDomainError } from "@zeroerp/core";
+import { ProcurementDomainError, toDec2 } from "@zeroerp/core";
 import { fetchEntityRowById, runInOrgTx } from "@zeroerp/db";
 import type { ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
@@ -53,12 +53,8 @@ export async function renderPurchaseOrderPdf(
           lineNo: l.line_no,
           vendorSku: l.vendor_sku ?? "-",
           description: l.description,
-          qtyOrdered: new Decimal(l.qty_ordered)
-            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-            .toFixed(2),
-          unitPriceTx: new Decimal(l.unit_price_tx)
-            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-            .toFixed(2),
+          qtyOrdered: toDec2(l.qty_ordered),
+          unitPriceTx: toDec2(l.unit_price_tx),
           lineAmountTx: new Decimal(l.line_amount_tx).toFixed(2),
         })),
       },
@@ -109,9 +105,7 @@ export async function renderRfqPdf(
         lines: rfq.lines.map((l) => ({
           lineNo: l.line_no,
           description: l.description,
-          qtyRequested: new Decimal(l.qty_requested)
-            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-            .toFixed(2),
+          qtyRequested: toDec2(l.qty_requested),
         })),
       },
     };

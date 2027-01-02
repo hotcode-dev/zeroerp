@@ -8,7 +8,7 @@ import {
   type UUIDv7,
 } from "@zeroerp/contracts";
 import type { PersistedTaxLineSnapshot, TaxReminderItem } from "@zeroerp/contracts/server";
-import type { BankAccountsService, TaxRegistrationService } from "@zeroerp/core";
+import { type BankAccountsService, type TaxRegistrationService, toDec2 } from "@zeroerp/core";
 import { type DbTx, runInOrgTx, sql, type ZeroErpKysely } from "@zeroerp/db";
 import {
   type FiscalPeriodService,
@@ -340,7 +340,7 @@ export class CloseCockpitService {
     const periodEntriesCount = Number.parseInt(periodEntriesRes.rows[0]?.cnt ?? "0", 10);
     const periodStmtCount = Number.parseInt(periodStmtRes.rows[0]?.cnt ?? "0", 10);
     const isNilMonth = periodEntriesCount === 0 && periodStmtCount === 0;
-    const maxBankVarianceTx = maxVarianceAbs.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2);
+    const maxBankVarianceTx = toDec2(maxVarianceAbs);
 
     const blockers: string[] = [];
     if (pendingDraftsCount > 0) {
@@ -524,12 +524,12 @@ export class CloseCockpitService {
         a.openCount === 0
           ? emptyAging()
           : {
-              current: a.current.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
-              days1To30: a.days1To30.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
-              days31To60: a.days31To60.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
-              days61To90: a.days61To90.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
-              days90Plus: a.days90Plus.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
-              totalBase: a.totalBase.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2),
+              current: toDec2(a.current),
+              days1To30: toDec2(a.days1To30),
+              days31To60: toDec2(a.days31To60),
+              days61To90: toDec2(a.days61To90),
+              days90Plus: toDec2(a.days90Plus),
+              totalBase: toDec2(a.totalBase),
               openCount: a.openCount,
             };
 

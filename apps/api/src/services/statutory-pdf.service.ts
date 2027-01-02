@@ -1,4 +1,5 @@
 import type { DocumentTemplateSpec, StatutoryDocKind } from "@zeroerp/contracts/server";
+import { toDec2 } from "@zeroerp/core";
 import { fetchEntityRowById, runInOrgTx, type ZeroErpKysely } from "@zeroerp/db";
 import { parseJsonObject, type ZeroErpRuntime } from "@zeroerp/runtime";
 import Decimal from "decimal.js";
@@ -175,10 +176,7 @@ export async function loadTaxDocumentPdfPayload(
   const paidBaseThb =
     whtLines.length > 0
       ? whtLines.reduce((acc, tl) => acc.plus(tl.taxable_base_base_ccy), new Decimal(0)).toFixed(2)
-      : new Decimal(loaded.doc.subtotal_tx)
-          .mul(loaded.doc.fx_rate)
-          .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-          .toFixed(2);
+      : toDec2(new Decimal(loaded.doc.subtotal_tx).mul(loaded.doc.fx_rate));
   const whtAmountThb =
     whtLines.length > 0
       ? whtLines.reduce((acc, tl) => acc.plus(tl.tax_amount_base_ccy), new Decimal(0)).toFixed(2)

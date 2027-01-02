@@ -12,6 +12,7 @@ import {
 } from "@zeroerp/contracts/server";
 import Decimal from "decimal.js";
 import { z } from "zod";
+import { toDec6 } from "./decimal-utils.ts";
 
 export const MAX_STATEMENT_BYTES = 10 * 1024 * 1024; // financial-math-ok
 export const MAX_STATEMENT_ROWS = 10_000;
@@ -305,7 +306,7 @@ function formatNormalizedAmount(val: Decimal): DecimalString {
 }
 
 function canonicalAmountForFingerprint(val: Decimal): string {
-  return val.toDecimalPlaces(6, Decimal.ROUND_HALF_UP).toFixed(6);
+  return toDec6(val);
 }
 
 function normalizeRefOrDesc(reference: string | null, description: string): string {
