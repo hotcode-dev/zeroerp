@@ -11,7 +11,7 @@
   import * as Table from "$lib/components/ui/table";
   import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { errMessage, formatMoneyDisplay } from "$lib/utils.js";
+  import { errMessage, formatMoneyDisplay, structuredApiErrorMessage } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
   import CalendarCheckIcon from "@lucide/svelte/icons/calendar-check";
@@ -146,17 +146,16 @@
       lockDialogOpen = false;
       await loadSummary(period.id);
     } catch (err) {
-      if (err instanceof StructuredLedgerApiError) {
-        if (err.structured.code === "PERIOD_CONCURRENT_POSTING") {
-          toast.error(workspace.t.cockpit.concurrentConflictToast);
-          lockDialogOpen = false;
-          await loadSummary(period.id);
-          return;
-        }
-        actionError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
-      } else {
-        actionError = errMessage(err, workspace.t.toasts.periodTransitionFailed);
+      if (
+        err instanceof StructuredLedgerApiError &&
+        err.structured.code === "PERIOD_CONCURRENT_POSTING"
+      ) {
+        toast.error(workspace.t.cockpit.concurrentConflictToast);
+        lockDialogOpen = false;
+        await loadSummary(period.id);
+        return;
       }
+      actionError = structuredApiErrorMessage(err, workspace.t.toasts.periodTransitionFailed);
       toast.error(actionError);
     } finally {
       transitioning = false;

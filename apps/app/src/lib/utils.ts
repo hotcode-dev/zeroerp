@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { StructuredLedgerApiError } from "./api/client.ts";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -11,6 +12,19 @@ export function cn(...inputs: ClassValue[]) {
  */
 export function errMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
+}
+
+/**
+ * Catch-block display-string mapping for API errors, single-sourced for all
+ * apps/app sites: structured ledger errors render as
+ * `${userMessage} ${recoveryHint}` (the client-side contract with the API's
+ * StructuredLedgerError shape — change the format here only); everything
+ * else delegates to errMessage (Error.message, or the provided fallback).
+ */
+export function structuredApiErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof StructuredLedgerApiError
+    ? `${err.structured.userMessage} ${err.structured.recoveryHint}`
+    : errMessage(err, fallback);
 }
 
 /**

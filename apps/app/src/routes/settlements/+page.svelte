@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import { apiFetch } from "#lib/api/client.ts";
   import type { BankAccountOption } from "#lib/api/bank-accounts.ts";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
   import TableRowsSkeleton from "$lib/components/TableRowsSkeleton.svelte";
@@ -16,7 +16,13 @@
   import * as Table from "$lib/components/ui/table";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { errMessage, formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "$lib/utils.js";
+  import {
+    errMessage,
+    formatDecimalUnits,
+    formatMoneyDisplay,
+    parseDecimalUnits,
+    structuredApiErrorMessage,
+  } from "$lib/utils.js";
   import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
   import ArrowDownLeftIcon from "@lucide/svelte/icons/arrow-down-left";
   import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
@@ -201,11 +207,7 @@
       dialogOpen = false;
       await load();
     } catch (err) {
-      if (err instanceof StructuredLedgerApiError) {
-        formError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
-      } else {
-        formError = errMessage(err, workspace.t.toasts.updateFailed);
-      }
+      formError = structuredApiErrorMessage(err, workspace.t.toasts.updateFailed);
     } finally {
       submitting = false;
     }
@@ -231,11 +233,7 @@
       reverseTarget = null;
       await load();
     } catch (err) {
-      if (err instanceof StructuredLedgerApiError) {
-        reverseError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
-      } else {
-        reverseError = errMessage(err, workspace.t.toasts.updateFailed);
-      }
+      reverseError = structuredApiErrorMessage(err, workspace.t.toasts.updateFailed);
     } finally {
       reversing = false;
     }

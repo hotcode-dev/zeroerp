@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { StructuredLedgerApiError, apiFetch } from "#lib/api/client.ts";
+  import { apiFetch } from "#lib/api/client.ts";
   import ActiveStatusBadge from "$lib/components/ActiveStatusBadge.svelte";
   import ActiveToggleButton from "$lib/components/ActiveToggleButton.svelte";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
@@ -23,7 +23,13 @@
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
   import { translateCode } from "$lib/i18n/index.ts";
   import { workspace } from "$lib/state/workspace.svelte.ts";
-  import { errMessage, formatDecimalUnits, formatMoneyDisplay, parseDecimalUnits } from "$lib/utils.js";
+  import {
+    errMessage,
+    formatDecimalUnits,
+    formatMoneyDisplay,
+    parseDecimalUnits,
+    structuredApiErrorMessage,
+  } from "$lib/utils.js";
   import BookOpenIcon from "@lucide/svelte/icons/book-open";
   import CalendarRangeIcon from "@lucide/svelte/icons/calendar-range";
   import CoinsIcon from "@lucide/svelte/icons/coins";
@@ -211,11 +217,7 @@
       journalDialogOpen = false;
       await loadLedger();
     } catch (err) {
-      if (err instanceof StructuredLedgerApiError) {
-        journalError = `${err.structured.userMessage} ${err.structured.recoveryHint}`;
-      } else {
-        journalError = errMessage(err, "Failed to post journal entry.");
-      }
+      journalError = structuredApiErrorMessage(err, "Failed to post journal entry.");
     } finally {
       postingJournal = false;
     }

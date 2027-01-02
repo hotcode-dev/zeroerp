@@ -71,7 +71,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("DocumentActionsDialogs: actionErrorMessage dedupe keeps error strings byte-identical", () => {
+describe("DocumentActionsDialogs: structuredApiErrorMessage delegation keeps error strings byte-identical", () => {
   it("renders 'userMessage recoveryHint' for a StructuredLedgerApiError (void)", async () => {
     stubRejectingFetch(STRUCTURED_ERROR);
     renderDialogs("void");
@@ -133,29 +133,36 @@ describe("documents page: local DocRow deduped onto the component's exported Doc
   });
 });
 
-describe("DocumentActionsDialogs: 3x StructuredLedgerApiError catch chain deduped onto a local helper", () => {
-  it("defines actionErrorMessage once, reusing the shared errMessage util", () => {
+describe("DocumentActionsDialogs: 3x StructuredLedgerApiError catch chains delegate to the shared util", () => {
+  it("has no local helper and no inline structured-error branch", () => {
     const src = readFileSync(
       join(process.cwd(), "src/lib/components/DocumentActionsDialogs.svelte"),
       "utf8",
     );
-    expect((src.match(/function actionErrorMessage\(/g) ?? []).length).toBe(1);
-    // The structured-error branch now exists exactly once (inside the helper).
-    expect((src.match(/err instanceof StructuredLedgerApiError/g) ?? []).length).toBe(1);
-    expect(src).toContain("errMessage(err, fallback)");
+    // The local actionErrorMessage helper is gone; the "userMessage recoveryHint"
+    // rendering is single-sourced in utils.ts (structuredApiErrorMessage), so
+    // this file must neither define nor re-implement it.
+    expect(src).not.toContain("actionErrorMessage");
+    expect((src.match(/err instanceof StructuredLedgerApiError/g) ?? []).length).toBe(0);
     // All three catch sites delegate with the byte-identical fallback strings.
-    expect(src).toContain('actionError = actionErrorMessage(err, "Void failed.");');
+    expect(src).toContain('actionError = structuredApiErrorMessage(err, "Void failed.");');
     expect(src).toContain(
-      'actionError = actionErrorMessage(err, "Failed to attach tax invoice.");',
+      'actionError = structuredApiErrorMessage(err, "Failed to attach tax invoice.");',
     );
-    expect(src).toContain('actionError = actionErrorMessage(err, "Failed to issue credit note.");');
+    expect(src).toContain(
+      'actionError = structuredApiErrorMessage(err, "Failed to issue credit note.");',
+    );
     // No leftover inline instanceof-Error ternaries in this file.
     expect(src).not.toContain("err instanceof Error");
   });
 
-  it("keeps the shared errMessage util untouched (explicitly out of scope)", () => {
+  it("single-sources the rendering contract in the shared utils.ts", () => {
     const src = readFileSync(join(process.cwd(), "src/lib/utils.ts"), "utf8");
-    expect(src).not.toContain("StructuredLedgerApiError");
+    expect((src.match(/export function structuredApiErrorMessage\(/g) ?? []).length).toBe(1);
+    // The structured-error branch and the errMessage delegation live exactly once.
+    expect((src.match(/err instanceof StructuredLedgerApiError/g) ?? []).length).toBe(1);
+    expect(src).toContain("errMessage(err, fallback)");
+    // errMessage itself is untouched.
     expect(src).toContain("err instanceof Error ? err.message : fallback");
   });
 });
