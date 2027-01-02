@@ -369,6 +369,86 @@ export function buildPostingPlanEngine(
           p.clearedOriginalBaseAmount,
       );
 
+      /**
+       * Clearing-lot computation + counter-line builder shared by the
+       * mirrored inbound/outbound branches: the four cleared values are
+       * computed once, the lot line is placed DR/CR by `side` (inbound
+       * credits the lot, outbound debits it), and `clearedBase` is returned
+       * because each branch's realized-FX formula consumes it — the formulas
+       * stay per-direction; only this block is shared. The line stays
+       * hand-written (computed clearing rate): `txLine` explicitly excludes
+       * lines with computed or non-payload rates.
+       */
+      const clearingLot = (
+        side: "debit" | "credit",
+      ): { line: JournalLinePlan; clearedBase: Decimal } => {
+        const clearedCcy = p.clearedOriginalCurrency!;
+        const clearedTx = new Decimal(p.clearedOriginalTxAmount!);
+        const clearedBase = new Decimal(r2(new Decimal(p.clearedOriginalBaseAmount!), scale));
+        const clearedFx = clearedCcy === funcCcy ? "1" : clearedBase.div(clearedTx).toFixed(10);
+        const tx = r2(clearedTx, scale);
+        const base = r2(clearedBase, scale);
+        return {
+          clearedBase,
+          line: {
+            accountId: p.counterAccountId,
+            txCurrency: clearedCcy,
+            txDebit: side === "debit" ? tx : "0",
+            txCredit: side === "credit" ? tx : "0",
+            fxRate: clearedFx,
+            fxRateType: clearedCcy === funcCcy ? "identity" : "execution",
+            fxRateSource: "clearing_lot",
+            fxRateDate: p.txnDate,
+            baseDebit: side === "debit" ? base : "0",
+            baseCredit: side === "credit" ? base : "0",
+            isFunctionalAdjustment: false,
+          },
+        };
+      };
+
+      /**
+       * Realized-FX gain/loss push shared by both directions. The realized-FX
+       * formulas stay per-direction (inbound: amountBase + feeBase - clearedBase;
+       * outbound: clearedBase - (amountBase - feeBase)); only this push block
+       * is byte-identical across the mirror branches.
+       */
+      const pushRealizedFx = (realizedFx: Decimal): void => {
+        if (realizedFx.gt(0)) {
+          lines.push(funcLine(accounts.FX_GAIN_REALIZED, new Decimal(0), realizedFx));
+        } else if (realizedFx.lt(0)) {
+          lines.push(funcLine(accounts.FX_LOSS_REALIZED, realizedFx.abs(), new Decimal(0)));
+        }
+      };
+
+      /**
+       * Non-clearing counter line shared by both directions at the payload fx
+       * fields. `txAmount`/`baseAmount` are the sum (inbound) or difference
+       * (outbound) of independently pre-rounded components — never re-rate the
+       * summed tx amount: r2((a+b)*rate) !== r2(a*rate) + r2(b*rate) at scale,
+       * so the base stays the component sum/difference.
+       */
+      const counterLine = (
+        txAmount: Decimal,
+        baseAmount: Decimal,
+        side: "debit" | "credit",
+      ): JournalLinePlan => {
+        const tx = r2(txAmount, scale);
+        const base = r2(baseAmount, scale);
+        return {
+          accountId: p.counterAccountId,
+          txCurrency: p.currency,
+          txDebit: side === "debit" ? tx : "0",
+          txCredit: side === "credit" ? tx : "0",
+          fxRate: p.fxRate,
+          fxRateType: p.fxRateType,
+          fxRateSource: p.fxRateSource,
+          fxRateDate: p.fxRateDate,
+          baseDebit: side === "debit" ? base : "0",
+          baseCredit: side === "credit" ? base : "0",
+          isFunctionalAdjustment: false,
+        };
+      };
+
       if (p.direction === "inbound") {
         // DR Bank GL for net cash received on statement.
         lines.push(fxLine(p, p.glAccountId, "debit", amountTx));
@@ -376,94 +456,22 @@ export function buildPostingPlanEngine(
         if (bankFeeTx.gt(0)) lines.push(bankFeeLine());
 
         if (isClearingLot) {
-          const clearedCcy = p.clearedOriginalCurrency!;
-          const clearedTx = new Decimal(p.clearedOriginalTxAmount!);
-          const clearedBase = new Decimal(r2(new Decimal(p.clearedOriginalBaseAmount!), scale));
-          const clearedFx = clearedCcy === funcCcy ? "1" : clearedBase.div(clearedTx).toFixed(10);
-
-          lines.push({
-            accountId: p.counterAccountId,
-            txCurrency: clearedCcy,
-            txDebit: "0",
-            txCredit: r2(clearedTx, scale),
-            fxRate: clearedFx,
-            fxRateType: clearedCcy === funcCcy ? "identity" : "execution",
-            fxRateSource: "clearing_lot",
-            fxRateDate: p.txnDate,
-            baseDebit: "0",
-            baseCredit: r2(clearedBase, scale),
-            isFunctionalAdjustment: false,
-          });
-
-          const realizedFx = amountBase.plus(feeBase).minus(clearedBase);
-          if (realizedFx.gt(0)) {
-            lines.push(funcLine(accounts.FX_GAIN_REALIZED, new Decimal(0), realizedFx));
-          } else if (realizedFx.lt(0)) {
-            lines.push(funcLine(accounts.FX_LOSS_REALIZED, realizedFx.abs(), new Decimal(0)));
-          }
+          const { line, clearedBase } = clearingLot("credit");
+          lines.push(line);
+          pushRealizedFx(amountBase.plus(feeBase).minus(clearedBase));
         } else {
-          const counterTx = amountTx.plus(bankFeeTx);
-          const counterBase = amountBase.plus(feeBase);
-          lines.push({
-            accountId: p.counterAccountId,
-            txCurrency: p.currency,
-            txDebit: "0",
-            txCredit: r2(counterTx, scale),
-            fxRate: p.fxRate,
-            fxRateType: p.fxRateType,
-            fxRateSource: p.fxRateSource,
-            fxRateDate: p.fxRateDate,
-            baseDebit: "0",
-            baseCredit: r2(counterBase, scale),
-            isFunctionalAdjustment: false,
-          });
+          lines.push(counterLine(amountTx.plus(bankFeeTx), amountBase.plus(feeBase), "credit"));
         }
       } else {
         // Outbound: CR Bank GL for total cash withdrawn on statement.
         if (bankFeeTx.gt(0)) lines.push(bankFeeLine());
 
         if (isClearingLot) {
-          const clearedCcy = p.clearedOriginalCurrency!;
-          const clearedTx = new Decimal(p.clearedOriginalTxAmount!);
-          const clearedBase = new Decimal(r2(new Decimal(p.clearedOriginalBaseAmount!), scale));
-          const clearedFx = clearedCcy === funcCcy ? "1" : clearedBase.div(clearedTx).toFixed(10);
-
-          lines.push({
-            accountId: p.counterAccountId,
-            txCurrency: clearedCcy,
-            txDebit: r2(clearedTx, scale),
-            txCredit: "0",
-            fxRate: clearedFx,
-            fxRateType: clearedCcy === funcCcy ? "identity" : "execution",
-            fxRateSource: "clearing_lot",
-            fxRateDate: p.txnDate,
-            baseDebit: r2(clearedBase, scale),
-            baseCredit: "0",
-            isFunctionalAdjustment: false,
-          });
-
-          const realizedFx = clearedBase.minus(amountBase.minus(feeBase));
-          if (realizedFx.gt(0)) {
-            lines.push(funcLine(accounts.FX_GAIN_REALIZED, new Decimal(0), realizedFx));
-          } else if (realizedFx.lt(0)) {
-            lines.push(funcLine(accounts.FX_LOSS_REALIZED, realizedFx.abs(), new Decimal(0)));
-          }
+          const { line, clearedBase } = clearingLot("debit");
+          lines.push(line);
+          pushRealizedFx(clearedBase.minus(amountBase.minus(feeBase)));
         } else {
-          const counterTx = amountTx.minus(bankFeeTx);
-          const counterBase = amountBase.minus(feeBase);
-          lines.push({
-            accountId: p.counterAccountId,
-            txCurrency: p.currency,
-            txDebit: r2(counterTx, scale),
-            txCredit: "0",
-            fxRate: p.fxRate,
-            fxRateType: p.fxRateType,
-            fxRateSource: p.fxRateSource,
-            fxRateDate: p.fxRateDate,
-            baseDebit: r2(counterBase, scale),
-            baseCredit: "0",
-            isFunctionalAdjustment: false,
-          });
+          lines.push(counterLine(amountTx.minus(bankFeeTx), amountBase.minus(feeBase), "debit"));
         }
 
         lines.push(fxLine(p, p.glAccountId, "credit", amountTx));
