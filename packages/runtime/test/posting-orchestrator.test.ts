@@ -1658,4 +1658,101 @@ describe("PostingOrchestrator, Bulk Approve, Locked-Period Edit & Correct, DbMcp
       "Create an open fiscal period before reversing.",
     );
   });
+
+  test("core.journal branch posts through the shared violation wrapper and marks the draft posted (committed_ref = entryId)", async () => {
+    const rt = createZeroErpRuntime({
+      db: zdb,
+      blobStore: new LocalFsBlobStore(blobDir),
+      packs: [stubPack],
+    });
+
+    const journalDraft = await rt.drafts.createDraft(zdb.db, {
+      orgId,
+      entityId,
+      moduleId: "core.journal",
+      kind: "core.journal",
+      payload: {
+        docDate: "2026-12-15",
+        currency: "THB",
+        memo: "December accrual adjustment",
+        lines: [
+          { accountCode: "5210", debit: "250.00" },
+          { accountCode: "1110", credit: "250.00" },
+        ],
+      },
+      sourceActor: "human",
+      actorId: userId,
+      sourceChannel: "web",
+    });
+
+    const actor = { type: "human" as const, userId, authSurface: "web_cookie" as const };
+    const result = await rt.orchestrator.approveAndPostDraft({
+      orgId,
+      entityId,
+      draftId: journalDraft.id,
+      expectedVersion: 1,
+      contentSha256OrPrefix: journalDraft.contentSha256,
+      actor,
+      correlationId: "corr-journal-manual",
+      idempotencyKey: "idem-journal-manual",
+    });
+
+    // Field-level assertions on the produced rows: the ledger entry landed via
+    // the shared postEntryCountingViolations wrapper, and the draft was marked
+    // posted by the shared markDraftPosted helper (version bump, committed_ref
+    // = entryId, idempotency-key stamp) — the single source of truth for all
+    // three approve branches.
+    const [draftRow, entryRow, lines, cashAcctId, expenseAcctId] = await runInOrgTx(
+      zdb.db,
+      orgId,
+      async (tx) => {
+        const d = await tx
+          .selectFrom("sys.drafts")
+          .selectAll()
+          .where("id", "=", journalDraft.id)
+          .executeTakeFirstOrThrow();
+        const e = await tx
+          .selectFrom("ledger.journal_entries")
+          .selectAll()
+          .where("id", "=", result.journalEntryId)
+          .executeTakeFirstOrThrow();
+        const ls = await tx
+          .selectFrom("ledger.journal_lines")
+          .select(["account_id", "tx_debit", "tx_credit", "base_debit", "base_credit"])
+          .where("entry_id", "=", result.journalEntryId)
+          .execute();
+        const accts = await tx
+          .selectFrom("ledger.accounts")
+          .select(["id", "code"])
+          .where("entity_id", "=", entityId)
+          .where("code", "in", ["1110", "5210"])
+          .execute();
+        const byCode = new Map(accts.map((a) => [a.code, a.id]));
+        return [d, e, ls, byCode.get("1110")!, byCode.get("5210")!] as const;
+      },
+    );
+
+    expect(draftRow.status).toBe("posted");
+    expect(draftRow.version).toBe(2);
+    expect(draftRow.committed_ref).toBe(result.journalEntryId);
+    expect(draftRow.approval_idempotency_key).toBe("idem-journal-manual");
+
+    expect(entryRow.source_type).toBe("ManualJournalPosted");
+    expect(entryRow.source_module).toBe("core.journal");
+    expect(entryRow.entry_type).toBe("standard");
+    expect(entryRow.entry_date).toBe("2026-12-15");
+
+    expect(lines).toHaveLength(2);
+    const debitLine = lines.find((l) => l.account_id === expenseAcctId);
+    const creditLine = lines.find((l) => l.account_id === cashAcctId);
+    expect(debitLine).toBeDefined();
+    expect(creditLine).toBeDefined();
+    // 5210 Expense debits 250.000000; 1110 Cash credits 250.000000 (THB functional).
+    expect(debitLine!.tx_debit).toBe("250.000000");
+    expect(debitLine!.tx_credit).toBe("0.000000");
+    expect(debitLine!.base_debit).toBe("250.000000");
+    expect(creditLine!.tx_credit).toBe("250.000000");
+    expect(creditLine!.tx_debit).toBe("0.000000");
+    expect(creditLine!.base_credit).toBe("250.000000");
+  });
 });
