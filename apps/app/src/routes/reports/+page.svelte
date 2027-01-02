@@ -1,5 +1,6 @@
 <script lang="ts">
   import { apiDownload, apiFetch } from "#lib/api/client.ts";
+  import { copyWithFeedback } from "$lib/clipboard.ts";
   import BalanceSheetCard from "$lib/components/BalanceSheetCard.svelte";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
   import PnlStatementCard from "$lib/components/PnlStatementCard.svelte";
@@ -164,16 +165,7 @@
 
   async function copyDigest() {
     if (!tbDigest) return;
-    try {
-      await navigator.clipboard.writeText(tbDigest);
-      copiedDigest = true;
-      toast.success(workspace.t.toasts.copiedDigest);
-      setTimeout(() => {
-        copiedDigest = false;
-      }, 2000);
-    } catch {
-      toast.error(workspace.t.common.copyFailed);
-    }
+    await copyWithFeedback(tbDigest, workspace.t.toasts.copiedDigest, (v) => (copiedDigest = v));
   }
 
   async function loadReports() {

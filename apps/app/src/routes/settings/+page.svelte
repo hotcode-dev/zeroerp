@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiClientError, apiFetch } from "#lib/api/client.ts";
+  import { copyWithFeedback } from "$lib/clipboard.ts";
   import { errMessage } from "$lib/utils.js";
   import ProcurementSettingsTab from "$lib/components/ProcurementSettingsTab.svelte";
   import SettingsSystemTabs from "$lib/components/SettingsSystemTabs.svelte";
@@ -176,16 +177,7 @@
 
   async function copyPairingCommand() {
     if (!pairingToken) return;
-    try {
-      await navigator.clipboard.writeText(`/pair ${pairingToken}`);
-      copiedToken = true;
-      toast.success(workspace.t.toasts.pairingCommandCopied);
-      setTimeout(() => {
-        copiedToken = false;
-      }, 2000);
-    } catch {
-      toast.error(workspace.t.common.copyFailed);
-    }
+    await copyWithFeedback(`/pair ${pairingToken}`, workspace.t.toasts.pairingCommandCopied, (v) => (copiedToken = v));
   }
 
   async function confirmChatPairing(e: SubmitEvent) {
