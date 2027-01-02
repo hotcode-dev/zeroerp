@@ -7,6 +7,7 @@ import {
   type FiscalPeriodStatus,
   type FxRateType,
   type HumanPostingActor,
+  type JournalEntryPlan,
   newUuidV7,
   type OpsDomainEvent,
   type ProcurementActorRole,
@@ -342,6 +343,49 @@ export class PostingOrchestrator {
     private readonly quotations?: SalesQuotationService,
   ) {}
 
+  /**
+   * Marks a draft `posted` inside the posting transaction: bumps the version,
+   * stamps the committed ledger/settlement/document reference, and records the
+   * approval idempotency key. Shared by the payment, manual-journal, and
+   * invoice/bill branches of `approveAndPostDraft` (previously inlined 3x).
+   */
+  private async markDraftPosted(
+    tx: DbTx,
+    draft: { id: string; version: number },
+    committedRef: string,
+    idempotencyKey?: string,
+  ): Promise<void> {
+    await tx
+      .updateTable("sys.drafts")
+      .set({
+        status: "posted",
+        version: draft.version + 1,
+        committed_ref: committedRef,
+        approval_idempotency_key: idempotencyKey ?? null,
+        updated_at: new Date(),
+      })
+      .where("id", "=", draft.id)
+      .execute();
+  }
+
+  /**
+   * Wraps `ledgerPosting.postEntry` with the constraint-violation metric: any
+   * error is counted on `zeroerpMetrics.ledgerConstraintViolations` before it
+   * is rethrown. Used by the manual-journal and invoice/bill branches; the
+   * remaining postEntry call sites deliberately do NOT count violations.
+   */
+  private async postEntryCountingViolations(
+    tx: DbTx,
+    plan: JournalEntryPlan,
+  ): Promise<Awaited<ReturnType<LedgerPostingService["postEntry"]>>> {
+    try {
+      return await this.ledgerPosting.postEntry(tx, plan);
+    } catch (err) {
+      zeroerpMetrics.ledgerConstraintViolations.add(1);
+      throw err;
+    }
+  }
+
   async approveAndPostDraft(input: ApproveDraftInput): Promise<ApproveDraftResult> {
     // 1. Pre-TX read for FX lookup (never hold DB locks across external calls).
     const preRead = await runInOrgTx(this.db, input.orgId, async (tx) => {
@@ -586,17 +630,7 @@ export class PostingOrchestrator {
           },
         );
 
-        await tx
-          .updateTable("sys.drafts")
-          .set({
-            status: "posted",
-            version: draft.version + 1,
-            committed_ref: settled.paymentId,
-            approval_idempotency_key: input.idempotencyKey ?? null,
-            updated_at: new Date(),
-          })
-          .where("id", "=", draft.id)
-          .execute();
+        await this.markDraftPosted(tx, draft, settled.paymentId, input.idempotencyKey);
 
         const paymentResult: ApproveDraftResult = {
           journalEntryId: settled.journalEntryId,
@@ -760,39 +794,24 @@ export class PostingOrchestrator {
           },
         });
 
-        try {
-          await this.ledgerPosting.postEntry(tx, {
-            entryId,
-            orgId: input.orgId,
-            entityId: input.entityId,
-            entryDate,
-            entryType,
-            sourceModule: draft.module_id,
-            sourceType: "ManualJournalPosted",
-            sourceEventId: eventId,
-            postedByActorType: "human",
-            postedByUserId: input.actor.userId,
-            traceId: input.correlationId,
-            orchestratorAuthorized: false,
-            lines: journalLines,
-            ...(draft.attachment_sha256 ? { attachmentSha256: draft.attachment_sha256 } : {}),
-          });
-        } catch (err) {
-          zeroerpMetrics.ledgerConstraintViolations.add(1);
-          throw err;
-        }
+        await this.postEntryCountingViolations(tx, {
+          entryId,
+          orgId: input.orgId,
+          entityId: input.entityId,
+          entryDate,
+          entryType,
+          sourceModule: draft.module_id,
+          sourceType: "ManualJournalPosted",
+          sourceEventId: eventId,
+          postedByActorType: "human",
+          postedByUserId: input.actor.userId,
+          traceId: input.correlationId,
+          orchestratorAuthorized: false,
+          lines: journalLines,
+          ...(draft.attachment_sha256 ? { attachmentSha256: draft.attachment_sha256 } : {}),
+        });
 
-        await tx
-          .updateTable("sys.drafts")
-          .set({
-            status: "posted",
-            version: draft.version + 1,
-            committed_ref: entryId,
-            approval_idempotency_key: input.idempotencyKey ?? null,
-            updated_at: new Date(),
-          })
-          .where("id", "=", draft.id)
-          .execute();
+        await this.markDraftPosted(tx, draft, entryId, input.idempotencyKey);
 
         const journalResult: ApproveDraftResult = {
           journalEntryId: entryId,
@@ -1072,28 +1091,13 @@ export class PostingOrchestrator {
       });
 
       // Post to immutable double-entry ledger via zeroerp_ledger_writer.
-      try {
-        await this.ledgerPosting.postEntry(tx, {
-          ...plan,
-          ...(draft.attachment_sha256 ? { attachmentSha256: draft.attachment_sha256 } : {}),
-        });
-      } catch (err) {
-        zeroerpMetrics.ledgerConstraintViolations.add(1);
-        throw err;
-      }
+      await this.postEntryCountingViolations(tx, {
+        ...plan,
+        ...(draft.attachment_sha256 ? { attachmentSha256: draft.attachment_sha256 } : {}),
+      });
 
       // Mark draft posted atomically.
-      await tx
-        .updateTable("sys.drafts")
-        .set({
-          status: "posted",
-          version: draft.version + 1,
-          committed_ref: documentId,
-          approval_idempotency_key: input.idempotencyKey ?? null,
-          updated_at: new Date(),
-        })
-        .where("id", "=", draft.id)
-        .execute();
+      await this.markDraftPosted(tx, draft, documentId, input.idempotencyKey);
 
       if (docType === "invoice" && this.quotations && typeof payload.quotationId === "string") {
         await this.quotations.recordConvertedDocument(tx, {
