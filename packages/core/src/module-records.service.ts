@@ -3,6 +3,7 @@ import type {
   ModuleRecord,
   ModuleRecordSchemaSpec,
   ModuleStoragePort,
+  ModuleStoragePutInput,
 } from "@zeroerp/contracts/server";
 import type { ZeroErpKysely } from "@zeroerp/db";
 import { runInOrgTx } from "@zeroerp/db";
@@ -44,14 +45,7 @@ export class ModuleRecordsService implements ModuleStoragePort {
     return { schemaVersion: ver, data: parsed };
   }
 
-  async put(input: {
-    recordType: string;
-    recordId?: UUIDv7;
-    schemaVersion: number;
-    uniqueKey?: string;
-    sortKey?: string;
-    data: Record<string, unknown>;
-  }): Promise<ModuleRecord> {
+  async put(input: ModuleStoragePutInput): Promise<ModuleRecord> {
     const validated = this.validateAndUpcast(input.recordType, input.schemaVersion, input.data);
     const id = input.recordId ?? newUuidV7();
 

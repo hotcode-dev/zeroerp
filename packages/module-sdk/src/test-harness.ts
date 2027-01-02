@@ -15,6 +15,7 @@ import type {
   ModuleRouteContext,
   ModuleServiceAccessor,
   ModuleStoragePort,
+  ModuleStoragePutInput,
   PdfRendererPort,
   ZeroErpModule,
 } from "@zeroerp/contracts/server";
@@ -31,14 +32,7 @@ export class InMemoryModuleStorage implements ModuleStoragePort {
 
   constructor(private readonly moduleId: string) {}
 
-  async put(input: {
-    recordType: string;
-    recordId?: UUIDv7;
-    schemaVersion: number;
-    uniqueKey?: string;
-    sortKey?: string;
-    data: Record<string, unknown>;
-  }): Promise<ModuleRecord> {
+  async put(input: ModuleStoragePutInput): Promise<ModuleRecord> {
     const now = new Date().toISOString();
     const id = input.recordId ?? newUuidV7();
     if (input.uniqueKey) {

@@ -69,15 +69,22 @@ export interface ModuleRecord {
   updatedAt: string;
 }
 
+// `ModuleStoragePort.put` input contract — the single source of truth for the
+// port declaration AND both implementations (core `ModuleRecordsService`,
+// module-sdk `InMemoryModuleStorage`), so the contract and the implementations
+// can never drift (bivariant method params would allow it). Type-level drift
+// guards live in packages/core/test/module-records-put-input-contracts.test.ts.
+export interface ModuleStoragePutInput {
+  recordType: string;
+  recordId?: UUIDv7;
+  schemaVersion: number;
+  uniqueKey?: string;
+  sortKey?: string;
+  data: Record<string, unknown>;
+}
+
 export interface ModuleStoragePort {
-  put(input: {
-    recordType: string;
-    recordId?: UUIDv7;
-    schemaVersion: number;
-    uniqueKey?: string;
-    sortKey?: string;
-    data: Record<string, unknown>;
-  }): Promise<ModuleRecord>;
+  put(input: ModuleStoragePutInput): Promise<ModuleRecord>;
   get(
     recordType: string,
     recordId: UUIDv7,
