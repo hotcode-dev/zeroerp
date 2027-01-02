@@ -857,4 +857,56 @@ describe("Assistant chat loop contract (B2 termination, Major 2 full history, In
     expect(body.answer.toLowerCase()).toContain("permission");
     await zdb.close();
   });
+
+  test("error containment: a throwing stage tool never 500s the turn — re-staging the same idempotencyKey hits the partial unique index; the failure is contained as a TOOL_RESULT and only the successful execution is recorded", async () => {
+    const zdb = createZeroErpDb({ appUrl, mcpUrl });
+    const runtime = createZeroErpRuntime({
+      db: zdb,
+      blobStore: new LocalFsBlobStore(join(tmpdir(), `zeroerp-assistant-contain-${Date.now()}`)),
+      packs: [thaiLocalizationPack],
+    });
+    const marker = "inc2-idem-clash";
+    const args = stageInvoiceArgs(marker);
+    let round = 0;
+    const provider: ChatProvider = {
+      async complete({ messages }) {
+        round += 1;
+        if (round <= 2) {
+          // Same idempotencyKey both rounds: round 2 violates the partial
+          // unique index uq_sys_drafts_idempotency (entity_id,
+          // idempotency_key) → tool.execute throws inside the loop.
+          return { answer: "", toolCalls: [{ name: "stage_invoice_draft", args }] };
+        }
+        // Echo the latest TOOL_RESULT (the contained failure) as the answer —
+        // the grounding behavior a real provider exhibits with the loop's
+        // TOOL_RESULT feed (same pattern as echoProvider).
+        const resultMsg = [...messages]
+          .reverse()
+          .find((m) => m.role === "assistant" && m.content.startsWith(TOOL_RESULT_PREFIX));
+        const payload = JSON.parse(resultMsg!.content.slice(TOOL_RESULT_PREFIX.length)) as {
+          result?: { markdown?: string };
+        };
+        return { answer: `Done:\n\n${payload.result?.markdown ?? ""}`, toolCalls: [] };
+      },
+    };
+    const app = stageApp(runtime, provider);
+    const res = await app.request("/api/v1/assistant/chat", {
+      method: "POST",
+      headers: { "x-zeroerp-entity-id": entityId, "content-type": "application/json" },
+      body: JSON.stringify({ message: "Stage the same invoice draft twice" }),
+    });
+    // Contained, not a 500.
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { answer: string; toolCalls: string[] };
+    expect(body.answer).toContain("Tool 'stage_invoice_draft' failed");
+    // Only the successful execution is recorded — the failed second attempt
+    // never enters the executed list.
+    expect(body.toolCalls).toEqual(["stage_invoice_draft"]);
+    // Exactly one draft row for the marker: round 1 landed; round 2 threw on
+    // the unique-index violation, so nothing extra exists.
+    const rows = await draftsFor(marker);
+    expect(rows.rows).toHaveLength(1);
+    expect(rows.rows[0]!.status).toBe("pending");
+    await zdb.close();
+  });
 });
