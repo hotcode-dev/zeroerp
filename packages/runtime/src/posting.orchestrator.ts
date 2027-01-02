@@ -127,7 +127,22 @@ export type ResolvedBankPostingContext = {
   entity: Omit<ResolvedPostingEntity, "legal_name" | "legal_name_local" | "tax_id" | "branch_code">;
 } & ResolvedFxContext;
 
-export interface PostSettlementInput {
+/**
+ * Actor/audit contract shared by every posting and approval operation.
+ * Single source for the 5-field block previously copy-pasted 3x across the
+ * settlement, approve-draft, and bank-transaction input interfaces, so a
+ * contract change (new audit field, tightened correlationId) lands once and
+ * cannot drift between the three posting paths.
+ */
+export interface PostingActorContext {
+  actor: HumanPostingActor;
+  approverRole?: ProcurementActorRole;
+  varianceOverrideReason?: string;
+  correlationId: string;
+  idempotencyKey?: string;
+}
+
+export interface PostSettlementInput extends PostingActorContext {
   orgId: UUIDv7;
   entityId: UUIDv7;
   direction: "inbound" | "outbound";
@@ -147,11 +162,6 @@ export interface PostSettlementInput {
   cashAccountId: UUIDv7;
   attachmentSha256?: string;
   allocations: readonly PostSettlementAllocationInput[];
-  actor: HumanPostingActor;
-  approverRole?: ProcurementActorRole;
-  varianceOverrideReason?: string;
-  correlationId: string;
-  idempotencyKey?: string;
 }
 
 export interface PostSettlementResult {
@@ -162,18 +172,13 @@ export interface PostSettlementResult {
   cashJournalLineId?: UUIDv7;
 }
 
-export interface ApproveDraftInput {
+export interface ApproveDraftInput extends PostingActorContext {
   orgId: UUIDv7;
   entityId: UUIDv7;
   draftId: UUIDv7;
   expectedVersion: number;
   /** Full 64-hex SHA-256 or >= 12-hex prefix (compact Telegram callback). */
   contentSha256OrPrefix: string;
-  actor: HumanPostingActor;
-  approverRole?: ProcurementActorRole;
-  varianceOverrideReason?: string;
-  correlationId: string;
-  idempotencyKey?: string;
 }
 
 export interface ApproveDraftResult {
@@ -274,7 +279,7 @@ async function loadEntryLines(tx: DbTx, entityId: UUIDv7, entryId: UUIDv7) {
     .execute();
 }
 
-export interface PostBankTransactionInput {
+export interface PostBankTransactionInput extends PostingActorContext {
   orgId: UUIDv7;
   entityId: UUIDv7;
   bankAccountId: UUIDv7;
@@ -289,11 +294,6 @@ export interface PostBankTransactionInput {
   fxRateSource?: string;
   clearsJournalLineId?: UUIDv7;
   memo: string;
-  actor: HumanPostingActor;
-  approverRole?: ProcurementActorRole;
-  varianceOverrideReason?: string;
-  correlationId: string;
-  idempotencyKey?: string;
 }
 
 export interface PostBankTransactionResult {
