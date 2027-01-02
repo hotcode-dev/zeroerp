@@ -38,6 +38,7 @@ import {
   resolvePrincipalRbacRole,
 } from "../middleware/auth.ts";
 import { procurementDomainErrorResponse } from "../middleware/error-response.ts";
+import { inlinePdfResponse, safeFilename } from "../middleware/pdf-response.ts";
 import { renderPurchaseOrderPdf, renderRfqPdf } from "../services/procurement-pdf.service.ts";
 
 export function createProcurementRoutes(
@@ -465,14 +466,7 @@ export function createProcurementRoutes(
       entityId,
       poId: c.req.param("id"),
     });
-    const safeName = `${poNumber}-rev${revisionNo}.pdf`.replace(/[^a-zA-Z0-9._-]/g, "_");
-    return new Response(pdfBytes.buffer as ArrayBuffer, {
-      status: 200,
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${safeName}"`,
-      },
-    });
+    return inlinePdfResponse(pdfBytes, `${poNumber}-rev${revisionNo}.pdf`);
   });
 
   app.post("/purchase-orders/:id/email", requirePermission("documents:write"), async (c) => {
@@ -499,7 +493,7 @@ export function createProcurementRoutes(
       entityId,
       poId,
     });
-    const filename = `${poNumber}-rev${revisionNo}.pdf`.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const filename = safeFilename(`${poNumber}-rev${revisionNo}.pdf`);
     const note = body.message?.trim()
       ? `\n\n${body.message.trim()}`
       : "\n\nPlease find the attached Purchase Order PDF.";
@@ -925,14 +919,7 @@ export function createProcurementRoutes(
       rfqId: c.req.param("id"),
       ...(vendorId ? { vendorId } : {}),
     });
-    const safeName = `${rfqNumber}.pdf`.replace(/[^a-zA-Z0-9._-]/g, "_");
-    return new Response(pdfBytes.buffer as ArrayBuffer, {
-      status: 200,
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${safeName}"`,
-      },
-    });
+    return inlinePdfResponse(pdfBytes, `${rfqNumber}.pdf`);
   });
 
   app.post("/rfqs/:id/email", requirePermission("documents:write"), async (c) => {
@@ -961,7 +948,7 @@ export function createProcurementRoutes(
       rfqId,
       ...(body.vendorId ? { vendorId: body.vendorId } : {}),
     });
-    const filename = `${rfqNumber}.pdf`.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const filename = safeFilename(`${rfqNumber}.pdf`);
     const note = body.message?.trim()
       ? `\n\n${body.message.trim()}`
       : "\n\nPlease find the attached Request for Quotation PDF.";

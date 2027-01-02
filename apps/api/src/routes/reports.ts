@@ -15,6 +15,7 @@ import {
   ledgerDomainErrorResponse,
   runtimeUnavailableResponse,
 } from "../middleware/error-response.ts";
+import { inlinePdfResponse } from "../middleware/pdf-response.ts";
 import { loadTaxDocumentPdfPayload } from "../services/statutory-pdf.service.ts";
 
 const IntegrityReportResponseSchema = z
@@ -162,13 +163,7 @@ async function renderOrServeTaxDocumentPdf(
       .execute(),
   );
 
-  return new Response(Buffer.from(pdfBytes), {
-    status: 200,
-    headers: {
-      "content-type": "application/pdf",
-      "content-disposition": `inline; filename="${loaded.docNumber}.pdf"`,
-    },
-  });
+  return inlinePdfResponse(pdfBytes, `${loaded.docNumber}.pdf`);
 }
 
 export function createTaxDocumentPdfRoutes(runtime: ZeroErpRuntime | null) {
