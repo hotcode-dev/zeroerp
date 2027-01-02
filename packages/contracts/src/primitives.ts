@@ -346,6 +346,29 @@ export type CounterpartyLegalType = z.infer<typeof CounterpartyLegalTypeSchema>;
 export const ContactTypeSchema = z.enum(["customer", "vendor", "both"]).meta({ id: "ContactType" });
 export type ContactType = z.infer<typeof ContactTypeSchema>;
 
+/**
+ * Single source of the contact-create base field set (Ponytail Rung 2):
+ * the API POST /contacts body (extends it with payment terms + ext), the
+ * MCP create_contact tool inputSchema, the McpCreateContactInput port alias
+ * and the core ContactService.createContact input all derive from here, so
+ * adding a contact field updates every entrypoint at once. Validation
+ * semantics are frozen: same optionality, same z.string().min(1) on name,
+ * same enum refs as the pre-consolidation inline schemas.
+ */
+export const ContactCreateFieldsSchema = z
+  .object({
+    contactType: ContactTypeSchema,
+    legalType: CounterpartyLegalTypeSchema,
+    name: z.string().min(1),
+    nameLocal: z.string().optional(),
+    taxId: z.string().optional(),
+    subUnitCode: z.string().optional(),
+    bankCode: z.string().optional(),
+    bankAccountNo: z.string().optional(),
+  })
+  .meta({ id: "ContactCreateFields" });
+export type ContactCreateFields = z.infer<typeof ContactCreateFieldsSchema>;
+
 export const TaxRegimeSchema = z
   .enum(["non_vat", "vat_registered", "sales_tax"])
   .meta({ id: "TaxRegime" });

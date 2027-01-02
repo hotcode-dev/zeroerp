@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { type ContactType, type CounterpartyLegalType, newUuidV7 } from "@zeroerp/contracts";
+import { type ContactCreateFields, newUuidV7 } from "@zeroerp/contracts";
 import type { DbTx } from "@zeroerp/db";
 import type { z } from "zod";
 
@@ -11,17 +11,12 @@ export function hashBankAccount(bankCode: string, accountNo: string): string {
 export class ContactService {
   async createContact(
     tx: DbTx,
-    input: {
+    // Base fields single-sourced from ContactCreateFieldsSchema (inferred as
+    // ContactCreateFields in @zeroerp/contracts); the service-only extras are
+    // intersected on top so the base set has one source.
+    input: ContactCreateFields & {
       orgId: string;
       entityId: string;
-      contactType: ContactType;
-      legalType: CounterpartyLegalType;
-      name: string;
-      nameLocal?: string;
-      taxId?: string;
-      subUnitCode?: string;
-      bankCode?: string;
-      bankAccountNo?: string;
       paymentTermsDays?: number;
       paymentTermsLabel?: string;
       ext?: Record<string, unknown>;
