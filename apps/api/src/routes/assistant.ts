@@ -19,6 +19,7 @@ import {
   requirePermission,
 } from "../middleware/auth.ts";
 import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
+import { principalHasPermission } from "../services/auth.service.ts";
 
 /**
  * Max provider round-trips per assistant turn. Six rounds bounds worst-case
@@ -27,6 +28,36 @@ import { runtimeUnavailableResponse } from "../middleware/error-response.ts";
  * lower MAX_TOOL_ROUNDS later if needed.
  */
 const MAX_TOOL_ROUNDS = 6;
+
+/**
+ * Increment 2 — conversational draft staging (the write loop): exactly these
+ * four EXISTING stage tools join the read-only surface (no new tools, no
+ * schema/migration changes). The human-approval invariant is structural, not
+ * conventional: the gateway hardcodes `pending` status (mcp-gateway.ts
+ * stageDraft) and the 0002 trigger `trg_sys_drafts_mcp_guard` forbids the MCP
+ * DB role from staging anything else — no posting path exists to relax.
+ */
+const STAGE_TOOL_ALLOWLIST: ReadonlySet<string> = new Set([
+  "stage_invoice_draft",
+  "stage_expense_draft",
+  "stage_journal_draft",
+  "stage_credit_note_draft",
+]);
+
+/**
+ * Increment 2 guardrail prompt, delivered through the provider's optional
+ * `systemInstruction` channel (never a system-role chat message —
+ * AssistantChatMessageSchema only allows user/assistant roles). Mirrors the
+ * MCP server instructions (packages/mcp/src/server.ts) and the builtin module
+ * guidance (packages/core/src/modules/builtin-modules.ts): staging never posts,
+ * sends, or approves; humans approve in the Drafts Inbox.
+ */
+const ASSISTANT_GUARDRAIL_INSTRUCTION = [
+  "You are the ZeroERP built-in assistant. You may stage drafts (invoice, expense, journal, credit note) on the user's behalf,",
+  "but you must never claim a document is posted, sent, or approved — you never post, send, or approve anything yourself.",
+  "Every staged draft lands as pending in the Drafts Inbox (/inbox) awaiting human approval:",
+  "always point the user to the Drafts Inbox to review and approve, and surface the returned review URL (/drafts/<id>).",
+].join(" ");
 
 const assistantChatRequestSchema = z.object({
   message: z.string().min(1).max(2000),
@@ -200,16 +231,25 @@ export function createAssistantRoutes(
       );
     }
 
-    // Read-only tool surface: the same gateway/service queries backing the
-    // dashboard and the MCP server, filtered strictly to readOnly tools
-    // (Increment 1: no draft staging, no ledger mutation).
+    // Tool surface (Increment 2): the same gateway/service queries backing the
+    // dashboard and the MCP server — read-only tools PLUS exactly the four
+    // allowlisted draft-staging tools (STAGE_TOOL_ALLOWLIST). Every other
+    // write tool stays filtered out and is answered with the unavailable
+    // guard below. Staged drafts land as `pending` in sys.drafts / /inbox for
+    // human approval; no posting path is added here (audit Major 1: the
+    // default mock deployment still answers Increment-1-style — staging turns
+    // require a real provider, which is the only channel that emits toolCalls).
     const taxSnapshots = runtime.createTaxSnapshotPort(p.orgId);
     const coreTools = buildZeroErpMcpTools(gateway, {
       publicOrigin: opts.publicOrigin,
       taxSnapshots,
       extraTools: [createDashboardSummaryTool(runtime, p.orgId, entityId)],
     });
-    const toolMap = new Map(coreTools.filter((t) => t.readOnly).map((t) => [t.name, t] as const));
+    const toolMap = new Map(
+      coreTools
+        .filter((t) => t.readOnly || STAGE_TOOL_ALLOWLIST.has(t.name))
+        .map((t) => [t.name, t] as const),
+    );
 
     const provider: ChatProvider =
       opts.chatProvider ??
@@ -234,6 +274,10 @@ export function createAssistantRoutes(
         // Full history (including every prior TOOL_RESULT: turn) is passed on
         // each iteration — Gemini keeps the grounding context (audit Major 2).
         tools: [...toolMap.values()].map(toToolSpec),
+        // Increment 2 guardrail: never claim posted/sent/approved; point users
+        // to the Drafts Inbox. Providers that ignore the field behave as
+        // Increment 1 (MockChatProvider does).
+        systemInstruction: ASSISTANT_GUARDRAIL_INSTRUCTION,
       });
       // B2 single termination rule: stop when toolCalls is absent or empty,
       // regardless of whether answer is empty.
@@ -243,13 +287,15 @@ export function createAssistantRoutes(
       }
       if (round === MAX_TOOL_ROUNDS) {
         // Round-cap exhaustion is the ONLY place the partial-data note applies.
-        answer = `${out.answer}\n\n_Note: answered from partial data — the assistant reached its ${MAX_TOOL_ROUNDS}-round read-only tool limit._`;
+        answer = `${out.answer}\n\n_Note: answered from partial data — the assistant reached its ${MAX_TOOL_ROUNDS}-round tool limit._`;
         break;
       }
       for (const call of out.toolCalls) {
         const tool = toolMap.get(call.name);
         if (!tool) {
-          // Write/hallucinated tools are never executed (read-only allowlist).
+          // Write/hallucinated tools outside the allowlist are never executed.
+          // The guard wording stays byte-identical for every non-allowlisted
+          // tool (pinned by the allowlist test).
           messages.push({
             role: "assistant",
             content: `${TOOL_RESULT_PREFIX}${JSON.stringify({
@@ -261,13 +307,55 @@ export function createAssistantRoutes(
           });
           continue;
         }
+        // Increment 2 AC4 — execution-time refusal: the MCP gateway performs
+        // NO permission checks, so the loop enforces the underlying stage
+        // permission here, mirroring the UI's requirePermission("drafts:write")
+        // gate on the drafts routes. Scope assumption (audit Major 2): the only
+        // non-readOnly tools in this map are the four allowlisted stage tools,
+        // all gated by drafts:write — when Increment 4 admits other write tool
+        // families, replace this single check with a per-tool permission map.
+        if (!tool.readOnly && !principalHasPermission(p, "drafts:write", entityId)) {
+          messages.push({
+            role: "assistant",
+            content: `${TOOL_RESULT_PREFIX}${JSON.stringify({
+              name: call.name,
+              result: {
+                markdown: `Tool '${call.name}' was not executed: your role lacks the drafts:write permission required to stage drafts. Ask an administrator to grant it, then try again.`,
+              },
+            })}`,
+          });
+          continue;
+        }
         const ctx: McpToolRegistrationContext = { gateway, taxSnapshots };
-        const result = await tool.execute({ ...defaultArgs[call.name], ...(call.args ?? {}) }, ctx);
-        toolNamesUsed.push(call.name);
-        messages.push({
-          role: "assistant",
-          content: `${TOOL_RESULT_PREFIX}${JSON.stringify({ name: call.name, result })}`,
-        });
+        try {
+          const result = await tool.execute(
+            { ...defaultArgs[call.name], ...(call.args ?? {}) },
+            ctx,
+          );
+          toolNamesUsed.push(call.name);
+          messages.push({
+            role: "assistant",
+            content: `${TOOL_RESULT_PREFIX}${JSON.stringify({ name: call.name, result })}`,
+          });
+        } catch (err) {
+          // Error containment: a failing tool never 500s the turn. Mirrors the
+          // MCP server's catch (packages/mcp/src/server.ts) — serialize
+          // err.conflict when present so a draft-conflict result carries the
+          // same detail (audit Nit 2).
+          const conflict = (err as { conflict?: unknown })?.conflict;
+          const detail = conflict
+            ? JSON.stringify(conflict)
+            : err instanceof Error
+              ? err.message
+              : String(err);
+          messages.push({
+            role: "assistant",
+            content: `${TOOL_RESULT_PREFIX}${JSON.stringify({
+              name: call.name,
+              result: { markdown: `Tool '${call.name}' failed: ${detail}` },
+            })}`,
+          });
+        }
       }
     }
 

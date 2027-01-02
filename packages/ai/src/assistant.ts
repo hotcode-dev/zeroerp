@@ -2,7 +2,11 @@ import { type Content, GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 
 /**
- * Built-In AI Assistant (Increment 1) — read-only chat grounding contract.
+ * Built-In AI Assistant — chat grounding contract.
+ *
+ * Increment 1: read-only tool grounding. Increment 2 adds the conversational
+ * draft-staging write loop: the API loop may pass an optional `systemInstruction`
+ * guardrail to every provider (see ChatProvider below).
  *
  * Message protocol shared by every ChatProvider and the API chat loop:
  * tool results are appended by the loop as assistant messages whose content
@@ -26,10 +30,11 @@ export interface AssistantToolCall {
 }
 
 /**
- * Plain JSON-schema description of a read-only tool, fed to providers that need
- * native function declarations (Gemini). Built by the API chat loop from the
- * MCP tool definitions; `parametersJson` is optional so a conversion failure
- * (cross-package zod instances) can never block a turn.
+ * Plain JSON-schema description of a tool the provider may call — read-only
+ * queries or, since Increment 2, the allowlisted draft-staging tools. Fed to
+ * providers that need native function declarations (Gemini). Built by the API
+ * chat loop from the MCP tool definitions; `parametersJson` is optional so a
+ * conversion failure (cross-package zod instances) can never block a turn.
  */
 export interface AssistantToolSpec {
   name: string;
@@ -49,6 +54,13 @@ export interface ChatProvider {
   complete(input: {
     messages: readonly AssistantChatMessage[];
     tools: readonly AssistantToolSpec[];
+    /**
+     * Optional guardrail/system prompt (Increment 2). Providers with a native
+     * system channel (Gemini) apply it; providers that ignore it behave exactly
+     * as Increment 1. A field — not a system-role message — because
+     * AssistantChatMessageSchema only allows user/assistant roles.
+     */
+    systemInstruction?: string;
   }): Promise<AssistantChatOutput>;
 }
 
@@ -177,14 +189,19 @@ export class GeminiChatProvider implements ChatProvider {
   async complete({
     messages,
     tools,
+    systemInstruction,
   }: {
     messages: readonly AssistantChatMessage[];
     tools: readonly AssistantToolSpec[];
+    systemInstruction?: string;
   }): Promise<AssistantChatOutput> {
     const response = await this.ai.models.generateContent({
       model: this.model,
       contents: messages.map(toGenContent),
       config: {
+        // Increment 2 guardrail channel: applied only when the loop supplies
+        // one; absent → identical request shape to Increment 1.
+        ...(systemInstruction ? { systemInstruction } : {}),
         tools: tools.map((t) => ({
           functionDeclarations: [
             {
