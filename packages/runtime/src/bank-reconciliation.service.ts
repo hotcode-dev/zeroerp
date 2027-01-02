@@ -202,6 +202,17 @@ export interface UnmatchedStatementLineView {
   }>;
 }
 
+/**
+ * Direction-signed reconciliation-link allocation (single source for
+ * `settleAndLinkStatementLine` + `bookBankTransactionAndLink`): inbound
+ * positive, outbound negated, both fixed at two decimals.
+ */
+function signedAllocTx(direction: "inbound" | "outbound", amountTx: DecimalString): string {
+  return direction === "inbound"
+    ? new Decimal(amountTx).abs().toFixed(2)
+    : new Decimal(amountTx).abs().negated().toFixed(2);
+}
+
 export class StatementValidationError extends Error {
   constructor(
     public readonly code:
@@ -1587,10 +1598,7 @@ export class BankReconciliationService {
           throw new Error("SETTLEMENT_MISSING_CASH_LINE: settlement produced no cash journal line");
         }
 
-        const signedAlloc =
-          input.direction === "inbound"
-            ? new Decimal(input.netCashTx).abs().toFixed(2)
-            : new Decimal(input.netCashTx).abs().negated().toFixed(2);
+        const signedAlloc = signedAllocTx(input.direction, input.netCashTx);
 
         const link = await this.bankAccounts.createReconciliationLink(tx, {
           orgId: input.orgId,
@@ -1671,10 +1679,7 @@ export class BankReconciliationService {
           resolved,
         );
 
-        const signedAlloc =
-          input.direction === "inbound"
-            ? new Decimal(input.amountTx).abs().toFixed(2)
-            : new Decimal(input.amountTx).abs().negated().toFixed(2);
+        const signedAlloc = signedAllocTx(input.direction, input.amountTx);
 
         const link = await this.bankAccounts.createReconciliationLink(tx, {
           orgId: input.orgId,
