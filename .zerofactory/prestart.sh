@@ -5,7 +5,8 @@
 # dispatcher inside each isolated Git worktree right before zf-builder starts.
 # Resolves bun (exit 78 if absent), hydrates gitignored deps from the frozen
 # lockfile, seeds SvelteKit artifacts, seeds the gitignored .env, runs a fast
-# Biome baseline (no --write), and prints a compact context block. Git-clean:
+# Biome baseline (no --write; skipped when the worktree is dirty), and prints
+# a compact context block. Git-clean:
 # node_modules/, .svelte-kit/ and .env are gitignored and nothing is written,
 # so `git status --porcelain` is unchanged.
 #
@@ -91,8 +92,15 @@ fi
 
 # ---------------------------------------------------- fast baseline check ---
 # Static lint over the tree (~1s) as a cheap "is the baseline sane" signal.
-# Never --write (keeps the worktree git-clean). Skipped if deps are absent.
-if [ -d node_modules ] && [ ! -L node_modules ]; then
+# Never --write (keeps the worktree git-clean). Skipped if deps are absent,
+# or when the worktree is dirty: on a dispatcher retry the tree holds the
+# previous attempt's uncommitted WIP, so a failing baseline reflects builder
+# WIP rather than the committed baseline — only meaningful on a clean tree.
+# Dirty wins over missing deps in the status string; hydration failure still
+# warns via its own path above. The precommit gate polices WIP at commit.
+if [ "$DIRTY_COUNT" -gt 0 ]; then
+  BASELINE_STATUS="skipped (dirty worktree - retry WIP)"
+elif [ -d node_modules ] && [ ! -L node_modules ]; then
   if bun x biome check . >/dev/null 2>&1; then
     BASELINE_STATUS="biome check OK"
   else

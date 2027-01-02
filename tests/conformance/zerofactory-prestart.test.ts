@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   accessSync,
+  appendFileSync,
   chmodSync,
   constants,
   copyFileSync,
@@ -27,8 +28,12 @@ const SCRIPT = join(REPO_ROOT, ".zerofactory", "prestart.sh");
  * `syncFails: true` writes a variant stub that keeps the --version,
  * install→mkdir, and log arms but exits 1 ONLY on `x svelte-kit`, so the
  * biome baseline still passes and the SvelteKit soft-fail path is isolated.
+ *
+ * `baselineFails: true` writes a variant stub that keeps the same arms but
+ * exits 1 ONLY on `x biome`, isolating the broken-baseline warn path; the
+ * trailing `exit 0` after `esac` keeps every non-biome invocation green.
  */
-function makeScratchRepo(opts: { syncFails?: boolean } = {}): {
+function makeScratchRepo(opts: { syncFails?: boolean; baselineFails?: boolean } = {}): {
   dir: string;
   bin: string;
   log: string;
@@ -46,32 +51,46 @@ function makeScratchRepo(opts: { syncFails?: boolean } = {}): {
   const logDir = mkdtempSync(join(tmpdir(), "zf-prestart-log-"));
   const log = join(logDir, "stub.log");
   const stubPath = join(bin, "bun");
-  writeFileSync(
-    stubPath,
-    (opts.syncFails
-      ? [
-          "#!/usr/bin/env bash",
-          `echo "bun $* cwd=$PWD" >> "${log}"`,
-          'case "$1" in',
-          '  --version) echo "0.0.0-stub" ;;',
-          "  install) mkdir -p node_modules ;;",
-          '  x) [ "$2" = "svelte-kit" ] && exit 1 ;;',
-          "esac",
-          "exit 0",
-          "",
-        ]
-      : [
-          "#!/usr/bin/env bash",
-          `echo "bun $* cwd=$PWD" >> "${log}"`,
-          'case "$1" in',
-          '  --version) echo "0.0.0-stub" ;;',
-          "  install) mkdir -p node_modules ;;",
-          "esac",
-          "exit 0",
-          "",
-        ]
-    ).join("\n"),
-  );
+  let stubLines: string[];
+  if (opts.baselineFails) {
+    // Fails ONLY on `x biome` (keeps --version, install→mkdir, log arms);
+    // the trailing `exit 0` after `esac` keeps non-biome invocations green.
+    stubLines = [
+      "#!/usr/bin/env bash",
+      `echo "bun $* cwd=$PWD" >> "${log}"`,
+      'case "$1" in',
+      '  --version) echo "0.0.0-stub" ;;',
+      "  install) mkdir -p node_modules ;;",
+      '  x) [ "$2" = "biome" ] && exit 1 ;;',
+      "esac",
+      "exit 0",
+      "",
+    ];
+  } else if (opts.syncFails) {
+    stubLines = [
+      "#!/usr/bin/env bash",
+      `echo "bun $* cwd=$PWD" >> "${log}"`,
+      'case "$1" in',
+      '  --version) echo "0.0.0-stub" ;;',
+      "  install) mkdir -p node_modules ;;",
+      '  x) [ "$2" = "svelte-kit" ] && exit 1 ;;',
+      "esac",
+      "exit 0",
+      "",
+    ];
+  } else {
+    stubLines = [
+      "#!/usr/bin/env bash",
+      `echo "bun $* cwd=$PWD" >> "${log}"`,
+      'case "$1" in',
+      '  --version) echo "0.0.0-stub" ;;',
+      "  install) mkdir -p node_modules ;;",
+      "esac",
+      "exit 0",
+      "",
+    ];
+  }
+  writeFileSync(stubPath, stubLines.join("\n"));
   chmodSync(stubPath, 0o755);
 
   // Real git repo with one commit so branch/head/dirty probes return real values.
@@ -269,6 +288,43 @@ describe("Zero Factory worktree pre-start (.zerofactory/prestart.sh)", () => {
       expect(stdout).toContain("sveltekit: FAILED");
       expect(stdout).toContain("baseline : biome check OK");
       expect(stderr).toContain("WARNING: svelte-kit sync failed");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(logDir, { recursive: true, force: true });
+    }
+  });
+
+  test("dirty worktree (retry WIP): baseline skipped, no baseline warn, exits 0", () => {
+    const { dir, bin, log, logDir } = makeScratchRepo();
+    try {
+      // Dirty the tree like a dispatcher retry holding the previous attempt's
+      // uncommitted WIP. DIRTY_COUNT is captured before hydration, so this
+      // pre-run mutation is exactly what the script sees.
+      appendFileSync(join(dir, ".env.example"), "# retry WIP\n");
+      const { status, stdout, stderr } = runPrestart(dir, bin);
+      expect(status).toBe(0);
+      expect(stdout).toContain("dirty    : 1");
+      expect(stdout).toContain("baseline : skipped (dirty worktree - retry WIP)");
+      // The baseline check must NOT run (stub log) and no baseline warn fires.
+      const logged = readFileSync(log, "utf8");
+      expect(logged).not.toContain("bun x biome check .");
+      expect(stderr).not.toContain("baseline");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(logDir, { recursive: true, force: true });
+    }
+  });
+
+  test("regression guard: clean worktree with a broken baseline still warns, exits 1", () => {
+    // Variant stub fails ONLY on `x biome`, so the clean-tree warn path the
+    // dirty skip must not shadow stays exercised.
+    const { dir, bin, logDir } = makeScratchRepo({ baselineFails: true });
+    try {
+      const { status, stdout, stderr } = runPrestart(dir, bin);
+      expect(status).toBe(1);
+      expect(stdout).toContain("dirty    : 0");
+      expect(stdout).toContain("baseline : biome check reported issues");
+      expect(stderr).toContain("WARNING: baseline 'bun x biome check .' found problems");
     } finally {
       rmSync(dir, { recursive: true, force: true });
       rmSync(logDir, { recursive: true, force: true });
