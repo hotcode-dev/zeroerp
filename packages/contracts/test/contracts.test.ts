@@ -14,6 +14,7 @@ import {
   FiscalDateSchema,
   FxRateTypeSchema,
   fiscalPeriodEnd,
+  fiscalYearRange,
   LedgerErrorCodeSchema,
   lastDayOfMonth,
   ModuleSlugSchema,
@@ -257,5 +258,40 @@ describe("todayFiscalDate (canonical Asia/Bangkok fiscal today)", () => {
   test("every produced value satisfies the FiscalDate schema", () => {
     const parsed = FiscalDateSchema.safeParse(todayFiscalDate(Date.UTC(2026, 11, 30, 17, 0, 0)));
     expect(parsed.success).toBe(true);
+  });
+});
+
+describe("fiscalYearRange (canonical fiscal-year report range defaults)", () => {
+  test("defaults to the current UTC year's Jan 1 – Dec 31 when neither bound is given", () => {
+    setSystemTime(new Date(Date.UTC(2026, 5, 15, 12, 0, 0)));
+    const range = fiscalYearRange();
+    expect(range).toEqual({ fromDate: "2026-01-01", toDate: "2026-12-31" });
+    expect(FiscalDateSchema.safeParse(range.fromDate).success).toBe(true);
+    expect(FiscalDateSchema.safeParse(range.toDate).success).toBe(true);
+    setSystemTime(); // restore the real clock for subsequent tests
+  });
+
+  test("honours caller-supplied bounds, including one-sided overrides", () => {
+    setSystemTime(new Date(Date.UTC(2026, 5, 15, 12, 0, 0)));
+    expect(fiscalYearRange("2026-03-01", "2026-05-31")).toEqual({
+      fromDate: "2026-03-01",
+      toDate: "2026-05-31",
+    });
+    // One-sided: the missing bound still falls back to the year boundary.
+    expect(fiscalYearRange("2026-03-01")).toEqual({ fromDate: "2026-03-01", toDate: "2026-12-31" });
+    expect(fiscalYearRange(undefined, "2026-09-30")).toEqual({
+      fromDate: "2026-01-01",
+      toDate: "2026-09-30",
+    });
+    setSystemTime();
+  });
+
+  test("the default year follows the UTC calendar (leap year ends Dec 31 too)", () => {
+    // Last UTC instant of a leap year — the year rolling boundary.
+    setSystemTime(new Date(Date.UTC(2024, 11, 31, 23, 59, 59)));
+    expect(fiscalYearRange()).toEqual({ fromDate: "2024-01-01", toDate: "2024-12-31" });
+    setSystemTime(new Date(Date.UTC(2025, 0, 1, 0, 0, 0)));
+    expect(fiscalYearRange()).toEqual({ fromDate: "2025-01-01", toDate: "2025-12-31" });
+    setSystemTime();
   });
 });

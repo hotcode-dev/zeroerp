@@ -6,6 +6,7 @@ import {
   type FiscalDate,
   FiscalDateSchema,
   FxRateTypeSchema,
+  fiscalYearRange,
   lastDayOfMonth,
   newUuidV7,
   todayFiscalDate,
@@ -676,8 +677,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
     if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
-    const fromDate = c.req.query("fromDate") ?? `${new Date().getUTCFullYear()}-01-01`;
-    const toDate = c.req.query("toDate") ?? `${new Date().getUTCFullYear()}-12-31`;
+    const { fromDate, toDate } = fiscalYearRange(c.req.query("fromDate"), c.req.query("toDate"));
     const tb = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
       new LedgerQueryService(tx).getTrialBalance(entityId, fromDate, toDate),
     );
@@ -688,8 +688,7 @@ export function createLedgerRoutes(runtime: ZeroErpRuntime | null) {
     if (!runtime) return runtimeUnavailableResponse(c);
     const p = getPrincipal(c);
     const entityId = getEntityId(c);
-    const fromDate = c.req.query("fromDate") ?? `${new Date().getUTCFullYear()}-01-01`;
-    const toDate = c.req.query("toDate") ?? `${new Date().getUTCFullYear()}-12-31`;
+    const { fromDate, toDate } = fiscalYearRange(c.req.query("fromDate"), c.req.query("toDate"));
     const pnl = await runInOrgTx(runtime.db.db, p.orgId, (tx) =>
       new LedgerQueryService(tx).getProfitAndLoss(entityId, fromDate, toDate),
     );

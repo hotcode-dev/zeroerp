@@ -95,6 +95,17 @@ export function fiscalPeriodEnd(monthKey: string): FiscalDate {
   return `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}` as FiscalDate;
 }
 
+/**
+ * Resolves a report date range to the current UTC year's Jan 1 – Dec 31
+ * fiscal-year defaults, honouring caller-supplied `from`/`to` when present.
+ * Canonical single source for the year-boundary defaults inlined across the
+ * ledger and consolidation trial-balance / P&L routes.
+ */
+export function fiscalYearRange(from?: string, to?: string): { fromDate: string; toDate: string } {
+  const year = new Date().getUTCFullYear();
+  return { fromDate: from ?? `${year}-01-01`, toDate: to ?? `${year}-12-31` };
+}
+
 export const UuidSchema = z.string().regex(UUID_RE, "Expected UUID").meta({ id: "UUIDv7" });
 export type UUIDv7 = z.infer<typeof UuidSchema>;
 
