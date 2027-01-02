@@ -58,20 +58,49 @@ const SECTION_70_INCOME_CODE_MAP: Readonly<Record<string, string>> = {
   service_professional: "40(6)",
 };
 
+/**
+ * Shared RD Prep skeleton for the Thai statutory forms (PND54/PP36): the
+ * preamble and return block are byte-identical; only the row mappings and
+ * the tax-ID warning tail differ. Warning strings are user-facing filing
+ * guidance — do not reword.
+ */
+function rdPrepPreamble(
+  rows: readonly PersistedTaxLineSnapshot[],
+  meta: StatutoryFilingMeta | undefined,
+  taxIdWarningTail: string,
+): { warnings: string[]; payerTaxId: string; fallbackPeriod: string } {
+  const warnings: string[] = [];
+  const rawTaxId = (meta?.payerTaxId ?? "").replace(/\D/g, "");
+  if (rows.length > 0 && rawTaxId.length !== 13) {
+    warnings.push(
+      `Payer Tax ID '${meta?.payerTaxId ?? ""}' is missing or not 13 digits; verify entity tax_id ${taxIdWarningTail}`,
+    );
+  }
+  return {
+    warnings,
+    payerTaxId: sanitizePipeCell(rawTaxId || meta?.payerTaxId || ""),
+    fallbackPeriod: meta?.taxMonth ? toBuddhistEraMonth(meta.taxMonth) : "",
+  };
+}
+
+function rdPrepTextExport(lines: string[], warnings: string[]): StatutoryTextExport {
+  return {
+    content: lines.length > 0 ? `${lines.join("\r\n")}\r\n` : "",
+    filenameSuffix: "rd-prep.txt",
+    warnings,
+  };
+}
+
 function formatPnd54RdPrepText(
   rows: readonly PersistedTaxLineSnapshot[],
   meta?: StatutoryFilingMeta,
 ): StatutoryTextExport {
   const pnd54Rows = rows.filter((r) => r.taxType === "wht_payable" && r.pndForm === "pnd54");
-  const warnings: string[] = [];
-  const rawTaxId = (meta?.payerTaxId ?? "").replace(/\D/g, "");
-  if (pnd54Rows.length > 0 && rawTaxId.length !== 13) {
-    warnings.push(
-      `Payer Tax ID '${meta?.payerTaxId ?? ""}' is missing or not 13 digits; verify entity tax_id before uploading to RD Prep.`,
-    );
-  }
-  const payerTaxId = sanitizePipeCell(rawTaxId || meta?.payerTaxId || "");
-  const fallbackPeriod = meta?.taxMonth ? toBuddhistEraMonth(meta.taxMonth) : "";
+  const { warnings, payerTaxId, fallbackPeriod } = rdPrepPreamble(
+    pnd54Rows,
+    meta,
+    "before uploading to RD Prep.",
+  );
 
   const lines = pnd54Rows.map((r, idx) => {
     const seq = String(idx + 1);
@@ -82,9 +111,8 @@ function formatPnd54RdPrepText(
     const countryIso2 = resolveIso2CountryCode(r.counterpartyCountry, seq, r.docNumber, warnings);
 
     const mappedCode = r.whtIncomeType ? SECTION_70_INCOME_CODE_MAP[r.whtIncomeType] : undefined;
-    let section70Code = mappedCode ?? "40(2)";
+    const section70Code = mappedCode ?? "40(2)";
     if (!mappedCode) {
-      section70Code = "40(2)";
       warnings.push(
         `Row ${seq} (${r.docNumber}): unmapped whtIncomeType '${r.whtIncomeType ?? ""}'; defaulted to '40(2)'.`,
       );
@@ -117,11 +145,7 @@ function formatPnd54RdPrepText(
     ].join("|");
   });
 
-  return {
-    content: lines.length > 0 ? `${lines.join("\r\n")}\r\n` : "",
-    filenameSuffix: "rd-prep.txt",
-    warnings,
-  };
+  return rdPrepTextExport(lines, warnings);
 }
 
 function formatPp36RdPrepText(
@@ -129,15 +153,11 @@ function formatPp36RdPrepText(
   meta?: StatutoryFilingMeta,
 ): StatutoryTextExport {
   const pp36Rows = rows.filter((r) => r.taxType === "vat_reverse_charge");
-  const warnings: string[] = [];
-  const rawTaxId = (meta?.payerTaxId ?? "").replace(/\D/g, "");
-  if (pp36Rows.length > 0 && rawTaxId.length !== 13) {
-    warnings.push(
-      `Payer Tax ID '${meta?.payerTaxId ?? ""}' is missing or not 13 digits; verify entity tax_id before filing PP36.`,
-    );
-  }
-  const payerTaxId = sanitizePipeCell(rawTaxId || meta?.payerTaxId || "");
-  const fallbackPeriod = meta?.taxMonth ? toBuddhistEraMonth(meta.taxMonth) : "";
+  const { warnings, payerTaxId, fallbackPeriod } = rdPrepPreamble(
+    pp36Rows,
+    meta,
+    "before filing PP36.",
+  );
 
   const lines = pp36Rows.map((r, idx) => {
     const seq = String(idx + 1);
@@ -177,11 +197,7 @@ function formatPp36RdPrepText(
     ].join("|");
   });
 
-  return {
-    content: lines.length > 0 ? `${lines.join("\r\n")}\r\n` : "",
-    filenameSuffix: "rd-prep.txt",
-    warnings,
-  };
+  return rdPrepTextExport(lines, warnings);
 }
 
 const PP30_HEADERS = [

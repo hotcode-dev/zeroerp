@@ -527,6 +527,92 @@ describe("@zeroerp/pack-th unit suite", () => {
     );
   });
 
+  test("RD Prep shared helpers keep per-form Tax-ID warning tails, empty-file shape, CRLF joins, and unmapped-code default byte-exact", () => {
+    const pnd54 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pnd54")!;
+    const pp36 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pp36")!;
+
+    const pndRow = (docNumber: string, whtIncomeType?: string): PersistedTaxLineSnapshot => ({
+      documentId: "01950000-0000-7000-8000-0000000000A1",
+      docNumber,
+      taxType: "wht_payable",
+      pndForm: "pnd54",
+      taxRate: "0.150000",
+      taxableBaseBaseCcy: "1000.00",
+      taxAmountBaseCcy: "150.00",
+      taxPointDate: "2026-12-15",
+      taxMonth: "2026-12",
+      taxReportingAction: "normal",
+      taxBorneBy: "payee",
+      whtIncomeType: whtIncomeType ?? "foreign_service_pnd54",
+      counterpartyName: "Foreign Co.",
+      counterpartyCountry: "US",
+    });
+    const pp36Row = (docNumber: string): PersistedTaxLineSnapshot => ({
+      documentId: "01950000-0000-7000-8000-0000000000A2",
+      docNumber,
+      taxType: "vat_reverse_charge",
+      taxRate: "0.070000",
+      currency: "USD",
+      taxableBaseTx: "1000.00",
+      fxRate: "35.0000",
+      taxableBaseBaseCcy: "35000.00",
+      taxAmountBaseCcy: "2450.00",
+      taxPointDate: "2026-12-18",
+      taxMonth: "2026-12",
+      taxReportingAction: "normal",
+      counterpartyName: "GitHub Inc.",
+      counterpartyCountry: "US",
+    });
+
+    // Preamble: the tax-ID warning tail is form-specific and must stay byte-exact.
+    expect(pnd54.formatText!([pndRow("BILL-W1")], { taxMonth: "2026-12" }).warnings).toEqual([
+      "Payer Tax ID '' is missing or not 13 digits; verify entity tax_id before uploading to RD Prep.",
+    ]);
+    expect(
+      pnd54.formatText!([pndRow("BILL-W2")], { payerTaxId: "12345", taxMonth: "2026-12" }).warnings,
+    ).toEqual([
+      "Payer Tax ID '12345' is missing or not 13 digits; verify entity tax_id before uploading to RD Prep.",
+    ]);
+    expect(pp36.formatText!([pp36Row("BILL-W3")], { taxMonth: "2026-12" }).warnings).toEqual([
+      "Payer Tax ID '' is missing or not 13 digits; verify entity tax_id before filing PP36.",
+    ]);
+
+    // Export builder: no rows -> empty content, fixed suffix; the tax-ID warning
+    // is gated on rows.length > 0, so an invalid/absent tax ID stays silent.
+    expect(pnd54.formatText!([])).toEqual({
+      content: "",
+      filenameSuffix: "rd-prep.txt",
+      warnings: [],
+    });
+    expect(pp36.formatText!([])).toEqual({
+      content: "",
+      filenameSuffix: "rd-prep.txt",
+      warnings: [],
+    });
+
+    // Export builder: multi-row CRLF join with trailing CRLF, suffix unchanged.
+    const pnd54Two = pnd54.formatText!(
+      [pndRow("BILL-M1"), { ...pndRow("BILL-M2"), counterpartyName: "Other Co." }],
+      { payerTaxId: "0105566012345", taxMonth: "2026-12" },
+    );
+    expect(pnd54Two.warnings).toEqual([]);
+    expect(pnd54Two.content).toBe(
+      "1|0105566012345|12/2569|15/12/2569|Foreign Co.|US|40(2)|15.00|1|1000.00|150.00\r\n" +
+        "2|0105566012345|12/2569|15/12/2569|Other Co.|US|40(2)|15.00|1|1000.00|150.00\r\n",
+    );
+
+    // Dead-reassignment removal: unmapped whtIncomeType still defaults to 40(2)
+    // via the initializer, with the byte-exact row warning.
+    const pnd54Unmapped = pnd54.formatText!([pndRow("BILL-U1", "crypto_gain")], {
+      payerTaxId: "0105566012345",
+      taxMonth: "2026-12",
+    });
+    expect(pnd54Unmapped.warnings).toEqual([
+      "Row 1 (BILL-U1): unmapped whtIncomeType 'crypto_gain'; defaulted to '40(2)'.",
+    ]);
+    expect(pnd54Unmapped.content).toContain("|40(2)|15.00|");
+  });
+
   test("ISO-2 country resolution trims/uppercases valid codes and defaults invalid ones to XX with a row warning (pnd54 + pp36)", () => {
     const pnd54 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pnd54")!;
     const pp36 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pp36")!;
