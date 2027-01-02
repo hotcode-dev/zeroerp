@@ -3,6 +3,7 @@ import {
   ModuleSlugSchema,
   type ModuleUiManifest,
   newUuidV7,
+  type PermissionString,
   permissionsSatisfy,
   type Tier1Block,
   type UUIDv7,
@@ -571,17 +572,7 @@ export class ModuleRegistry {
           .where("slug", "=", roleDef.slug)
           .executeTakeFirst();
         if (roleRow) {
-          for (const permission of roleDef.permissions) {
-            await tx
-              .insertInto("sys.role_permissions")
-              .values({
-                org_id: orgId,
-                role_id: roleRow.id,
-                permission,
-              })
-              .onConflict((oc) => oc.columns(["role_id", "permission"]).doNothing())
-              .execute();
-          }
+          await this.grantRolePermissions(tx, orgId, roleRow.id, roleDef.permissions);
         }
       }
     }
@@ -594,18 +585,28 @@ export class ModuleRegistry {
           .where("slug", "=", roleSlug)
           .executeTakeFirst();
         if (!roleRow || roleRow.is_locked) continue;
-        for (const permission of permissions) {
-          await tx
-            .insertInto("sys.role_permissions")
-            .values({
-              org_id: orgId,
-              role_id: roleRow.id,
-              permission,
-            })
-            .onConflict((oc) => oc.columns(["role_id", "permission"]).doNothing())
-            .execute();
-        }
+        await this.grantRolePermissions(tx, orgId, roleRow.id, permissions);
       }
+    }
+  }
+
+  /**
+   * Single-source idempotent `sys.role_permissions` grant loop shared by both
+   * `syncModuleRolesOnce` branches; skips (role_id, permission) pairs that
+   * already exist via onConflict doNothing.
+   */
+  private async grantRolePermissions(
+    tx: DbTx,
+    orgId: UUIDv7,
+    roleId: string,
+    permissions: readonly PermissionString[],
+  ): Promise<void> {
+    for (const permission of permissions) {
+      await tx
+        .insertInto("sys.role_permissions")
+        .values({ org_id: orgId, role_id: roleId, permission })
+        .onConflict((oc) => oc.columns(["role_id", "permission"]).doNothing())
+        .execute();
     }
   }
 
