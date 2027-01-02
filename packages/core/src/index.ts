@@ -2,6 +2,7 @@ export * from "./attachments.service.ts";
 export * from "./bank-accounts.service.ts";
 export * from "./contacts.service.ts";
 export * from "./cutover.service.ts";
+export { computeFunctionalBase } from "./decimal-utils.ts";
 export * from "./documents.service.ts";
 export * from "./external-events.service.ts";
 export * from "./items.service.ts";
