@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   type CurrencyCode,
   CurrencyCodeSchema,
+  fiscalYearRange,
   todayFiscalDate,
   type UUIDv7,
   UuidSchema,
@@ -437,8 +438,8 @@ export function createConsolidationRoutes(runtime: ZeroErpRuntime | null) {
     const guard = guardConsolidationRequest(c, runtime, c.req.valid("query"));
     if (!guard.ok) return guard.response;
 
-    const fromDate = c.req.valid("query").fromDate ?? `${new Date().getUTCFullYear()}-01-01`;
-    const toDate = c.req.valid("query").toDate ?? `${new Date().getUTCFullYear()}-12-31`;
+    const query = c.req.valid("query");
+    const { fromDate, toDate } = fiscalYearRange(query.fromDate, query.toDate);
     try {
       const result = await runInOrgTx(guard.runtime.db.db, guard.p.orgId, (tx) =>
         new ConsolidationService(tx).getConsolidatedTrialBalance(
@@ -458,8 +459,8 @@ export function createConsolidationRoutes(runtime: ZeroErpRuntime | null) {
     const guard = guardConsolidationRequest(c, runtime, c.req.valid("query"));
     if (!guard.ok) return guard.response;
 
-    const fromDate = c.req.valid("query").fromDate ?? `${new Date().getUTCFullYear()}-01-01`;
-    const toDate = c.req.valid("query").toDate ?? `${new Date().getUTCFullYear()}-12-31`;
+    const query = c.req.valid("query");
+    const { fromDate, toDate } = fiscalYearRange(query.fromDate, query.toDate);
     try {
       const result = await runInOrgTx(guard.runtime.db.db, guard.p.orgId, (tx) =>
         new ConsolidationService(tx).getConsolidatedProfitAndLoss(
