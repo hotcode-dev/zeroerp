@@ -132,7 +132,7 @@ describe("account enums single source of truth (zf-hdz-68175316)", () => {
   test("SPA ledger admin dialog uses the canonical types", () => {
     const src = readSource(LEDGER_ADMIN_DIALOGS_SOURCE);
     expect(src).toContain(
-      'import { type AccountType, type NormalBalance, todayFiscalDate } from "@zeroerp/contracts";',
+      'import { type AccountType, type NormalBalance, fiscalPeriodEnd, todayFiscalDate } from "@zeroerp/contracts";',
     );
     expect(src, "inline account-type union was deleted; do not reintroduce it").not.toContain(
       ACCOUNT_TYPE_UNION,

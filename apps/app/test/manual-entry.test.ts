@@ -296,3 +296,36 @@ describe("LedgerAdminDialogs — manual FX override", () => {
     });
   });
 });
+
+describe("LedgerAdminDialogs — new fiscal period end-date default", () => {
+  it("pre-fills the true last day of the month (31-day, leap Feb, non-leap Feb)", () => {
+    vi.useFakeTimers();
+    try {
+      const renderPeriod = () =>
+        render(LedgerAdminDialogs, {
+          props: { mode: "period", defaultCurrency: "THB", onClose: vi.fn(), onSuccess: vi.fn() },
+        });
+
+      // 31-day month — the original `-28` hardcode left days 29–31 outside
+      // any fiscal period (corrupting period close/lock + FX period-end).
+      vi.setSystemTime(new Date(Date.UTC(2026, 0, 15)));
+      renderPeriod();
+      expect((screen.getByLabelText("End Date") as HTMLInputElement).value).toBe("2026-01-31");
+      expect((screen.getByLabelText("Start Date") as HTMLInputElement).value).toBe("2026-01-01");
+      cleanup();
+
+      // Leap-year February: the 29th must be inside the default period.
+      vi.setSystemTime(new Date(Date.UTC(2024, 1, 10)));
+      renderPeriod();
+      expect((screen.getByLabelText("End Date") as HTMLInputElement).value).toBe("2024-02-29");
+      cleanup();
+
+      // Non-leap February: the 28th is correct.
+      vi.setSystemTime(new Date(Date.UTC(2026, 1, 10)));
+      renderPeriod();
+      expect((screen.getByLabelText("End Date") as HTMLInputElement).value).toBe("2026-02-28");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -9,6 +9,7 @@ import {
   type DecimalString,
   type DraftWarning,
   type FiscalDate,
+  fiscalPeriodEnd,
   type GoodsReceiptType,
   type MatchMode,
   newUuidV7,
@@ -435,9 +436,7 @@ export class ProcurementService {
     }
 
     const periodStart = `${input.periodMonth}-01`;
-    const [yr, mo] = input.periodMonth.split("-").map(Number);
-    const lastDay = new Date(Date.UTC(yr!, mo!, 0)).getUTCDate();
-    const periodEnd = `${input.periodMonth}-${String(lastDay).padStart(2, "0")}`;
+    const periodEnd = fiscalPeriodEnd(input.periodMonth);
 
     const poLines = await tx
       .selectFrom("ops.purchase_order_lines as pol")
