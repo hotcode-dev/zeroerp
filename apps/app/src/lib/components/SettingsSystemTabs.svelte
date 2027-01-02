@@ -1,5 +1,6 @@
 <script lang="ts">
   import { apiFetch } from "#lib/api/client.ts";
+  import { copyWithFeedback } from "$lib/clipboard.ts";
   import { errMessage } from "$lib/utils.js";
   import ActiveStatusBadge from "$lib/components/ActiveStatusBadge.svelte";
   import ActiveToggleButton from "$lib/components/ActiveToggleButton.svelte";
@@ -363,14 +364,7 @@
 
   async function copyMintedToken() {
     if (!mintedToken) return;
-    try {
-      await navigator.clipboard.writeText(mintedToken);
-      copiedMinted = true;
-      toast.success(workspace.t.toasts.apiKeyTokenCopied);
-      setTimeout(() => (copiedMinted = false), 2000);
-    } catch {
-      toast.error(workspace.t.common.copyFailed);
-    }
+    await copyWithFeedback(mintedToken, workspace.t.toasts.apiKeyTokenCopied, (v) => (copiedMinted = v));
   }
 </script>
 

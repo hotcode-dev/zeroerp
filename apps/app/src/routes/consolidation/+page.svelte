@@ -1,5 +1,6 @@
 <script lang="ts">
   import { apiFetch, StructuredLedgerApiError } from "#lib/api/client.ts";
+  import { copyWithFeedback } from "$lib/clipboard.ts";
   import BalanceSheetCard from "$lib/components/BalanceSheetCard.svelte";
   import EmptyListState from "$lib/components/EmptyListState.svelte";
   import PnlStatementCard from "$lib/components/PnlStatementCard.svelte";
@@ -148,16 +149,7 @@
 
   async function copyDigest() {
     if (!tb?.sha256Digest) return;
-    try {
-      await navigator.clipboard.writeText(tb.sha256Digest);
-      copiedDigest = true;
-      toast.success(workspace.t.toasts.copiedDigest);
-      setTimeout(() => {
-        copiedDigest = false;
-      }, 2000);
-    } catch {
-      toast.error(workspace.t.common.copyFailed);
-    }
+    await copyWithFeedback(tb.sha256Digest, workspace.t.toasts.copiedDigest, (v) => (copiedDigest = v));
   }
 
   async function loadConsolidated() {
