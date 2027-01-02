@@ -344,6 +344,103 @@ describe("@zeroerp/pack-th unit suite", () => {
     expect(nonVat.grandTotalTx).toBe("1000.00");
   });
 
+  test("computeThaiDocumentTaxes emits exact statutory tax-line fields for every VAT branch (single-source tax-line regression guard)", () => {
+    type TaxCtx = Parameters<typeof computeThaiDocumentTaxes>[0];
+    type TaxCtxLine = TaxCtx["lines"][number];
+    const baseLine: TaxCtxLine = {
+      lineNo: 1,
+      lineAmountTx: "1000.00",
+      taxPoint: "accrual",
+      taxDeductibility: "deductible",
+      isReverseCharge: false,
+      taxBorneBy: "payee",
+      isContinuousContract: false,
+    };
+    const mkCtx = (docType: TaxCtx["docType"], lines: TaxCtxLine[]): TaxCtx => ({
+      docType,
+      taxRegime: "vat_registered",
+      currency: "USD",
+      functionalCurrency: "THB",
+      fxRate: "35.00",
+      counterpartyLegalType: "corporate",
+      lines,
+    });
+    const run = (docType: TaxCtx["docType"], lineOverrides: Partial<TaxCtxLine> = {}) =>
+      computeThaiDocumentTaxes(mkCtx(docType, [{ ...baseLine, ...lineOverrides }]), "2026-12-08");
+
+    // Sales arm (invoice): vat_output, all 6 statutory fields exact; VAT rolls into totals.
+    const output = run("invoice");
+    expect(output.taxLines).toHaveLength(1);
+    expect(output.taxLines[0]).toEqual({
+      taxType: "vat_output",
+      taxRate: "0.07",
+      taxableBaseTx: "1000.00",
+      taxAmountTx: "70.00",
+      taxableBaseBaseCcy: "35000.00",
+      taxAmountBaseCcy: "2450.00",
+    });
+    expect(output.taxTotalTx).toBe("70.00");
+    expect(output.grandTotalTx).toBe("1070.00");
+
+    // Cash tax point on a sales doc defers output VAT.
+    expect(run("invoice", { taxPoint: "cash" }).taxLines[0]?.taxType).toBe("vat_output_deferred");
+
+    // Purchase arm (bill): vat_input, same field shape, VAT rolls into totals.
+    const input = run("bill");
+    expect(input.taxLines[0]).toEqual({
+      taxType: "vat_input",
+      taxRate: "0.07",
+      taxableBaseTx: "1000.00",
+      taxAmountTx: "70.00",
+      taxableBaseBaseCcy: "35000.00",
+      taxAmountBaseCcy: "2450.00",
+    });
+    expect(input.taxTotalTx).toBe("70.00");
+
+    // Cash tax point on a purchase doc defers input VAT; non_deductible wins over cash.
+    expect(run("bill", { taxPoint: "cash" }).taxLines[0]?.taxType).toBe("vat_input_deferred");
+    expect(
+      run("bill", { taxDeductibility: "non_deductible", taxPoint: "cash" }).taxLines[0]?.taxType,
+    ).toBe("vat_non_deductible");
+
+    // Reverse charge on bill/receipt: vat_reverse_charge line, but it does NOT roll into taxTotalTx.
+    for (const docType of ["bill", "receipt"] as const) {
+      const rc = run(docType, { isReverseCharge: true });
+      expect(rc.taxLines).toEqual([
+        {
+          taxType: "vat_reverse_charge",
+          taxRate: "0.07",
+          taxableBaseTx: "1000.00",
+          taxAmountTx: "70.00",
+          taxableBaseBaseCcy: "35000.00",
+          taxAmountBaseCcy: "2450.00",
+        },
+      ]);
+      expect(rc.taxTotalTx).toBe("0.00");
+      expect(rc.grandTotalTx).toBe("1000.00");
+    }
+    // Reverse-charge gate: invoice docs are sales docs, so the flag is ignored there.
+    expect(run("invoice", { isReverseCharge: true }).taxLines[0]?.taxType).toBe("vat_output");
+
+    // Exempt lines emit no tax line at all (continue semantics preserved).
+    const exempt = run("bill", { taxDeductibility: "exempt" });
+    expect(exempt.taxLines).toHaveLength(0);
+    expect(exempt.taxTotalTx).toBe("0.00");
+    expect(exempt.grandTotalTx).toBe("1000.00");
+
+    // Multi-line docs accumulate VAT across the single-source push path.
+    const multi = computeThaiDocumentTaxes(
+      mkCtx("invoice", [
+        { ...baseLine, lineNo: 1 },
+        { ...baseLine, lineNo: 2, lineAmountTx: "500.00" },
+      ]),
+      "2026-12-08",
+    );
+    expect(multi.taxLines).toHaveLength(2);
+    expect(multi.taxTotalTx).toBe("105.00");
+    expect(multi.grandTotalTx).toBe("1605.00");
+  });
+
   test("pnd54 and pp36 formatText emit RD Prep pipe-delimited files with BE dates, sanitization, and warnings", () => {
     const pnd54 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pnd54")!;
     const pp36 = THAI_STATUTORY_REPORTS.find((r) => r.id === "pp36")!;
